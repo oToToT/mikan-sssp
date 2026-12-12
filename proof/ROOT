@@ -327,6 +327,7 @@ session Mikan_Batch in batch = Mikan_Deep +
   sessions Mikan_Math Mikan_Staged Mikan_Adaptive Mikan_Band
   theories
     Batch_Blocks
+    Batch_Seeds
     Batch_Parameters
     Batch_Frontier
     Batch_Removal
