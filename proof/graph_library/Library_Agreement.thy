@@ -30,7 +30,7 @@ text \<open>
     So the source needs an outgoing arc (locale \<open>source_graph\<close>). Without one, the source
     reaches only itself.
 
-  The solver's proof is built with Isabelle2022, while the library needs Isabelle2025-2.
+  The solver's proof is built with Isabelle2026, while the library needs Isabelle2025-2.
   \<open>proof/graph_library/build.sh\<close> checks this theory in a separate build that reads the same
   \<open>spec/SSSP_Spec.thy\<close>.
 \<close>

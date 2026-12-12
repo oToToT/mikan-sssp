@@ -7,8 +7,8 @@ if [[ $# -gt 2 ]]; then
     echo 'usage: link_cli.sh [solver.ll] [executable]' >&2
     exit 2
 fi
-ir=${1:-"$root/.tools/mikan-llvm/mikan_verified.ll"}
-exe=${2:-"$root/.tools/mikan-llvm/mikan_verified_cli"}
+ir=${1:-"$root/tools/mikan-llvm/mikan_verified.ll"}
+exe=${2:-"$root/tools/mikan-llvm/mikan_verified_cli"}
 
 python3 "$here/check_abi.py" "$ir"
 mkdir -p -- "$(dirname -- "$exe")"

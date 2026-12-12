@@ -1,7 +1,7 @@
 chapter Mikan
 
-(* Built only by build.sh in this directory, with Isabelle2025-2 and the Isabelle Graph Library.
-   The solver's own build (proof/ROOT, Isabelle2022) does not read this file. *)
+(* The build.sh in this directory checks these sessions with Isabelle2025-2,
+   which the Isabelle Graph Library needs. *)
 
 session Mikan_Spec in "../spec" = HOL +
   description "

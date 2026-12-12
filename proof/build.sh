@@ -8,7 +8,7 @@
 #
 # The first run also builds HOL-Analysis and the Isabelle-LLVM with Time
 # framework, including its AFP dependencies. That takes a while; later runs
-# reuse the heaps cached in .tools/home.
+# reuse the heaps cached in tools/home.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -21,7 +21,7 @@ if [ "$#" -eq 0 ]; then
 fi
 
 set -- "$root/proof/isabelle.sh" build -b -e -v -j "$jobs" -o threads="$threads" \
-  -d "$root/.tools/afp-2022/thys" \
+  -d "$root/tools/nix/afp/thys" \
   -d "$root/proof/third_party/isabelle_llvm_time/thys" \
   "$directory_option" "$root/proof" \
   "$@"
