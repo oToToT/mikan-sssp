@@ -1,6 +1,6 @@
 # Measurements
 
-All times are medians on arm64 macOS with Apple Clang 21. Section 9 and
+All times are medians on arm64 macOS with Apple Clang 21. Section 11 and
 Appendix E of the [paper](../paper/paper.pdf) discuss them. Every benchmark checks its answers
 outside the timed region.
 
@@ -86,7 +86,7 @@ Six paired trials per family, alternating configuration order. Each timed sparse
 | Negative cycle | 21.785 | 24.867 | 22.169 | 30.632 |
 | Large spoked chain | 775.086 | 2575.161 | 1750.731 | 1841.178 |
 
-Use `--sample-local`, `--sample-staged` and `--sample-cpp` for the short split alone, the forced first peeling stage, and the public C++ solver with FIFO. On 16,384 vertices the `lattice` and `lattice-odd` inputs differ only in the weight of a positive self-loop. Six paired `--sample-local` trials took 6.19 and 37.68 ms, using zero and seventeen scaling rounds respectively. Section 7 of the paper also reports the five-trial SPFA and Duong comparisons on dense output.
+Use `--sample-local`, `--sample-staged` and `--sample-cpp` for the short split alone, the forced first peeling stage, and the public C++ solver with FIFO. On 16,384 vertices the `lattice` and `lattice-odd` inputs differ only in the weight of a positive self-loop. Six paired `--sample-local` trials took 6.19 and 37.68 ms, using zero and seventeen scaling rounds respectively. Appendix D of the paper explains the residue test behind this comparison.
 
 ## The input-order certificate in the dense entry
 
