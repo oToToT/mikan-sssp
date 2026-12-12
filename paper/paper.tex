@@ -105,10 +105,9 @@ and count the vertices assigned to such pieces, excluding extra copies
 from overlap. Either the other pieces pay for the merge or a single
 batch of cuts removes more than a quarter of the remaining mass.
 
-We formalize the stopping rule, the cost of repeated divisions and
-the parameter bounds in Isabelle/HOL. For the earlier algorithm that
-restarts at each large piece, we prove correctness from the input edge
-list and bound the total correction charges. For the single-level
+In Isabelle/HOL we prove correctness from the input edge list and
+bound the cost of repeated divisions. For the earlier algorithm that
+restarts at each large piece, we also bound the total correction charges. For the single-level
 algorithm we also prove an instruction bound in Isabelle-LLVM with Time.
 \end{abstract}
 
@@ -157,9 +156,7 @@ word arithmetic including multiplication and integer division, bitwise
 operations, shifts, comparisons and random access. If every input weight
 has absolute value at most $W_{\max}$, words of
 $\Theta(\log(n+m+W_{\max}+2))$ bits with a sufficiently
-large constant suffice. We allow parallel edges and self-loops. The
-negative-cycle output is a decision. Duong's algorithm also produces a
-cycle as a witness.
+large constant suffice. We allow parallel edges and self-loops.
 
 We call the algorithm \emph{Mikan}. Two intermediate versions isolate
 the effects of the merge and the restart rule. The first is also the
@@ -205,7 +202,9 @@ Batched split (\cref{thm:batch}) & $m\log^{15/8} n/\sqrt{\log\log n}$ & determin
 \bottomrule
 \end{tabular}
 \caption{Selected bounds for integer weights, for $m\ge n$, omitting
-$O(\cdot)$. The output conventions for negative cycles differ.}
+$O(\cdot)$. All algorithms compute exact distances in the absence of
+negative cycles. Mikan detects negative cycles reachable from the source.
+Duong's algorithm also returns a negative cycle as a witness.}
 \label{tab:algorithms}
 \end{table}
 
@@ -261,10 +260,11 @@ $\tau=\Theta(L^{1/8}/\sqrt{\log L})$. The cost per unit of credit
 falls to $O(L^{7/8}/\sqrt{\log L})$.
 
 \paragraph{Formal results.}
-The proof of \cref{thm:batch} combines machine-checked lemmas with
-a paper analysis of the algorithm. For the deep split, Isabelle/HOL~\cite{NipkowPW02} checks correctness
-from the input edge list and bounds the sum of the correction charges
-over the scales actually visited. The word-RAM implementation of these
+For both multilevel algorithms, Isabelle/HOL~\cite{NipkowPW02}
+checks correctness from the input edge list. For the batched split
+we formalize the stopping rule, conservation and the cost of repeated
+divisions. For the deep split we bound the sum of the correction
+charges over the scales actually visited. The word-RAM implementation of these
 charges is analyzed in this paper. For the band split we additionally
 bound the steps and stored values of a RAM program and transfer its cost
 to Isabelle-LLVM with Time~\cite{HaslbeckL22}. A third, single-merge
@@ -2744,14 +2744,16 @@ of successive remainders has length at most $3e+1$ and total mass
 at most $4M$. The same theorem bounds the sum of the search allowances
 of their division trees.
 
-The theorem \isa{batch\_scale\_price} is conditional. For a call tree
-with the stated size, covering, conservation and local cost bounds,
-it gives an upper bound proportional to $Vx^{15}/\sqrt b$.
-The per-call inputs include the peel and excess estimates and the
-bound on the work charged to searches and merges. The paper proves
-that the batched algorithm meets these hypotheses. We have no public
-Isabelle or LLVM theorem for this algorithm. The following public
-theorems for the deep split use \cref{alg:deep}.
+The cuts retained across divisions form a single path. At its end the
+solver merges either the accepted division or the three children of a
+heavy split. The theorem \isa{batch\_kids\_ok} proves coverage and
+conservation for the combined list of recursive calls. Each child
+loses a constant fraction of the mass or halves the diameter parameter.
+This gives progress even for a compact leaf that contains almost the
+entire graph. The theorem \isa{batch\_public\_correct} carries correctness
+through scaling and the reduction to reachable vertices.
+The theorem \isa{batch\_scale\_price} bounds the cost of a tree satisfying
+the local charge hypotheses by $O(Vx^{15}/\sqrt b)$.
 
 \begin{table}[ht]
 \centering\small
@@ -2759,6 +2761,9 @@ theorems for the deep split use \cref{alg:deep}.
 \toprule
 Algorithm & Public specification & Cost proved in Isabelle\\
 \midrule
+Batched split & Unbounded integers, \isa{batch\_public} &
+Repeated divisions and retained cuts. A scale bound conditional on the
+local charge hypotheses.\\[3pt]
 Deep split & Unbounded integers, \isa{deep\_public} &
 Charges for the correction trees over the visited scales,
 including restarts and the band fallback.\\[3pt]

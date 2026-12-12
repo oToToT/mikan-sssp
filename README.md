@@ -27,13 +27,12 @@ The **batched split** saves a factor of $\log^{1/8} n\sqrt{\log\log n}$ over
 [Duong's bound](https://arxiv.org/abs/2609.05590v2) when $m \ge n\log\log n$.
 For $m = \Theta(n)$ the factor is $\log^{1/8} n(\log\log n)^{3/2}$. These
 comparisons concern worst-case upper bounds. Duong's algorithm also returns
-a cycle witness when one is reachable.
+a negative cycle as a witness.
 
 [Section 10](paper/paper.pdf#page=30) gives the batched algorithm and
-its word-RAM proof. [Isabelle](proof/batch/) checks parts of that argument,
-including the stopping rule and the cost of repeated divisions. The
-end-to-end HOL theorem for the earlier deep solver uses individual
-restarts. The full timed LLVM result covers the band solver.
+its word-RAM proof. [Isabelle](proof/README.md#batched-split) proves
+correctness from the original edge list and bounds the cost of repeated
+divisions. The full timed LLVM result covers the band solver.
 
 ## How the algorithm saves work
 
@@ -69,17 +68,17 @@ limit when proving correctness.
 
 ## What is proved
 
-Isabelle2026 checks three solvers against one contract. They differ in how
+Isabelle2026 checks four solvers against one contract. They differ in how
 far the proof follows the code.
 
 | Solver | Object of the theorem | Proved |
 |---|---|---|
-| **Batched split** · Theorem 1.1 | [Partial HOL proofs](proof/README.md#batched-split) | Stopping, set searches, repeated division costs and a [conditional scaling-round bound](proof/batch/Batch_Charges.thy). An end-to-end solver proof remains open. |
+| **Batched split** · Theorem 1.1 | The HOL function [`batch_public`](proof/batch/Batch_Public.thy), on unbounded integers | Correctness on every input, conservation across recursive calls, repeated division costs and a [conditional scaling-round bound](proof/batch/Batch_Charges.thy). |
 | **Deep split** · Theorem 1.3 | The HOL function `deep_public`, on unbounded integers | Correctness on every input. A bound of $O((m+1)(\log n/\log\log n)^2\log(nW))$ on the work charged to its scaling rounds. |
 | **Band split** · Theorem 1.2 | The step-counted program `rpublic` and the generated LLVM function `mikan_verified`, on unbounded integers | Correctness on every input, the number of unit-cost RAM steps, the size of every stored number, and the LLVM instructions executed. |
 | **Baseline** · one merge per split | The generated LLVM functions `mikan_sparse` and `mikan_dense`, which the C++ library runs | Correctness on every 64-bit input, and the LLVM instructions executed. |
 
-The proofs contain no `sorry` and no `quick_and_dirty`. The deep and band
+The proofs contain no `sorry` and no `quick_and_dirty`. The batched, deep and band
 theories also check that their theorems below depend on no oracle, and the
 library export checks its code equations in the same way.
 

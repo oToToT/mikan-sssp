@@ -34,10 +34,17 @@ proof/build.sh Mikan_Batch
   [Batch_Charges](batch/Batch_Charges.thy), `batch_scale_price`
   proves the $O(VL^{15/8}/\sqrt b)$ rate for a tree satisfying the
   stated conservation and local charge hypotheses.
+* [Batch_Output](batch/Batch_Output.thy) keeps cuts from earlier batches.
+  [Batch_Heavy](batch/Batch_Heavy.thy) handles a heavy seed in the current
+  remainder. [Batch_Kids](batch/Batch_Kids.thy) proves coverage, progress
+  and conservation for the combined list of recursive calls.
+* [Batch_Public](batch/Batch_Public.thy) proves `batch_public_correct`
+  on signed edge lists, including negative-cycle detection and the
+  reduction to reachable vertices. The public `deep_public` solver
+  still uses individual restarts.
 
-The public `deep_public` solver still uses individual restarts. Establishing
-all the tree hypotheses on the output of a recursive batched solver
-and refining that solver to a counted RAM and LLVM are open.
+The total charge for the batched solver and its refinement to a
+counted RAM and LLVM remain open.
 
 ## Public Band solver refinement
 
@@ -702,7 +709,7 @@ fit. The standalone C++ computation of the proposal has a separate cost.
 | `adaptive/` | `Mikan_Adaptive` | The computed staged plan, recursive budgets and adaptive accounting. |
 | `band/` | `Mikan_Band` | The wide-block search, its matching mass-profile obstruction, the band-cover merge, the tree bound from local incidence charges, the budgets of the band searches, the bill of one correction, and the executable band solver with its public correctness theorem. Sections 6 and 7 of the [paper](../paper/paper.pdf) give the full word-RAM argument for this algorithm, Mikan. |
 | `deep/` | `Mikan_Deep` | Sections 8 and 9 give the deep split of Theorem 1.3. Section 11 explains the proofs of the computed corrections on CSR rows, the band fallback, public correctness and the total correction charge. |
-| `batch/` | `Mikan_Batch` | Set searches, tolerance, geometric progress, division costs and the conditional scale bound for Section 10. |
+| `batch/` | `Mikan_Batch` | Public HOL correctness, geometric progress, division costs and the conditional scale bound for Section 10. |
 | `deep_ram/` | `Mikan_Deep_RAM` | Input-size charge bound, setup, region tests, decisions at restart centers, heavy endings, wide-cut scans and fallback proofs. |
 | `deep_llvm/` | `Mikan_Deep_LLVM` | LLVM instruction credits for these operations and the public fallback case. |
 | `ram/` | `Mikan_RAM` | Step-counted programs on a unit-cost RAM: the radix queue, the band solver, scaling, Dijkstra and the front end, composed into `rpublic` with its step bound and a bound on every value it stores. |
