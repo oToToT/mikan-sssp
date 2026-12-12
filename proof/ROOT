@@ -320,3 +320,27 @@ session Mikan_Deep in deep = Mikan_Band +
     Deep_Slots
     Deep_Stored_Scans
     Deep_Wide_Accounting
+
+session Mikan_Deep_RAM in deep_ram = Mikan_RAM +
+  description "Word-RAM operations for the deep split."
+  options [browser_info = false]
+  sessions Mikan_Deep
+  theories
+    Deep_Audit
+    Deep_Choice
+    Deep_Setup
+    Deep_Input_Bill
+    Deep_Fallback
+    Deep_Region
+    Deep_Front
+
+session Mikan_Deep_LLVM in deep_llvm = Mikan_LLVM +
+  description "Timed LLVM refinements for the deep split."
+  options [browser_info = false]
+  sessions Mikan_Deep Mikan_Deep_RAM
+  theories
+    Deep_Choice_W
+    Deep_Setup_W
+    Deep_Fallback_W
+    Deep_Region_W
+    Deep_Front_W
