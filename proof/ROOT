@@ -310,4 +310,11 @@ session Mikan_Deep in deep = Mikan_Band +
   theories
     Deep_Assembly
     Deep_Call_Tree
+    Deep_Combined_Accounting
+    Deep_Heavy_Accounting
+    Deep_Residual_Accounting
     Deep_Rows
+    Deep_Search_Accounting
+    Deep_Slots
+    Deep_Stored_Scans
+    Deep_Wide_Accounting
