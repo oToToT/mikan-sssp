@@ -3,6 +3,8 @@ theory Ball_LLVM
   imports Ball
 begin
 
+sepref_register heap_push heap_pop
+
 abbreviation "ball_key_assn \<equiv> sint_assn' TYPE(64)"
 
 sepref_def ball_push_impl is "uncurry4 heap_push"

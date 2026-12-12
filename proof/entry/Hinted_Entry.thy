@@ -18,8 +18,8 @@ lemma hint_entry_checks:
 lemma hint_entry_post:
   "dense_entry_post n (hinted_arcs es ids) s = dense_entry_post n es s"
   "sparse_entry_post n (hinted_arcs es ids) s = sparse_entry_post n es s"
-  by (auto intro!: ext simp: dense_entry_post_def sparse_entry_post_def hint_entry_checks
-        hinted_result[OF ne] hinted_sparse_result[OF ne] split: prod.splits)
+  by (rule ext, simp only: dense_entry_post_def sparse_entry_post_def case_prod_beta
+        hint_entry_checks hinted_result[OF ne] hinted_sparse_result[OF ne])+
 
 abbreviation "entry_args n ni s si \<equiv> index_vertex_assn n ni \<and>* index_vertex_assn s si"
 abbreviation "entry_budget b old out \<equiv> ($ecredits b) \<and>* ($$ ''store'' 1) \<and>* \<upharpoonleft>ll_pto old out"
@@ -71,9 +71,5 @@ lemmas replay_sparse_correct = replay_then_consume[OF refl buffer_sizes(1) refl 
 lemmas replay_sparse_probe_correct = replay_then_consume[OF refl buffer_sizes(1) refl buffer_sizes(2,3) space checked_sparse_hit_consumer, folded replay_sparse_def]
 end
 end
-
-export_llvm mikan_sparse_into is "mikan_sparse" mikan_dense_into is "mikan_dense"
-  hint_fill_impl is "mikan_hint_fill" replay_dense is "mikan_replay_dense" replay_sparse is "mikan_replay_sparse"
-  file "../generated/mikan_entry.ll"
 
 end

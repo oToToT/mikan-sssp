@@ -896,6 +896,6 @@ declare count_live_impl_def[llvm_inline] pack_probe_impl_def[llvm_inline]
   empty_dense_impl_def[llvm_inline] no_probe_impl_def[llvm_inline] sparse_entry_impl_def[llvm_inline] dense_entry_impl_def[llvm_inline]
   solve_call_def[llvm_inline]
 
-text \<open>Hinted_Entry exports these entries together with the two checked replay entries.\<close>
+text \<open>Library_Export exports these entries together with the two checked replay entries.\<close>
 
 end

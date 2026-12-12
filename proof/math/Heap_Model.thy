@@ -1,5 +1,5 @@
 theory Heap_Model
-  imports "HOL-Library.Multiset" "HOL-Library.Discrete"
+  imports "HOL-Library.Multiset" "HOL-Library.Discrete_Functions"
 begin
 
 text \<open>

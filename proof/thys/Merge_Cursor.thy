@@ -1,6 +1,6 @@
 section \<open>The ordered copy cursor for merge\<close>
 theory Merge_Cursor
-  imports Dijkstra "Mikan_Math.Merge_Copy_Work"
+  imports Mikan_Shared.Dijkstra_Core "Mikan_Math.Merge_Copy_Work"
 begin
 
 text \<open>The two half-open intervals index source and destination copies in a single

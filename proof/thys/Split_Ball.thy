@@ -155,7 +155,7 @@ corollary split_ball_credit_bound:
   assumes "N < epoch_last" "e \<le> epoch_last"
   defines "next \<equiv> if e = epoch_last then 1 else Suc e"
   shows "Sum_any (the_acost (renew_cost N e + ball_cost b + cost ''store'' 1)) + next
-    \<le> e + 9 + 156 * Suc b * Suc (Discrete.log (Suc b))"
+    \<le> e + 9 + 156 * Suc b * Suc (floor_log (Suc b))"
 proof -
   have R: "wfR2 (renew_cost N e)" by (simp add: renew_cost_def)
   have B: "wfR2 (ball_cost b)"

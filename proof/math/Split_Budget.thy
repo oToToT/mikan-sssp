@@ -134,7 +134,7 @@ proof -
   have pos: "1\<le>vol pad"
   proof -
     have "mass!c\<le>vol pad" unfolding vol_def
-      by (rule member_le_sum_list) (use light(1,4) in force)
+      by (rule member_le_sum_list; use light(1,4) in force)
     then show ?thesis using mdeg[OF cN] by arith
   qed
   have gain: "vol pad - vol core \<le> fraction (vol core) (bits (T div vol core)-1) (24*L)"

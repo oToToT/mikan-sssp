@@ -183,7 +183,7 @@ proof (cases wr)
   have h: "h=length done0" "h<length buf" "take h buf=done0" "length buf=length edges"
     using True I cap by (auto simp: gathered_def)
   have "take (Suc h) (buf[h:=arc])=done0@[arc]"
-    using take_Suc_conv_app_nth[of h "buf[h:=arc]"] h by simp
+    using take_Suc_conv_app_nth[of h "buf[h:=arc]"] h by (simp add: list_update_beyond)
   then show ?thesis using h True by (simp add: gathered_def)
 qed (use I in \<open>simp add: gathered_def\<close>)
 

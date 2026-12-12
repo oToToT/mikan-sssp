@@ -193,7 +193,7 @@ qed
 
 lemma sparse_index_credit_total:
   "Sum_any (the_acost (fill_index_cost m)) + project_all (unat_sort.introsort_impl_cost m)
-   = 4701 + 5 * Discrete.log m + 244 * m + 455 * (m * Discrete.log m)"
+   = 4701 + 5 * floor_log m + 244 * m + 455 * (m * floor_log m)"
   unfolding fill_index_cost_def row_loop_cost_def for_it_cost_def for_exit_cost_def unat_sort_allcost_simp
   by (simp only: sum_credits_add sum_credits_mult sum_credits_single wfR2_costmult wfR2_add wfR2_cost;
       simp add: algebra_simps)

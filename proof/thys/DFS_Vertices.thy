@@ -271,7 +271,7 @@ lemma vertex_directory_credit_total:
   fixes m :: nat
   defines "k \<equiv> Suc m"
   shows "Sum_any (the_acost (fill_vertices_cost m)) + project_all (unat_sort.introsort_impl_cost k)
-    = 4696 + 240 * k + (5 + 455 * k) * Discrete.log k"
+    = 4696 + 240 * k + (5 + 455 * k) * floor_log k"
   unfolding fill_vertex_credit_total unat_sort_allcost_simp k_def by (simp add: algebra_simps)
 
 lemma vertex_slot_credit_total:

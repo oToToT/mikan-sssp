@@ -650,35 +650,35 @@ qed
 subsection \<open>A closed form for the solver's credits\<close>
 
 definition almost_linear :: "nat \<Rightarrow> nat" where
-  "almost_linear V = V * (Discrete.log V + 2)^2"
+  "almost_linear V = V * (floor_log V + 2)^2"
 
 lemma almost_linear_mono: "V \<le> W \<Longrightarrow> almost_linear V \<le> almost_linear W"
 proof -
   assume vw: "V \<le> W"
-  have l: "Discrete.log V \<le> Discrete.log W" using vw by (rule Discrete.log_le_iff)
+  have l: "floor_log V \<le> floor_log W" using vw by (rule floor_log_le_iff)
   show ?thesis unfolding almost_linear_def using vw l
     by (intro mult_le_mono power_mono) simp_all
 qed
 
 lemma almost_linear_ge: "4 * V \<le> almost_linear V"
 proof -
-  have "4 \<le> (Discrete.log V + 2)^2" by (simp add: power2_eq_square)
+  have "4 \<le> (floor_log V + 2)^2" by (simp add: power2_eq_square)
   then have "V * 4 \<le> almost_linear V" unfolding almost_linear_def by (rule mult_le_mono2)
   then show ?thesis by (simp add: mult.commute)
 qed
 
-lemma real_log_le_dlog: "0 < x \<Longrightarrow> log 2 (real x) \<le> real (Discrete.log x) + 1"
+lemma real_log_le_dlog: "0 < x \<Longrightarrow> log 2 (real x) \<le> real (floor_log x) + 1"
 proof -
   assume x: "0 < x"
-  have "x < 2 ^ Suc (Discrete.log x)" using Discrete.log_exp2_gt[of x] by simp
-  then have "real x < real (2 ^ Suc (Discrete.log x))" by (simp only: of_nat_less_iff)
-  also have "real (2 ^ Suc (Discrete.log x)) = (2::real) powr (real (Suc (Discrete.log x)))"
+  have "x < 2 ^ Suc (floor_log x)" using floor_log_exp2_gt[of x] by simp
+  then have "real x < real (2 ^ Suc (floor_log x))" by (simp only: of_nat_less_iff)
+  also have "real (2 ^ Suc (floor_log x)) = (2::real) powr (real (Suc (floor_log x)))"
   proof -
-    have "real (2 ^ Suc (Discrete.log x)) = (2::real) ^ Suc (Discrete.log x)" by simp
-    also have "\<dots> = 2 powr (real (Suc (Discrete.log x)))" by (rule powr_realpow[symmetric]) simp
+    have "real (2 ^ Suc (floor_log x)) = (2::real) ^ Suc (floor_log x)" by simp
+    also have "\<dots> = 2 powr (real (Suc (floor_log x)))" by (rule powr_realpow[symmetric]) simp
     finally show ?thesis .
   qed
-  finally have "real x < 2 powr (real (Discrete.log x) + 1)" by (simp add: add.commute)
+  finally have "real x < 2 powr (real (floor_log x) + 1)" by (simp add: add.commute)
   then show ?thesis using x by (simp add: log_less_iff less_imp_le)
 qed
 
@@ -688,7 +688,7 @@ lemma work_closed_form:
   shows "127 * (2300000 * (98307 * 9 * 429 / 384) * real V * (log 2 (real V) + 1)^2)
     \<le> real (288725124522657 * almost_linear V)"
 proof -
-  let ?d = "real (Discrete.log V)"
+  let ?d = "real (floor_log V)"
   have l0: "0 \<le> log 2 (real V)" using V by simp
   have l1: "log 2 (real V) + 1 \<le> ?d + 2" using real_log_le_dlog[OF V] by simp
   have sq: "(log 2 (real V) + 1)^2 \<le> (?d + 2)^2" using l0 l1 by (intro power_mono) simp_all
@@ -722,26 +722,26 @@ proof -
     have "SC \<le> 49 * ?V + 21" using M by (simp add: SC_def)
     then show ?thesis using scales_le by (rule mult_le_mono)
   qed
-  have lg: "Discrete.log (Suc (length to0)) + 1 \<le> Discrete.log ?V + 2"
+  have lg: "floor_log (Suc (length to0)) + 1 \<le> floor_log ?V + 2"
   proof -
     have "Suc (length to0) \<le> ?V" using sizes(1) by simp
-    then have "Discrete.log (Suc (length to0)) \<le> Discrete.log ?V" by (rule Discrete.log_le_iff)
+    then have "floor_log (Suc (length to0)) \<le> floor_log ?V" by (rule floor_log_le_iff)
     then show ?thesis by simp
   qed
-  have dj: "400 * (N + length to0 + 1) * (Discrete.log (Suc (length to0)) + 1) \<le> 800 * ?A"
+  have dj: "400 * (N + length to0 + 1) * (floor_log (Suc (length to0)) + 1) \<le> 800 * ?A"
   proof -
     have a: "N + length to0 + 1 \<le> 2 * ?V" using sizes(1) by simp
-    have "(N + length to0 + 1) * (Discrete.log (Suc (length to0)) + 1) \<le> (2 * ?V) * (Discrete.log ?V + 2)"
+    have "(N + length to0 + 1) * (floor_log (Suc (length to0)) + 1) \<le> (2 * ?V) * (floor_log ?V + 2)"
       using a lg by (rule mult_le_mono)
     also have "\<dots> \<le> 2 * ?A"
     proof -
-      have "(Discrete.log ?V + 2) \<le> (Discrete.log ?V + 2)^2" by (simp add: power2_eq_square)
-      then have "(2 * ?V) * (Discrete.log ?V + 2) \<le> (2 * ?V) * (Discrete.log ?V + 2)^2"
+      have "(floor_log ?V + 2) \<le> (floor_log ?V + 2)^2" by (simp add: power2_eq_square)
+      then have "(2 * ?V) * (floor_log ?V + 2) \<le> (2 * ?V) * (floor_log ?V + 2)^2"
         by (rule mult_le_mono2)
       also have "\<dots> = 2 * ?A" by (simp only: almost_linear_def mult.assoc)
       finally show ?thesis .
     qed
-    finally have X: "(N + length to0 + 1) * (Discrete.log (Suc (length to0)) + 1) \<le> 2 * ?A" .
+    finally have X: "(N + length to0 + 1) * (floor_log (Suc (length to0)) + 1) \<le> 2 * ?A" .
     show ?thesis using mult_le_mono2[OF X, of 400] by (simp add: algebra_simps)
   qed
   have MV: "M \<le> ?V" using M by simp
@@ -750,7 +750,7 @@ proof -
     using that by (simp add: algebra_simps; linarith)
   have lin: "200 * (?V + M) + 2000 + (49 * ?V + 21) * 127 \<le> 7000 * ?A"
     by (rule ar[OF almost_linear_ge MV V])
-  have e: "compact_bound = 400 * (N + length to0 + 1) * (Discrete.log (Suc (length to0)) + 1)
+  have e: "compact_bound = 400 * (N + length to0 + 1) * (floor_log (Suc (length to0)) + 1)
       + 200 * (?V + M) + 2000 + (SC * scales + sum_list (map tw (snd scaling)))"
     by (simp add: compact_bound_def)
   have fin: "a + b + 2000 + (c + d) \<le> 288725124540000 * x"
@@ -1107,8 +1107,8 @@ text \<open>The credits of \<open>mikan_solve_into\<close>, summed over all LLVM
   \<open>almost_linear (3 (m + 1))\<close>, where \<open>almost_linear V = V (log V + 2)\<^sup>2\<close>.\<close>
 
 definition prep_bound :: "nat \<Rightarrow> nat" where
-  "prep_bound m = (4701 + 5 * Discrete.log m + 244 * m + 455 * (m * Discrete.log m))
-    + (4696 + 240 * Suc m + (5 + 455 * Suc m) * Discrete.log (Suc m))
+  "prep_bound m = (4701 + 5 * floor_log m + 244 * m + 455 * (m * floor_log m))
+    + (4696 + 240 * Suc m + (5 + 455 * Suc m) * floor_log (Suc m))
     + (4 * Suc m + 46 + 11 * bit_length (Suc m) + 22 * bit_length m
        + (2 * m + 1) * (41 + 11 * bit_length (Suc m) + 22 * bit_length m))
     + (m + Suc m + 15 + Suc m * (19 + 22 * bit_length m) + m * (29 + 11 * bit_length (Suc m)))"

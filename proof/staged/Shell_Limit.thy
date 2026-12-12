@@ -143,7 +143,10 @@ proof -
     then have "(2::nat)^3 < 2^?h" by (rule power_strict_increasing) simp
     then show "8 < ?a" by simp
   qed simp
-  then have "?a < (2^L+7) div 8" unfolding T[symmetric] by presburger
+  then have "Suc ?a * 8 \<le> ?a * ?a + 7" by (simp only: mult_Suc; arith)
+  then have "Suc ?a \<le> (2^L+7) div 8"
+    by (simp only: less_eq_div_iff_mult_less_eq zero_less_numeral T)
+  then have "?a < (2^L+7) div 8" by simp
   then show ?thesis using run by (intro exI[of _ ?a] exI[of _ "?a*2^(?h-4)"]) simp
 qed
 

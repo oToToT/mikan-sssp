@@ -1,5 +1,5 @@
 theory Recursion_Cost
-  imports Complex_Main
+  imports Complex_Main "HOL-Library.Discrete_Functions"
 begin
 
 text \<open>
@@ -613,8 +613,10 @@ proof -
   assume S: "S \<subseteq> U" "S \<noteq> {}"
   have "real (vol S) \<le> 2 ^ L"
     using vol_le[OF S(1)] by (metis of_nat_le_iff of_nat_numeral of_nat_power)
-  then show ?thesis
-    using vol_pos[OF S] by (simp add: log_le_iff powr_realpow)
+  then have "log 2 (real (vol S)) \<le> log 2 (2 ^ L)"
+    using vol_pos[OF S] by (subst log_le_cancel_iff) auto
+  also have "\<dots> = real L" by (simp add: log_nat_power)
+  finally show ?thesis .
 qed
 
 lemma log_d_le:
@@ -701,13 +703,13 @@ proof -
           \<le> real (vol core * (bits (vol P div vol core) - 1) div (24 * L))"
       using light_check by (simp add: fraction_eq)
     also have "\<dots> \<le> real (vol core * (bits (vol P div vol core) - 1)) / real (24 * L)"
-      by (rule real_of_nat_div4)
+      by (rule of_nat_div_le_of_nat)
     also have "\<dots> \<le> real (vol core) * log 2 (real (vol P) / real (vol core)) / (24 * real L)"
     proof -
       have "real (bits (vol P div vol core) - 1) \<le> log 2 (real (vol P div vol core))"
         using q by (rule bits_minus_one_le_log)
       also have "\<dots> \<le> log 2 (real (vol P) / real (vol core))"
-        using q c1 real_of_nat_div4[of "vol P" "vol core"] by (subst log_le_cancel_iff) auto
+        using q c1 of_nat_div_le_of_nat[of "vol P" "vol core"] by (subst log_le_cancel_iff) auto
       finally show ?thesis
         using L_pos by (simp add: divide_right_mono mult_left_mono)
     qed
@@ -908,7 +910,7 @@ proof -
                    \<le> real (vol P) + 2 * real (vol P div h)"
         by (simp only: of_nat_add of_nat_mult of_nat_numeral)
       moreover have "real (vol P div h) \<le> x / (384 * real L)"
-        using real_of_nat_div4[of "vol P" h] by (simp add: x_def h_def)
+        using of_nat_div_le_of_nat[of "vol P" h] by (simp add: x_def h_def)
       ultimately show ?thesis
         unfolding x_def by linarith
     qed

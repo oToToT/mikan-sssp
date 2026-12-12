@@ -52,7 +52,23 @@ session Mikan_Math in math = HOL +
     DFS_Work
     DFS_Frames
 
-session Mikan_Verified in thys = Isabelle_LLVM_Time +
+session Mikan_Shared in shared = Isabelle_LLVM_Time +
+  description "
+    Shared heap operations, cursor accounting, Dijkstra program and refinement rules.
+    The band and deep solvers do not need the fixed-width library export.
+  "
+  options [browser_info = false]
+  sessions Mikan_Spec Mikan_Math
+  theories
+    NREST_Loops
+    Credits
+    Array_Refinement
+    Heap
+    Solver_Refinement
+    Dijkstra_Core
+    Shell_Points
+
+session Mikan_Verified in thys = Mikan_Shared +
   description "
     Implementations refined down to LLVM with Isabelle-LLVM with Time. Each export
     comes with a Hoare triple over the LLVM semantics whose precondition pays for
@@ -64,10 +80,7 @@ session Mikan_Verified in thys = Isabelle_LLVM_Time +
     Mikan_Math
   theories
     Bit_Length
-    NREST_Loops
     Ordered_Scan
-    Heap
-    Solver_Refinement
     Dijkstra
     Ball
     Ball_LLVM
@@ -78,7 +91,6 @@ session Mikan_Verified in thys = Isabelle_LLVM_Time +
     Light_Predicate
     Light_Search
     Light_Trial
-    Credits
     Split_Center
     Split_Arrays
     Merge_Cursor
@@ -111,7 +123,9 @@ session Mikan_Solver in solver = Mikan_Verified +
   sessions
     Mikan_Spec
     Mikan_Math
+    Mikan_Staged
   theories
+    Staged_LLVM
     Nested_Refinement
     Split_Prog
     Potential_Prog
@@ -133,7 +147,7 @@ session Mikan_Top in top = Mikan_Solver +
     Dense_Out
     Solver_Export
 
-session Mikan_Entry in entry = Mikan_Top +
+session Mikan_Entry_Checks in entry = Mikan_Top +
   description "
     Input validation, the dense probe and fill, and the checked LLVM entry points.
   "
@@ -146,9 +160,14 @@ session Mikan_Entry in entry = Mikan_Top +
   theories
     Hinted_Entry
 
-session Mikan_Staged in staged = Mikan_Verified +
+session Mikan_Entry in "entry/export" = Mikan_Entry_Checks +
+  description "Generate the five LLVM library entries from the checked definitions."
+  options [browser_info = false, timeout = 30000]
+  theories Library_Export
+
+session Mikan_Staged in staged = Mikan_Shared +
   description "
-    Width-sensitive reconstruction with the generated merge, and the budget
+    Width-sensitive reconstruction with padded covers, and the budget
     for ball searches and restarts in a staged decomposition.
   "
   options [browser_info = false]
@@ -163,7 +182,8 @@ session Mikan_Staged in staged = Mikan_Verified +
     Residual
     Radix_Search
     Ball_Queue
-    Staged_LLVM
+    Completed_Work
+    Radix_Work
 
 session Mikan_Residue in residue = Mikan_Math +
   description "Streamed dyadic certificates, concrete shortened corrections and signed heap recovery from public edge lists."

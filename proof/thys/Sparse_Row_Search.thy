@@ -59,7 +59,7 @@ lemma half_bits:
   fixes remainder span :: nat assumes "0 < span" "remainder \<le> span div 2"
   shows "Suc (bit_length remainder) \<le> bit_length span"
 proof -
-  have "bit_length remainder \<le> bit_length (span div 2)" using assms(2) Discrete.log_le_iff[OF assms(2)]
+  have "bit_length remainder \<le> bit_length (span div 2)" using assms(2) floor_log_le_iff[OF assms(2)]
     by (auto simp: bit_length_def)
   with bit_length_step[OF assms(1)] show ?thesis by simp
 qed

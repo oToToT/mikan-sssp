@@ -1,6 +1,6 @@
 section \<open>Array helpers for assembling a cover\<close>
 theory Split_Arrays
-  imports Build_Rows Credits
+  imports Build_Rows Mikan_Shared.Credits
 begin
 
 text \<open>

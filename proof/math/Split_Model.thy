@@ -210,7 +210,7 @@ next
 qed
 
 lemma mem_vol_pts: "(k, x) \<in> set ps \<Longrightarrow> mass ! x \<le> vol_pts mass ps"
-  unfolding vol_pts_def by (rule member_le_sum_list) force
+  unfolding vol_pts_def by (rule member_le_sum_list; force)
 
 text \<open>The centre is the first point of its ball, so the radius-0 ball has positive mass.\<close>
 

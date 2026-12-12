@@ -1,6 +1,6 @@
 section \<open>Bit length of an unsigned 64-bit word\<close>
 theory Bit_Length
-  imports Isabelle_LLVM_Time.Sorting_Log2
+  imports Isabelle_LLVM_Time.Sorting_Log2 "HOL-Library.Discrete_Functions"
 begin
 
 text \<open>
@@ -21,7 +21,7 @@ text \<open>
 subsection \<open>Specification\<close>
 
 definition bit_length :: "nat \<Rightarrow> nat" where
-  "bit_length x = (if x = 0 then 0 else Suc (Discrete.log x))"
+  "bit_length x = (if x = 0 then 0 else Suc (floor_log x))"
 
 lemma bit_length_0 [simp]: "bit_length 0 = 0"
   by (simp add: bit_length_def)
@@ -35,8 +35,8 @@ proof (cases "x = 1")
 next
   case False
   with assms have two: "2 \<le> x" by simp
-  \<comment> \<open>\<open>log_rec\<close> and the simp rule \<open>log_half\<close> undo each other, so keep them apart.\<close>
-  from log_rec[OF two] have pos: "0 < Discrete.log x" by (simp del: log_half)
+  \<comment> \<open>\<open>floor_log_rec\<close> and the simp rule \<open>floor_log_half\<close> undo each other, so keep them apart.\<close>
+  from floor_log_rec[OF two] have pos: "0 < floor_log x" by (simp del: floor_log_half)
   from assms two pos show ?thesis by (simp add: bit_length_def)
 qed
 
@@ -45,13 +45,13 @@ lemma bit_length_bound:
   shows "bit_length x \<le> k"
 proof (cases "x = 0")
   case False
-  have "Discrete.log x < k"
+  have "floor_log x < k"
   proof (rule ccontr)
-    assume "\<not> Discrete.log x < k"
-    then have "(2::nat) ^ k \<le> 2 ^ Discrete.log x"
+    assume "\<not> floor_log x < k"
+    then have "(2::nat) ^ k \<le> 2 ^ floor_log x"
       by (simp add: power_increasing)
     also have "\<dots> \<le> x"
-      using False log_exp2_le by blast
+      using False floor_log_exp2_le by blast
     finally show False
       using assms by simp
   qed

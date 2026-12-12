@@ -119,7 +119,7 @@ lemma light_trial_credits:
   assumes "N<epoch_last" "e\<le>epoch_last"
   defines "next \<equiv> if e=epoch_last then 1 else Suc e"
   shows "Sum_any (the_acost (light_trial_cost N e b T + Abstract_Cost.cost ''store'' 1)) + next
-    \<le> e + 26 + 156*Suc b*Suc(Discrete.log(Suc b)) + (b+2)*(39+5*Suc(Discrete.log T)) + 13*b"
+    \<le> e + 26 + 156*Suc b*Suc(floor_log(Suc b)) + (b+2)*(39+5*Suc(floor_log T)) + 13*b"
 proof -
   have R: "wfR2 (renew_cost N e)" by (simp add: renew_cost_def)
   have B: "wfR2 (ball_cost b)"

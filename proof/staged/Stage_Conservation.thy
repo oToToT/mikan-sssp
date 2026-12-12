@@ -18,7 +18,7 @@ next
   have a: "1\<le>a" using False by simp
   have quot: "0<M div a" using mass a by (simp add: div_greater_zero_iff)
   have "real(bits(M div a)-1)\<le>log 2 (real(M div a))" by (rule bits_minus_one_le_log[OF quot])
-  also have "\<dots>\<le>log 2 (real M/real a)" using quot a real_of_nat_div4[of M a] by (subst log_le_cancel_iff) auto
+  also have "\<dots>\<le>log 2 (real M/real a)" using quot a of_nat_div_le_of_nat[of M a] by (subst log_le_cancel_iff) auto
   finally have log: "real(bits(M div a)-1)\<le>log 2 (real M/real a)" .
   have g: "(real b-real a)*(24*real L)\<le>real a*real(bits(M div a)-1)"
     using of_nat_mono[OF thin, where 'a=real] by (simp only: of_nat_mult of_nat_numeral of_nat_diff[OF mass(1)])
@@ -52,7 +52,7 @@ next
     have delta: "log 2 (8/7::real)\<le>log 2 (M/y)" using ratio m y by (subst log_le_cancel_iff) auto
     have power: "log 2 ((8/7::real)^8)=8*log 2 (8/7)" by (subst log_nat_power) simp_all
     have base: "log 2 (2::real)=1" by simp
-    have div: "log 2 (M/y)=log 2 M-log 2 y" by (rule log_divide) (use m y in simp_all)
+    have div: "log 2 (M/y)=log 2 M-log 2 y" using m y by (simp add: log_divide)
     have gain: "1/8\<le>log 2 (8/7::real)" using log[unfolded power base] by (simp add: divide_le_eq mult.commute)
     have diam: "0\<le>(log 2 d-log 2 e)/8" using ld by simp
     show ?thesis using order_trans[OF gain delta[unfolded div]] diam by linarith

@@ -117,7 +117,7 @@ text \<open>A cover may overlap and child occurrences may repeat. The
   product term left alongside the reconstruction price also covers leaf
   work when the leaf's logarithmic size and diameter are both zero.\<close>
 
-theorem product_tree_budget:
+theorem product_tree_price:
   fixes L K :: real and mass diam work :: "'v call \<Rightarrow> real"
   assumes L: "1\<le>L" and K: "0\<le>K"
     and sizes: "\<And>s. s\<in>subtrees tree \<Longrightarrow> 1\<le>mass s \<and> log 2 (mass s)\<le>L \<and>
@@ -129,7 +129,7 @@ theorem product_tree_budget:
     and leaf: "\<And>s. s\<in>subtrees tree \<Longrightarrow> children s=[] \<Longrightarrow> work s\<le>K*L*mass s"
     and merge: "\<And>s. s\<in>subtrees tree \<Longrightarrow> children s\<noteq>[] \<Longrightarrow>
       work s\<le>K*L*(\<Sum>i\<leftarrow>children s. size_diameter_credit (mass s) (diam s) (mass i) (diam i))"
-  shows "tsum work tree \<le> 3*K*mass tree*L^2"
+  shows "tsum work tree \<le> (K*L) * ((143/128)*reconstruction_price L (mass tree) (diam tree) + Phi L (mass tree) (diam tree))"
 proof -
   let ?g = "\<lambda>s. Phi L (mass s) (diam s)"
   let ?f = "\<lambda>s. reconstruction_price L (mass s) (diam s)"
@@ -167,17 +167,57 @@ proof -
     also have "\<dots>\<le>?rate*?p s" by (rule mult_left_mono[OF budget rate])
     finally show ?thesis by (simp only: sum)
   qed
-  note root = sizes[OF subtrees_self[of tree]]
-  have dens: "density L (mass tree) (diam tree) \<le> 143/128"
+  have "tsum work tree \<le> ?rate * ?p tree * 1^2"
+    by (rule staged_scale_work[where L=1 and M="?p tree" and K="?rate", OF local])
+       (simp_all add: rate)
+  then show ?thesis by simp
+qed
+
+lemma reconstruction_root_price:
+  fixes L m d :: real
+  assumes L: "1 \<le> L" and root: "1 \<le> m \<and> log 2 m \<le> L \<and> 1 \<le> d \<and> log 2 d \<le> 3*L"
+  shows "(143/128)*reconstruction_price L m d + Phi L m d \<le> (3*m)*L"
+proof -
+  let ?g = "Phi L m d"
+  let ?f = "reconstruction_price L m d"
+  let ?p = "(143/128)*?f+?g"
+  have pos: "0 < L" using L by simp
+  have dens: "density L m d \<le> 143/128"
     by (rule density_bounds(2)[OF pos]) (use root in auto)
-  have rphi: "?g tree \<le> (143/128)*mass tree"
-    using mult_right_mono[OF dens, of "mass tree"] root by (simp only: Phi_def density_def mult_ac; simp)
-  have rf: "?f tree \<le> (45/32)*L*mass tree"
+  have rphi: "?g \<le> (143/128)*m"
+    using mult_right_mono[OF dens, of "m"] root by (simp only: Phi_def density_def mult_ac; simp)
+  have rf: "?f \<le> (45/32)*L*m"
     unfolding reconstruction_price_def using mult_left_mono[OF rphi, of "12*L"] pos by (simp add: algebra_simps)
-  have ml: "mass tree\<le>L*mass tree" using mult_right_mono[OF L, of "mass tree"] root by simp
-  have total: "?p tree\<le>(3*mass tree)*L" using rf rphi ml root by (simp only: mult_ac; linarith)
-  have "tsum work tree\<le>K*(3*mass tree)*L^2" by (rule staged_scale_work[OF local total refl rate])
-  then show ?thesis by (simp only: mult_ac)
+  have ml: "m\<le>L*m" using mult_right_mono[OF L, of "m"] root by simp
+  show "?p \<le> (3*m)*L" using rf rphi ml root by (simp only: mult_ac; linarith)
+qed
+
+theorem product_tree_budget:
+  fixes L K :: real and mass diam work :: "'v call \<Rightarrow> real"
+  assumes L: "1\<le>L" and K: "0\<le>K"
+    and sizes: "\<And>s. s\<in>subtrees tree \<Longrightarrow> 1\<le>mass s \<and> log 2 (mass s)\<le>L \<and>
+      1\<le>diam s \<and> log 2 (diam s)\<le>3*L"
+    and smaller: "\<And>s c. s\<in>subtrees tree \<Longrightarrow> c\<in>set (children s) \<Longrightarrow> mass c\<le>mass s \<and> diam c\<le>diam s"
+    and cover: "\<And>s. s\<in>subtrees tree \<Longrightarrow> children s\<noteq>[] \<Longrightarrow> mass s\<le>sum_list (map mass (children s))"
+    and conserve: "\<And>s. s\<in>subtrees tree \<Longrightarrow> children s\<noteq>[] \<Longrightarrow>
+      (\<Sum>i\<leftarrow>children s. Phi L (mass i) (diam i)) \<le> Phi L (mass s) (diam s)"
+    and leaf: "\<And>s. s\<in>subtrees tree \<Longrightarrow> children s=[] \<Longrightarrow> work s\<le>K*L*mass s"
+    and merge: "\<And>s. s\<in>subtrees tree \<Longrightarrow> children s\<noteq>[] \<Longrightarrow>
+      work s\<le>K*L*(\<Sum>i\<leftarrow>children s. size_diameter_credit (mass s) (diam s) (mass i) (diam i))"
+  shows "tsum work tree \<le> 3*K*mass tree*L^2"
+proof -
+  let ?g = "\<lambda>s. Phi L (mass s) (diam s)"
+  let ?f = "\<lambda>s. reconstruction_price L (mass s) (diam s)"
+  let ?p = "\<lambda>s. (143/128)*?f s+?g s"
+  let ?rate = "K*L"
+  have rate: "0\<le>?rate" using L K by simp
+  note root = sizes[OF subtrees_self[of tree]]
+  have total: "?p tree \<le> (3*mass tree)*L"
+    by (rule reconstruction_root_price[OF L root])
+  have "tsum work tree \<le> ?rate*?p tree"
+    by (rule product_tree_price[OF L K sizes smaller cover conserve leaf merge])
+  also have "\<dots> \<le> ?rate*((3*mass tree)*L)" by (rule mult_left_mono[OF total rate])
+  finally show ?thesis by (simp only: mult_ac power2_eq_square)
 qed
 
 end

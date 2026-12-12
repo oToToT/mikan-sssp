@@ -83,8 +83,8 @@ theorem preparation_input_credits:
   shows "Sum_any (the_acost (fill_index_cost m)) + project_all (unat_sort.introsort_impl_cost m) +
     (Sum_any (the_acost (fill_vertices_cost m)) + project_all (unat_sort.introsort_impl_cost k)) +
     Sum_any (the_acost (counted_cost + Abstract_Cost.cost ''store'' 1)) \<le>
-    (4701 + 5 * Discrete.log m + 244 * m + 455 * (m * Discrete.log m)) +
-    (4696 + 240 * k + (5 + 455 * k) * Discrete.log k) +
+    (4701 + 5 * floor_log m + 244 * m + 455 * (m * floor_log m)) +
+    (4696 + 240 * k + (5 + 455 * k) * floor_log k) +
     (4 * k + 46 + 11 * bit_length k + 22 * bit_length m +
      (2 * m + 1) * (41 + 11 * bit_length k + 22 * bit_length m))"
 proof -

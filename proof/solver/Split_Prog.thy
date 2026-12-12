@@ -604,7 +604,7 @@ proof -
     finally show ?thesis .
   qed
   then show "length pad \<le> vol pad" .
-  have "mass ! c \<le> vol core" unfolding vol_def by (rule member_le_sum_list) (use light(1) res(4) in auto)
+  have "mass ! c \<le> vol core" unfolding vol_def by (rule member_le_sum_list; use light(1) res(4) in auto)
   then show "1 \<le> vol core" using mpos[OF cP(1)] by simp
   show "marks_ok z" using try_center_ok[OF cN cP(1) dvs PN Tl _ _ _ m, of 1 "bits T + 1" False False B0 B1]
     accept less_two_power_bits[of T] T1 by (simp add: numeral_2_eq_2)
@@ -1487,14 +1487,14 @@ lemma split_pot_final:
     e + (if out = 3 then 1400 * (cH T * T) else 0))"
   using assms by (cases s) (auto simp: split_pot_def)
 
-lemma fuel_bits: "1 \<le> x \<Longrightarrow> Discrete.log x + 3 = bits x + 2"
+lemma fuel_bits: "1 \<le> x \<Longrightarrow> floor_log x + 3 = bits x + 2"
   by (simp add: bits_is_bit_length bit_length_def)
 
-lemma log_le_self: "1 \<le> x \<Longrightarrow> Suc (Discrete.log x) \<le> x"
+lemma log_le_self: "1 \<le> x \<Longrightarrow> Suc (floor_log x) \<le> x"
 proof -
   assume "1 \<le> x"
-  then have b: "2 ^ Discrete.log x \<le> x" by (intro Discrete.log_exp2_le) simp
-  have a: "Discrete.log x < 2 ^ Discrete.log x" by (rule less_exp)
+  then have b: "2 ^ floor_log x \<le> x" by (intro floor_log_exp2_le) simp
+  have a: "floor_log x < 2 ^ floor_log x" by (rule less_exp)
   show ?thesis using order.strict_trans2[OF a b] by simp
 qed
 
@@ -1701,9 +1701,9 @@ proof -
        apply (simp add: row_loop_cost_def for_it_cost_def for_exit_cost_def)
       by (simp only: credit_sums; simp)
   qed
-  have LOG: "log2_iter T \<le> SPECT (emb (\<lambda>r. r = Discrete.log T) (ecredits (5 * T)))"
+  have LOG: "log2_iter T \<le> SPECT (emb (\<lambda>r. r = floor_log T) (ecredits (5 * T)))"
   proof -
-    have s: "Sum_any (the_acost (Suc (Discrete.log T) *m log_body)) = 5 * Suc (Discrete.log T)"
+    have s: "Sum_any (the_acost (Suc (floor_log T) *m log_body)) = 5 * Suc (floor_log T)"
       by (simp only: credit_sums; simp)
     show ?thesis
       apply (rule spec_to_credits[OF log_budget])
@@ -1723,7 +1723,7 @@ proof -
   qed
   note mem = mem_init[OF vsN]
   note LOOP = split_loop_correct[OF m mem fit fuel_bits[OF T1] refl]
-  have lt3: "Discrete.log T + 3 < max_snat 64" "T + 3 < max_snat 64"
+  have lt3: "floor_log T + 3 < max_snat 64" "T + 3 < max_snat 64"
     using log_le_self[OF T1] Tm fit by (simp_all add: max_snat_def)
   note init = split_init[OF m]
   have W0: "snd (measured_split vs ({},{},0,0,[],[]) (lab,seen,e)) \<le> 34 * T"

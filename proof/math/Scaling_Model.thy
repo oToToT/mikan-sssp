@@ -399,7 +399,7 @@ next
     note IH = Suc.IH[OF so[folded pr2_def] sk']
     obtain res ts where tail: "sloop (rev [h..<h+k]) (add_corr pr2 corr) s' = (res, ts)" by (cases "sloop (rev [h..<h+k]) (add_corr pr2 corr) s'")
     have whole: "sloop (rev [h..<h+Suc k]) pr s = (res, t' # ts)" using sl Return tail by simp
-    show ?thesis using IH tree by (simp only: whole tail fst_conv snd_conv list_all_simps length_Cons) simp
+    show ?thesis using IH tree by (simp only: whole tail fst_conv snd_conv length_Cons) (simp add: list_all_iff)
   qed
 qed
 

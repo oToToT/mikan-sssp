@@ -50,11 +50,11 @@ proof -
     by (simp add: ENTAILS_def)
 qed
 
-lemma log_suc_le: "1 \<le> x \<Longrightarrow> Suc (Discrete.log x) \<le> x"
+lemma log_suc_le: "1 \<le> x \<Longrightarrow> Suc (floor_log x) \<le> x"
 proof -
   assume "1 \<le> x"
-  then have b: "2 ^ Discrete.log x \<le> x" by (intro Discrete.log_exp2_le) simp
-  have a: "Discrete.log x < 2 ^ Discrete.log x" by (rule less_exp)
+  then have b: "2 ^ floor_log x \<le> x" by (intro floor_log_exp2_le) simp
+  have a: "floor_log x < 2 ^ floor_log x" by (rule less_exp)
   show ?thesis using order.strict_trans2[OF a b] by simp
 qed
 
@@ -90,17 +90,17 @@ proof (cases "x = 0")
     done
 next
   case False
-  have LOG: "log2_iter x \<le> SPECT (emb (\<lambda>r. r = Discrete.log x) (ecredits (5 * x)))"
+  have LOG: "log2_iter x \<le> SPECT (emb (\<lambda>r. r = floor_log x) (ecredits (5 * x)))"
   proof -
-    have s: "Sum_any (the_acost (Suc (Discrete.log x) *m log_body)) = 5 * Suc (Discrete.log x)"
+    have s: "Sum_any (the_acost (Suc (floor_log x) *m log_body)) = 5 * Suc (floor_log x)"
       by (simp only: credit_sums; simp)
     show ?thesis
       apply (rule spec_to_credits[OF log_budget])
        apply simp
       unfolding s using log_suc_le[of x] False by simp
   qed
-  have lx: "Discrete.log x + 1 < max_snat 64" using log_suc_le[of x] False x by simp
-  have b: "bits x = Discrete.log x + 1" using False by (simp add: bits_is_bit_length bit_length_def)
+  have lx: "floor_log x + 1 < max_snat 64" using log_suc_le[of x] False x by simp
+  have b: "bits x = floor_log x + 1" using False by (simp add: bits_is_bit_length bit_length_def)
   show ?thesis unfolding bits_prog_def SPECc2_def
     apply (rule gwp_specifies_I)
     apply (refine_vcg \<open>-\<close> rules: gwp_use_spec[OF LOG])
@@ -856,9 +856,9 @@ proof -
 qed
 
 lemma dijkstra_cost_credits:
-  "Sum_any (the_acost (dijkstra_cost n m)) \<le> 400 * (n + m + 1) * (Discrete.log (Suc m) + 1)"
+  "Sum_any (the_acost (dijkstra_cost n m)) \<le> 400 * (n + m + 1) * (floor_log (Suc m) + 1)"
 proof -
-  let ?l = "Discrete.log (Suc m) + 1"
+  let ?l = "floor_log (Suc m) + 1"
   have e: "Sum_any (the_acost (dijkstra_cost n m)) \<le> 2 * n + 300 * m + 300 + 100 * ?l + 100 * (m * ?l)"
     unfolding dijkstra_cost_def dloop_P_def dloop_R_def push_cost_def pop_cost_def relax_cost_def relax_fix_def
       settle_fix_def body_fix_def up_iter_cost_def down_iter_cost_def up_body_cost_def down_body_cost_def
@@ -1061,13 +1061,13 @@ lemma dijkstra_credits:
   shows "dijkstra_prog N st0 to0 sc' pr \<le> SPECT (emb (\<lambda>(lab, fin). length lab = N \<and> length fin = N
                 \<and> (\<forall>v<N. (fin ! v \<longleftrightarrow> reachable (rarcs N st0 to0 sc' pr) 0 v)
                        \<and> (fin ! v \<longrightarrow> is_shortest_distance (rarcs N st0 to0 sc' pr) 0 v (lab ! v))))
-      (ecredits (400 * (N + length to0 + 1) * (Discrete.log (Suc (length to0)) + 1))))"
+      (ecredits (400 * (N + length to0 + 1) * (floor_log (Suc (length to0)) + 1))))"
   by (rule spec_to_credits[OF dijkstra_correct[OF assms] in_llvm_dijkstra_cost dijkstra_cost_credits])
 
 lemma price_finish_correct:
   assumes reach: "\<And>v. v < N \<Longrightarrow> reachable W 0 v" and SP: "fst scaling = SPrice pr" and m0: "m0 = length to0"
   shows "price_finish N st0 to0 eid0 m0 sw pr shift \<le> SPECT (emb (\<lambda>r. correct_shortest_paths fits_signed_64_bits N W 0 (answer r))
-    (ecredits (400 * (N + m0 + 1) * (Discrete.log (Suc m0) + 1) + 12 * m0 + 23 * N + 30)))"
+    (ecredits (400 * (N + m0 + 1) * (floor_log (Suc m0) + 1) + 12 * m0 + 23 * N + 30)))"
 proof -
   note res = scaling_result[OF reach]
   have pre: "dpre N st0 to0 sc pr" using res SP by simp
@@ -1078,7 +1078,7 @@ proof -
   have DJ: "dijkstra_prog N st0 to0 sc' pr \<le> SPECT (emb (\<lambda>(lab, fin). length lab = N \<and> length fin = N
                 \<and> (\<forall>v<N. (fin ! v \<longleftrightarrow> reachable (rarcs N st0 to0 sc pr) 0 v)
                        \<and> (fin ! v \<longrightarrow> is_shortest_distance (rarcs N st0 to0 sc pr) 0 v (lab ! v))))
-      (ecredits (400 * (N + m0 + 1) * (Discrete.log (Suc m0) + 1))))" if "sc' = sc" for sc'
+      (ecredits (400 * (N + m0 + 1) * (floor_log (Suc m0) + 1))))" if "sc' = sc" for sc'
     using dijkstra_credits[OF pre] that m0 by simp
   have n: "0 < N" "N < max_snat 64" using sizes by (simp_all add: max_snat_def)
   have sh: "shift \<le> 63" by (rule shift_le)
@@ -1142,13 +1142,13 @@ lemma scaled_prog_correct:
   assumes reach: "\<And>v. v < N \<Longrightarrow> reachable W 0 v"
     and m: "m0 = length to0" "m1 = length to1" "M = length w"
   shows "scaled_prog N st0 to0 eid0 st1 to1 eid1 ef et w order m0 m1 M \<le> SPECT (emb (\<lambda>r. correct_shortest_paths fits_signed_64_bits N W 0 (answer r))
-    (ecredits (400 * (N + m0 + 1) * (Discrete.log (Suc m0) + 1) + 80 * N + 25 * m0 + 10 * m1 + 25 * M + 1700
+    (ecredits (400 * (N + m0 + 1) * (floor_log (Suc m0) + 1) + 80 * N + 25 * m0 + 10 * m1 + 25 * M + 1700
        + (SC * scales + sum_list (map tw (snd scaling))))))"
 proof -
   note SL = scaling_loop_correct[of "replicate M 0"]
   have n: "N < max_snat 64" "M < max_snat 64" using small M_le m by (simp_all add: max_snat_def)
   have PF: "price_finish N st0 to0 eid0 m0 sw pr shift \<le> SPECT (emb (\<lambda>r. correct_shortest_paths fits_signed_64_bits N W 0 (answer r))
-    (ecredits (400 * (N + m0 + 1) * (Discrete.log (Suc m0) + 1) + 12 * m0 + 23 * N + 30)))"
+    (ecredits (400 * (N + m0 + 1) * (floor_log (Suc m0) + 1) + 12 * m0 + 23 * N + 30)))"
     if "fst scaling = SPrice pr" for pr
     by (rule price_finish_correct[OF reach that m(1)])
   show ?thesis
@@ -1225,7 +1225,7 @@ proof -
 qed
 
 definition compact_bound :: nat where
-  "compact_bound = 400 * (N + length to0 + 1) * (Discrete.log (Suc (length to0)) + 1)
+  "compact_bound = 400 * (N + length to0 + 1) * (floor_log (Suc (length to0)) + 1)
      + 200 * (N + length to0 + length to1 + M) + 2000 + (SC * scales + sum_list (map tw (snd scaling)))"
 
 theorem compact_prog_correct:
@@ -1246,7 +1246,7 @@ proof -
     using scan_run_inv[OF compact_csr sizes(1) O refl] sizes(2)
     by (auto simp: scan_inv_def max_snat_def)
   have SR: "scaled_prog N st0 to0 eid0 st1 to1 eid1 ef et w order m0 m1 M \<le> SPECT (emb (\<lambda>r. correct_shortest_paths fits_signed_64_bits N W 0 (answer r))
-    (ecredits (400 * (N + m0 + 1) * (Discrete.log (Suc m0) + 1) + 80 * N + 25 * m0 + 10 * m1 + 25 * M + 1700
+    (ecredits (400 * (N + m0 + 1) * (floor_log (Suc m0) + 1) + 80 * N + 25 * m0 + 10 * m1 + 25 * M + 1700
        + (SC * scales + sum_list (map tw (snd scaling))))))"
     by (rule scaled_prog_correct[OF reach m])
   show ?thesis

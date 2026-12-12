@@ -55,12 +55,31 @@ definition light_search where
   }"
 
 sepref_register shell_cursor shell_key light_growth
+
+text \<open>The search carries five counters through the loop. Refine the
+  transition separately so that its case analysis depends only on the
+  current state and the read-only inputs.\<close>
+
+abbreviation "light_state_assn \<equiv> vid_assn \<times>\<^sub>a vid_assn \<times>\<^sub>a vid_assn
+  \<times>\<^sub>a vid_assn \<times>\<^sub>a vid_assn"
+
+sepref_def light_step_impl is "uncurry11 light_step"
+  :: "(array_assn ball_key_assn)\<^sup>k *\<^sub>a (array_assn vid_assn)\<^sup>k *\<^sub>a (array_assn vid_assn)\<^sup>k
+      *\<^sub>a vid_assn\<^sup>k *\<^sub>a bool1_assn\<^sup>k *\<^sub>a ball_key_assn\<^sup>k *\<^sub>a vid_assn\<^sup>k
+      *\<^sub>a vid_assn\<^sup>k *\<^sub>a vid_assn\<^sup>k *\<^sub>a vid_assn\<^sup>k *\<^sub>a vid_assn\<^sup>k
+      *\<^sub>a light_state_assn\<^sup>k \<rightarrow>\<^sub>a light_state_assn"
+  unfolding light_step_def
+  apply (annot_snat_const "TYPE(64)") by sepref_solver
+
+declare light_step_impl_def[llvm_inline]
+sepref_register light_step
+
 sepref_def light_search_impl is "uncurry9 light_search"
   :: "(array_assn ball_key_assn)\<^sup>k *\<^sub>a (array_assn vid_assn)\<^sup>k *\<^sub>a (array_assn vid_assn)\<^sup>k *\<^sub>a vid_assn\<^sup>k
     *\<^sub>a bool1_assn\<^sup>k *\<^sub>a ball_key_assn\<^sup>k *\<^sub>a vid_assn\<^sup>k *\<^sub>a vid_assn\<^sup>k *\<^sub>a vid_assn\<^sup>k *\<^sub>a vid_assn\<^sup>k
       \<rightarrow>\<^sub>a vid_assn \<times>\<^sub>a vid_assn \<times>\<^sub>a vid_assn"
-  unfolding light_search_def light_setup_def light_guard_def light_step_def
-  apply (annot_snat_const "TYPE(64)") by sepref
+  unfolding light_search_def light_setup_def light_guard_def
+  apply (annot_snat_const "TYPE(64)") by sepref_solver
 
 
 abbreviation "lsetup_charge \<equiv> Abstract_Cost.cost ''add'' (3::nat) + Abstract_Cost.cost ''mul'' 2 +
@@ -306,7 +325,7 @@ lemmas (in light_points) light_run_llvm =
   llvm_costed_refinement[OF light_search_impl.refine[to_hnr, unfolded APP_def] light_run_correct]
 
 lemma light_budget_credits:
-  "Sum_any (the_acost (light_budget q cap T)) = 16 + cap*(39+5*Suc(Discrete.log T)) + 13*q"
+  "Sum_any (the_acost (light_budget q cap T)) = 16 + cap*(39+5*Suc(floor_log T)) + 13*q"
   unfolding light_budget_def growth_budget_def
   by (simp only: sum_credits_add sum_credits_mult sum_credits_single wfR2_costmult wfR2_add wfR2_cost; simp add: algebra_simps)
 

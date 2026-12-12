@@ -4,7 +4,7 @@ theory Word_Regions imports Computed_Solver Word_Row_Data begin
 context word_rows
 begin
 abbreviation "shape c X d \<equiv> csr_regions.staged_layout masses levels N st to eid (costs c) edges c (d div 32) d (\<lambda>_ h. h) X (stage_index levels)"
-abbreviation "plan c X d \<equiv> csr_regions.stage_plan masses levels N st to eid (costs c) edges c (d div 32) d (\<lambda>_ h. h) X (stage_index levels) (Discrete.sqrt levels)"
+abbreviation "plan c X d \<equiv> csr_regions.stage_plan masses levels N st to eid (costs c) edges c (d div 32) d (\<lambda>_ h. h) X (stage_index levels) (floor_sqrt levels)"
 abbreviation "solve c \<equiv> solve_regions sorted_list_of_set (trial_region N (st True) (to True) (eid True) (costs c))
    (shape c) (signed_rows.combine N (st True) (to True) (eid True) (costs c)) (Suc(volume+4*N)) V (4*N)"
 definition correct where "correct c=(if list_all (\<lambda>z. -2\<le>z) (costs c) then map_option (!) (done_labels(solve c)) else None)"
@@ -19,7 +19,7 @@ lemma root_answer:
 proof -
   have four: "1\<le>4*N" using npos by arith
   have idx: "256\<le>levels" by (simp add: levels_def)
-  have q: "(Discrete.sqrt levels)^2\<le>levels" by (rule Discrete.sqrt_power2_le)
+  have q: "(floor_sqrt levels)^2\<le>levels" by (rule floor_sqrt_power2_le)
   have S: "pot_ctx N (st True) (to True) (eid True) (st False) (to False) (eid False) (costs c) masses 1 384 edges c"
     by (rule signed_context; rule low; assumption)
   note ex=B.computed_region_solver[OF stage_index_correct[OF idx] q S, where X=V and incoming="4*N"]

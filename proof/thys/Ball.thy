@@ -1,6 +1,6 @@
 section \<open>The ball search\<close>
 theory Ball
-  imports Dijkstra "Mikan_Math.Split_Model"
+  imports Mikan_Shared.Dijkstra_Core "Mikan_Math.Split_Model"
 begin
 
 text \<open>
@@ -640,7 +640,7 @@ qed
 
 lemma ball_credit_total:
   "Sum_any (the_acost (ball_cost b)) =
-    (let L = Suc (Discrete.log (Suc b)) in 80 + 37 * L + b * (91 + 65 * L))"
+    (let L = Suc (floor_log (Suc b)) in 80 + 37 * L + b * (91 + 65 * L))"
   unfolding ball_cost_def bpop_charge_def bedge_charge_def bcond_cost_def brelax_cost_def
     bbody_fix_def brelax_fix_def settle_fix_def pop_cost_def push_cost_def for_exit_cost_def
     for_it_cost_def up_iter_cost_def up_body_cost_def down_iter_cost_def down_body_cost_def swap_cost_def
@@ -648,7 +648,7 @@ lemma ball_credit_total:
   by (simp add: algebra_simps)
 
 corollary ball_credit_bound:
-  "Sum_any (the_acost (ball_cost b)) \<le> 156 * (Suc b) * Suc (Discrete.log (Suc b))"
+  "Sum_any (the_acost (ball_cost b)) \<le> 156 * (Suc b) * Suc (floor_log (Suc b))"
   unfolding ball_credit_total Let_def by (simp add: algebra_simps)
 
 end

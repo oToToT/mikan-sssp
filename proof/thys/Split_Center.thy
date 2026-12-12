@@ -1,6 +1,6 @@
 section \<open>The budget loop for one split center\<close>
 theory Split_Center
-  imports Light_Trial Credits "Mikan_Math.Split_Budget"
+  imports Light_Trial Mikan_Shared.Credits "Mikan_Math.Split_Budget"
 begin
 
 text \<open>
@@ -81,35 +81,35 @@ definition center_trials where
 
 subsection \<open>Correctness and amortised cost\<close>
 
-abbreviation "trial_amort T b \<equiv> 26 + 156*Suc b*Suc(Discrete.log(Suc b)) + (b+2)*(39+5*Suc(Discrete.log T)) + 13*b"
-abbreviation "cH T \<equiv> Suc (Discrete.log (Suc T))"
+abbreviation "trial_amort T b \<equiv> 26 + 156*Suc b*Suc(floor_log(Suc b)) + (b+2)*(39+5*Suc(floor_log T)) + 13*b"
+abbreviation "cH T \<equiv> Suc (floor_log (Suc T))"
 
 lemma trial_amort_le:
   assumes b: "1 \<le> b" "b \<le> T"
   shows "trial_amort T b \<le> 483 * (b * cH T)"
 proof -
   define X where "X = b * cH T"
-  have l1: "Suc (Discrete.log (Suc b)) \<le> cH T" using b by (simp add: Discrete.log_le_iff)
-  have l2: "Suc (Discrete.log T) \<le> cH T" by (simp add: Discrete.log_le_iff)
+  have l1: "Suc (floor_log (Suc b)) \<le> cH T" using b by (simp add: floor_log_le_iff)
+  have l2: "Suc (floor_log T) \<le> cH T" by (simp add: floor_log_le_iff)
   have b1: "b \<le> X" unfolding X_def by simp
-  have a: "Suc b*Suc(Discrete.log(Suc b)) \<le> (2*b)*cH T"
+  have a: "Suc b*Suc(floor_log(Suc b)) \<le> (2*b)*cH T"
     using b l1 by (intro mult_le_mono) simp_all
-  have a': "156*Suc b*Suc(Discrete.log(Suc b)) \<le> 312*X"
+  have a': "156*Suc b*Suc(floor_log(Suc b)) \<le> 312*X"
   proof -
-    have "156*(Suc b*Suc(Discrete.log(Suc b))) \<le> 156*((2*b)*cH T)" using a by (rule mult_le_mono2)
+    have "156*(Suc b*Suc(floor_log(Suc b))) \<le> 156*((2*b)*cH T)" using a by (rule mult_le_mono2)
     also have "\<dots> = 312*X" unfolding X_def by (simp only: mult.assoc[symmetric]; simp)
     finally show ?thesis by (simp only: mult.assoc)
   qed
-  have c: "(b+2)*(39+5*Suc(Discrete.log T)) \<le> (3*b)*(44*cH T)"
+  have c: "(b+2)*(39+5*Suc(floor_log T)) \<le> (3*b)*(44*cH T)"
     using b l2 by (intro mult_le_mono) simp_all
-  have c': "(b+2)*(39+5*Suc(Discrete.log T)) \<le> 132*X"
+  have c': "(b+2)*(39+5*Suc(floor_log T)) \<le> 132*X"
   proof -
     have "(3*b)*(44*cH T) = 132*X" unfolding X_def by (simp only: mult.assoc mult.left_commute[of b]; simp)
     then show ?thesis using c by simp
   qed
   have e: "26 + 13*b \<le> 39*X" using b b1 by linarith
   have gen: "\<And>p q r::nat. p \<le> 312*X \<Longrightarrow> q \<le> 132*X \<Longrightarrow> r \<le> 39*X \<Longrightarrow> p + q + r \<le> 483*X" by simp
-  have "trial_amort T b = 156*Suc b*Suc(Discrete.log(Suc b)) + (b+2)*(39+5*Suc(Discrete.log T)) + (26 + 13*b)"
+  have "trial_amort T b = 156*Suc b*Suc(floor_log(Suc b)) + (b+2)*(39+5*Suc(floor_log T)) + (26 + 13*b)"
     by simp
   then show ?thesis using gen[OF a' c' e] unfolding X_def by simp
 qed

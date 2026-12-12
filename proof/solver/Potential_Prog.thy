@@ -617,10 +617,10 @@ next
     then show ?thesis using m[OF v] by (simp add: V_def pvol_def)
   qed
   have Zr: "real Z = (\<Sum>c\<leftarrow>children s. real (pvol c))" by (simp add: Z_def of_nat_sum_list_nat comp_def)
-  have lg: "real (Discrete.log (Suc V)) \<le> 1 + log 2 (real V)"
+  have lg: "real (floor_log (Suc V)) \<le> 1 + log 2 (real V)"
   proof -
-    have "real (Discrete.log (Suc V)) \<le> log 2 (real (Suc V))"
-      unfolding Discrete.log_altdef by (simp add: of_nat_floor)
+    have "real (floor_log (Suc V)) \<le> log 2 (real (Suc V))"
+      unfolding floor_log_altdef by (simp add: of_nat_floor)
     also have "\<dots> \<le> log 2 (2 * real V)" using V1 by (intro log_le_cancel_iff[THEN iffD2]) simp_all
     also have "\<dots> = 1 + log 2 (real V)" using V1 by (simp add: log_mult)
     finally show ?thesis .
@@ -628,7 +628,7 @@ next
   have l0: "0 \<le> log 2 (real V)" using V1 by simp
   have w: "real (V * cH V) \<le> real V * log 2 (real V) + 2 * real V"
   proof -
-    have "real (V * cH V) = real V * (1 + real (Discrete.log (Suc V)))" by (simp add: algebra_simps)
+    have "real (V * cH V) = real V * (1 + real (floor_log (Suc V)))" by (simp add: algebra_simps)
     also have "\<dots> \<le> real V * (2 + log 2 (real V))" using lg by (intro mult_left_mono) simp_all
     finally show ?thesis by (simp add: algebra_simps)
   qed

@@ -1,6 +1,6 @@
 section \<open>The binary heap\<close>
 theory Heap
-  imports Ordered_Scan "Mikan_Math.Heap_Model"
+  imports Array_Refinement "Mikan_Math.Heap_Model"
 begin
 
 text \<open>
@@ -87,12 +87,12 @@ lemma sift_up_stop:
   "i = 0 \<or> \<not> fst (h ! i) < fst (h ! parent i) \<Longrightarrow> sift_up h i = h"
   by (subst sift_up.simps) auto
 
-lemma log_parent: "0 < i \<Longrightarrow> Discrete.log (parent i + 1) + 1 = Discrete.log (i + 1)"
+lemma log_parent: "0 < i \<Longrightarrow> floor_log (parent i + 1) + 1 = floor_log (i + 1)"
 proof -
   assume "0 < i"
   then have "parent i + 1 = (i + 1) div 2" by (simp add: parent_def)
-  moreover have "Discrete.log (i + 1) = Suc (Discrete.log ((i + 1) div 2))"
-    using \<open>0 < i\<close> log_rec[of "i + 1"] by (simp del: log_half)
+  moreover have "floor_log (i + 1) = Suc (floor_log ((i + 1) div 2))"
+    using \<open>0 < i\<close> floor_log_rec[of "i + 1"] by (simp del: floor_log_half)
   ultimately show ?thesis by simp
 qed
 
@@ -124,14 +124,14 @@ lemma sift_up_prog_spec:
            \<le> SPECT (emb (\<lambda>(ks', vs'). length ks' = length ks \<and> length vs' = length ks
                               \<and> hlist ks' vs' n = sift_up (hlist ks vs n) i\<^sub>0
                               \<and> drop n ks' = drop n ks \<and> drop n vs' = drop n vs)
-                         (lift_acost ((Discrete.log (i\<^sub>0 + 1) + 1) *m up_iter_cost + cost ''if'' 1 + cost ''call'' 1)))"
+                         (lift_acost ((floor_log (i\<^sub>0 + 1) + 1) *m up_iter_cost + cost ''if'' 1 + cost ''call'' 1)))"
 proof -
   define h0 where "h0 = hlist ks vs n"
   define I where "I = (\<lambda>(ks' :: int list, vs' :: nat list, i, go). length ks' = length ks \<and> length vs' = length ks
      \<and> i < n \<and> drop n ks' = drop n ks \<and> drop n vs' = drop n vs
      \<and> sift_up h0 i\<^sub>0 = (if go then sift_up (hlist ks' vs' n) i else hlist ks' vs' n))"
   define E where "E = (\<lambda>(ks' :: int list, vs' :: nat list, i :: nat, go).
-     (if go then Discrete.log (i + 1) + 1 else 0) *m up_iter_cost)"
+     (if go then floor_log (i + 1) + 1 else 0) *m up_iter_cost)"
   define body where "body = (\<lambda>(ks :: int list, vs :: nat list, i :: nat, go :: bool). doN {
         b \<leftarrow> SPECc2 ''icmp_slt'' (<) 0 i;
         MIf b (doN {
@@ -171,7 +171,7 @@ proof -
         using I' len by (simp add: h_def hlist_nth)
       have iC: "0 + up_body_cost + cost ''if'' 1 + cost ''call'' 1 = up_iter_cost"
         by (simp add: up_iter_cost_def add.assoc)
-      have Eis: "E (ks', vs', i, go) = (Discrete.log (i + 1) + 1) *m up_iter_cost"
+      have Eis: "E (ks', vs', i, go) = (floor_log (i + 1) + 1) *m up_iter_cost"
         using go by (simp add: E_def)
       have stopI: "I (ks', vs', i, False) \<and> E (ks', vs', i, False)
           + (0 + up_body_cost + cost ''if'' 1 + cost ''call'' 1) \<le> E (ks', vs', i, go)"
@@ -179,7 +179,7 @@ proof -
       proof
         show "I (ks', vs', i, False)"
           using I' sift_up_stop[OF that] by (simp add: I_def h_def)
-        have "0 *m up_iter_cost + up_iter_cost \<le> (Discrete.log (i + 1) + 1) *m up_iter_cost"
+        have "0 *m up_iter_cost + up_iter_cost \<le> (floor_log (i + 1) + 1) *m up_iter_cost"
           unfolding costmult_Suc by (rule costmult_mono_nat) simp
         then show "E (ks', vs', i, False) + (0 + up_body_cost + cost ''if'' 1 + cost ''call'' 1)
             \<le> E (ks', vs', i, go)"
@@ -209,7 +209,7 @@ proof -
             proof -
               have "E (swap ks' i (parent i), swap vs' i (parent i), parent i, True)
                   + (0 + up_body_cost + cost ''if'' 1 + cost ''call'' 1)
-                  = (Discrete.log (i + 1) + 1) *m up_iter_cost"
+                  = (floor_log (i + 1) + 1) *m up_iter_cost"
                 unfolding iC by (simp only: E_def prod.case if_True costmult_Suc log_parent[OF q(1)] Suc_eq_plus1)
               then show ?thesis
                 unfolding Eis by (simp add: less_eq_acost_def)
@@ -332,12 +332,12 @@ lemma sift_down_stop:
 
 lemma log_child:
   assumes "c = lchild i \<or> c = Suc (lchild i)"
-  shows "Discrete.log (c + 1) = Discrete.log (i + 1) + 1"
+  shows "floor_log (c + 1) = floor_log (i + 1) + 1"
 proof -
   have "2 \<le> c + 1" "(c + 1) div 2 = i + 1"
     using assms by (auto simp: lchild_def)
   then show ?thesis
-    using log_rec[of "c + 1"] by (simp del: log_half)
+    using floor_log_rec[of "c + 1"] by (simp del: floor_log_half)
 qed
 
 lemma lchild_bound: "i < n \<Longrightarrow> n < 2 ^ 62 \<Longrightarrow> i + i + 2 < max_snat 64"
@@ -349,7 +349,7 @@ lemma sift_down_prog_spec:
            \<le> SPECT (emb (\<lambda>(ks', vs'). length ks' = length ks \<and> length vs' = length ks
                               \<and> hlist ks' vs' n = sift_down (hlist ks vs n) i\<^sub>0
                               \<and> drop n ks' = drop n ks \<and> drop n vs' = drop n vs)
-                         (lift_acost ((Discrete.log n - Discrete.log (i\<^sub>0 + 1) + 1) *m down_iter_cost
+                         (lift_acost ((floor_log n - floor_log (i\<^sub>0 + 1) + 1) *m down_iter_cost
                                       + cost ''if'' 1 + cost ''call'' 1)))"
 proof -
   define h0 where "h0 = hlist ks vs n"
@@ -357,7 +357,7 @@ proof -
      \<and> i < n \<and> drop n ks' = drop n ks \<and> drop n vs' = drop n vs
      \<and> sift_down h0 i\<^sub>0 = (if go then sift_down (hlist ks' vs' n) i else hlist ks' vs' n))"
   define E where "E = (\<lambda>(ks' :: int list, vs' :: nat list, i :: nat, go).
-     (if go then Discrete.log n - Discrete.log (i + 1) + 1 else 0) *m down_iter_cost)"
+     (if go then floor_log n - floor_log (i + 1) + 1 else 0) *m down_iter_cost)"
   define body where "body = (\<lambda>(ks :: int list, vs :: nat list, i :: nat, go :: bool). doN {
         ASSERT (i + i + 2 < max_snat 64);
         d \<leftarrow> SPECc2 ''add'' (+) i i;
@@ -399,7 +399,7 @@ proof -
         using I' len by (simp add: h_def hlist_nth)
       have iC: "0 + down_body_cost + cost ''if'' 1 + cost ''call'' 1 = down_iter_cost"
         by (simp add: down_iter_cost_def add.assoc)
-      have Eis: "E (ks', vs', i, go) = (Discrete.log n - Discrete.log (i + 1) + 1) *m down_iter_cost"
+      have Eis: "E (ks', vs', i, go) = (floor_log n - floor_log (i + 1) + 1) *m down_iter_cost"
         using go by (simp add: E_def)
       have stopI: "I (ks', vs', i, False) \<and> E (ks', vs', i, False)
           + (0 + down_body_cost + cost ''if'' 1 + cost ''call'' 1) \<le> E (ks', vs', i, go)"
@@ -407,7 +407,7 @@ proof -
       proof
         show "I (ks', vs', i, False)"
           using I' sift_down_stop[OF that] by (simp add: I_def h_def)
-        have "0 *m down_iter_cost + down_iter_cost \<le> (Discrete.log n - Discrete.log (i + 1) + 1) *m down_iter_cost"
+        have "0 *m down_iter_cost + down_iter_cost \<le> (floor_log n - floor_log (i + 1) + 1) *m down_iter_cost"
           unfolding costmult_Suc by (rule costmult_mono_nat) simp
         then show "E (ks', vs', i, False) + (0 + down_body_cost + cost ''if'' 1 + cost ''call'' 1)
             \<le> E (ks', vs', i, go)"
@@ -423,12 +423,12 @@ proof -
           unfolding I_def using cp I' len
           by (simp add: drop_swap hlist_swap sift_down_step[of h i, OF c(2), folded c(1), OF c(3), unfolded h_def]
               hl[unfolded h_def])
-        have lc: "Discrete.log (c + 1) = Discrete.log (i + 1) + 1" by (rule log_child[OF cp(3)])
-        have "Discrete.log (c + 1) \<le> Discrete.log n" using cp(1) by (intro log_le_iff) simp
-        then have "Discrete.log n - Discrete.log (c + 1) + 1 + 1 = Discrete.log n - Discrete.log (i + 1) + 1"
+        have lc: "floor_log (c + 1) = floor_log (i + 1) + 1" by (rule log_child[OF cp(3)])
+        have "floor_log (c + 1) \<le> floor_log n" using cp(1) by (intro floor_log_le_iff) simp
+        then have "floor_log n - floor_log (c + 1) + 1 + 1 = floor_log n - floor_log (i + 1) + 1"
           using lc by simp
         then have "E (swap ks' i c, swap vs' i c, c, True) + (0 + down_body_cost + cost ''if'' 1 + cost ''call'' 1)
-            = (Discrete.log n - Discrete.log (i + 1) + 1) *m down_iter_cost"
+            = (floor_log n - floor_log (i + 1) + 1) *m down_iter_cost"
           unfolding iC by (simp only: E_def prod.case if_True costmult_Suc Suc_eq_plus1)
         then show "E (swap ks' i c, swap vs' i c, c, True) + (0 + down_body_cost + cost ''if'' 1 + cost ''call'' 1)
             \<le> E (ks', vs', i, go)"
@@ -514,7 +514,7 @@ definition heap_push :: "int list \<Rightarrow> nat list \<Rightarrow> nat \<Rig
 
 definition push_cost :: "nat \<Rightarrow> (char list, nat) acost" where
   "push_cost cap = cost ''store'' 2 + cost ''ofs_ptr'' 2 + cost ''add'' 1 + cost ''if'' 1 + cost ''call'' 1
-     + (Discrete.log cap + 1) *m up_iter_cost"
+     + (floor_log cap + 1) *m up_iter_cost"
 
 lemma hlist_snoc:
   assumes "n < length ks" "length vs = length ks"
@@ -540,11 +540,11 @@ proof -
       \<le> SPECT (emb (\<lambda>(ks', vs'). length ks' = length ks \<and> length vs' = length ks
                      \<and> hlist ks' vs' (Suc n) = sift_up (hlist (ks[n := k]) (vs[n := v]) (Suc n)) n
                      \<and> drop (Suc n) ks' = drop (Suc n) (ks[n := k]) \<and> drop (Suc n) vs' = drop (Suc n) (vs[n := v]))
-             (lift_acost ((Discrete.log (n + 1) + 1) *m up_iter_cost + cost ''if'' 1 + cost ''call'' 1)))"
+             (lift_acost ((floor_log (n + 1) + 1) *m up_iter_cost + cost ''if'' 1 + cost ''call'' 1)))"
     using sift_up_prog_spec[of "vs[n := v]" "ks[n := k]" n "Suc n"] len by simp
   have hl: "length (hlist ks vs n) = n" using len by (simp add: length_hlist)
-  have lg: "Suc (Discrete.log (Suc n)) *m up_iter_cost \<le> Suc (Discrete.log (length ks)) *m up_iter_cost"
-    using len(2) by (intro costmult_mono_nat) (simp add: log_le_iff)
+  have lg: "Suc (floor_log (Suc n)) *m up_iter_cost \<le> Suc (floor_log (length ks)) *m up_iter_cost"
+    using len(2) by (intro costmult_mono_nat) (simp add: floor_log_le_iff)
   show ?thesis
     unfolding heap_push_def mop_array_upd_def mop_list_set_def SPECc2_def
     apply (rule gwp_specifies_I)
@@ -582,7 +582,7 @@ definition heap_pop :: "int list \<Rightarrow> nat list \<Rightarrow> nat \<Righ
 
 definition pop_cost :: "nat \<Rightarrow> (char list, nat) acost" where
   "pop_cost cap = cost ''load'' 4 + cost ''ofs_ptr'' 6 + cost ''store'' 2 + cost ''sub'' 1 + cost ''icmp_slt'' 1
-     + cost ''if'' 2 + cost ''call'' 1 + (Discrete.log cap + 1) *m down_iter_cost"
+     + cost ''if'' 2 + cost ''call'' 1 + (floor_log cap + 1) *m down_iter_cost"
 
 lemma hlist_pop:
   assumes "1 < n" "n \<le> length ks" "length vs = length ks"
@@ -613,11 +613,11 @@ proof -
              \<and> hlist ks' vs' (n - 1) = sift_down (hlist (ks[0 := ks ! (n - 1)]) (vs[0 := vs ! (n - 1)]) (n - 1)) 0
              \<and> drop (n - 1) ks' = drop (n - 1) (ks[0 := ks ! (n - 1)])
              \<and> drop (n - 1) vs' = drop (n - 1) (vs[0 := vs ! (n - 1)]))
-           (lift_acost ((Discrete.log (n - 1) + 1) *m down_iter_cost + cost ''if'' 1 + cost ''call'' 1)))"
+           (lift_acost ((floor_log (n - 1) + 1) *m down_iter_cost + cost ''if'' 1 + cost ''call'' 1)))"
     if "0 < n - 1"
     using sift_down_prog_spec[of "vs[0 := vs ! (n - 1)]" "ks[0 := ks ! (n - 1)]" 0 "n - 1"] len that by simp
-  have lg: "Suc (Discrete.log (n - 1)) *m down_iter_cost \<le> Suc (Discrete.log (length ks)) *m down_iter_cost"
-    using len by (intro costmult_mono_nat) (simp add: log_le_iff)
+  have lg: "Suc (floor_log (n - 1)) *m down_iter_cost \<le> Suc (floor_log (length ks)) *m down_iter_cost"
+    using len by (intro costmult_mono_nat) (simp add: floor_log_le_iff)
   have h0: "hlist ks vs n ! 0 = (ks ! 0, vs ! 0)" using len by (simp add: hlist_nth)
   have hl: "length (hlist ks vs n) = n" using len by (simp add: length_hlist)
   have ne: "ks \<noteq> []" "vs \<noteq> []" using len by auto
@@ -648,25 +648,11 @@ proof -
     using len ne by simp_all
 qed
 
-subsection \<open>Refinement to LLVM\<close>
+subsection \<open>Word sizes for the fixed-width solver\<close>
 
 text \<open>Keys are 256-bit, as in the final Dijkstra; values are 64-bit vertex ids.\<close>
 
 abbreviation "key_assn \<equiv> sint_assn' TYPE(256)"
 abbreviation "vid_assn \<equiv> snat_assn' TYPE(64)"
-
-sepref_def heap_push_impl is "uncurry4 heap_push"
-  :: "(array_assn key_assn)\<^sup>d *\<^sub>a (array_assn vid_assn)\<^sup>d *\<^sub>a vid_assn\<^sup>k *\<^sub>a key_assn\<^sup>k *\<^sub>a vid_assn\<^sup>k
-      \<rightarrow>\<^sub>a array_assn key_assn \<times>\<^sub>a array_assn vid_assn \<times>\<^sub>a vid_assn"
-  unfolding heap_push_def sift_up_prog_def heap_swap_def
-  apply (annot_snat_const "TYPE(64)")
-  by sepref
-
-sepref_def heap_pop_impl is "uncurry2 heap_pop"
-  :: "(array_assn key_assn)\<^sup>d *\<^sub>a (array_assn vid_assn)\<^sup>d *\<^sub>a vid_assn\<^sup>k
-      \<rightarrow>\<^sub>a array_assn key_assn \<times>\<^sub>a array_assn vid_assn \<times>\<^sub>a vid_assn \<times>\<^sub>a key_assn \<times>\<^sub>a vid_assn"
-  unfolding heap_pop_def sift_down_prog_def min_child_prog_def heap_swap_def
-  apply (annot_snat_const "TYPE(64)")
-  by sepref
 
 end

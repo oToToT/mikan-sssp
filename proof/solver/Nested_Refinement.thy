@@ -1,6 +1,6 @@
 section \<open>Refinement of deeply nested solver loops\<close>
 theory Nested_Refinement
-  imports Mikan_Verified.Solver_Refinement
+  imports Mikan_Shared.Solver_Refinement
 begin
 
 text \<open>Picking out one resource often needs just a permutation. Keep the
