@@ -348,6 +348,8 @@ session Mikan_Deep_RAM in deep_ram = Mikan_RAM +
     Deep_Route
     Deep_Seek
     Deep_Seek_Bill
+    Deep_Number
+    Deep_Arrange
     Deep_Wide_Grid
     Deep_Input_Bill
     Deep_Fallback
@@ -386,6 +388,10 @@ session Mikan_Deep_LLVM in deep_llvm = Mikan_LLVM +
     Deep_Loop_W
     Deep_Loop_Total
     Deep_Loop_Fit
+    Deep_Group_W
+    Deep_Wide_Lists_W
+    Deep_Prepare_W
+    Deep_Number_W
     Deep_Fallback_W
     Deep_Region_W
     Deep_Front_W
