@@ -328,6 +328,8 @@ session Mikan_Batch in batch = Mikan_Deep +
   theories
     Batch_Blocks
     Batch_Parameters
+    Batch_Frontier
+    Batch_Removal
 
 session Mikan_Deep_RAM in deep_ram = Mikan_RAM +
   description "Word-RAM operations for the deep split."
