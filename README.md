@@ -15,7 +15,7 @@ Parallel edges and self-loops are allowed.
 deterministic worst-case running time on a word RAM.
 
 $$
-O\!\left(n + (m+1)\left(\frac{\log n}{\log\log n}\right)^2 \log(nW)\right).
+O\!\left(n + m\,\frac{\log^{15/8} n}{\sqrt{\log\log n}}\,\log(nW)\right).
 $$
 
 Here $n$ is the number of vertices, $m$ is the number of edges, and every
@@ -23,22 +23,19 @@ edge weight is at least $-W$, with $W \ge 1$. Only negative weights enter
 $W$. We take logarithms to be at least one. The word size also accounts
 for the largest absolute input weight.
 
-The **deep split** saves a factor of $(\log\log n)^2$ over
+The **batched split** saves a factor of $\log^{1/8} n\sqrt{\log\log n}$ over
 [Duong's bound](https://arxiv.org/abs/2609.05590v2) when $m \ge n\log\log n$.
-For $m = \Theta(n)$ the factor is $(\log\log n)^3$. These comparisons
-concern worst-case upper bounds. Duong's algorithm also returns a cycle
-witness when one is reachable.
+For $m = \Theta(n)$ the factor is $\log^{1/8} n(\log\log n)^{3/2}$. These
+comparisons concern worst-case upper bounds. Duong's algorithm also returns
+a cycle witness when one is reachable.
 
-Isabelle/HOL checks the deep solver's correctness and the total work
-charged to its scaling rounds. [Sections 8 and 9](paper/paper.pdf#page=23)
-give the algorithm and the word-RAM analysis. For each region, the
-[timed LLVM proof](proof/deep_llvm/Deep_Prepare_W.thy) covers the
-restart loop and preparation of the sorted lists for the wide cuts.
-It bounds the sum of these instruction budgets over the call trees
-of the scaling rounds.
-A timed LLVM proof for the full deep recursion remains open.
+[Section 10](paper/paper.pdf#page=30) gives the batched algorithm and
+its word-RAM proof. [Isabelle](proof/batch/) checks parts of that argument,
+including the stopping rule and the cost of repeated divisions. The
+end-to-end HOL theorem for the earlier deep solver uses individual
+restarts. The full timed LLVM result covers the band solver.
 
-## Where the two savings come from
+## How the algorithm saves work
 
 The algorithm splits a graph into overlapping pieces, solves each piece
 recursively, then merges the answers. Overlap costs work because the same
@@ -57,10 +54,17 @@ because a path can travel farther before it must switch pieces.
    the depth of the cut tree. Sharing a pair of merges across levels
    saves the second factor of $\log\log n$, even after accounting for
    the work of restarted divisions.
+3. **Batch the restarts.** Keep large middle pieces as leaves and finish
+   the division. Count each vertex only in the leaf that owns it. If
+   the large leaves own little mass, the other leaves can pay for the
+   merge. Otherwise, grow balls from sets of vertices in the current
+   remainder. Each completed batch removes more than a quarter of its
+   mass. The total mass divided in one call is at most four times the
+   starting mass.
 
-[Section 2 of the paper](paper/paper.pdf#page=3) starts with a four-vertex
-example and illustrates both ideas. [Appendix A](paper/paper.pdf#page=42)
-traces how they developed, including why we doubled the original merge
+[Section 2 of the paper](paper/paper.pdf#page=4) starts with a four-vertex
+example and illustrates the merges. [Appendix A](paper/paper.pdf#page=47)
+traces how the algorithm developed, including why we doubled the original merge
 limit when proving correctness.
 
 ## What is proved
@@ -70,7 +74,8 @@ far the proof follows the code.
 
 | Solver | Object of the theorem | Proved |
 |---|---|---|
-| **Deep split** · Theorem 1.1 | The HOL function `deep_public`, on unbounded integers | Correctness on every input. A bound of $O((m+1)(\log n/\log\log n)^2\log(nW))$ on the work charged to its scaling rounds. |
+| **Batched split** · Theorem 1.1 | [Partial HOL proofs](proof/README.md#batched-split) | Stopping, set searches, repeated division costs and a [conditional scaling-round bound](proof/batch/Batch_Charges.thy). An end-to-end solver proof remains open. |
+| **Deep split** · Theorem 1.3 | The HOL function `deep_public`, on unbounded integers | Correctness on every input. A bound of $O((m+1)(\log n/\log\log n)^2\log(nW))$ on the work charged to its scaling rounds. |
 | **Band split** · Theorem 1.2 | The step-counted program `rpublic` and the generated LLVM function `mikan_verified`, on unbounded integers | Correctness on every input, the number of unit-cost RAM steps, the size of every stored number, and the LLVM instructions executed. |
 | **Baseline** · one merge per split | The generated LLVM functions `mikan_sparse` and `mikan_dense`, which the C++ library runs | Correctness on every 64-bit input, and the LLVM instructions executed. |
 
@@ -243,8 +248,8 @@ applies `correct_shortest_paths fits_signed_64_bits` to the labels they encode.
 | `mikan_sparse_ordered_correct` | LLVM code | Let $n\le m+1$. If no edge is a self-loop, no edge enters a vertex after an edge that leaves it, and every walk from the source has a weight that fits in 64 bits, `mikan_sparse` needs only `180m + 200` credits of each kind. |
 
 The handwritten C++ reference solver is tested and has no formal proof.
-[Section 10](paper/paper.pdf#page=30) explains the proof techniques, and
-[Appendix B](paper/paper.pdf#page=45) maps the paper's statements to these
+[Section 11](paper/paper.pdf#page=35) explains the proof techniques, and
+[Appendix B](paper/paper.pdf#page=51) maps the paper's statements to these
 theorems. The [proof guide](proof/README.md#what-you-have-to-trust) lists
 what you have to trust: the contract, Isabelle, the cost model and code
 generator of Isabelle-LLVM, Clang and the runtime.

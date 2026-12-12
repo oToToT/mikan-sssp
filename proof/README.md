@@ -6,6 +6,39 @@ Time generates the solver's code from the proofs and writes it to
 `generated/mikan_entry.ll`. When the library is built with Clang, its public
 functions run that code.
 
+## Batched split
+
+[Section 10 of the paper](../paper/paper.pdf#page=30) gives the word-RAM
+proof of Theorem 1.1. The session below checks the following parts of
+the argument. It depends on the existing deep solver.
+
+```sh
+proof/build.sh Mikan_Batch
+```
+
+* [Batch_Frontier](batch/Batch_Frontier.thy) pairs exact leaves with
+  padded children of the computed division. The stopping rule implies
+  $\tau\,\mathrm{vol}(A) \le 4\Psi_{\rm res}+M$.
+* [Batch_Removal](batch/Batch_Removal.thy) processes the surviving sets
+  in order. A batch that continues removes more than a quarter of the
+  current mass. [Batch_Seeds](batch/Batch_Seeds.thy) proves the heights
+  and the weak diameter property. Its `batch_divisions` theorem bounds
+  the division count, total mass and sum of band search allowances for
+  the mathematical set search.
+* [Batch_Blocks](batch/Batch_Blocks.thy) and
+  [Batch_Decision](batch/Batch_Decision.thy) prove that a valid search
+  either produces a cut with the required core, width, skin and peel,
+  or certifies that both directions are heavy.
+* [Batch_Parameters](batch/Batch_Parameters.thy) chooses the largest
+  dyadic depth with $b\tau^2\le 4^b$. In
+  [Batch_Charges](batch/Batch_Charges.thy), `batch_scale_price`
+  proves the $O(VL^{15/8}/\sqrt b)$ rate for a tree satisfying the
+  stated conservation and local charge hypotheses.
+
+The public `deep_public` solver still uses individual restarts. Establishing
+all the tree hypotheses on the output of a recursive batched solver
+and refining that solver to a counted RAM and LLVM are open.
+
 ## Public Band solver refinement
 
 The `Mikan_LLVM` session completes the word-RAM development
@@ -668,7 +701,8 @@ fit. The standalone C++ computation of the proposal has a separate cost.
 | `residue_llvm/` | `Mikan_Residue_LLVM` | The final heap, signed recovery, and proposed edge orders. |
 | `adaptive/` | `Mikan_Adaptive` | The computed staged plan, recursive budgets and adaptive accounting. |
 | `band/` | `Mikan_Band` | The wide-block search, its matching mass-profile obstruction, the band-cover merge, the tree bound from local incidence charges, the budgets of the band searches, the bill of one correction, and the executable band solver with its public correctness theorem. Sections 6 and 7 of the [paper](../paper/paper.pdf) give the full word-RAM argument for this algorithm, Mikan. |
-| `deep/` | `Mikan_Deep` | Sections 8 and 9 give the deep split of Theorem 1.1. Section 10 explains the proofs of the computed corrections on CSR rows, the band fallback, public correctness and the total correction charge. |
+| `deep/` | `Mikan_Deep` | Sections 8 and 9 give the deep split of Theorem 1.3. Section 11 explains the proofs of the computed corrections on CSR rows, the band fallback, public correctness and the total correction charge. |
+| `batch/` | `Mikan_Batch` | Set searches, tolerance, geometric progress, division costs and the conditional scale bound for Section 10. |
 | `deep_ram/` | `Mikan_Deep_RAM` | Input-size charge bound, setup, region tests, decisions at restart centers, heavy endings, wide-cut scans and fallback proofs. |
 | `deep_llvm/` | `Mikan_Deep_LLVM` | LLVM instruction credits for these operations and the public fallback case. |
 | `ram/` | `Mikan_RAM` | Step-counted programs on a unit-cost RAM: the radix queue, the band solver, scaling, Dijkstra and the front end, composed into `rpublic` with its step bound and a bound on every value it stores. |
