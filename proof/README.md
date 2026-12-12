@@ -30,8 +30,8 @@ toolchain with LLVM IR support. The export can take tens of minutes.
 proof/build.sh Mikan_LLVM
 bash proof/mikan_llvm/export.sh
 bash proof/mikan_llvm/native/link_cli.sh
-printf '3 2 0\n0 1 -2\n1 2 3\n' | .tools/mikan-llvm/mikan_verified_cli
-python3 proof/mikan_llvm/native/check_cli.py .tools/mikan-llvm/mikan_verified_cli --random 20
+printf '3 2 0\n0 1 -2\n1 2 3\n' | tools/mikan-llvm/mikan_verified_cli
+python3 proof/mikan_llvm/native/check_cli.py tools/mikan-llvm/mikan_verified_cli --random 20
 ```
 
 The example prints `0 -2 1`. Input starts with vertex count, edge count,
@@ -39,7 +39,7 @@ and source. Each following row is a tail, head, and signed 64-bit weight.
 The executable prints one exact distance per vertex (`inf` for an
 unreachable vertex), `invalid`, or `negative cycle`. Distances are not
 narrowed to 64 bits. The exported IR and executable go into
-`.tools/mikan-llvm/`, separate from the existing library's generated IR.
+`tools/mikan-llvm/`, separate from the existing library's generated IR.
 
 The theorem is about the Isabelle-LLVM with Time program and its abstract
 instruction credits. The export audits its code equations for oracle
@@ -51,6 +51,336 @@ extra shallow LLVM operations in the check. The native allocator rejects
 unaddressable objects and aborts on allocation failure. The exporter's
 lowering, Clang, the allocator, and the command-line adapter are outside
 the Isabelle theorem, as is the native instruction count.
+
+## Deep split refinement
+
+The deep solver has two unconditional results in
+[Deep_Scale_Bill](deep/Deep_Scale_Bill.thy). The theorem
+`deep_public_correct` proves correctness on the original edge list.
+The theorem `deep_all_scale_bills` bounds the total charges of the
+corrections visited during scaling, including failed attempts.
+[Deep_Input_Bill](deep_ram/Deep_Input_Bill.thy) transfers this bound
+to the original vertex count, edge count and negative weight bound.
+The proof uses at most $\min(m,n^2)$ compact arcs. Since compaction
+can shrink the denominator as well as the numerator, it first proves
+that the whole ratio $L/b$ is nondecreasing in the volume.
+
+The timed refinements currently cover the following operations.
+
+| Operation | Checked result |
+|---|---|
+| [Restart exponent](deep_ram/Deep_Choice.thy) | For $b\ge6$, test the two largest of three possible exponents using the bit-length table. The procedure uses 18 counted steps. Its [LLVM budget](deep_llvm/Deep_Choice_W.thy) is 126 credits. |
+| [Setup and region test](deep_llvm/Deep_Setup_W.thy) | Given the table, setup costs 25 counted steps and at most 175 credits when $b\ge6$, including exponent selection. Otherwise it costs two steps and at most 14 credits. Testing a region of $q$ distinct vertices takes $2q+2$ steps, with a fixed credit vector per step. |
+| [One direction at a restart center](deep_ram/Deep_Probe.thy) | On a marked region of volume $M$, search to radius $8D$ and test whether the prefix through $7D$ has weight at most $\lfloor M/4\rfloor$. The [LLVM bound](deep_llvm/Deep_Probe_W.thy) is $((\mathrm{SC}+6)(M+1)+2)$ copies of the fixed vector `Kdeep_probe`, where $\mathrm{SC}$ is the radix search step factor. |
+| [Heavy ending](deep_ram/Deep_Rebase.thy) | Given two search arrays of lengths $p$ and $q$ and a sorted region of $s$ vertices, form the heavy split and clear both scratch arrays. The [LLVM bound](deep_llvm/Deep_Rebase_W.thy) is $68s+131(p+q)+283$ copies of `Kdeep_ending`. The two searches have separate budgets. |
+| [Decision at a restart center](deep_ram/Deep_Candidate.thy) | Given a marked region, its sorted vertex list and a candidate vertex, the [machine program](deep_llvm/Deep_Candidate_W.thy) uses at most $(2\,\mathrm{SC}+342)(M+1)$ copies of `Kcandidate`. This includes the searches, tests and any heavy ending. |
+| [Wide grid](deep_ram/Deep_Wide_Grid.thy) | Given $L,b,e,\tau$ and $D$, computing $\gamma$, the block count, the denominator and the peel width takes 12 RAM steps and at most [48 LLVM credits](deep_llvm/Deep_Wide_Grid_W.thy). |
+| [Wide-cut reader](deep_ram/Deep_Reader.thy) | On $q$ filtered records with translated distances, the [machine scan](deep_llvm/Deep_Reader_W.thy) costs at most $116q+145$ copies of the fixed instruction vector `Kwide_read`. The bound assumes the grid and table are available. |
+| [Visit to a saved center](deep_ram/Deep_Saved.thy) | With the grid, table, restart limit and translated array available, [`wsaved_visit_llvm`](deep_llvm/Deep_Saved_W.thy) allows $125q+153$ copies of `Kwide_visit` for $q$ saved records. This includes filtering, the skip test and the wide-cut reader. |
+| [Pass over all saved centers](deep_ram/Deep_Pass.thy) | For $k$ saved centers in $P$ of volume $M$, [`wwide_pass_llvm`](deep_llvm/Deep_Pass_W.thy) allows $(125M+161)k+2+10\lvert P\rvert$ copies of `Kwide_pass`. It returns the marks and volume of the residual region, restores the input table and fills one output slot per center. |
+| [Extracting the residual](deep_ram/Deep_Replay.thy) | [`wwide_replay_llvm`](deep_llvm/Deep_Replay_W.thy) includes the pass, filtering the sorted parent array and restoring the parent marks. Its budget is $(125M+161)k+5+14\lvert P\rvert$ copies of `Kwide_replay`. |
+| [Restart search](deep_ram/Deep_Seek.thy) | [`wseek_llvm`](deep_llvm/Deep_Seek_W.thy) consumes the sorted residual array, returns the first restart center if there is one, and restores the workspace invariant. Its allowance is $12S$ copies of `Kseek`, with $S$ defined below. |
+| [Storing a light center](deep_llvm/Deep_Retry_W.thy) | `wretry_llvm` frees the records of the last pass and adds the new center to the saved table in at most $k+7M+6$ copies of `Kretry`. |
+| [One complete attempt](deep_llvm/Deep_Turn_W.thy) | `wturn_llvm` includes replay, residual search and the decision at any reported center. The result identifies which branch of `deep_attempt` to take and returns the workspace. |
+| [All attempts in one region](deep_llvm/Deep_Launch_W.thy) | `wlaunch_llvm` starts with a marked parent and the search workspace. It allocates the table, repeats the attempts, frees the saved arrays and returns the final pass. The [loop bound](deep_llvm/Deep_Launch_Bill.thy) includes the cost of the radix queue. |
+| [Preparing the wide lists](deep_llvm/Deep_Prepare_W.thy) | `wprepare_llvm` includes all attempts and returns either a heavy node or the two groups of sorted lists. The bound is twice the loop allowance. |
+| [Recovering the remainder](deep_llvm/Deep_Wide_Rest_W.thy) | Given both groups of lists for $j$ saved centers, `wwide_rest_llvm` restores the parent marks and returns three sorted copies of the remainder in at most $j(3\lvert P\rvert+5)+6\lvert P\rvert+9$ copies of `Kwide_replay`. |
+| [Filling the wide arrays](deep_llvm/Deep_Scatter_W.thy) | `wpack_llvm` writes the two groups from opposite ends, including the child tags, and places the residual between them. For $h$ live cuts it allows $4h+14$ copies of `Kshape0`. |
+| [Numbering a residual merge](deep_ram/Deep_Number.thy) | Given the $2k-1$ sorted outer lists for $k$ children with initially zero tags, the loop takes $8k+1$ RAM steps. [`wnumber_residual_llvm`](deep_llvm/Deep_Number_W.thy) allows $k+1$ copies of `Knumber`, including the loop exit. |
+| [Small region inside a deep call](deep_ram/Deep_Region.thy) | The scan, branch and all recursive band calls fit the charge for a single leaf, up to the stated constants. [Deep_Region_W](deep_llvm/Deep_Region_W.thy) gives the LLVM triple for that subtree under explicit workspace and width conditions. |
+| [Whole compact graph](deep_llvm/Deep_Fallback_W.thy) | If the compact graph has $b<6$, the existing band core returns the deep solver's answer with the corresponding instruction bound. |
+
+The search result retains the settled records. The proof shows agreement
+with the abstract ball and its weight at every radius up to $8D$. It
+also proves that the queue is empty and the workspace can be reused.
+[Deep_Grid](deep_ram/Deep_Grid.thy) shows that the search key fits the
+existing radix width and twice the band bound covers the search constants.
+[Deep_Records](deep_ram/Deep_Records.thy) bounds the length and total
+mass of each record array by the region volume and transfers the
+arithmetic bounds to the new grid. To reuse the band scan, the machine
+replaces each distance $k$ by $\max(0,k-6D)$ in place. The prefix
+at radius $r\ge 0$ now equals the original prefix at $6D+r$, even when
+several distances become zero. The scan from $D$ to $2D$ therefore
+constructs the heavy ending from $7D$ to $8D$.
+
+`candidate_in_attempt` relates the result to `deep_attempt` when the
+division has identified an oversized piece and its center. The routine
+checks the forward direction first. If that side is light, it skips the
+backward search. The proof of `records_after_filter` shows why a stored
+array can be used again after some vertices have been removed.
+
+The band reader uses the region volume $M$ in two places. It looks up
+the deficit relative to $M$, and it can stop at a block of mass at
+least $\lceil M/8\rceil$. A wide cut uses the same deficit. It needs
+the first block that passes the growth test. We reuse the reader with
+the early exit set to $M+1$, which no prefix can reach. Two counted
+operations set this threshold. The [proof in the original distance
+coordinates](deep_ram/Deep_Wide_Bridge.thy) uses the lower bound on
+the chosen index to show that translating the records preserves the
+lower edge of the peel.
+
+Translation changes only the distance, so it commutes with filtering by
+vertex. The [visit](deep_ram/Deep_Visit.thy) reads a translated array
+without modifying it. It copies the surviving records in order. Those
+with key zero are exactly the surviving vertices within $6D$. The
+[skip test](deep_ram/Deep_Select.thy) compares their mass with
+$\lfloor M/2^\tau\rfloor$, avoiding a product that could exceed $M$.
+On a cut, `saved_visit` identifies the first two prefixes with the
+removed core and the padded child. The difference of two more prefixes
+is the peel. The theorem covers both search directions.
+
+[Deep_Wide_Reads](deep_ram/Deep_Wide_Reads.thy) bounds the number of
+block and shell tests together by $q+2$ on a filtered list of $q$
+records. The cursor accounting gives at most $99p+44$ units for a scan
+of a stored list of length $p$. With $A$ attempts, at most $A(A-1)/2$
+old lists are visited. These are bounds on the scan model. For the
+counted implementation, `saved_retry_budget` applies the same triangular
+sum to an allowance of $125M+153$ per visit, since $p\le M$.
+
+A [pass](deep_ram/Deep_Pass.thy) processes the saved centers from
+newest to oldest. The live records of each search contain distinct
+vertices. Unmarking a prefix of length $j$ therefore reduces the size
+of the active set by exactly $j$. Summing these decreases bounds the
+unmarking work by $10|P|+k$ steps over all $k$ visits in a pass.
+`saved_pass_result` identifies the final marks with `attempt_region`
+and every output record with the corresponding cut or skip.
+
+The [pass budget](deep_ram/Deep_Pass_Bill.thy) includes the LLVM
+loop and output allocation. For $b\ge6$ and $M\ge 2^{4b}$, put
+$A=2^\tau$. At most $A$ attempts visit at most $A(A-1)/2$ old lists
+in total. Since $|P|\le M$ and $M\ge161$, summing the budget above
+gives at most $63MA^2$ copies of `Kwide_pass`. Squaring the restart
+inequality $A\tau^2b\le 4^b$ gives the bound
+$63M\sqrt L/(b^2\tau^4)$ in `pass_rate`.
+
+The residual division needs a sorted vertex array. Filtering the parent
+array preserves its order, and marking the parent again restores the
+input for a new search or a retry. The two scans add $4|P|+3$ units
+per attempt. The theorem `replay_rate` gives the same upper bound for
+the sum in units of `Kwide_replay`, a vector that also covers these
+scans. Both sums use the abstract sequence of attempts and exclude
+the divisions and new searches.
+
+The [restart search](deep_llvm/Deep_Seek_W.thy) visits the residual
+tree in child order. It compares each child's volume with
+$\lfloor M/2^\tau\rfloor$. It splits an oversized child with no center
+and reports the center of an oversized tagged child. The [test](deep_ram/Deep_Route.thy)
+needs neither a stored depth nor a product of the volume with $2^\tau$.
+After $j$ untagged edges, a region of volume $v$ satisfies
+$8^j v\le 7^j M$. At $j=8\tau$ this rules out another split.
+The [loop](deep_llvm/Deep_Seek_Loop.thy) processes all siblings, keeping
+the first answer and freeing each array as it finishes with it. The
+[local split](deep_ram/Deep_Branch.thy) returns the center and children
+from the same cuts.
+
+For residual volume $R$, put $H=4\,\mathrm{SC}+840$ and
+$F=H(26\gamma+36)$. The RAM allowance in `rseek_result` is
+
+$$S=2((72\tau+23)R+6)+9\tau R F.$$
+
+The first term pays for traversal, including empty children. The second
+pays for splitting internal nodes, whose volumes sum to at most $9\tau R$.
+The LLVM theorem assumes a valid workspace with epoch plus $S$ at most
+the RAM bound $B$, the table and mass array bounds, and room for
+$(B+8)^3$ and $2^r$ in the signed natural representation. It returns
+the decision and workspace. A successful division still needs its
+lists for the merge.
+
+For $b\ge6$ and the exponent chosen by `deep_exponent`, each attempt costs at
+most $49152H\,4^b\tau M$ copies of `Kseek`, since $R\le M$ and
+$M\ge 1$. Applying $A\tau^2 b\le 4^b$ to the sum over at most $A$
+attempts gives $49152HM\sqrt L/(b\tau)$ copies in
+[`seek_rate`](deep_ram/Deep_Seek_Bill.thy). This counts the search
+for a center. The test at that center uses the full parent region.
+
+[`wlocate_llvm`](deep_llvm/Deep_Locate_W.thy) composes replay and search.
+It passes the sorted residual directly to the traversal. The graph is
+stored once. The traversal has two scratch arrays for marking vertices,
+leaving the parent marks available for the next center test. If the
+search reports a vertex, `locate_cases` proves that it belongs to $P$
+and that the abstract division reports the same vertex. Otherwise the
+abstract attempt finishes with the residual frontier. The machine
+retains the wide-cut records and the saved arrays. The allowance is
+the sum of the replay allowance and $12S$ in copies of `Klocate`.
+The theorem `locate_rate` adds the two bounds over the same sequence
+of attempts, assuming $b\ge 6$, the chosen exponent and $M\ge 2^{4b}$.
+
+A [retry](deep_llvm/Deep_Retry_W.thy) starts with a light decision and
+its search records. Suppose the last $k$ slots of an array of length
+$A$ hold the saved centers. The program frees the $k$ filtered arrays,
+subtracts $6D$ from the new keys with a lower limit of zero and writes
+the new center into slot $A-k-1$. No older array moves. The proof of
+`saved_strict` applies the packing bound after the insertion, giving
+$k+1<A$. Thus this slot is available and the next pass still has room
+to run. Also $A\le4^b\le\gamma\le B$, so the array length fits at the
+same word width. With $q$ new records the allowance is $k+7q+6$ copies
+of `Kretry`, and $q\le M$.
+
+The [three-way decision](deep_llvm/Deep_Judge_W.thy) tests the center
+if the division found one. A light decision returns the records needed
+for a retry, a heavy decision returns the merge node, and a completed
+division leaves both results empty. The theorem `decision_rate` allows
+one branch, one test and one insertion per attempt, even on the final
+attempt. Put $C=2\,\mathrm{SC}+342$. Under the assumptions of
+`locate_rate`, we have $k\le M$ and $7\le M$, so the sum is at most
+
+$$A(2C+9)M\le (2C+9)M\,4^b/(b\tau^2).$$
+
+The [combined attempt](deep_llvm/Deep_Turn_W.thy) takes at most
+
+$$ (125M+161)k + 5 + 14|P| + 12S + C(M+1)+1 $$
+
+copies of `Kturn`. It needs room for the workspace epoch to increase by
+$S+2$. The output agrees with the corresponding branch of `deep_attempt`
+and preserves the parent marks, saved arrays and wide-cut records.
+The theorem `turn_rate` adds the bounds of `locate_rate` and
+`decision_rate` for the abstract sequence of attempts. It sums scalar
+allowances for the attempt and insertion, whose fixed vectors are
+`Kturn` and `Kretry`. It excludes loop control and final cleanup.
+On exit, `wclear_saved_llvm` releases a suffix of $k$ saved arrays
+for $k+1$ copies of `Kouter_drop`.
+
+The [retry loop](deep_llvm/Deep_Driver_W.thy) uses the number of
+empty slots $A-k$ as its termination measure. A light decision consumes
+one slot. The strict packing bound rules out reaching zero. Thus the
+first attempt that does not save a center ends the loop with the same
+result as `deep_attempts`. The output retains the final pass, including
+one direction bit per center. This bit determines which child comes
+first after the saved arrays have been freed.
+
+The [entry for one region](deep_llvm/Deep_Launch_W.thy) allocates
+the empty table and runs this loop. Under the hypotheses of `turn_rate`,
+the first attempt already has at least $A+1$ units available for the
+table allocation. Twice the sum in `turn_rate` covers all calls,
+branches and cleanup, in copies of `Klaunch`. Write $H=4\,\mathrm{SC}+840$
+and $q=2^{4b}=\sqrt L$. When $H\le Q(1+q)$, this gives
+
+$$ 2\left(\frac{63Mq}{b^2\tau^4}
+  + \frac{49152HMq}{b\tau}
+  + \frac{(2C+9)M\,4^b}{b\tau^2}\right)
+  \le \frac{FML}{b\tau},\qquad F=126+196612Q. $$
+
+The [arithmetic proof](deep_llvm/Deep_Launch_Bill.thy) uses $2C+9\le H$,
+$H\le 2Qq$ and $4^b\le q$. For radix keys of $w\le L$ bits, taking
+$\lfloor\sqrt w\rfloor+1$ digits of that many bits gives $Q=1270$.
+The instruction bound counts copies of a fixed vector. The scalar
+bound multiplies this count by the sum of its entries.
+
+The [loop at a call of the correction](deep_llvm/Deep_Loop_W.thy)
+uses the stored CSR arrays, bit table and queue of the band solver.
+Let $\ell$ be the machine word width, $r$ the radix digit width and
+$B$ satisfy the band's `BC` range invariant. The theorem `wloop_llvm`
+requires $(4B+8)^3,2^r<\mathrm{max\_snat}(\ell)$, a table covering
+the volume bound, the marked parent in sorted order and a valid search
+workspace. The workspace epoch plus $\lfloor FML/(b\tau)\rfloor$ must
+fit under $4B$. The code does not store this allowance. The theorem
+`shape` connects the loop result to `deep_shape_at`.
+
+The [call-tree proof](deep/Deep_Correction_Bill.thy) charges only
+internal calls for this loop. It uses the same mass and diameter
+inequalities as `deep_correction_bill`. In particular, an internal
+call earns at least $M/8$ in child credits. Summing over the tree
+and using $b\le3\tau$ gives $72F\,\mathrm{vol}(V)L^2/b^2$ per
+correction. [`deep_all_loop_bills`](deep/Deep_Scale_Bill.thy)
+sums these allowances over the scales that the mathematical solver
+visits. [`deep_input_loop_charges`](deep_ram/Deep_Input_Bill.thy)
+expresses the result in terms of the original input.
+
+[`loop_input_credits`](deep_llvm/Deep_Loop_Total.thy) sums the scalar
+LLVM budgets of `wloop_llvm` over those same trees. The theorem
+`loop_internal` checks a subtle point. Removing empty requests from
+the tree cannot turn a call that ran the loop into a leaf. The children
+cover at least the mass of their nonempty parent. The theorem
+`loop_epoch_bound` also shows that the sum of the epoch allowances of
+the loops in one correction fits the band solver's bound `Ab`.
+
+[Theorem `loop_input_fit`](deep_llvm/Deep_Loop_Fit.thy) gives a sufficient
+word width for these numeric bounds on the compact graph. Put
+$S=n+m+2+\operatorname{mag}(A)$, where $\operatorname{mag}(A)$ is the
+largest endpoint or absolute weight in the input edge list, or zero
+for an empty list. Take $B=2^{62}S^4$. With
+$\ell\ge196+12\,\mathrm{bits}(S)$ the cubic bound and the radix bound
+above hold at every visited scale, and the loops together use at most
+$B$ of the epoch allowance per correction. Theorem `loop_call_context`
+establishes the graph and diameter assumptions at each internal call.
+The surrounding recursion must still supply the sorted parent, marks
+and workspace and account for epoch increases outside the loop.
+
+On a heavy ending, [`wprepare_llvm`](deep_llvm/Deep_Prepare_W.thy)
+keeps the node and frees the final pass. Otherwise
+[`wgroup_llvm`](deep_llvm/Deep_Group_W.thy) discards the records of
+skipped centers and separates the remaining cuts by direction. Within
+each group, the cuts stay in encounter order. [`pass_order`](deep_ram/Deep_Arrange.thy)
+shows how to read the two groups in merge order. Read the first group
+forwards, then the residual, then the second group backwards. In the
+outer array this reversal also reverses each core and peel pair.
+
+For each direction, record at vertex $v$ the indices of the lists
+containing $v$. Scanning the sorted parent once now gives a sorted
+array for each core, padded child and peel. The two scans reuse the
+same buckets and return them empty. For $j$ saved centers, including
+those skipped, [`wgroup_lists_llvm`](deep_llvm/Deep_Wide_Lists_W.thy)
+allows $6j|P|+26j+20|P|+15$ copies of `Kwide_replay`. The lemma
+`group_list_rate` bounds this count by $35M4^b/(b\tau^2)$. Including
+the branch, either ending fits one more loop allowance, with no further
+epoch increase. [`prepare_input_credits`](deep_llvm/Deep_Prepare_W.thy)
+therefore bounds the combined credits over the same trees by twice
+the bound in `loop_input_credits`.
+
+The [local split](deep/Deep_Local_Cuts.thy) records the cuts of the
+winning side. A heavy center replaces all earlier light cuts. In that
+case the two search lists also determine the pieces at every narrower
+peel width. This matters because a whole residual division uses one
+common width. For a successful division with $b\ge6$,
+[`residual_node_assembly`](deep/Deep_Assembly.thy) recovers the complete residual
+node from lists. A frontier entry with a center gets parameter
+$\lfloor d/2\rfloor$. The other entries keep $d$. The outer list
+alternates exact leaves and bands, including empty bands. Each local
+list is intersected with the exact set inherited from its parent.
+The formal equality includes the order of the lists, the child
+indices and the round limits.
+
+Even an empty child needs an array slot. A light pad contains its
+center, and removing a core of mass less than one eighth of the parent
+cannot empty a side of mass greater than three quarters. A heavy split
+may have two empty sides. Its nonempty middle child is terminal, so we
+can charge both slots to that child. For residual volume $R$ the
+frontier mass is at most $143R/128$. Counting the root separately if
+it is empty gives $128k\le429R+128\,\mathbf 1_{R=0}$ in
+[`residual_child_count`](deep/Deep_Slots.thy).
+
+For $k$ padded children there are $k$ exact lists and $k-1$ intervening
+bands. Slot $2i$ receives tag $i+1$, using zero-based array indices.
+A band keeps tag zero. The loop extracts and restores the vertex array
+at each even slot without traversing it. The LLVM theorem assumes that
+2 and the outer array length fit the signed natural representation.
+It proves that the numbered node has the required sorted lists and
+decodes to `residual_band_node`. The theorem
+[`wnumber_volume_llvm`](deep_llvm/Deep_Number_W.thy) derives the
+length bound from the existing `bconst` assumption and a word large
+enough for that bound. Its allowance is $4R+2$ copies of `Knumber`.
+Neither bound includes construction of the input lists.
+
+The [RAM audits](deep_ram/Deep_Audit.thy) check flat steps and array
+ownership. The checks share an index of definitional equations within
+the same Isabelle theory. Each traverses the program independently
+and indexes the constructors for all case operators once at the start.
+A lock protects their mutable tables during parallel builds. The
+ownership audit keeps the terms that describe reads and writes and
+formats them only when reporting a conflict.
+
+The public theorems [`deep_public_fallback_llvm` and
+`deep_public_fallback_credits`](deep_llvm/Deep_Front_W.thy) require
+[`fallback_input n m`](deep_ram/Deep_Front.thy). This means that
+even the volume upper bound $3\min(m,n^2)+1$ has $b<6$. The graph
+therefore uses the band solver throughout. A sufficient word width is
+$190 + 12\,\mathrm{bits}(n+m+U+2)$, where $U$ is the largest endpoint
+or absolute weight in the input, or zero on empty input. The credit
+bound assumes valid input.
+
+For general inputs, the timed refinement still needs to assemble the
+wide node from its arrays, construct the residual node and compose the
+recursive calls and merges with scaling and the public entry.
 
 ## One shortest-path contract
 
@@ -249,7 +579,7 @@ poly --script tests/staged_sml.ML
 correctness theorem covers every valid finite edge list. The signed 64-bit
 local export also checks the overflow status. [Generated staged Standard ML](generated/staged_sssp.ML)
 
-The band solver of the paper's main theorem has the same interface,
+The band solver of Theorem 1.2 has the same interface,
 `Band_SSSP.band_public`, and the same correctness statement,
 `band_public_correct`. Its constructor runs the block test, keeps the cores
 and bands of the accepted cuts and executes the inner and outer merges. Its
@@ -328,16 +658,22 @@ fit. The standalone C++ computation of the proposal has a separate cost.
 |---|---|---|
 | `spec/` | `Mikan_Spec` | The contract, in plain HOL. |
 | `math/` | `Mikan_Math` | The algorithm as HOL functions, with its correctness and cost proofs. |
-| `thys/` | `Mikan_Verified` | The building blocks in LLVM: edge index, DFS, heaps, Dijkstra, ball search, merge and the dense probe. |
-| `solver/` | `Mikan_Solver` | The split of a piece and the recursion, in LLVM. |
+| `shared/` | `Mikan_Shared` | Counted loops, refinement methods, heap operations, Dijkstra in NREST and the cursor cost. |
+| `thys/` | `Mikan_Verified` | Fixed-width LLVM implementations of the ordered scan, edge index, DFS, Dijkstra, ball search, merge and dense probe. |
+| `solver/` | `Mikan_Solver` | The split and the recursive potential in LLVM, and the application of the merge to a staged cover in `Staged_LLVM`. |
 | `top/` | `Mikan_Top` | The scaling loop, the solver on the compact graph with its total cost (`mikan_solve_credits`), and the dense output. |
-| `entry/` | `Mikan_Entry` | The input checks, the two entry theorems and the export. |
+| `entry/` | `Mikan_Entry_Checks` | Input validation, the sparse and dense entry theorems, and replay of a proposed edge order. |
+| `entry/export/` | `Mikan_Entry` | LLVM generation from the checked entries. |
 | `residue/` | `Mikan_Residue` | Streamed certificates, shortened local corrections, signed heap recovery and the public Standard ML export. |
 | `residue_llvm/` | `Mikan_Residue_LLVM` | The final heap, signed recovery, and proposed edge orders. |
 | `adaptive/` | `Mikan_Adaptive` | The computed staged plan, recursive budgets and adaptive accounting. |
 | `band/` | `Mikan_Band` | The wide-block search, its matching mass-profile obstruction, the band-cover merge, the tree bound from local incidence charges, the budgets of the band searches, the bill of one correction, and the executable band solver with its public correctness theorem. Sections 6 and 7 of the [paper](../paper/paper.pdf) give the full word-RAM argument for this algorithm, Mikan. |
+| `deep/` | `Mikan_Deep` | Sections 8 and 9 give the deep split of Theorem 1.1. Section 10 explains the proofs of the computed corrections on CSR rows, the band fallback, public correctness and the total correction charge. |
+| `deep_ram/` | `Mikan_Deep_RAM` | Input-size charge bound, setup, region tests, decisions at restart centers, heavy endings, wide-cut scans and fallback proofs. |
+| `deep_llvm/` | `Mikan_Deep_LLVM` | LLVM instruction credits for these operations and the public fallback case. |
 | `ram/` | `Mikan_RAM` | Step-counted programs on a unit-cost RAM: the radix queue, the band solver, scaling, Dijkstra and the front end, composed into `rpublic` with its step bound and a bound on every value it stores. |
-| `ram_llvm/` | `Mikan_RAM_LLVM` | LLVM refinements of the counted RAM operations, from the array and queue operations to the recursive band solver. |
+| `ram_llvm/` | `Mikan_Word_Ops` | LLVM refinements of the counted RAM operations, including the radix queue, heap, search and merge. |
+| `ram_llvm/band/` | `Mikan_RAM_LLVM` | Recursive band solver, public input processing and scaling operations in LLVM. |
 | `mikan_llvm/` | `Mikan_LLVM` | The public Mikan solver, its LLVM instruction bound, and the word-width proof for 64-bit inputs. |
 | `staged/` | `Mikan_Staged` | Accounting and correctness components for the adaptive algorithm. |
 | `generated/` | | Generated LLVM IR, C headers, and Standard ML solvers. |
@@ -355,8 +691,10 @@ modules expose individual operations for the C++ tests.
    shows that the contract's negative cycles, reachable vertices and distances
    are those of the [Isabelle Graph Library](https://github.com/mabdula/Isabelle-Graph-Library)'s
    Bellman–Ford, so you can also read the contract through that library's definitions.
-2. Isabelle2022 and its kernel.
+2. Isabelle and its kernel.
 3. Isabelle-LLVM's semantics of LLVM, its code generator and its cost model.
+   [Entry_Export.ML](entry/export/Entry_Export.ML) schedules the preprocessing
+   passes for the five functions named in [Library_Export](entry/export/Library_Export.thy).
 4. Clang. The generator writes an x86-64 target triple and data layout, and
    Clang replaces them with the host's (`--target`).
 5. `src/verified.cpp`. It passes `graph.edges()`, its length, the vertex count
@@ -365,8 +703,9 @@ modules expose individual operations for the C++ tests.
 6. The framework's `third_party/isabelle_llvm_time/src/lib_isabelle_llvm.c`,
    which allocates and frees memory. It aborts the process when an allocation
    fails.
-7. For the word-RAM bound of `Mikan_RAM` only: the audits
-   `ram/Flat_Audit.ML` and `ram/Own_Audit.ML`, which are not Isabelle theorems.
+7. The RAM interpretations in `Mikan_RAM` and `Mikan_Deep_RAM` also rely on
+   `ram/Flat_Audit.ML` and `ram/Own_Audit.ML`. These are ML checks on
+   the counted programs, outside the logic of Isabelle/HOL.
 
 The hand-written C++ solver, `mikan::reference` (the `mikan_reference` target),
 is not verified. It is the readable version of the algorithm and the baseline
@@ -374,26 +713,100 @@ in tests and benchmarks. A Clang build of `mikan` does not contain it.
 
 ## Build
 
-You need macOS on Apple silicon, git, Clang and nix with flakes.
+The proofs need [Nix](https://nixos.org/download/) and git. The LLVM export
+also needs Clang. Nix supplies Isabelle2026 on x86-64 and arm64 Linux and on
+Apple silicon Macs.
 
 ```sh
-proof/setup.sh     # pinned Isabelle2022, AFP and native helpers in .tools/ (about 2 GB)
-proof/build.sh     # check all Isabelle2022 sessions in proof/ROOT and refresh generated/
-git diff --exit-code proof/generated
+proof/setup.sh     # pinned Isabelle2026, AFP and Isabelle-LLVM with Time
+proof/build.sh     # check all sessions in proof/ROOT and refresh generated/
 proof/isabelle.sh jedit   # interactive, with the same settings
 ```
 
 For quick feedback on the contract, run `proof/build.sh Mikan_Spec`.
 `proof/build.sh Mikan_Math` also checks the dense and sparse solvers without
 building the LLVM refinements.
+
+To work on the deep algorithm, select `Mikan_Deep` and its dependencies.
+The following command gives one session up to seven worker threads.
+
+```sh
+time env MIKAN_ISABELLE_THREADS=7 proof/build.sh Mikan_Deep
+```
+
+For the counted setup, center decisions, saved-center passes, residual
+extraction, restart search and fallback, use `proof/build.sh Mikan_Deep_RAM`.
+For their instruction proofs, use `proof/build.sh Mikan_Deep_LLVM`.
+The latter reuses the `Mikan_LLVM` heap and imports the deep theories
+it needs. Edits confined to the deep theories leave the compiled band
+machine and fixed-width library available for reuse.
+
+The deep theories use `Mikan_Band` for the fallback. The cursor analysis
+uses the cost of advancing through sorted points from
+[`Shell_Points`](shared/Shell_Points.thy). The array implementation in
+[`Shell_Cursor`](thys/Shell_Cursor.thy) uses that same cost in the separate
+`Mikan_Verified` branch. A full `proof/build.sh` checks both branches.
+
+For the LLVM proof of the band solver, `Mikan_Word_Ops` checks the operations
+on words and arrays. Both Dijkstra and the radix queue use the heap bounds.
+They can be checked in parallel. [Bucket_W](ram_llvm/Bucket_W.thy)
+provides the common array operations for the split and merge. This lets
+the merge and execution proofs proceed independently of center collection
+and the layout of the split. In [Trial_W](ram_llvm/Trial_W.thy), Sepref
+checks the arithmetic for the grid before it considers the search arrays.
+In [Collect_W](ram_llvm/Collect_W.thy), it checks the transfer or release
+of a record array separately from the loop over centers. The simulation
+proofs still account for the cost of the complete loops.
+
+In each Dijkstra implementation, Sepref
+first refines the scan of one adjacency list. The outer loop uses this
+result for each settled vertex. For variable word sizes, the caller proves
+that the signed literal 2 fits before the first scan. The recursive band
+proof in `Mikan_RAM_LLVM` reuses the compiled `Mikan_Word_Ops` session.
+[Public_W](ram_llvm/band/Public_W.thy) checks input preparation and the
+first part of scaling independently of [Band_W](ram_llvm/band/Band_W.thy).
+The final public refinement imports both. The oracle checks in these
+theories collect the stated theorems and inspect their dependencies once
+at the end of each theory.
+
+Run `proof/build.sh Mikan_Entry_Checks` to check the entry contracts.
+The target `Mikan_Entry` also exports the library from that session's
+heap. [Library_Export](entry/export/Library_Export.thy) starts
+normalizing the large internal procedures at the same time as the public
+entries. Extraction of recursive definitions is sequential because it
+changes the theory. Isabelle can then normalize and format the resulting
+equations in parallel. The exporter follows calls until it has equations
+for every callee. It checks for open premises and oracle dependencies
+before passing the equations to Isabelle-LLVM's parser and backend.
+
 Set `MIKAN_ISABELLE_JOBS` and `MIKAN_ISABELLE_THREADS` to control parallel
 sessions and threads per session. The defaults are two and four.
+
+For a comparable timing, run `time proof/build.sh` and record which
+sessions have a `Building` line. Isabelle reuses unchanged session heaps.
+Editing a deep theory can recheck all three deep sessions while reusing
+the band solver and the fixed-width library. Editing a shared RAM
+operation also invalidates its LLVM clients. A first installation has
+the additional cost of building the framework and AFP dependencies.
+
+To recheck all three deep sessions from source without editing any files,
+run the following command after the dependencies are built.
+
+```sh
+time proof/build.sh -c Mikan_Deep Mikan_Deep_RAM Mikan_Deep_LLVM
+```
+
+The `-c` flag clears the selected session caches and any sessions that
+depend on them. Look for a `Cleaned` and a `Finished` line for each of the
+three sessions. This measures the time to recheck the deep solver and its
+current implementation proofs with the shared results already available.
+Use the default `proof/build.sh` to check all sessions in `proof/ROOT`.
 
 To limit a solver build to five minutes, including startup and heap saving,
 use the system `timeout` command through `MIKAN_BUILD_TIMEOUT`.
 
 ```sh
-proof/build.sh Mikan_Verified
+proof/build.sh Mikan_Verified Mikan_Staged
 time env MIKAN_BUILD_TIMEOUT=300s proof/build.sh Mikan_Solver
 ```
 
@@ -401,10 +814,10 @@ The first command prepares the dependencies. The optional time limit covers
 the entire second invocation, including any dependencies that need rebuilding.
 Check that the log says `Building Mikan_Solver`. To repeat the measurement
 without editing a theory, pass `-c Mikan_Solver` to the second command. This
-clears the cached solver and its downstream sessions `Mikan_Top` and
-`Mikan_Entry`, keeping the dependencies cached.
+clears the cached solver and its downstream sessions `Mikan_Top`,
+`Mikan_Entry_Checks` and `Mikan_Entry`, keeping the dependencies cached.
 
-[`sepref_solver`](thys/Solver_Refinement.thy) checks common 64-bit literals
+[`sepref_solver`](shared/Solver_Refinement.thy) checks common 64-bit literals
 once and tracks the components of unpacked pairs. At each branch join,
 Sepref works out which arrays to free using only the two branches' resources.
 For the split and recursive potential, [`sepref_nested`](solver/Nested_Refinement.thy)
@@ -412,23 +825,30 @@ also proves nested expressions separately. Isabelle checks the resulting theorem
 against the original goal and returns any outstanding constraints to Sepref.
 These rules are local to the two methods.
 
-Everything goes into the gitignored `.tools/`, except the nix store path for
-veriT. The first build also builds the framework and its AFP dependencies, so
-it takes much longer than later ones.
+The toolchain and compiled heaps go into the gitignored `tools/`. The first
+build also builds the framework and its AFP dependencies, so it takes much
+longer than later ones.
 
 The Graph Library needs Isabelle2025-2, so the comparison with it has its own
-toolchain and build, which read the same `spec/SSSP_Spec.thy`:
+build, which reads the same `spec/SSSP_Spec.thy`. Its first run fetches
+Isabelle2025-2, the AFP for it and the library through Nix:
 
 ```sh
-proof/graph_library/setup.sh   # pinned Isabelle2025-2, AFP and the library in .tools/ (about 6 GB)
 proof/graph_library/build.sh
 ```
+
+[`flake.nix`](../flake.nix) pins Isabelle2026 and AFP 2026, and for the Graph
+Library comparison Isabelle2025-2, AFP 2025-2 and the library. Isabelle-LLVM
+with Time comes from the `2026` branch of
+[oToToT/isabelle_llvm_time](https://github.com/oToToT/isabelle_llvm_time),
+pinned as the submodule `third_party/isabelle_llvm_time`. The Isabelle package,
+[`isabelle.nix`](isabelle.nix), is the release archive with its theories
+unchanged. It leaves out the VSCodium editor and changes only settings:
+Isabelle's user files go into visible folders under `tools/home`, and
+temporary files, including Java's, into `tools/tmp`. On Linux, the bundled
+programs load their libraries from the Nix store, so they also run on NixOS.
+The standalone export uses `process_theories` to load `Mikan_Export`.
 
 C++ builds compile the IR committed in `generated/`, so they don't need
 Isabelle. With `-DMIKAN_VERIFIED=OFF`, the library runs the hand-written C++
 solver instead.
-
-The framework was last ported to Isabelle2022, which ships z3, veriT and
-`bash_process` only for x86-64. `setup.sh` therefore installs native builds of
-the same versions: z3 4.4.0pre-8 from Isabelle's components, veriT from
-nixpkgs, and `bash_process` compiled from source.
