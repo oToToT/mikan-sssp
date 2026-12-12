@@ -344,6 +344,10 @@ session Mikan_Deep_RAM in deep_ram = Mikan_RAM +
     Deep_Pass
     Deep_Pass_Bill
     Deep_Replay
+    Deep_Branch
+    Deep_Route
+    Deep_Seek
+    Deep_Seek_Bill
     Deep_Wide_Grid
     Deep_Input_Bill
     Deep_Fallback
@@ -368,6 +372,11 @@ session Mikan_Deep_LLVM in deep_llvm = Mikan_LLVM +
     Deep_Saved_W
     Deep_Pass_W
     Deep_Replay_W
+    Deep_Branch_W
+    Deep_Route_W
+    Deep_Seek_Loop
+    Deep_Seek_W
+    Deep_Locate_W
     Deep_Fallback_W
     Deep_Region_W
     Deep_Front_W
