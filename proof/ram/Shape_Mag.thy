@@ -97,7 +97,23 @@ lemma rkids_mag: "mag xs \<le> B \<Longrightarrow> mag R \<le> B \<Longrightarro
   using map_fs_mag[of xs B] by (cases sd) simp_all
 
 lemma outsT_mag: "mag (outsT i xs R) \<le> max (max (mag xs) (mag R)) (i + length xs)"
-  by (induction i xs R rule: outsT.induct) auto
+proof -
+  have bounded: "mag (outsT j ys R) \<le> B"
+    if "mag ys \<le> B" "mag R \<le> B" "j + length ys \<le> B" for j ys B
+    using that
+  proof (induction ys arbitrary: j)
+    case Nil then show ?case by simp
+  next
+    case (Cons y ys)
+    have rec: "mag (outsT (Suc j) ys R) \<le> B"
+      by (rule Cons.IH) (use Cons.prems in simp_all)
+    have small: "j \<le> B" using Cons.prems(3) by arith
+    show ?case using Cons.prems(1) rec small
+      by (cases y; simp only: outsT.simps mag_list.simps mag_simps max.bounded_iff
+          fst_conv snd_conv le0; blast)
+  qed
+  show ?thesis by (rule bounded) (fast intro: max.coboundedI1 max.coboundedI2 order_refl)+
+qed
 
 lemma outsF_mag: "mag (outsF i xs) \<le> max (mag xs) (i + length xs)"
   by (induction i xs rule: outsF.induct) auto

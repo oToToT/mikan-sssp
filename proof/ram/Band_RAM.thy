@@ -62,7 +62,7 @@ proof -
   have cr: "csr_regions V ms bL N st to eid cl edges c d (\<lambda>_ h. h)"
     by (rule band_search_context[where c = c, OF low d(1) dn, unfolded pf])
   have Bc: "band_csr V ms bL N st to eid cl edges c (d div 64) d (\<lambda>_ h. h) bb"
-    by (rule band_csr.intro[OF cr], rule band_csr_axioms.intro) (simp_all add: bL[symmetric] bb[symmetric] band_levels_def band_bits_def)
+    by (rule band_csr.intro[OF cr], rule band_csr_axioms.intro) (simp_all add: bL[symmetric] bb[symmetric] legacy_band_grid band_levels_def band_bits_def)
   interpret Bc: band_csr V ms bL N st to eid cl edges c "d div 64" d "\<lambda>_ h. h" bb by (rule Bc)
   show ?thesis
   proof (rule band_ram.intro[OF Bc RK.nat_keys_axioms], rule band_ram_axioms.intro)
@@ -933,10 +933,10 @@ text \<open>With \<open>r = k = \<lfloor>\<surd>w\<rfloor> + 1\<close> digits th
 lemma radix_shape_bound:
   fixes w L :: nat
   assumes wL: "w \<le> L"
-  shows "4 * (53 + 15 * (Discrete.sqrt w + 1) + 7 * (Discrete.log ((Discrete.sqrt w + 1) * 2^(Discrete.sqrt w + 1) + 2) + 3)) + 840
-    \<le> 1270 * Suc (Discrete.sqrt L)"
+  shows "4 * (53 + 15 * (floor_sqrt w + 1) + 7 * (floor_log ((floor_sqrt w + 1) * 2^(floor_sqrt w + 1) + 2) + 3)) + 840
+    \<le> 1270 * Suc (floor_sqrt L)"
 proof -
-  let ?s = "Discrete.sqrt w"
+  let ?s = "floor_sqrt w"
   have a: "?s + 1 < 2^(?s + 1)" by (rule less_exp)
   have "(?s + 1) * 2^(?s + 1) \<le> 2^(?s + 1) * 2^(?s + 1)" using a by (intro mult_le_mono1) simp
   also have "\<dots> = 2^(2 * ?s + 2)" by (simp only: power_add[symmetric]) (simp add: algebra_simps)
@@ -945,13 +945,13 @@ proof -
   have e3: "(2::nat)^(2 * ?s + 3) = 8 * 2^(2 * ?s)" by (simp add: power_add)
   have p1: "1 \<le> (2::nat)^(2 * ?s)" by simp
   have "(?s + 1) * 2^(?s + 1) + 2 \<le> 2^(2 * ?s + 3)" using b e2 e3 p1 by linarith
-  then have lg: "Discrete.log ((?s + 1) * 2^(?s + 1) + 2) \<le> 2 * ?s + 3"
-    using monoD[OF Discrete.log_mono, of _ "2^(2 * ?s + 3)"] by simp
-  have sL: "?s \<le> Discrete.sqrt L" using wL by (rule Discrete.mono_sqrt')
+  then have lg: "floor_log ((?s + 1) * 2^(?s + 1) + 2) \<le> 2 * ?s + 3"
+    using monoD[OF floor_log_mono, of _ "2^(2 * ?s + 3)"] by simp
+  have sL: "?s \<le> floor_sqrt L" using wL by (rule mono_floor_sqrt')
   show ?thesis
   proof (cases "?s = 0")
     case True
-    have "Discrete.log 4 = 2" using Discrete.log_exp[of 2] by simp
+    have "floor_log 4 = 2" using floor_log_power[of 2] by simp
     then show ?thesis using True by simp
   next
     case False
@@ -960,14 +960,14 @@ proof -
   qed
 qed
 
-lemma radix_keys_fit: "w \<le> (Discrete.sqrt w + 1) * (Discrete.sqrt w + 1)"
-  using Discrete.Suc_sqrt_power2_gt[of w] by (simp add: power2_eq_square)
+lemma radix_keys_fit: "w \<le> (floor_sqrt w + 1) * (floor_sqrt w + 1)"
+  using Suc_floor_sqrt_power2_gt[of w] by (simp add: power2_eq_square)
 
 lemma radix_buckets:
   fixes w :: nat
-  shows "(Discrete.sqrt w + 1) * 2^(Discrete.sqrt w + 1) + 2 \<le> 8 * 2^w"
+  shows "(floor_sqrt w + 1) * 2^(floor_sqrt w + 1) + 2 \<le> 8 * 2^w"
 proof -
-  let ?s = "Discrete.sqrt w"
+  let ?s = "floor_sqrt w"
   have a: "?s + 1 + 1 \<le> 2^(?s + 1)" using less_exp[of "?s + 1"] by linarith
   have "(?s + 1) * 2^(?s + 1) + 2 \<le> (?s + 1) * 2^(?s + 1) + 2^(?s + 1)" using a by linarith
   also have "\<dots> = (?s + 1 + 1) * 2^(?s + 1)" by (simp add: algebra_simps)
@@ -975,7 +975,7 @@ proof -
   also have "\<dots> = 2^(2 * ?s + 2)" by (simp only: power_add[symmetric]) (simp add: algebra_simps)
   also have "\<dots> \<le> 2^(w + 3)"
   proof (rule power_increasing)
-    have sq: "?s * ?s \<le> w" using Discrete.sqrt_power2_le[of w] by (simp add: power2_eq_square)
+    have sq: "?s * ?s \<le> w" using floor_sqrt_power2_le[of w] by (simp add: power2_eq_square)
     have "2 * ?s \<le> ?s * ?s + 1" by (cases ?s) (simp_all add: algebra_simps)
     then show "2 * ?s + 2 \<le> w + 3" using sq by linarith
   qed simp
@@ -1098,7 +1098,7 @@ qed
 
 
 theorem rband_spec:
-  assumes SQ: "SHw \<le> Q * Suc (Discrete.sqrt bandL)"
+  assumes SQ: "SHw \<le> Q * Suc (floor_sqrt bandL)"
   shows "sorted_wrt (<) vs \<Longrightarrow> set vs \<subseteq> V \<Longrightarrow> 1 \<le> inc \<Longrightarrow> call_inv edges c (set vs) inc \<Longrightarrow>
     sum ((!) masses) (set vs) + inc < f \<Longrightarrow> bws_ok W \<Longrightarrow>
     fst (tval (rband f vs inc W)) = bsolve f (set vs) inc \<and> bws_ok (snd (tval (rband f vs inc W))) \<and>
@@ -1251,7 +1251,7 @@ next
       let ?nt = "\<lambda>z. ntsum nwork (band_calls c f (set (fst z)) (snd z))"
       let ?ch = "map (\<lambda>(K, e). band_calls c f K e) (filter (\<lambda>(K, e). K \<noteq> {}) (node_kids (band_shape_at c ?X ?d)))"
       let ?al = "band_csr.band_allowance masses bandL N st to eid cst (?d div 64) (\<lambda>_ h. h) bandb (set vs) vs (set vs) (set vs)"
-      let ?S = "Suc (Discrete.sqrt bandL)"
+      let ?S = "Suc (floor_sqrt bandL)"
       let ?m = "merge_bill (sum ((!) masses)) (band_shape_at c ?X ?d)"
       have dsum: "sum_list (map (\<lambda>(Ks, e). F Ks e + 1) ks) + 50 * sum_list (map (length \<circ> fst) ks) \<le>
           ?A * sum_list (map ?nt ks) + 5 * length ks"
@@ -1403,7 +1403,7 @@ definition bscale :: "(mresult \<times> bws) tick" where
      rband f vs n4 W }"
 
 theorem band_scale_ram:
-  assumes SQ: "SHw \<le> Q * Suc (Discrete.sqrt bandL)"
+  assumes SQ: "SHw \<le> Q * Suc (floor_sqrt bandL)"
   defines "x \<equiv> bscale"
   shows "fst (tval x) = band_solve c"
     "real (ttime x) \<le> real (2 * Q + 200) * (3 * 2^25 * real volume * real bandL^2 / real bandb) + real (13 * N + k * 2^r + 16)"
@@ -1442,8 +1442,8 @@ qed
 
 
 lemma SHw_bound:
-  assumes "r = Discrete.sqrt w + 1" "k = Discrete.sqrt w + 1" "w \<le> bandL"
-  shows "SHw \<le> 1270 * Suc (Discrete.sqrt bandL)"
+  assumes "r = floor_sqrt w + 1" "k = floor_sqrt w + 1" "w \<le> bandL"
+  shows "SHw \<le> 1270 * Suc (floor_sqrt bandL)"
   unfolding RK.hc_def using radix_shape_bound[OF assms(3)] assms(1,2) by simp
 
 text \<open>One scale of the band solver on the unit-cost RAM, with \<open>\<lfloor>\<surd>w\<rfloor>+1\<close> radix digits of
@@ -1451,7 +1451,7 @@ text \<open>One scale of the band solver on the unit-cost RAM, with \<open>\<lfl
   \<open>O(volume \<cdot> L\<^sup>2 / b + N + 2\<^sup>w)\<close> steps, where \<open>L = bandL\<close> and \<open>b = bandb\<close> as in \<open>Band_Bill\<close>.\<close>
 
 corollary band_scale_ram_sqrt:
-  assumes "r = Discrete.sqrt w + 1" "k = Discrete.sqrt w + 1" "w \<le> bandL"
+  assumes "r = floor_sqrt w + 1" "k = floor_sqrt w + 1" "w \<le> bandL"
   defines "x \<equiv> bscale"
   shows "fst (tval x) = band_solve c"
     "real (ttime x) \<le> 2740 * (3 * 2^25 * real volume * real bandL^2 / real bandb) + real (13 * N + 8 * 2^w + 14)"

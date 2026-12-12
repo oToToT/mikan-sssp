@@ -30,8 +30,8 @@ proof -
 qed
 
 lemma bbody_mag:
-  assumes I: "BI x" and live: "(\<lambda>(k, p, s, res). res = None \<and> k < n) x" and C: "rconst B"
-  shows "tmag (bbody x) \<le> B"
+  assumes I: "BI H x" and live: "(\<lambda>(k, p, s, res). res = None \<and> k < n) x" and C: "rconst B"
+  shows "tmag (bbody H x) \<le> B"
 proof -
   obtain k p s res where x: "x = (k, p, s, res)" by (cases x)
   have r: "res = None" "k < n" using live by (simp_all add: x)
@@ -50,10 +50,10 @@ proof -
   have dB: "dtab btab T (wt (4*G*Suc k)) \<le> B" using dtab_le cB(5) le_trans by blast
   have kB: "Suc k \<le> B" using r(2) C by (simp add: rconst_def)
   let ?c = "adv mass ps ?r (p, s)"
-  let ?h = "(T+7) div 8 \<le> snd (tval ?c) \<or> snd (tval ?c) - s \<le> s * (dtab btab T (snd (tval ?c)) * G) div (12*L)"
+  let ?h = "(H+7) div 8 \<le> snd (tval ?c) \<or> snd (tval ?c) - s \<le> s * (dtab btab T (snd (tval ?c)) * G) div (12*L)"
   let ?l = "if ?h then step 1 (k, fst (tval ?c), snd (tval ?c), Some (k, snd (tval ?c)))
     else step 1 (Suc k, fst (tval ?c), snd (tval ?c), None)"
-  have tm: "tmag (bbody x) = max (mag ?r) (max (tmag ?c) (max (mag (dtab btab T (snd (tval ?c)))) (max (mag ?h) (tmag ?l))))"
+  have tm: "tmag (bbody H x) = max (mag ?r) (max (tmag ?c) (max (mag (dtab btab T (snd (tval ?c)))) (max (mag ?h) (tmag ?l))))"
     unfolding bbody_def x prod.case tmag_simps tick_simps by (rule refl)
   have cv: "fst (tval ?c) \<le> B" "snd (tval ?c) \<le> B" unfolding c using cq by simp_all
   have dv: "mag (dtab btab T (snd (tval ?c))) \<le> B" unfolding c using dB by simp
@@ -68,19 +68,19 @@ qed
 
 lemma bpass_mag:
   assumes C: "rconst B"
-  shows "tmag (bpass (0, ct 0, wt 0, None)) \<le> B"
+  shows "tmag (bpass H (0, ct 0, wt 0, None)) \<le> B"
 proof -
-  have body: "BI (tval (bbody x)) \<and> (\<lambda>(k, p, s, res). (n - k) + (if res = None then 1 else 0)) (tval (bbody x))
-      < (\<lambda>(k, p, s, res). (n - k) + (if res = None then 1 else 0)) x \<and> tmag (bbody x) \<le> B"
-    if "BI x" "(\<lambda>(k, p, s, res). res = None \<and> k < n) x" for x
+  have body: "BI H (tval (bbody H x)) \<and> (\<lambda>(k, p, s, res). (n - k) + (if res = None then 1 else 0)) (tval (bbody H x))
+      < (\<lambda>(k, p, s, res). (n - k) + (if res = None then 1 else 0)) x \<and> tmag (bbody H x) \<le> B"
+    if "BI H x" "(\<lambda>(k, p, s, res). res = None \<and> k < n) x" for x
   proof -
-    have "BI (tval (bbody x)) \<and> (\<lambda>(k, p, s, res). (n - k) + (if res = None then 1 else 0)) (tval (bbody x))
+    have "BI H (tval (bbody H x)) \<and> (\<lambda>(k, p, s, res). (n - k) + (if res = None then 1 else 0)) (tval (bbody H x))
       < (\<lambda>(k, p, s, res). (n - k) + (if res = None then 1 else 0)) x"
       using bpass_body[OF that] by blast
     then show ?thesis using bbody_mag[OF that C] by blast
   qed
   show ?thesis unfolding bpass_def
-    by (rule twhile_mag(2)[where P = BI, OF _ body]) (simp_all add: BI_def cnt_le)
+    by (rule twhile_mag(2)[where P = "BI H", OF _ body]) (simp_all add: BI_def cnt_le)
 qed
 
 lemma sbody_mag:
@@ -134,29 +134,26 @@ lemma find_upt_range: "List.find P [a..<b] = Some k \<Longrightarrow> a \<le> k 
 
 theorem rchoose_mag:
   assumes C: "rconst B"
-  shows "tmag rchoose \<le> B" "\<forall>z. tval rchoose = Some z \<longrightarrow> block_of z < n \<and>
+  shows "tmag (rchoose H) \<le> B" "\<forall>z. tval (rchoose H) = Some z \<longrightarrow> block_of z < n \<and>
     (\<forall>k i. z = Light_Cut k i \<longrightarrow> i < 4*G*k + 3*G)"
 proof -
   have cB: "q \<le> B" "vol_pts mass ps \<le> B" "4*G*Suc n \<le> B" "D * (4*G*Suc n) + w \<le> B" "T \<le> B" "n \<le> B"
     using C by (simp_all add: rconst_def)
-  have ch: "choose_band L T G (\<lambda>i. wt i) n = Option.bind (List.find (\<lambda>k. bf k) [0..<n])
-     (\<lambda>k. if (T+7) div 8 \<le> wt (4*G*Suc k) then Some (Heavy_Block k)
-       else map_option (Light_Cut k) (List.find (band_cut_test L T G (\<lambda>i. wt i)) [4*G*k+G..<4*G*k+3*G]))"
-    unfolding choose_band_def ..
-  show "\<forall>z. tval rchoose = Some z \<longrightarrow> block_of z < n \<and> (\<forall>k i. z = Light_Cut k i \<longrightarrow> i < 4*G*k + 3*G)"
+  note ch = guarded_choice_def[of H]
+  show "\<forall>z. tval (rchoose H) = Some z \<longrightarrow> block_of z < n \<and> (\<forall>k i. z = Light_Cut k i \<longrightarrow> i < 4*G*k + 3*G)"
   proof (intro allI impI)
-    fix z assume "tval rchoose = Some z"
-    then have b: "Option.bind (List.find (\<lambda>k. bf k) [0..<n])
-     (\<lambda>k. if (T+7) div 8 \<le> wt (4*G*Suc k) then Some (Heavy_Block k)
+    fix z assume "tval (rchoose H) = Some z"
+    then have b: "Option.bind (List.find (\<lambda>k. bf H k) [0..<n])
+     (\<lambda>k. if (H+7) div 8 \<le> wt (4*G*Suc k) then Some (Heavy_Block k)
        else map_option (Light_Cut k) (List.find (band_cut_test L T G (\<lambda>i. wt i)) [4*G*k+G..<4*G*k+3*G])) = Some z"
-      unfolding rchoose_spec(1) ch .
-    then obtain k where k: "List.find (\<lambda>k. bf k) [0..<n] = Some k"
-      and z: "(if (T+7) div 8 \<le> wt (4*G*Suc k) then Some (Heavy_Block k)
+      unfolding rchoose_spec(1)[where H=H] ch .
+    then obtain k where k: "List.find (\<lambda>k. bf H k) [0..<n] = Some k"
+      and z: "(if (H+7) div 8 \<le> wt (4*G*Suc k) then Some (Heavy_Block k)
        else map_option (Light_Cut k) (List.find (band_cut_test L T G (\<lambda>i. wt i)) [4*G*k+G..<4*G*k+3*G])) = Some z"
       unfolding bind_eq_Some_conv by blast
     have kn: "k < n" using find_upt_range[OF k] by simp
     show "block_of z < n \<and> (\<forall>k i. z = Light_Cut k i \<longrightarrow> i < 4*G*k + 3*G)"
-    proof (cases "(T+7) div 8 \<le> wt (4*G*Suc k)")
+    proof (cases "(H+7) div 8 \<le> wt (4*G*Suc k)")
       case True
       have "z = Heavy_Block k" using z unfolding if_P[OF True] by simp
       then show ?thesis using kn by (simp add: block_of_def)
@@ -173,19 +170,19 @@ proof -
   have c0: "tval (adv mass ps 0 (0, 0)) = (ct 0, wt 0)" using adv0(1)[of mass ps 0] by simp
   have a0: "tmag (adv mass ps 0 (0, 0)) \<le> B" by (rule adv0_mag[OF cB(1,2)])
   let ?x0 = "(0::nat, ct 0, wt 0, None :: (nat \<times> nat) option)"
-  have bp: "tmag (bpass ?x0) \<le> B" by (rule bpass_mag[OF C])
+  have bp: "tmag (bpass H ?x0) \<le> B" by (rule bpass_mag[OF C])
   have mb: "\<And>x::bool. mag x \<le> B" by simp
-  note BS = bpass_spec(1)
-  show "tmag rchoose \<le> B"
-  proof (cases "snd (snd (snd (tval (bpass ?x0))))")
+  note BS = bpass_spec(1)[where H=H]
+  show "tmag (rchoose H) \<le> B"
+  proof (cases "snd (snd (snd (tval (bpass H ?x0))))")
     case None
-    have tm: "tmag rchoose = max (tmag (adv mass ps 0 (0, 0))) (max (tmag (bpass ?x0)) (mag (None :: band_choice option)))"
+    have tm: "tmag (rchoose H) = max (tmag (adv mass ps 0 (0, 0))) (max (tmag (bpass H ?x0)) (mag (None :: band_choice option)))"
       unfolding rchoose_def tmag_simps tick_simps c0 fst_conv snd_conv None option.case by (rule refl)
     show ?thesis unfolding tm max.bounded_iff using a0 bp by simp
   next
     case (Some ks)
     obtain k s1 where ks: "ks = (k, s1)" by (cases ks)
-    have f: "List.find (\<lambda>k. bf k) [0..<n] = Some k" using BS Some ks by simp
+    have f: "List.find (\<lambda>k. bf H k) [0..<n] = Some k" using BS Some ks by simp
     have kn: "k < n" using find_upt_range[OF f] by simp
     have gk: "4*G*k \<le> 4*G*n" using kn by simp
     have kX: "4*G*k + 3*G \<le> 4*G*Suc n" "4*G*k + G \<le> 4*G*Suc n" using gk unfolding mult_Suc_right by linarith+
@@ -210,17 +207,17 @@ proof -
     have out: "mag (map_option (Light_Cut k) (snd (snd (snd (tval (spass ?e (?a, ct ?a, wt ?a, None))))))) \<le> B"
       unfolding sv by (rule out0)
     show ?thesis
-    proof (cases "(T+7) div 8 \<le> s1")
+    proof (cases "(H+7) div 8 \<le> s1")
       case True
-      have tm: "tmag rchoose = max (tmag (adv mass ps 0 (0, 0))) (max (tmag (bpass ?x0))
-          (max (mag ((T+7) div 8 \<le> s1)) (mag (Some (Heavy_Block k)))))"
+      have tm: "tmag (rchoose H) = max (tmag (adv mass ps 0 (0, 0))) (max (tmag (bpass H ?x0))
+          (max (mag ((H+7) div 8 \<le> s1)) (mag (Some (Heavy_Block k)))))"
         unfolding rchoose_def tmag_simps tick_simps c0 fst_conv snd_conv Some ks option.case prod.case if_P[OF True]
         by (rule refl)
       have hk: "mag (Some (Heavy_Block k)) \<le> B" using kB by simp
       show ?thesis unfolding tm max.bounded_iff using a0 bp mb hk by blast
     next
       case False
-      have tm: "tmag rchoose = max (tmag (adv mass ps 0 (0, 0))) (max (tmag (bpass ?x0)) (max (mag ((T+7) div 8 \<le> s1))
+      have tm: "tmag (rchoose H) = max (tmag (adv mass ps 0 (0, 0))) (max (tmag (bpass H ?x0)) (max (mag ((H+7) div 8 \<le> s1))
          (max (mag ?a) (max (mag (D * ?a div S)) (max (tmag (adv mass ps (D * ?a div S) (0, 0))) (max (mag ?e)
          (max (tmag (spass ?e (?a, ct ?a, wt ?a, None)))
          (mag (map_option (Light_Cut k) (snd (snd (snd (tval (spass ?e (?a, ct ?a, wt ?a, None)))))))))))))))"
@@ -233,19 +230,19 @@ qed
 
 theorem rread_mag:
   assumes C: "rconst B"
-  shows "tmag (rread inc) \<le> B \<and> mag (tval (rread inc)) \<le> B"
+  shows "tmag (rread H inc) \<le> B \<and> mag (tval (rread H inc)) \<le> B"
 proof -
   have cB: "q \<le> B" "vol_pts mass ps \<le> B" "4*G*Suc n \<le> B" "D * (4*G*Suc n) + w \<le> B" "T \<le> B"
     using C by (simp_all add: rconst_def)
-  note RC = rchoose_mag[OF C]
+  note RC = rchoose_mag[where H=H, OF C]
   have advB: "tmag (adv mass ps r (0, 0)) \<le> B" for r by (rule adv0_mag[OF cB(1,2)])
   have advO: "fst (tval (adv mass ps r (0, 0))) \<le> B" for r using adv_out(1)[of mass ps r] cB(1) by simp
   have mb: "\<And>x::bool. mag x \<le> B" by simp
   have m0: "mag RMore \<le> B" "mag RHeavy \<le> B" by simp_all
   show ?thesis
-  proof (cases "tval rchoose")
+  proof (cases "tval (rchoose H)")
     case None
-    have tm: "tmag (rread inc) = max (tmag rchoose) (mag RMore)" and tv: "tval (rread inc) = RMore"
+    have tm: "tmag (rread H inc) = max (tmag (rchoose H)) (mag RMore)" and tv: "tval (rread H inc) = RMore"
       unfolding rread_def tmag_simps tick_simps None option.case by (rule refl)+
     show ?thesis unfolding tm tv max.bounded_iff using RC(1) m0 by blast
   next
@@ -256,9 +253,9 @@ proof -
     show ?thesis
     proof (cases "inc_le inc (int (D * (4*G*Suc (block_of z)) div S))")
       case True
-      have tm: "tmag (rread inc) = max (tmag rchoose) (max (mag (D * (4*G*Suc (block_of z)) div S))
+      have tm: "tmag (rread H inc) = max (tmag (rchoose H)) (max (mag (D * (4*G*Suc (block_of z)) div S))
           (max (mag (inc_le inc (int (D * (4*G*Suc (block_of z)) div S)))) (mag RMore)))"
-        and tv: "tval (rread inc) = RMore"
+        and tv: "tval (rread H inc) = RMore"
         unfolding rread_def tmag_simps tick_simps Some option.case if_P[OF True] by (rule refl)+
       have eM: "mag (D * (4*G*Suc (block_of z)) div S) \<le> B" using eB by simp
       show ?thesis unfolding tm tv max.bounded_iff using RC(1) eM mb m0 by blast
@@ -270,8 +267,8 @@ proof -
         let ?e = "D * (4*G*Suc (block_of (Heavy_Block k))) div S"
         have cut': "\<not> inc_le inc (int ?e)" using cut Heavy_Block by simp
         have eM: "mag ?e \<le> B" using eB Heavy_Block by simp
-        have tm: "tmag (rread inc) = max (tmag rchoose) (max (mag ?e) (max (mag (inc_le inc (int ?e))) (mag RHeavy)))"
-          and tv: "tval (rread inc) = RHeavy"
+        have tm: "tmag (rread H inc) = max (tmag (rchoose H)) (max (mag ?e) (max (mag (inc_le inc (int ?e))) (mag RHeavy)))"
+          and tv: "tval (rread H inc) = RHeavy"
           unfolding rread_def tmag_simps tick_simps Some Heavy_Block option.case band_choice.case if_not_P[OF cut']
           by (rule refl)+
         show ?thesis unfolding tm tv max.bounded_iff using RC(1) eM mb m0 by blast
@@ -289,10 +286,10 @@ proof -
         let ?lo = "if w \<le> D * i div S then do { rl \<leftarrow> step 1 (D * i div S - w); adv mass ps rl (0, 0) } else tret (0::nat, 0::nat)"
         let ?a = "adv mass ps (D * i div S) (0, 0)" and ?b = "adv mass ps (D * Suc i div S) (0, 0)"
         let ?h = "adv mass ps (D * i div S + w) (0, 0)"
-        have tm: "tmag (rread inc) = max (tmag rchoose) (max (mag ?e) (max (mag (inc_le inc (int ?e)))
+        have tm: "tmag (rread H inc) = max (tmag (rchoose H)) (max (mag ?e) (max (mag (inc_le inc (int ?e)))
             (max (mag (D * i div S)) (max (tmag ?a) (max (mag (D * Suc i div S)) (max (tmag ?b) (max (tmag ?lo) (max (mag (D * i div S + w)) (max (tmag ?h)
             (mag (RLight (fst (tval ?a)) (fst (tval ?b)) (fst (tval ?lo)) (fst (tval ?h)))))))))))))"
-          and tv: "tval (rread inc) = RLight (fst (tval ?a)) (fst (tval ?b)) (fst (tval ?lo)) (fst (tval ?h))"
+          and tv: "tval (rread H inc) = RLight (fst (tval ?a)) (fst (tval ?b)) (fst (tval ?lo)) (fst (tval ?h))"
           unfolding rread_def tmag_simps tick_simps Some Light_Cut option.case band_choice.case if_not_P[OF cut']
           by (rule refl)+
         have lo: "tmag ?lo \<le> B \<and> fst (tval ?lo) \<le> B" using advB advO r2(1) by (cases "w \<le> D * i div S") simp_all

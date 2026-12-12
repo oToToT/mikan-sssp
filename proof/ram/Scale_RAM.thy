@@ -82,7 +82,7 @@ locale band_scaling_ram = staged_sssp N st to eid ef et W raw w T + RK: nat_keys
   fixes btab :: "nat list" and Tm :: nat and wid :: "int list"
     and ms :: "nat list" and vo bL bb sv sb Jv :: nat
   assumes cap_w: "N < 2^kw" and btab: "\<And>x. x \<le> Tm \<Longrightarrow> btab ! x = bits x" and Tm: "volume \<le> Tm"
-    and rk: "r = Discrete.sqrt kw + 1" "k = Discrete.sqrt kw + 1" and kwL: "kw \<le> bandL"
+    and rk: "r = floor_sqrt kw + 1" "k = floor_sqrt kw + 1" and kwL: "kw \<le> bandL"
     and wid: "length wid = length ef" "\<And>i. i < length ef \<Longrightarrow> wid ! i = w (ef ! i) (et ! i)"
     and ms: "masses = ms" and vo: "sum ((!) ms) V = vo" and bL: "band_levels vo = bL" and bb: "band_bits vo = bb"
     and sv: "H.G.saved = sv" and sb: "Suc (bits N) - sv = sb" and Jv: "bits W + sb = Jv"

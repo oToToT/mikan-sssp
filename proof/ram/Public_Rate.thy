@@ -41,7 +41,7 @@ lemma explicit_below_duong:
   shows "((log 2 (real n * real W) + 3) *
       (2740 * (3 * 2^44 * real (3 * min m (n * n) + 1) * real (2 * bits n + 4)^2 / real (max 1 (bits (bits n - 1))))
        + real (47 * min m (n * n) + 61))
-    + real (32 * n + 40 * m + 138 * min m (n * n) + bits W + 170) + real ((2 * min m (n * n) + 1) * (14 * Discrete.log (min m (n * n) + 2) + 32)))
+    + real (32 * n + 40 * m + 138 * min m (n * n) + bits W + 170) + real ((2 * min m (n * n) + 1) * (14 * floor_log (min m (n * n) + 2) + 32)))
     * log 2 (log 2 (real n)) \<le> 2^66 * duong_bound n m W"
 proof -
   define l where "l = log 2 (real n)"
@@ -98,16 +98,16 @@ proof -
   qed
   have lll: "ll \<le> 3 * l" using kk kl l4 by linarith
   have ll0: "0 \<le> ll" using ll2 by linarith
-  have Dl: "real (Discrete.log (mu + 2)) \<le> 2 * l + 1"
+  have Dl: "real (floor_log (mu + 2)) \<le> 2 * l + 1"
   proof -
     have "1 * 2 \<le> n * n" by (rule mult_le_mono) (use n16 in simp_all)
     then have nn: "2 \<le> n * n" by simp
     have mu2: "mu + 2 \<le> 2 * (n * n)" unfolding mu_def using nn by simp
-    have a: "Discrete.log (mu + 2) \<le> Discrete.log (2 * (n * n))" by (rule Discrete.log_le_iff[OF mu2])
-    have "2 ^ Discrete.log (2 * (n * n)) \<le> 2 * (n * n)" by (rule Discrete.log_exp2_le) (use np in simp)
-    then have b: "real (Discrete.log (2 * (n * n))) \<le> log 2 (real (2 * (n * n)))" by (rule le_log2_of_power)
+    have a: "floor_log (mu + 2) \<le> floor_log (2 * (n * n))" by (rule floor_log_le_iff[OF mu2])
+    have "2 ^ floor_log (2 * (n * n)) \<le> 2 * (n * n)" by (rule floor_log_exp2_le) (use np in simp)
+    then have b: "real (floor_log (2 * (n * n))) \<le> log 2 (real (2 * (n * n)))" by (rule le_log2_of_power)
     have c: "log 2 (real (2 * (n * n))) = 1 + 2 * l" unfolding l_def using np by (simp add: log_mult)
-    have "real (Discrete.log (mu + 2)) \<le> real (Discrete.log (2 * (n * n)))" using a by simp
+    have "real (floor_log (mu + 2)) \<le> real (floor_log (2 * (n * n)))" using a by simp
     then show ?thesis using b c by linarith
   qed
   have bW: "real (bits W) \<le> X + 1"
@@ -223,13 +223,13 @@ proof -
   qed
   have s4: "ll \<le> D" using llM MD by linarith
   have C: "S * ll \<le> 738 * D" using S2 s1 s2 s3 s4 by linarith
-  define T where "T = real ((2 * mu + 1) * (14 * Discrete.log (mu + 2) + 32))"
+  define T where "T = real ((2 * mu + 1) * (14 * floor_log (mu + 2) + 32))"
   have T1: "T \<le> (2 * M) * (40 * l)"
   proof -
-    have e: "T = real (2 * mu + 1) * (14 * real (Discrete.log (mu + 2)) + 32)" unfolding T_def by (simp only: of_nat_mult of_nat_add of_nat_numeral)
+    have e: "T = real (2 * mu + 1) * (14 * real (floor_log (mu + 2)) + 32)" unfolding T_def by (simp only: of_nat_mult of_nat_add of_nat_numeral)
     have "real (2 * mu + 1) = 2 * real mu + 1" by simp
     then have a: "real (2 * mu + 1) \<le> 2 * M" using mum mM2 by linarith
-    have b: "14 * real (Discrete.log (mu + 2)) + 32 \<le> 40 * l" using Dl l4 by linarith
+    have b: "14 * real (floor_log (mu + 2)) + 32 \<le> 40 * l" using Dl l4 by linarith
     show ?thesis unfolding e by (rule mult_mono[OF a b]) (use M32 in simp_all)
   qed
   have E: "T * ll \<le> 240 * D"

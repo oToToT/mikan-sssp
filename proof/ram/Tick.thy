@@ -3,6 +3,8 @@ theory Tick
   imports Main "HOL-Library.Monad_Syntax" "HOL-Library.While_Combinator"
 begin
 
+declare list_update_beyond [simp]
+
 text \<open>A unit-cost random-access machine. A program returns its value and
   the number of steps it took. Lists stand for arrays, changed in place; other data, such as
   the nodes of a leftist heap, are records that are never changed, reached by pointers. One
@@ -154,7 +156,7 @@ datatype 'a tick = Tick (tval: 'a) (ttime: nat) (tmag: nat)
 definition tbind :: "'a tick \<Rightarrow> ('a \<Rightarrow> 'b tick) \<Rightarrow> 'b tick" where
   "tbind m f = Tick (tval (f (tval m))) (ttime m + ttime (f (tval m))) (max (tmag m) (tmag (f (tval m))))"
 
-adhoc_overloading Monad_Syntax.bind tbind
+adhoc_overloading Monad_Syntax.bind \<rightleftharpoons> tbind
 
 definition tret :: "'a::mag \<Rightarrow> 'a tick" where "tret x = Tick x 0 (mag x)"
 definition step :: "nat \<Rightarrow> 'a::mag \<Rightarrow> 'a tick" where "step n x = Tick x n (mag x)"

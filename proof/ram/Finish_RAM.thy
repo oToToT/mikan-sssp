@@ -39,17 +39,17 @@ termination by (relation "measure snd") (auto simp: parent_less)
 
 declare tsift_up.simps [simp del]
 
-lemma log_parent: "0 < i \<Longrightarrow> Suc (Discrete.log (Suc (parent i))) = Discrete.log (Suc i)"
+lemma log_parent: "0 < i \<Longrightarrow> Suc (floor_log (Suc (parent i))) = floor_log (Suc i)"
 proof -
   assume i: "0 < i"
   have e: "Suc (parent i) = Suc i div 2" using i by (simp add: parent_def)
-  have h: "Discrete.log (Suc i div 2) = Discrete.log (Suc i) - 1" by (rule log_half)
-  have two: "Discrete.log 2 = 1" using log_twice[of 1] by simp
-  have "Discrete.log 2 \<le> Discrete.log (Suc i)" using i by (intro log_le_iff) simp
+  have h: "floor_log (Suc i div 2) = floor_log (Suc i) - 1" by (rule floor_log_half)
+  have two: "floor_log 2 = 1" using floor_log_twice[of 1] by simp
+  have "floor_log 2 \<le> floor_log (Suc i)" using i by (intro floor_log_le_iff) simp
   then show ?thesis using e h two by simp
 qed
 
-lemma tsift_up: "tval (tsift_up h i) = sift_up h i \<and> ttime (tsift_up h i) \<le> 9 * Discrete.log (Suc i) + 6"
+lemma tsift_up: "tval (tsift_up h i) = sift_up h i \<and> ttime (tsift_up h i) \<le> 9 * floor_log (Suc i) + 6"
 proof (induction h i rule: tsift_up.induct)
   case (1 h i)
   show ?case
@@ -61,12 +61,12 @@ proof (induction h i rule: tsift_up.induct)
     proof (cases "fst (h ! i) < fst (h ! parent i)")
       case True
       have IH: "tval (tsift_up (swap h i (parent i)) (parent i)) = sift_up (swap h i (parent i)) (parent i) \<and>
-          ttime (tsift_up (swap h i (parent i)) (parent i)) \<le> 9 * Discrete.log (Suc (parent i)) + 6"
+          ttime (tsift_up (swap h i (parent i)) (parent i)) \<le> 9 * floor_log (Suc (parent i)) + 6"
         using "1.IH"[OF F True refl] by simp
-      have l: "Suc (Discrete.log (Suc (parent i))) = Discrete.log (Suc i)" using F by (intro log_parent) simp
+      have l: "Suc (floor_log (Suc (parent i))) = floor_log (Suc i)" using F by (intro log_parent) simp
       have "ttime (tsift_up h i) = 9 + ttime (tsift_up (swap h i (parent i)) (parent i))"
         using F True by (simp add: tsift_up.simps[of h i])
-      then have "ttime (tsift_up h i) \<le> 9 * Discrete.log (Suc i) + 6" using IH l by linarith
+      then have "ttime (tsift_up h i) \<le> 9 * floor_log (Suc i) + 6" using IH l by linarith
       then show ?thesis using F True IH by (simp add: tsift_up.simps[of h i] sift_up.simps[of h i])
     next
       case False then show ?thesis using F by (simp add: tsift_up.simps[of h i] sift_up.simps[of h i])
@@ -99,19 +99,19 @@ declare tbind_cong [fundef_cong del]
 
 lemma log_child:
   assumes "lchild i < length h"
-  shows "Discrete.log (Suc (min_child h i)) \<le> Discrete.log (length h)"
-    "Suc (Discrete.log (Suc i)) \<le> Discrete.log (Suc (min_child h i))"
+  shows "floor_log (Suc (min_child h i)) \<le> floor_log (length h)"
+    "Suc (floor_log (Suc i)) \<le> floor_log (Suc (min_child h i))"
 proof -
   note M = min_child_props[OF assms]
-  show "Discrete.log (Suc (min_child h i)) \<le> Discrete.log (length h)" using M(1) by (intro log_le_iff) simp
+  show "floor_log (Suc (min_child h i)) \<le> floor_log (length h)" using M(1) by (intro floor_log_le_iff) simp
   have c: "2 * Suc i \<le> Suc (min_child h i)" using M(2,3) unfolding parent_def by presburger
-  have "Discrete.log (2 * Suc i) = Suc (Discrete.log (Suc i))" by (rule log_twice) simp
-  moreover have "Discrete.log (2 * Suc i) \<le> Discrete.log (Suc (min_child h i))" using c by (rule log_le_iff)
-  ultimately show "Suc (Discrete.log (Suc i)) \<le> Discrete.log (Suc (min_child h i))" by simp
+  have "floor_log (2 * Suc i) = Suc (floor_log (Suc i))" by (rule floor_log_twice) simp
+  moreover have "floor_log (2 * Suc i) \<le> floor_log (Suc (min_child h i))" using c by (rule floor_log_le_iff)
+  ultimately show "Suc (floor_log (Suc i)) \<le> floor_log (Suc (min_child h i))" by simp
 qed
 
 lemma tsift_down: "tval (tsift_down h i) = sift_down h i \<and>
-    ttime (tsift_down h i) \<le> 14 * (Discrete.log (length h) - Discrete.log (Suc i)) + 10"
+    ttime (tsift_down h i) \<le> 14 * (floor_log (length h) - floor_log (Suc i)) + 10"
 proof (induction h i rule: tsift_down.induct)
   case (1 h i)
   show ?case
@@ -124,15 +124,15 @@ proof (induction h i rule: tsift_down.induct)
       case True
       have IH: "tval (tsift_down (swap h i (min_child h i)) (min_child h i)) = sift_down (swap h i (min_child h i)) (min_child h i) \<and>
           ttime (tsift_down (swap h i (min_child h i)) (min_child h i)) \<le>
-          14 * (Discrete.log (length h) - Discrete.log (Suc (min_child h i))) + 10"
+          14 * (floor_log (length h) - floor_log (Suc (min_child h i))) + 10"
         using "1.IH"[OF F True refl refl] by simp
       note L = log_child[of i h]
       have lc: "lchild i < length h" using F by simp
       have "ttime (tsift_down h i) = 14 + ttime (tsift_down (swap h i (min_child h i)) (min_child h i))"
         using F True by (simp add: tsift_down.simps[of h i])
       moreover have "ttime (tsift_down (swap h i (min_child h i)) (min_child h i)) \<le>
-          14 * (Discrete.log (length h) - Discrete.log (Suc (min_child h i))) + 10" using IH by simp
-      ultimately have "ttime (tsift_down h i) \<le> 14 * (Discrete.log (length h) - Discrete.log (Suc i)) + 10"
+          14 * (floor_log (length h) - floor_log (Suc (min_child h i))) + 10" using IH by simp
+      ultimately have "ttime (tsift_down h i) \<le> 14 * (floor_log (length h) - floor_log (Suc i)) + 10"
         using L[OF lc] by linarith
       then show ?thesis using F True IH by (simp add: tsift_down.simps[of h i] sift_down.simps[of h i])
     next
@@ -149,7 +149,7 @@ qed
 definition tpush :: "helem list \<Rightarrow> helem \<Rightarrow> helem list tick" where
   "tpush h x = do { n \<leftarrow> step 1 (length h); h1 \<leftarrow> step 1 (h @ [x]); tsift_up h1 n }"
 
-lemma tpush: "tval (tpush h x) = push h x" "ttime (tpush h x) \<le> 9 * Discrete.log (Suc (length h)) + 8"
+lemma tpush: "tval (tpush h x) = push h x" "ttime (tpush h x) \<le> 9 * floor_log (Suc (length h)) + 8"
   using tsift_up[of "h @ [x]" "length h"] by (simp_all add: tpush_def push_def)
 
 lemma length_push: "length (push h x) = Suc (length h)"
@@ -158,11 +158,11 @@ lemma length_push: "length (push h x) = Suc (length h)"
 definition tpop :: "helem list \<Rightarrow> helem list tick" where
   "tpop h = (if length h \<le> 1 then step 2 [] else do { h1 \<leftarrow> step 5 ((butlast h)[0 := last h]); tsift_down h1 0 })"
 
-lemma tpop: "tval (tpop h) = pop h" "ttime (tpop h) \<le> 14 * Discrete.log (length h) + 15"
+lemma tpop: "tval (tpop h) = pop h" "ttime (tpop h) \<le> 14 * floor_log (length h) + 15"
 proof -
   show "tval (tpop h) = pop h" using tsift_down[of "(butlast h)[0 := last h]" 0] by (simp add: tpop_def pop_def)
-  have "Discrete.log (length h - 1) \<le> Discrete.log (length h)" by (rule log_le_iff) simp
-  then show "ttime (tpop h) \<le> 14 * Discrete.log (length h) + 15"
+  have "floor_log (length h - 1) \<le> floor_log (length h)" by (rule floor_log_le_iff) simp
+  then show "ttime (tpop h) \<le> 14 * floor_log (length h) + 15"
     using tsift_down[of "(butlast h)[0 := last h]" 0] by (simp add: tpop_def)
 qed
 
@@ -176,18 +176,18 @@ definition trelax :: "nat list \<Rightarrow> int list \<Rightarrow> int list \<R
      else step 4 (lab, fin, h) })"
 
 lemma trelax: "tval (trelax to sc pr u k e s) = relax_d to sc pr u k e s"
-    "ttime (trelax to sc pr u k e s) \<le> 9 * Discrete.log (Suc (length (snd (snd s)))) + 23"
+    "ttime (trelax to sc pr u k e s) \<le> 9 * floor_log (Suc (length (snd (snd s)))) + 23"
     "length (snd (snd (relax_d to sc pr u k e s))) \<le> Suc (length (snd (snd s)))"
 proof -
   obtain lab fin h where s: "s = (lab, fin, h)" by (cases s)
   show "tval (trelax to sc pr u k e s) = relax_d to sc pr u k e s"
     by (simp add: trelax_def relax_d_def s tpush Let_def)
-  show "ttime (trelax to sc pr u k e s) \<le> 9 * Discrete.log (Suc (length (snd (snd s)))) + 23"
+  show "ttime (trelax to sc pr u k e s) \<le> 9 * floor_log (Suc (length (snd (snd s)))) + 23"
   proof (cases "\<not> fin ! (to ! e) \<or> k + red to sc pr u e < lab ! (to ! e)")
     case True
     have t: "ttime (trelax to sc pr u k e s) = 15 + ttime (tpush h (k + red to sc pr u e, to ! e))"
       using True by (simp add: trelax_def s)
-    have p: "ttime (tpush h (k + red to sc pr u e, to ! e)) \<le> 9 * Discrete.log (Suc (length h)) + 8" by (rule tpush(2))
+    have p: "ttime (tpush h (k + red to sc pr u e, to ! e)) \<le> 9 * floor_log (Suc (length h)) + 8" by (rule tpush(2))
     show ?thesis using t p unfolding s by (simp only: snd_conv)
   next
     case False then show ?thesis by (simp add: trelax_def s)
@@ -202,7 +202,7 @@ primrec tfold :: "('b \<Rightarrow> 'a::mag \<Rightarrow> 'a tick) \<Rightarrow>
 
 lemma tsettle: "tval (tfold (trelax to sc pr u k) es s) = fold (relax_d to sc pr u k) es s \<and>
     (length (snd (snd s)) + length es \<le> M \<longrightarrow>
-      ttime (tfold (trelax to sc pr u k) es s) \<le> length es * (9 * Discrete.log (Suc M) + 23) + 1)"
+      ttime (tfold (trelax to sc pr u k) es s) \<le> length es * (9 * floor_log (Suc M) + 23) + 1)"
 proof (induction es arbitrary: s)
   case Nil then show ?case by simp
 next
@@ -213,13 +213,13 @@ next
   proof (intro conjI impI)
     show "tval (tfold (trelax to sc pr u k) (e # es) s) = fold (relax_d to sc pr u k) (e # es) s" using R(1) IH by simp
     assume b: "length (snd (snd s)) + length (e # es) \<le> M"
-    have l: "Discrete.log (Suc (length (snd (snd s)))) \<le> Discrete.log (Suc M)" using b by (intro log_le_iff) simp
+    have l: "floor_log (Suc (length (snd (snd s)))) \<le> floor_log (Suc M)" using b by (intro floor_log_le_iff) simp
     have b': "length (snd (snd (relax_d to sc pr u k e s))) + length es \<le> M" using R(3) b by simp
     have "ttime (tfold (trelax to sc pr u k) (e # es) s) =
         ttime (trelax to sc pr u k e s) + ttime (tfold (trelax to sc pr u k) es (relax_d to sc pr u k e s))" using R(1) by simp
-    also have "\<dots> \<le> (9 * Discrete.log (Suc M) + 23) + (length es * (9 * Discrete.log (Suc M) + 23) + 1)"
+    also have "\<dots> \<le> (9 * floor_log (Suc M) + 23) + (length es * (9 * floor_log (Suc M) + 23) + 1)"
       using R(2) l IH b' by (intro add_mono) simp_all
-    finally show "ttime (tfold (trelax to sc pr u k) (e # es) s) \<le> length (e # es) * (9 * Discrete.log (Suc M) + 23) + 1" by simp
+    finally show "ttime (tfold (trelax to sc pr u k) (e # es) s) \<le> length (e # es) * (9 * floor_log (Suc M) + 23) + 1" by simp
   qed
 qed
 
@@ -272,12 +272,12 @@ qed
 lemma tdstep_time:
   assumes h: "length h \<le> M" and d: "fst (h ! 0) = lab ! snd (h ! 0) \<Longrightarrow> length h - 1 + deg st (snd (h ! 0)) \<le> M"
   shows "ttime (tdstep st to sc pr (lab, fin, h)) + 2 \<le>
-    Suc (if fst (h ! 0) = lab ! snd (h ! 0) then deg st (snd (h ! 0)) else 0) * (14 * Discrete.log (Suc M) + 32)"
+    Suc (if fst (h ! 0) = lab ! snd (h ! 0) then deg st (snd (h ! 0)) else 0) * (14 * floor_log (Suc M) + 32)"
 proof -
   obtain k u where hk: "h ! 0 = (k, u)" by (cases "h ! 0")
-  let ?L = "Discrete.log (Suc M)"
+  let ?L = "floor_log (Suc M)"
   have lp: "length (pop h) = length h - 1" by (simp add: pop_def length_sift_down)
-  have pl: "Discrete.log (length h) \<le> ?L" using h by (intro log_le_iff) simp
+  have pl: "floor_log (length h) \<le> ?L" using h by (intro floor_log_le_iff) simp
   have P: "ttime (tpop h) \<le> 14 * ?L + 15" using tpop(2)[of h] pl by linarith
   show ?thesis
   proof (cases "k = lab ! u")
@@ -322,10 +322,10 @@ lemma tdrun_run_def: "tdrun_run n st to sc pr = do {
 theorem tdrun_run_spec:
   assumes pre: "nonnegative_csr n st to sc pr"
   shows "drun n st to sc pr = Some (tval (tdrun_run n st to sc pr))"
-    "ttime (tdrun_run n st to sc pr) \<le> 2 * n + 6 + (2 * length to + 1) * (14 * Discrete.log (length to + 2) + 32)"
+    "ttime (tdrun_run n st to sc pr) \<le> 2 * n + 6 + (2 * length to + 1) * (14 * floor_log (length to + 2) + 32)"
 proof -
   let ?m = "length to"
-  let ?K = "14 * Discrete.log (?m + 2) + 32"
+  let ?K = "14 * floor_log (?m + 2) + 32"
   let ?b = "\<lambda>s::dstate. snd (snd s) \<noteq> []"
   let ?P = "\<lambda>s. dinv n st to sc pr s \<and> length (snd (snd s)) + Dijkstra_Model.usum n st s \<le> ?m + 1"
   let ?\<mu> = "\<lambda>s. length (snd (snd s)) + Dijkstra_Model.usum n st s"
@@ -355,11 +355,11 @@ proof -
       using tdstep_time[where to = to and sc = sc and pr = pr and fin = fin and lab = lab and st = st, OF hM dM] c' by simp
     have p: "?P ?s'" using D(1) D(2) D(3) bd by simp
     have mu: "?\<mu> ?s' < ?\<mu> (lab, fin, h)" using D(2) D(3) by simp
-    have "int (length (snd (snd ?s')) + 2 * Dijkstra_Model.usum n st ?s') + int (Suc c) \<le> int (length h + 2 * Dijkstra_Model.usum n st (lab, fin, h))"
+    have decrease: "int (length (snd (snd ?s')) + 2 * Dijkstra_Model.usum n st ?s') + int (Suc c) \<le> int (length h + 2 * Dijkstra_Model.usum n st (lab, fin, h))"
       using D(2) D(3) by simp
-    then have "int ?K * int (length (snd (snd ?s')) + 2 * Dijkstra_Model.usum n st ?s') + int ?K * int (Suc c) \<le>
+    have "int ?K * int (length (snd (snd ?s')) + 2 * Dijkstra_Model.usum n st ?s') + int ?K * int (Suc c) \<le>
         int ?K * int (length h + 2 * Dijkstra_Model.usum n st (lab, fin, h))"
-      by (metis distrib_left mult_left_mono of_nat_0_le_iff)
+      using mult_left_mono[OF decrease, of "int ?K"] by (simp only: distrib_left of_nat_0_le_iff simp_thms)
     moreover have "int (ttime (tdstep st to sc pr (lab, fin, h))) + int 2 \<le> int ?K * int (Suc c)"
       using T by (simp only: of_nat_add[symmetric] of_nat_mult[symmetric] of_nat_le_iff) (simp add: mult.commute)
     ultimately have "int (ttime (tdstep st to sc pr (lab, fin, h))) + int 2 + ?\<Phi> ?s' \<le> ?\<Phi> (lab, fin, h)" by simp
@@ -389,7 +389,7 @@ text \<open>The pass is padded to its bound. The bound is what a heap with room 
   an implementation that allocates its heap once (\<open>Dijkstra_W\<close>) pays no more than the count.\<close>
 
 definition tdrun_bound :: "nat \<Rightarrow> nat \<Rightarrow> nat" where
-  "tdrun_bound n m = 2 * n + 6 + (2 * m + 1) * (14 * Discrete.log (m + 2) + 32)"
+  "tdrun_bound n m = 2 * n + 6 + (2 * m + 1) * (14 * floor_log (m + 2) + 32)"
 
 definition tdrun :: "nat \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> int list \<Rightarrow> int list \<Rightarrow> dstate tick" where
   "tdrun n st to sc pr = do {
@@ -400,7 +400,7 @@ definition tdrun :: "nat \<Rightarrow> nat list \<Rightarrow> nat list \<Rightar
 theorem tdrun_spec:
   assumes pre: "nonnegative_csr n st to sc pr"
   shows "drun n st to sc pr = Some (tval (tdrun n st to sc pr))"
-    "ttime (tdrun n st to sc pr) \<le> 2 * n + 6 + (2 * length to + 1) * (14 * Discrete.log (length to + 2) + 32)"
+    "ttime (tdrun n st to sc pr) \<le> 2 * n + 6 + (2 * length to + 1) * (14 * floor_log (length to + 2) + 32)"
     "ttime (tdrun n st to sc pr) = tdrun_bound n (length to)"
   using tdrun_run_spec[OF pre] by (simp_all add: tdrun_def tdrun_bound_def)
 

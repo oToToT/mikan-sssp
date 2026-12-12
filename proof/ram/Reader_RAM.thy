@@ -213,7 +213,12 @@ abbreviation "rad i \<equiv> D * i div S"
 abbreviation "wt i \<equiv> prefix_weight mass ps (rad i)"
 abbreviation "ct i \<equiv> cnt ps (rad i)"
 abbreviation "q \<equiv> length ps"
-abbreviation "bf k \<equiv> (T+7) div 8 \<le> wt (4*G*Suc k) \<or> dy_block L T G wt k"
+text \<open>The block pass has two parameters for mass. The deficit always
+  uses the region mass T. The extra parameter H sets the early exit at
+  the ceiling of H/8. A band search takes H = T. A scan of an already
+  light list can put that exit beyond its total mass.\<close>
+
+abbreviation "bf H k \<equiv> (H+7) div 8 \<le> wt (4*G*Suc k) \<or> dy_block L T G wt k"
 
 lemma rad_mono: "i \<le> j \<Longrightarrow> rad i \<le> rad j" by (intro div_le_mono mult_le_mono2)
 lemma ct_mono: "i \<le> j \<Longrightarrow> ct i \<le> ct j" by (rule cnt_mono[OF rad_mono])
@@ -234,80 +239,80 @@ lemma at_ct: "wt i = vol_pts mass (take (ct i) ps)" by (rule prefix_weight_cnt)
 text \<open>The block pass. A state is the next block, the cursor at its start, and the answer once
   found together with the cursor and the weight at the end of that block.\<close>
 
-definition bbody :: "nat \<times> nat \<times> nat \<times> (nat \<times> nat) option \<Rightarrow> (nat \<times> nat \<times> nat \<times> (nat \<times> nat) option) tick" where
-  "bbody x = (case x of (k, p, s, res) \<Rightarrow> do {
+definition bbody :: "nat \<Rightarrow> nat \<times> nat \<times> nat \<times> (nat \<times> nat) option \<Rightarrow> (nat \<times> nat \<times> nat \<times> (nat \<times> nat) option) tick" where
+  "bbody H x = (case x of (k, p, s, res) \<Rightarrow> do {
      rr \<leftarrow> step 6 (D * (4*G*Suc k) div S);
      c \<leftarrow> adv mass ps rr (p, s);
      df \<leftarrow> step 4 (dtab btab T (snd c));
-     hit \<leftarrow> step 12 ((T+7) div 8 \<le> snd c \<or> snd c - s \<le> s * (df * G) div (12*L));
+     hit \<leftarrow> step 12 ((H+7) div 8 \<le> snd c \<or> snd c - s \<le> s * (df * G) div (12*L));
      if hit then step 1 (k, fst c, snd c, Some (k, snd c)) else step 1 (Suc k, fst c, snd c, None) })"
 
-definition bpass :: "nat \<times> nat \<times> nat \<times> (nat \<times> nat) option \<Rightarrow> (nat \<times> nat \<times> nat \<times> (nat \<times> nat) option) tick" where
-  "bpass = twhile 3 (\<lambda>(k, p, s, res). res = None \<and> k < n) bbody"
+definition bpass :: "nat \<Rightarrow> nat \<times> nat \<times> nat \<times> (nat \<times> nat) option \<Rightarrow> (nat \<times> nat \<times> nat \<times> (nat \<times> nat) option) tick" where
+  "bpass H = twhile 3 (\<lambda>(k, p, s, res). res = None \<and> k < n) (bbody H)"
 
-definition BI :: "nat \<times> nat \<times> nat \<times> (nat \<times> nat) option \<Rightarrow> bool" where
-  "BI x = (case x of (k, p, s, res) \<Rightarrow> p \<le> q \<and> (\<forall>j<k. \<not> bf j) \<and>
+definition BI :: "nat \<Rightarrow> nat \<times> nat \<times> nat \<times> (nat \<times> nat) option \<Rightarrow> bool" where
+  "BI H x = (case x of (k, p, s, res) \<Rightarrow> p \<le> q \<and> (\<forall>j<k. \<not> bf H j) \<and>
      (res = None \<longrightarrow> k \<le> n \<and> p = ct (4*G*k) \<and> s = wt (4*G*k)) \<and>
-     (\<forall>j s1. res = Some (j, s1) \<longrightarrow> j = k \<and> k < n \<and> bf k \<and> s1 = wt (4*G*Suc k)))"
+     (\<forall>j s1. res = Some (j, s1) \<longrightarrow> j = k \<and> k < n \<and> bf H k \<and> s1 = wt (4*G*Suc k)))"
 
 definition bphi :: "nat \<times> nat \<times> nat \<times> (nat \<times> nat) option \<Rightarrow> int" where
   "bphi x = (case x of (k, p, s, res) \<Rightarrow>
     40 * (int q - int p) + (if res = None then 40 else 0))"
 
 lemma bpass_body:
-  assumes I: "BI x" and live: "(\<lambda>(k, p, s, res). res = None \<and> k < n) x"
-  shows "BI (tval (bbody x)) \<and> (\<lambda>(k, p, s, res). (n - k) + (if res = None then 1 else 0)) (tval (bbody x))
+  assumes I: "BI H x" and live: "(\<lambda>(k, p, s, res). res = None \<and> k < n) x"
+  shows "BI H (tval (bbody H x)) \<and> (\<lambda>(k, p, s, res). (n - k) + (if res = None then 1 else 0)) (tval (bbody H x))
       < (\<lambda>(k, p, s, res). (n - k) + (if res = None then 1 else 0)) x \<and>
-      int (ttime (bbody x)) + int 3 + bphi (tval (bbody x)) \<le> bphi x"
+      int (ttime (bbody H x)) + int 3 + bphi (tval (bbody H x)) \<le> bphi x"
 proof -
   obtain k p s res where x: "x = (k, p, s, res)" by (cases x)
   have r: "res = None" "k < n" using live by (simp_all add: x)
-  have pk: "p = ct (4*G*k)" "s = wt (4*G*k)" "\<forall>j<k. \<not> bf j" using I r by (simp_all add: x BI_def)
+  have pk: "p = ct (4*G*k)" "s = wt (4*G*k)" "\<forall>j<k. \<not> bf H j" using I r by (simp_all add: x BI_def)
   let ?r = "D * (4*G*Suc k) div S"
   have pc: "p \<le> cnt ps ?r" using pk(1) ct_mono[of "4*G*k" "4*G*Suc k"] by simp
   have sc: "s = vol_pts mass (take p ps)" using pk(1,2) at_ct by simp
   note A = adv_spec[OF pc sc]
   have c: "tval (adv mass ps ?r (p, s)) = (ct (4*G*Suc k), wt (4*G*Suc k))" using A(1) by simp
-  let ?hit = "(T+7) div 8 \<le> wt (4*G*Suc k) \<or> wt (4*G*Suc k) - s \<le> s * (deficit T (wt (4*G*Suc k)) * G) div (12*L)"
-  have hit_bf: "?hit \<longleftrightarrow> bf k" using pk(2) by (simp add: dy_block_def)
-  have tm: "ttime (bbody x) = 23 + ttime (adv mass ps ?r (p, s))"
+  let ?hit = "(H+7) div 8 \<le> wt (4*G*Suc k) \<or> wt (4*G*Suc k) - s \<le> s * (deficit T (wt (4*G*Suc k)) * G) div (12*L)"
+  have hit_bf: "?hit \<longleftrightarrow> bf H k" using pk(2) by (simp add: dy_block_def)
+  have tm: "ttime (bbody H x) = 23 + ttime (adv mass ps ?r (p, s))"
     by (simp add: bbody_def x c deficit_tab del: mult_Suc_right)
   have tmb: "ttime (adv mass ps ?r (p, s)) \<le> 6 * (ct (4*G*Suc k) - p) + 3" using A(2) by simp
   have ql: "ct (4*G*Suc k) \<le> q" by (rule cnt_le)
-  have t1: "int (ttime (bbody x)) = 23 + int (ttime (adv mass ps ?r (p, s)))" using tm by simp
+  have t1: "int (ttime (bbody H x)) = 23 + int (ttime (adv mass ps ?r (p, s)))" using tm by simp
   have t2: "int (ttime (adv mass ps ?r (p, s))) \<le> 6 * int (ct (4*G*Suc k)) - 6 * int p + 3"
     using tmb pc by (simp add: of_nat_diff)
   have P0: "bphi x = 40 * int q - 40 * int p + 40" by (simp add: x bphi_def r(1))
   have i3: "int (3::nat) = 3" by simp
   show ?thesis
-  proof (cases "bf k")
+  proof (cases "bf H k")
     case True
-    have v: "tval (bbody x) = (k, ct (4*G*Suc k), wt (4*G*Suc k), Some (k, wt (4*G*Suc k)))"
+    have v: "tval (bbody H x) = (k, ct (4*G*Suc k), wt (4*G*Suc k), Some (k, wt (4*G*Suc k)))"
       using True hit_bf by (simp add: bbody_def x c deficit_tab del: mult_Suc_right)
-    have "BI (tval (bbody x))" unfolding v BI_def using pk(3) r(2) True ql by simp
-    moreover have "int (ttime (bbody x)) + int 3 + bphi (tval (bbody x)) \<le> bphi x"
+    have "BI H (tval (bbody H x))" unfolding v BI_def using pk(3) r(2) True ql by simp
+    moreover have "int (ttime (bbody H x)) + int 3 + bphi (tval (bbody H x)) \<le> bphi x"
     proof -
-      have "bphi (tval (bbody x)) = 40 * int q - 40 * int (ct (4*G*Suc k))" by (simp add: v bphi_def)
+      have "bphi (tval (bbody H x)) = 40 * int q - 40 * int (ct (4*G*Suc k))" by (simp add: v bphi_def)
       then show ?thesis using t1 t2 P0 pc i3 by linarith
     qed
-    moreover have "(\<lambda>(k, p, s, res). (n - k) + (if res = None then 1 else 0)) (tval (bbody x)) = n - k"
+    moreover have "(\<lambda>(k, p, s, res). (n - k) + (if res = None then 1 else 0)) (tval (bbody H x)) = n - k"
       by (simp add: v)
     moreover have "(\<lambda>(k, p, s, res). (n - k) + (if res = None then 1 else 0)) x = n - k + 1"
       by (simp add: x r(1))
     ultimately show ?thesis by simp
   next
     case False
-    have v: "tval (bbody x) = (Suc k, ct (4*G*Suc k), wt (4*G*Suc k), None)"
+    have v: "tval (bbody H x) = (Suc k, ct (4*G*Suc k), wt (4*G*Suc k), None)"
       using False hit_bf by (simp add: bbody_def x c deficit_tab del: mult_Suc_right)
     have grow: "wt (4*G*k) < wt (4*G*Suc k)" using False pk(2) by (simp add: dy_block_def) linarith
     have adv1: "p < ct (4*G*Suc k)" using grow_ct[OF grow] pk(1) by simp
-    have "BI (tval (bbody x))" unfolding v BI_def using pk(3) r(2) False ql by (simp add: less_Suc_eq)
-    moreover have "int (ttime (bbody x)) + int 3 + bphi (tval (bbody x)) \<le> bphi x"
+    have "BI H (tval (bbody H x))" unfolding v BI_def using pk(3) r(2) False ql by (simp add: less_Suc_eq)
+    moreover have "int (ttime (bbody H x)) + int 3 + bphi (tval (bbody H x)) \<le> bphi x"
     proof -
-      have "bphi (tval (bbody x)) = 40 * int q - 40 * int (ct (4*G*Suc k)) + 40" by (simp add: v bphi_def)
+      have "bphi (tval (bbody H x)) = 40 * int q - 40 * int (ct (4*G*Suc k)) + 40" by (simp add: v bphi_def)
       then show ?thesis using t1 t2 P0 adv1 i3 by linarith
     qed
-    moreover have "(\<lambda>(k, p, s, res). (n - k) + (if res = None then 1 else 0)) (tval (bbody x)) = n - Suc k + 1"
+    moreover have "(\<lambda>(k, p, s, res). (n - k) + (if res = None then 1 else 0)) (tval (bbody H x)) = n - Suc k + 1"
       by (simp add: v)
     moreover have "(\<lambda>(k, p, s, res). (n - k) + (if res = None then 1 else 0)) x = n - k + 1"
       by (simp add: x r(1))
@@ -318,37 +323,37 @@ qed
 
 lemma bpass_spec:
   defines "x0 \<equiv> (0, ct 0, wt 0, None)"
-  shows "(case snd (snd (snd (tval (bpass x0)))) of None \<Rightarrow> List.find (\<lambda>k. bf k) [0..<n] = None
-      | Some (k, s1) \<Rightarrow> List.find (\<lambda>k. bf k) [0..<n] = Some k \<and> s1 = wt (4*G*Suc k))"
-    "ttime (bpass x0) \<le> 40 * q + 43"
+  shows "(case snd (snd (snd (tval (bpass H x0)))) of None \<Rightarrow> List.find (\<lambda>k. bf H k) [0..<n] = None
+      | Some (k, s1) \<Rightarrow> List.find (\<lambda>k. bf H k) [0..<n] = Some k \<and> s1 = wt (4*G*Suc k))"
+    "ttime (bpass H x0) \<le> 40 * q + 43"
 proof -
   define \<Phi> where "\<Phi> = bphi"
   let ?b = "\<lambda>(k, p, s, res). res = None \<and> k < n"
-  have body: "BI (tval (bbody x)) \<and> (\<lambda>(k, p, s, res). (n - k) + (if res = None then 1 else 0)) (tval (bbody x))
+  have body: "BI H (tval (bbody H x)) \<and> (\<lambda>(k, p, s, res). (n - k) + (if res = None then 1 else 0)) (tval (bbody H x))
       < (\<lambda>(k, p, s, res). (n - k) + (if res = None then 1 else 0)) x \<and>
-      int (ttime (bbody x)) + int 3 + \<Phi> (tval (bbody x)) \<le> \<Phi> x" if I: "BI x" and live: "?b x" for x
+      int (ttime (bbody H x)) + int 3 + \<Phi> (tval (bbody H x)) \<le> \<Phi> x" if I: "BI H x" and live: "?b x" for x
     unfolding \<Phi>_def by (rule bpass_body[OF that])
-  have I0: "BI x0" by (simp add: x0_def BI_def cnt_le)
-  note W = twhile_rule[where P = BI and b = ?b and f = bbody
+  have I0: "BI H x0" by (simp add: x0_def BI_def cnt_le)
+  note W = twhile_rule[where P = "BI H" and b = ?b and f = "bbody H"
       and \<mu> = "\<lambda>(k, p, s, res). (n - k) + (if res = None then 1 else 0)" and c = 3 and \<Phi> = \<Phi>, OF I0 body]
-  obtain k p s res where e: "tval (bpass x0) = (k, p, s, res)" by (metis prod.exhaust)
-  have Ie: "BI (k, p, s, res)" and stop: "\<not> (res = None \<and> k < n)" using W(1,2) e by (simp_all add: bpass_def)
-  show "(case snd (snd (snd (tval (bpass x0)))) of None \<Rightarrow> List.find (\<lambda>k. bf k) [0..<n] = None
-      | Some (k, s1) \<Rightarrow> List.find (\<lambda>k. bf k) [0..<n] = Some k \<and> s1 = wt (4*G*Suc k))"
+  obtain k p s res where e: "tval (bpass H x0) = (k, p, s, res)" by (metis prod.exhaust)
+  have Ie: "BI H (k, p, s, res)" and stop: "\<not> (res = None \<and> k < n)" using W(1,2) e by (simp_all add: bpass_def)
+  show "(case snd (snd (snd (tval (bpass H x0)))) of None \<Rightarrow> List.find (\<lambda>k. bf H k) [0..<n] = None
+      | Some (k, s1) \<Rightarrow> List.find (\<lambda>k. bf H k) [0..<n] = Some k \<and> s1 = wt (4*G*Suc k))"
   proof (cases res)
     case None
-    then have "k = n" "\<forall>j<k. \<not> bf j" using Ie stop by (simp_all add: BI_def)
+    then have "k = n" "\<forall>j<k. \<not> bf H j" using Ie stop by (simp_all add: BI_def)
     then show ?thesis using e None by (simp add: find_upt_none)
   next
     case (Some js)
     obtain j s1 where js: "js = (j, s1)" by (cases js)
-    have "j = k" "k < n" "bf k" "s1 = wt (4*G*Suc k)" "\<forall>i<k. \<not> bf i" using Ie Some js by (simp_all add: BI_def)
+    have "j = k" "k < n" "bf H k" "s1 = wt (4*G*Suc k)" "\<forall>i<k. \<not> bf H i" using Ie Some js by (simp_all add: BI_def)
     then show ?thesis using e Some js by (simp add: find_upt_first)
   qed
-  have "int (ttime (bpass x0)) + \<Phi> (tval (bpass x0)) \<le> \<Phi> x0 + 3" using W(3) by (simp add: bpass_def)
-  moreover have "0 \<le> \<Phi> (tval (bpass x0))" using Ie e by (simp add: \<Phi>_def bphi_def BI_def)
+  have "int (ttime (bpass H x0)) + \<Phi> (tval (bpass H x0)) \<le> \<Phi> x0 + 3" using W(3) by (simp add: bpass_def)
+  moreover have "0 \<le> \<Phi> (tval (bpass H x0))" using Ie e by (simp add: \<Phi>_def bphi_def BI_def)
   moreover have "\<Phi> x0 \<le> 40 * int q + 40" by (simp add: \<Phi>_def bphi_def x0_def)
-  ultimately show "ttime (bpass x0) \<le> 40 * q + 43" by linarith
+  ultimately show "ttime (bpass H x0) \<le> 40 * q + 43" by linarith
 qed
 
 
@@ -464,13 +469,26 @@ qed
 
 subsection \<open>The block choice and the answer\<close>
 
-definition rchoose :: "band_choice option tick" where
-  "rchoose = do {
+definition guarded_choice where
+  "guarded_choice H = Option.bind (List.find (\<lambda>k. bf H k) [0..<n])
+     (\<lambda>k. if (H+7) div 8 \<le> wt (4*G*Suc k) then Some (Heavy_Block k)
+       else map_option (Light_Cut k) (List.find (band_cut_test L T G (\<lambda>i. wt i)) [4*G*k+G..<4*G*k+3*G]))"
+
+definition guarded_read where
+  "guarded_read H inc = (case guarded_choice H of
+      None \<Rightarrow> Side_More
+    | Some z \<Rightarrow> if inc_le inc (int (D * block_end G z div S)) then Side_More else
+        (case z of Heavy_Block k \<Rightarrow> Side_Heavy
+         | Light_Cut k i \<Rightarrow> Side_Light (prefix_ball ps (D * i div S)) (prefix_ball ps (D * Suc i div S))
+             (prefix_band ps (D * i div S) w)))"
+
+definition rchoose :: "nat \<Rightarrow> band_choice option tick" where
+  "rchoose H = do {
      c0 \<leftarrow> adv mass ps 0 (0, 0);
-     b \<leftarrow> bpass (0, fst c0, snd c0, None);
+     b \<leftarrow> bpass H (0, fst c0, snd c0, None);
      (case snd (snd (snd b)) of None \<Rightarrow> tret None
       | Some (k, s1) \<Rightarrow> do {
-          heavy \<leftarrow> step 4 ((T+7) div 8 \<le> s1);
+          heavy \<leftarrow> step 4 ((H+7) div 8 \<le> s1);
           if heavy then tret (Some (Heavy_Block k)) else do {
             a \<leftarrow> step 4 (4*G*k + G);
             ra \<leftarrow> step 4 (D * a div S);
@@ -480,33 +498,30 @@ definition rchoose :: "band_choice option tick" where
             tret (map_option (Light_Cut k) (snd (snd (snd sp)))) } }) }"
 
 theorem rchoose_spec:
-  "tval rchoose = choose_band L T G (\<lambda>i. wt i) n" "ttime rchoose \<le> 92 * q + 108"
+  "tval (rchoose H) = guarded_choice H" "ttime (rchoose H) \<le> 92 * q + 108"
 proof -
   have r0: "D * 0 div S = 0" by simp
   have c0: "tval (adv mass ps 0 (0, 0)) = (ct 0, wt 0)" using adv0(1)[of mass ps 0] by simp
   have t0: "ttime (adv mass ps 0 (0, 0)) \<le> 6 * q + 3" using adv0(2)[of mass ps 0] cnt_le[of ps 0] by linarith
-  note B = bpass_spec
+  note B = bpass_spec[where H=H]
   let ?x0 = "(0::nat, ct 0, wt 0, None :: (nat \<times> nat) option)"
-  have ch: "choose_band L T G (\<lambda>i. wt i) n = Option.bind (List.find (\<lambda>k. bf k) [0..<n])
-     (\<lambda>k. if (T+7) div 8 \<le> wt (4*G*Suc k) then Some (Heavy_Block k)
-       else map_option (Light_Cut k) (List.find (band_cut_test L T G (\<lambda>i. wt i)) [4*G*k+G..<4*G*k+3*G]))"
-    unfolding choose_band_def ..
-  have "tval rchoose = choose_band L T G (\<lambda>i. wt i) n \<and> ttime rchoose \<le> 92 * q + 108"
-  proof (cases "snd (snd (snd (tval (bpass ?x0))))")
+  note ch = guarded_choice_def[of H]
+  have "tval (rchoose H) = guarded_choice H \<and> ttime (rchoose H) \<le> 92 * q + 108"
+  proof (cases "snd (snd (snd (tval (bpass H ?x0))))")
     case None
-    have f: "List.find (\<lambda>k. bf k) [0..<n] = None" using B(1) None by simp
-    have "tval rchoose = None" "ttime rchoose = ttime (adv mass ps 0 (0, 0)) + ttime (bpass ?x0)"
+    have f: "List.find (\<lambda>k. bf H k) [0..<n] = None" using B(1) None by simp
+    have "tval (rchoose H) = None" "ttime (rchoose H) = ttime (adv mass ps 0 (0, 0)) + ttime (bpass H ?x0)"
       using None by (simp_all add: rchoose_def c0)
     then show ?thesis using f ch t0 B(2) by simp
   next
     case (Some ks)
     obtain k s1 where ks: "ks = (k, s1)" by (cases ks)
-    have f: "List.find (\<lambda>k. bf k) [0..<n] = Some k" and s1: "s1 = wt (4*G*Suc k)" using B(1) Some ks by simp_all
-    have bk: "bf k" using f by (auto simp: find_Some_iff)
+    have f: "List.find (\<lambda>k. bf H k) [0..<n] = Some k" and s1: "s1 = wt (4*G*Suc k)" using B(1) Some ks by simp_all
+    have bk: "bf H k" using f by (auto simp: find_Some_iff)
     show ?thesis
-    proof (cases "(T+7) div 8 \<le> s1")
+    proof (cases "(H+7) div 8 \<le> s1")
       case True
-      have "tval rchoose = Some (Heavy_Block k)" "ttime rchoose = ttime (adv mass ps 0 (0, 0)) + ttime (bpass ?x0) + 4"
+      have "tval (rchoose H) = Some (Heavy_Block k)" "ttime (rchoose H) = ttime (adv mass ps 0 (0, 0)) + ttime (bpass H ?x0) + 4"
         using Some ks True by (simp_all add: rchoose_def c0)
       then show ?thesis using f ch t0 B(2) True s1 by simp
     next
@@ -525,25 +540,25 @@ proof -
         show "band_cut_test L T G (\<lambda>i. wt i) i = dy_shell L T (\<lambda>i. wt i) i"
           by (rule light_block_cut[OF _ light i]) (rule wt_mono)
       qed simp
-      have v: "tval rchoose = map_option (Light_Cut k) (snd (snd (snd (tval (spass ?e (?a, ct ?a, wt ?a, None))))))"
+      have v: "tval (rchoose H) = map_option (Light_Cut k) (snd (snd (snd (tval (spass ?e (?a, ct ?a, wt ?a, None))))))"
         using Some ks False by (simp add: rchoose_def c0 ca)
-      have tm: "ttime rchoose = ttime (adv mass ps 0 (0, 0)) + ttime (bpass ?x0) + 16
+      have tm: "ttime (rchoose H) = ttime (adv mass ps 0 (0, 0)) + ttime (bpass H ?x0) + 16
           + ttime (adv mass ps (D * ?a div S) (0, 0)) + ttime (spass ?e (?a, ct ?a, wt ?a, None))"
         using Some ks False by (simp add: rchoose_def c0 ca)
-      have "tval rchoose = choose_band L T G (\<lambda>i. wt i) n" using v SP(1)[OF ae] same ch f False s1 by simp
-      moreover have "ttime rchoose \<le> 92 * q + 108" using tm t0 B(2) ta SP(2)[OF ae] by linarith
+      have "tval (rchoose H) = guarded_choice H" using v SP(1)[OF ae] same ch f False s1 by simp
+      moreover have "ttime (rchoose H) \<le> 92 * q + 108" using tm t0 B(2) ta SP(2)[OF ae] by linarith
       ultimately show ?thesis by blast
     qed
   qed
-  then show "tval rchoose = choose_band L T G (\<lambda>i. wt i) n" "ttime rchoose \<le> 92 * q + 108" by blast+
+  then show "tval (rchoose H) = guarded_choice H" "ttime (rchoose H) \<le> 92 * q + 108" by blast+
 qed
 
 text \<open>The answer of a side, with its stopping key: a light answer's sets end at the cursor
   positions of their radii.\<close>
 
-definition rread :: "int option \<Rightarrow> rside tick" where
-  "rread inc = do {
-     z \<leftarrow> rchoose;
+definition rread :: "nat \<Rightarrow> int option \<Rightarrow> rside tick" where
+  "rread H inc = do {
+     z \<leftarrow> (rchoose H);
      (case z of None \<Rightarrow> tret RMore
       | Some z \<Rightarrow> do {
           e \<leftarrow> step 6 (D * (4*G*Suc (block_of z)) div S);
@@ -560,25 +575,19 @@ definition rread :: "int option \<Rightarrow> rside tick" where
                hi \<leftarrow> adv mass ps rh (0, 0);
                step 4 (RLight (fst a) (fst b) (fst lo) (fst hi)) }) }) }"
 
-theorem rread_spec:
-  "rabs ps (tval (rread inc)) = read_band mass L G n (\<lambda>i. D * i div S) w T ps inc"
-  "ttime (rread inc) \<le> 116 * q + 143"
+theorem rread_guarded:
+  "rabs ps (tval (rread H inc)) = guarded_read H inc"
+  "ttime (rread H inc) \<le> 116 * q + 143"
 proof -
-  have rb: "read_band mass L G n (\<lambda>i. D * i div S) w T ps inc = (case choose_band L T G (\<lambda>i. wt i) n of
-      None \<Rightarrow> Side_More
-    | Some z \<Rightarrow> if inc_le inc (int (D * block_end G z div S)) then Side_More else
-        (case z of Heavy_Block k \<Rightarrow> Side_Heavy
-         | Light_Cut k i \<Rightarrow> Side_Light (prefix_ball ps (D * i div S)) (prefix_ball ps (D * Suc i div S))
-             (prefix_band ps (D * i div S) w)))"
-    unfolding read_band_def ..
+  note rb = guarded_read_def[of H inc]
   have adv_t: "ttime (adv mass ps r (0, 0)) \<le> 6 * q + 3" for r
     using adv0(2)[of mass ps r] cnt_le[of ps r] by linarith
-  note C = rchoose_spec
-  have "rabs ps (tval (rread inc)) = read_band mass L G n (\<lambda>i. D * i div S) w T ps inc \<and>
-      ttime (rread inc) \<le> 116 * q + 143"
-  proof (cases "tval rchoose")
+  note C = rchoose_spec[where H=H]
+  have "rabs ps (tval (rread H inc)) = guarded_read H inc \<and>
+      ttime (rread H inc) \<le> 116 * q + 143"
+  proof (cases "tval (rchoose H)")
     case None
-    have "tval (rread inc) = RMore" "ttime (rread inc) = ttime rchoose" using None by (simp_all add: rread_def)
+    have "tval (rread H inc) = RMore" "ttime (rread H inc) = ttime (rchoose H)" using None by (simp_all add: rread_def)
     then show ?thesis using None C rb by (simp add: rabs_def)
   next
     case (Some z)
@@ -586,7 +595,7 @@ proof -
     show ?thesis
     proof (cases "inc_le inc (int (D * (4*G*Suc (block_of z)) div S))")
       case True
-      have "tval (rread inc) = RMore" "ttime (rread inc) = ttime rchoose + 9"
+      have "tval (rread H inc) = RMore" "ttime (rread H inc) = ttime (rchoose H) + 9"
         using Some True by (simp_all add: rread_def del: mult_Suc_right)
       then show ?thesis using Some C rb True be by (simp add: rabs_def del: mult_Suc_right)
     next
@@ -594,7 +603,7 @@ proof -
       show ?thesis
       proof (cases z)
         case (Heavy_Block k)
-        have "tval (rread inc) = RHeavy" "ttime (rread inc) = ttime rchoose + 9"
+        have "tval (rread H inc) = RHeavy" "ttime (rread H inc) = ttime (rchoose H) + 9"
           using Some cut Heavy_Block by (simp_all add: rread_def del: mult_Suc_right)
         then show ?thesis using Some C rb cut be Heavy_Block by (simp add: rabs_def del: mult_Suc_right)
       next
@@ -603,25 +612,32 @@ proof -
         let ?lo = "if w \<le> ?ri then do { rl \<leftarrow> step 1 (?ri - w); adv mass ps rl (0, 0) } else tret (0, 0)"
         have lo: "fst (tval ?lo) = (if w \<le> ?ri then cnt ps (?ri - w) else 0)" "ttime ?lo \<le> 6 * q + 4"
           using adv0(1)[of mass ps "?ri - w"] adv_t[of "?ri - w"] by simp_all
-        have v: "tval (rread inc) = RLight (cnt ps ?ri) (cnt ps ?ri1) (fst (tval ?lo)) (cnt ps (?ri + w))"
+        have v: "tval (rread H inc) = RLight (cnt ps ?ri) (cnt ps ?ri1) (fst (tval ?lo)) (cnt ps (?ri + w))"
           using Some cut Light_Cut by (simp add: rread_def adv0(1) del: mult_Suc_right)
-        have tm: "ttime (rread inc) = ttime rchoose + 9 + 4 + ttime (adv mass ps ?ri (0, 0)) + 4
+        have tm: "ttime (rread H inc) = ttime (rchoose H) + 9 + 4 + ttime (adv mass ps ?ri (0, 0)) + 4
             + ttime (adv mass ps ?ri1 (0, 0)) + ttime ?lo + 1 + ttime (adv mass ps (?ri + w) (0, 0)) + 4"
           using Some cut Light_Cut by (simp add: rread_def adv0(1) del: mult_Suc_right)
         have band: "prefix_band ps ?ri w = set (map snd (take (cnt ps (?ri + w)) ps)) -
             set (map snd (take (fst (tval ?lo)) ps))"
           unfolding prefix_band_def prefix_ball_cnt lo(1) by simp
-        have "rabs ps (tval (rread inc)) = read_band mass L G n (\<lambda>i. D * i div S) w T ps inc"
+        have "rabs ps (tval (rread H inc)) = guarded_read H inc"
           using Some C(1) rb cut be Light_Cut band by (simp add: v rabs_def prefix_ball_cnt del: mult_Suc_right)
-        moreover have "ttime (rread inc) \<le> 116 * q + 143"
+        moreover have "ttime (rread H inc) \<le> 116 * q + 143"
           using tm C(2) adv_t[of ?ri] adv_t[of ?ri1] lo(2) adv_t[of "?ri + w"] by linarith
         ultimately show ?thesis by blast
       qed
     qed
   qed
-  then show "rabs ps (tval (rread inc)) = read_band mass L G n (\<lambda>i. D * i div S) w T ps inc"
-    "ttime (rread inc) \<le> 116 * q + 143" by blast+
+  then show "rabs ps (tval (rread H inc)) = guarded_read H inc"
+    "ttime (rread H inc) \<le> 116 * q + 143" by blast+
 qed
+
+theorem rread_spec:
+  "rabs ps (tval (rread T inc)) = read_band mass L G n (\<lambda>i. D * i div S) w T ps inc"
+  "ttime (rread T inc) \<le> 116 * q + 143"
+  using rread_guarded[where H=T and inc=inc]
+  unfolding guarded_read_def guarded_choice_def read_band_def choose_band_def by simp_all
+
 
 end
 

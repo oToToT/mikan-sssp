@@ -61,10 +61,10 @@ theorem rcore_spec:
   shows "Some (tval (rcore Tl)) = band_answer"
     "real (ttime (rcore Tl)) \<le> (log 2 (real N * real W) + 3 - real H.G.saved) *
        (2740 * bill + real (16 * N + 8 * 2^kw + 13 * length ef + 25)) + real (4 * length H.input + 2 * N + 4)
-     + real (24 * N + 10 + 2 * length (to True) + (2 * length (to True) + 1) * (14 * Discrete.log (length (to True) + 2) + 32))"
+     + real (24 * N + 10 + 2 * length (to True) + (2 * length (to True) + 1) * (14 * floor_log (length (to True) + 2) + 32))"
 proof -
   let ?run = "H.G.result band_tagged"
-  let ?D = "24 * N + 10 + 2 * length (to True) + (2 * length (to True) + 1) * (14 * Discrete.log (length (to True) + 2) + 32)"
+  let ?D = "24 * N + 10 + 2 * length (to True) + (2 * length (to True) + 1) * (14 * floor_log (length (to True) + 2) + 32)"
   note RR = rresult_spec
   have "Some (tval (rcore Tl)) = band_answer \<and> ttime (rcore Tl) \<le> ttime rresult + ?D"
   proof (cases "fst ?run")

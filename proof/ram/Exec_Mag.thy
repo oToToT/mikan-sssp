@@ -538,7 +538,11 @@ proof -
   have tQ: "tmag (tsq_all sq (fst ?D) tg) \<le> B \<and> mag (tval (tsq_all sq (fst ?D) tg)) \<le> B"
     by (rule tsq_all_mag[OF bk_ok _ oq]) (use sq(2) B(1) in linarith)
   have Tm': "mag ?Ts \<le> B" using Tm B(1) by linarith
-  show "tmag x \<le> B" using Tm' grm tD tQ vm unfolding x_def rmany_def by (simp add: tdist_all tsq_all_val)
+  have buckets: "mag (replicate (length tg) ([] :: (nat \<times> int) list)) \<le> B"
+    by (rule mag_replicate_le) simp
+  show "tmag x \<le> B"
+    by (simp only: x_def rmany_def tick_simps tmag_simps tdist_all length_map tsq_all_val
+          max.bounded_iff Tm' grm tD[THEN conjunct1] tQ[THEN conjunct1] buckets vm simp_thms)
 qed
 
 context signed_rows
@@ -609,7 +613,9 @@ proof -
     have v: "tval x = (fst (tval (M.rmerge (replicate N False))), snd (tval (M.rmerge (replicate N False))),
         fold (\<lambda>v a. a[v := 0]) vs ?ix)" using ne by (simp add: x_def rcombine_def)
     have vm: "mag (tval x) \<le> B" unfolding v using R(2) ix2 by (cases "tval (M.rmerge (replicate N False))") simp
-    have "tmag x \<le> B" using ne R(1) km ixm ix2 vm z unfolding v by (simp add: x_def rcombine_def)
+    have "tmag x \<le> B"
+      by (simp only: x_def rcombine_def tick_simps tmag_simps ne if_False mag_simps(3)
+            max.bounded_iff zero_le R(1) km ixm ix2 vm[unfolded v] z simp_thms)
     then show ?thesis using vm by simp
   qed
   then show "tmag x \<le> B" "mag (tval x) \<le> B" by blast+

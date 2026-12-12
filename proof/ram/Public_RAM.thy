@@ -162,15 +162,15 @@ next
   qed
 qed
 
-lemma tsqrt: "tval (tsqrt y) = Discrete.sqrt y" "ttime (tsqrt y) \<le> 3 * y + 1"
+lemma tsqrt: "tval (tsqrt y) = floor_sqrt y" "ttime (tsqrt y) \<le> 3 * y + 1"
 proof -
   have "tval (tsqrt y) = fold (\<lambda>t c. if t * t \<le> y then Suc c else c) [1..<Suc y] 0"
     unfolding tsqrt_def by (simp add: tfold_val[of _ "\<lambda>t c. if t * t \<le> y then Suc c else c"])
   also have "\<dots> = length (filter (\<lambda>t. t * t \<le> y) [1..<Suc y])" by (simp add: fold_count)
-  also have "filter (\<lambda>t. t * t \<le> y) [1..<Suc y] = filter (\<lambda>t. t \<le> Discrete.sqrt y) [1..<Suc y]"
-    by (rule filter_cong) (simp_all add: le_sqrt_iff power2_eq_square)
-  also have "length \<dots> = Discrete.sqrt y" by (rule count_upto[OF sqrt_le])
-  finally show "tval (tsqrt y) = Discrete.sqrt y" .
+  also have "filter (\<lambda>t. t * t \<le> y) [1..<Suc y] = filter (\<lambda>t. t \<le> floor_sqrt y) [1..<Suc y]"
+    by (rule filter_cong) (simp_all add: le_floor_sqrt_iff power2_eq_square)
+  also have "length \<dots> = floor_sqrt y" by (rule count_upto[OF floor_sqrt_le])
+  finally show "tval (tsqrt y) = floor_sqrt y" .
   have "ttime (tsqrt y) \<le> 3 * length [1..<Suc y] + 1" unfolding tsqrt_def by (rule tfold_time) simp
   then show "ttime (tsqrt y) \<le> 3 * y + 1" by (simp only: length_upt diff_Suc_1)
 qed
@@ -226,8 +226,11 @@ next
   have u: "[e..<b] = e # [Suc e..<b]" using e by (rule upt_conv_Cons)
   have IH: "\<And>acc. tarc_row u to w (Suc e) b acc = step (4 * k + 1) (acc @ map (\<lambda>i. (u, to ! i, w ! i)) [Suc e..<b])"
     using Suc.hyps(1)[OF k(1)[symmetric]] unfolding k(1) .
+  have keep: "max (mag (acc @ [a])) (mag (acc @ a # xs)) = mag (acc @ a # xs)" for a xs
+    by (rule max_absorb2, rule mag_subset[where xs="acc @ a # xs"]) auto
   show ?case unfolding k(2) using e
-    by (subst tarc_row.simps) (rule tick_eqI; simp add: u IH max.assoc max.left_commute max.commute)
+    by (subst tarc_row.simps) (rule tick_eqI; simp only: if_True u IH tick_simps tmag_simps
+          list.map append_assoc append_Cons append_Nil keep; simp)
 qed
 
 function tarcs_go :: "nat \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> int list \<Rightarrow> nat \<Rightarrow> arc list \<Rightarrow> arc list tick" where
@@ -408,8 +411,8 @@ lemma sum_suc_split: "sum_list (map (\<lambda>u. Suc (f u + g u)) [0..<k]) = k +
 
 lemma band_bill_nonneg: "0 \<le> band_bill v" by (simp add: band_bill_def)
 
-lemma dijkstra_mono: "a \<le> b \<Longrightarrow> (2 * a + 1) * (14 * Discrete.log (a + 2) + 32) \<le> (2 * b + 1) * (14 * Discrete.log (b + 2) + 32)"
-  by (intro mult_le_mono add_le_mono mult_le_mono2 order_refl Discrete.log_le_iff) simp_all
+lemma dijkstra_mono: "a \<le> b \<Longrightarrow> (2 * a + 1) * (14 * floor_log (a + 2) + 32) \<le> (2 * b + 1) * (14 * floor_log (b + 2) + 32)"
+  by (intro mult_le_mono add_le_mono mult_le_mono2 order_refl floor_log_le_iff) simp_all
 
 lemma walk_into:
   assumes "is_arc_walk es u p v" "u \<noteq> v"
@@ -439,7 +442,7 @@ abbreviation "rid \<equiv> row_ids rN C"
 abbreviation "rraw \<equiv> map ((!) (weights C)) (rid True)"
 abbreviation "rW \<equiv> weight_bound C"
 abbreviation "rkw \<equiv> bits rN"
-abbreviation "rr \<equiv> Discrete.sqrt rkw + 1"
+abbreviation "rr \<equiv> floor_sqrt rkw + 1"
 abbreviation "rvol \<equiv> sum_list (word_rows.masses rN rst)"
 abbreviation "rH \<equiv> Suc (bits rN)"
 abbreviation "rT \<equiv> snd (row_certificate rH rH (arcs rN (rst True) (rto True) rraw))"
@@ -460,11 +463,11 @@ interpretation R: band_scaling_ram rN rst rto rid "tails C" "targets C" rW rraw 
     S.H.G.saved "rH - S.H.G.saved" "bits rW + (rH - S.H.G.saved)"
 proof (intro band_scaling_ram.intro[OF compact_rows(1)] nat_keys.intro band_scaling_ram_axioms.intro)
   show "0 < rr" by simp
-  show "rkw \<le> rr * rr" using Suc_sqrt_power2_gt[of rkw] by (simp add: power2_eq_square)
+  show "rkw \<le> rr * rr" using Suc_floor_sqrt_power2_gt[of rkw] by (simp add: power2_eq_square)
   show "rN < 2 ^ rkw" by (rule less_two_power_bits)
   show "\<And>x. x \<le> rvol \<Longrightarrow> btab_dp (Suc rvol) ! x = bits x" using btab_dp[of "Suc rvol"] by simp
   show "S.volume \<le> rvol" using rvol by simp
-  show "rr = Discrete.sqrt rkw + 1" "rr = Discrete.sqrt rkw + 1" by simp_all
+  show "rr = floor_sqrt rkw + 1" "rr = floor_sqrt rkw + 1" by simp_all
   have "rkw \<le> bits S.volume" using n_le_vol rvol by (intro bits_mono) simp
   also have "\<dots> \<le> S.bandL" by (rule bits_le_levels)
   finally show "rkw \<le> S.bandL" .
@@ -613,7 +616,7 @@ lemma rcore_answer:
   "Some (tval (rcore_answer C rN)) = band_core_answer C rN edgeweight"
   "real (ttime (rcore_answer C rN)) \<le>
      (log 2 (real rN * real rW) + 3) * (2740 * band_bill rvol + real (34 * rN + 13 * length C + 27))
-     + real (72 * rN + 66 * length C + bits rW + 70) + real ((2 * length C + 1) * (14 * Discrete.log (length C + 2) + 32))"
+     + real (72 * rN + 66 * length C + bits rW + 70) + real ((2 * length C + 1) * (14 * floor_log (length C + 2) + 32))"
 proof -
   let ?es = "arcs rN (rst True) (rto True) rraw"
   let ?c = "tcert rN rH ?es"
@@ -663,15 +666,15 @@ proof -
   have BB: "?B \<le> ?B'" unfolding bill_eq using nB by (simp only: add_le_cancel_left of_nat_le_iff)
   have B0: "0 \<le> ?B" using band_bill_nonneg[of rvol] bill_eq by simp
   have XB: "(?X - real S.H.G.saved) * ?B \<le> ?X * ?B'" by (rule mult_mono) (use BB B0 lpos in simp_all)
-  have dm: "(2 * length (rto True) + 1) * (14 * Discrete.log (length (rto True) + 2) + 32) \<le>
-      (2 * length C + 1) * (14 * Discrete.log (length C + 2) + 32)" by (rule dijkstra_mono[OF len_to])
+  have dm: "(2 * length (rto True) + 1) * (14 * floor_log (length (rto True) + 2) + 32) \<le>
+      (2 * length C + 1) * (14 * floor_log (length C + 2) + 32)" by (rule dijkstra_mono[OF len_to])
   have outer: "4 * length S.H.input + 2 * rN + 4 +
-      (24 * rN + 10 + 2 * length (rto True) + (2 * length (rto True) + 1) * (14 * Discrete.log (length (rto True) + 2) + 32))
-      \<le> 26 * rN + 6 * length C + 14 + (2 * length C + 1) * (14 * Discrete.log (length C + 2) + 32)"
+      (24 * rN + 10 + 2 * length (rto True) + (2 * length (rto True) + 1) * (14 * floor_log (length (rto True) + 2) + 32))
+      \<le> 26 * rN + 6 * length C + 14 + (2 * length C + 1) * (14 * floor_log (length C + 2) + 32)"
     using len_input len_to[of True] dm by linarith
   have outer_r: "real (4 * length S.H.input + 2 * rN + 4) +
-      real (24 * rN + 10 + 2 * length (rto True) + (2 * length (rto True) + 1) * (14 * Discrete.log (length (rto True) + 2) + 32))
-      \<le> real (26 * rN + 6 * length C + 14) + real ((2 * length C + 1) * (14 * Discrete.log (length C + 2) + 32))"
+      real (24 * rN + 10 + 2 * length (rto True) + (2 * length (rto True) + 1) * (14 * floor_log (length (rto True) + 2) + 32))
+      \<le> real (26 * rN + 6 * length C + 14) + real ((2 * length C + 1) * (14 * floor_log (length C + 2) + 32))"
     using outer by (simp only: of_nat_add[symmetric] of_nat_le_iff)
   have front_r: "real (ttime (rcore_answer C rN)) \<le> real (41 * rN + 60 * length C + bits rW + 57) + real (ttime (R.rcore ?Tl))"
     using front by (simp only: of_nat_add[symmetric] of_nat_le_iff)
@@ -680,7 +683,7 @@ proof -
   have sum_r: "real (41 * rN + 60 * length C + bits rW + 57) + real (26 * rN + 6 * length C + 14) \<le> real (72 * rN + 66 * length C + bits rW + 70)"
     using sum_n by (simp only: of_nat_add[symmetric] of_nat_le_iff)
   show "real (ttime (rcore_answer C rN)) \<le> ?X * ?B' + real (72 * rN + 66 * length C + bits rW + 70) +
-      real ((2 * length C + 1) * (14 * Discrete.log (length C + 2) + 32))"
+      real ((2 * length C + 1) * (14 * floor_log (length C + 2) + 32))"
     using front_r RC(2) XB outer_r sum_r by linarith
 qed
 
@@ -808,7 +811,7 @@ lemma rpublic_def: "rpublic n A s = do {
 
 definition public_bound :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> real" where
   "public_bound n m W = (log 2 (real n * real W) + 3) * (2740 * band_bill (3 * min m (n * n) + 1) + real (47 * min m (n * n) + 61))
-     + real (32 * n + 40 * m + 138 * min m (n * n) + bits W + 170) + real ((2 * min m (n * n) + 1) * (14 * Discrete.log (min m (n * n) + 2) + 32))"
+     + real (32 * n + 40 * m + 138 * min m (n * n) + bits W + 170) + real ((2 * min m (n * n) + 1) * (14 * floor_log (min m (n * n) + 2) + 32))"
 
 lemma map_nth_comp: "map (\<lambda>i. f (xs ! i)) [0..<length xs] = map f xs"
   by (rule nth_equalityI) simp_all
@@ -937,15 +940,15 @@ proof -
     have B0: "0 \<le> ?B" using band_bill_nonneg[of C.rvol] by simp
     have X0': "0 \<le> ?X'" using X0 XX by linarith
     have XB: "?X * ?B \<le> ?X' * ?B'" by (rule mult_mono[OF XX BB X0' B0])
-    have dm: "(2 * length C.C + 1) * (14 * Discrete.log (length C.C + 2) + 32) \<le> (2 * ?m + 1) * (14 * Discrete.log (?m + 2) + 32)"
+    have dm: "(2 * length C.C + 1) * (14 * floor_log (length C.C + 2) + 32) \<le> (2 * ?m + 1) * (14 * floor_log (?m + 2) + 32)"
       by (rule dijkstra_mono) (use lC1 lC2 in simp)
     have lin: "32 * n + 40 * length A + 28 + (72 * length ?ns + 66 * length C.C + bits C.rW + 70) +
-        (2 * length C.C + 1) * (14 * Discrete.log (length C.C + 2) + 32)
-        \<le> 32 * n + 40 * length A + 138 * ?m + bits (weight_bound A) + 170 + (2 * ?m + 1) * (14 * Discrete.log (?m + 2) + 32)"
+        (2 * length C.C + 1) * (14 * floor_log (length C.C + 2) + 32)
+        \<le> 32 * n + 40 * length A + 138 * ?m + bits (weight_bound A) + 170 + (2 * ?m + 1) * (14 * floor_log (?m + 2) + 32)"
       using rNm lCm bW dm by linarith
     have lin_r: "real (32 * n + 40 * length A + 28) + real (72 * length ?ns + 66 * length C.C + bits C.rW + 70) +
-        real ((2 * length C.C + 1) * (14 * Discrete.log (length C.C + 2) + 32))
-        \<le> real (32 * n + 40 * length A + 138 * ?m + bits (weight_bound A) + 170) + real ((2 * ?m + 1) * (14 * Discrete.log (?m + 2) + 32))"
+        real ((2 * length C.C + 1) * (14 * floor_log (length C.C + 2) + 32))
+        \<le> real (32 * n + 40 * length A + 138 * ?m + bits (weight_bound A) + 170) + real ((2 * ?m + 1) * (14 * floor_log (?m + 2) + 32))"
       using lin by (simp only: of_nat_add[symmetric] of_nat_le_iff)
     have front_r: "real (ttime (rpublic n A s)) \<le> real (32 * n + 40 * length A + 28) + real (ttime ?R)"
       using front by (simp only: of_nat_add[symmetric] of_nat_le_iff)
@@ -1046,7 +1049,7 @@ corollary public_bound_explicit:
   shows "public_bound n m W \<le> (log 2 (real n * real W) + 3) *
       (2740 * (3 * 2^44 * real (3 * min m (n * n) + 1) * real (2 * bits n + 4)^2 / real (max 1 (bits (bits n - 1))))
        + real (47 * min m (n * n) + 61))
-    + real (32 * n + 40 * m + 138 * min m (n * n) + bits W + 170) + real ((2 * min m (n * n) + 1) * (14 * Discrete.log (min m (n * n) + 2) + 32))"
+    + real (32 * n + 40 * m + 138 * min m (n * n) + bits W + 170) + real ((2 * min m (n * n) + 1) * (14 * floor_log (min m (n * n) + 2) + 32))"
 proof -
   let ?V = "3 * min m (n * n) + 1" and ?U = "4 * (n * n)"
   have nn: "n \<le> n * n" "1 \<le> n * n" using n by simp_all

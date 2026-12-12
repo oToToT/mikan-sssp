@@ -204,7 +204,12 @@ proof -
     have G: "mag (fold (relax_st (low + int i)) (down ! ?u) ?p) \<le> B"
       by (rule kbinv_mag[OF fold_inv[where P = kbinv, OF p0 pres] B])
     have uB: "mag ?u \<le> B" unfolding mag_simps using u B(2) by linarith
-    show ?thesis using ms mb1 F G i B ne uB by (simp add: dbody_def e tfoldl_parts mag_prod_def)
+    show ?thesis
+      by (cases "k ! ?u = low + int i")
+         (use ms mb1 F G uB in
+           \<open>simp_all only: dbody_def e prod.case ne if_False if_True not_True_eq_False
+             not_False_eq_True tick_simps tmag_simps tfoldl_parts mag_prod_def
+             prod.sel max.bounded_iff simp_thms\<close>)
   qed
 qed
 
@@ -434,11 +439,11 @@ next
         note IH = Suc.IH[OF l2]
         have h: "(\<exists>u<n. ?l1 ! u < floor) = False" "(\<exists>u<n. ?l2 ! u < floor) = False" "(?l2 = ?l1) = False"
           using f1 f2 ne by simp_all
-        have "tmag (rrounds orig off down edges low nbk (Suc k) l) \<le> B"
+        have bound: "tmag (rrounds orig off down edges low nbk (Suc k) l) \<le> B"
           using IH CM(1) l1B l2m fm by (simp add: C(1) h tfoldl_parts tmap_eq)
-        moreover have "tval (rrounds orig off down edges low nbk (Suc k) l) = tval (rrounds orig off down edges low nbk k ?l2)"
+        have next_round: "tval (rrounds orig off down edges low nbk (Suc k) l) = tval (rrounds orig off down edges low nbk k ?l2)"
           by (simp add: C(1) h tfoldl_parts tmap_eq)
-        ultimately show ?thesis using IH by simp
+        show ?thesis by (rule conjI[OF bound], subst next_round, rule IH[THEN conjunct2])
       qed
     qed
   qed
@@ -460,9 +465,13 @@ proof -
   have v: "tval (rmerge mb) = (tval (rrounds orig off down edges low nbk (Suc (min bound (n - 1))) (replicate n 0)),
       fold (\<lambda>v a. a[v := False]) vs ?mb1)"
     by (simp add: rmerge_def cpass_all down_lt_eq[OF mk] edges_mb_eq[OF mk] del: rrounds.simps)
-  show "mag (tval (rmerge mb)) \<le> B" unfolding v using R by simp
-  then show "tmag (rmerge mb) \<le> B" using R c unfolding v
-    by (simp add: rmerge_def cpass_all down_lt_eq[OF mk] edges_mb_eq[OF mk] del: rrounds.simps)
+  show answer_value: "mag (tval (rmerge mb)) \<le> B"
+    by (simp only: v mag_simps(5) mag_bool_list max.bounded_iff R[THEN conjunct2] zero_le simp_thms)
+  have zeroes: "mag (replicate n (0::int)) \<le> B" by (rule mag_replicate_le) simp
+  show "tmag (rmerge mb) \<le> B"
+    using answer_value[unfolded v] R c zeroes
+    by (simp only: rmerge_def tick_simps tmag_simps cpass_all down_lt_eq[OF mk] edges_mb_eq[OF mk]
+        prod.sel mag_simps mag_bool_list max.bounded_iff zero_le)
 qed
 
 end

@@ -106,7 +106,7 @@ lemma band_call_mag:
 proof -
   have low': "\<And>u v. (u, v) \<in> edges \<Longrightarrow> -2 \<le> c u v" using low by blast
   interpret Bw: band_word_ram N st to eid ef et r k kw lt c "costs c" ms vo bL bb btab Tm by (rule word_at[OF low'])
-  have SQ: "Bw.SHw \<le> 1270 * Suc (Discrete.sqrt bandL)" by (rule Bw.SHw_bound[OF rk kwL])
+  have SQ: "Bw.SHw \<le> 1270 * Suc (floor_sqrt bandL)" by (rule Bw.SHw_bound[OF rk kwL])
   have C: "Bw.BC B" unfolding Bw.BC_def
   proof (intro conjI allI impI)
     show "4 * N \<le> B" using B(1) unfolding Bc_def by linarith
@@ -225,7 +225,9 @@ next
       show ?thesis unfolding t1 t2 using BCm(1) pq ih by simp
     qed
   qed
-  show ?case unfolding tm tv using p1 p2 p3 rest by simp
+  show ?case unfolding tm tv
+    by (intro conjI rest[THEN conjunct2])
+       (simp only: max.bounded_iff p1 p2 p3 mag_simps(3) zero_le rest[THEN conjunct1] simp_thms)
 qed
 
 definition Bsc :: nat where "Bsc = Bc + Tb + 2^Sb.J + (4 * N + 6 + mag wid * 2^sh + 4 * (2 * N * 2^Sb.J))"

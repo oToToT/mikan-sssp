@@ -3,7 +3,7 @@ structure Flat_Audit =
 struct
 
 fun is_abs (Abs _) = true | is_abs _ = false;
-fun str ctxt t = YXML.content_of (Print_Mode.setmp [] (Syntax.string_of_term ctxt) t);
+fun str ctxt t = XML.content_of (YXML.parse_body (Print_Mode.setmp [] (Syntax.string_of_term ctxt) t));
 fun is_tick T = (case body_type T of Type (n, _) => n = @{type_name tick} | _ => false);
 
 (* Equations: the package's specification rules, else the definitional axiom. *)

@@ -653,6 +653,17 @@ lemma side_outs_len: "length (side_outs out xs R) = 2 * length xs + 1"
 lemma sorted_set_list: "sorted_wrt (<) Ps \<Longrightarrow> sorted_list_of_set (set Ps) = Ps"
   by (simp add: sorted_list_of_set_sort_remdups strict_sorted_iff distinct_remdups_id sorted_sort_id)
 
+lemma rws_okI:
+  assumes "cleared (fst state)" "cleared (fst (snd state))"
+    "zeroed (fst (snd (snd state)))" "zeroed (fst (snd (snd (snd state))))"
+    "emptied N (fst (snd (snd (snd (snd state)))))"
+    "ws_ok (snd (snd (snd (snd (snd state)))))"
+  shows "rws_ok state"
+proof -
+  obtain ua wa pa qa bk ws where "state = (ua,wa,pa,qa,bk,ws)" by (cases state) auto
+  then show ?thesis using assms by (simp add: rws_ok_def)
+qed
+
 theorem rshape_spec:
   assumes P: "P \<subseteq> V" and Ps: "sorted_wrt (<) Ps" "set Ps = P" and xw: "rws_ok xw"
   defines "x \<equiv> rshape Ps xw"
@@ -793,7 +804,8 @@ proof -
       have node: "nabs (fst (tval x)) = B.band_shape budget_trial P"
         unfolding shape Some RSide sv using S(1) Rm by (simp add: rcabs_def)
       have rest: "nsorted (fst (tval x))" "rws_ok (snd (tval x))"
-        unfolding sv using S(2-8) c3 w0(3,4) ws2 by (auto simp: rws_ok_def split: prod.splits)
+        unfolding sv
+        by (rule S(2) | (rule rws_okI; simp only: S(3-8) c3 w0(3,4) ws2))+
       show ?thesis using node rest tt tt2 by blast
     qed
   qed

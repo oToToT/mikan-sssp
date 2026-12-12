@@ -1,7 +1,7 @@
 section \<open>A radix queue that counts its steps\<close>
 theory Radix_RAM
   imports Tick "Mikan_Staged.Radix_Work" "Mikan_Staged.Radix_Encoding"
-    "HOL-Data_Structures.Leftist_Heap" "HOL-Library.Discrete"
+    "HOL-Data_Structures.Leftist_Heap" "HOL-Library.Discrete_Functions"
 begin
 
 text \<open>A monotone priority queue. Keys of any linear order are written as \<open>k\<close> digits of \<open>r\<close> bits,
@@ -26,6 +26,12 @@ end
 
 type_synonym ('k, 'a) bks = "('k \<times> 'a) list list \<times> nat lheap"
 type_synonym ('k, 'a) rq = "'k \<times> ('k \<times> 'a) list list \<times> nat lheap"
+
+abbreviation "heap_insert_steps x t \<equiv> T_merge (Node Leaf (x, 1) Leaf) t + 1"
+
+fun heap_delete_steps :: "nat lheap \<Rightarrow> nat" where
+  "heap_delete_steps Leaf = 1"
+| "heap_delete_steps (Node l _ r) = T_merge l r + 1"
 
 locale radix_ram =
   fixes r k :: nat and kv :: "'key::{linorder, mag} \<Rightarrow> bool" and dig :: "'key \<Rightarrow> nat list"
@@ -118,60 +124,60 @@ lemma hgt_self: "hgt l l = 0"
 
 subsection \<open>The heap of occupied tags\<close>
 
-definition hc :: nat where "hc = Discrete.log (K + 2) + 3"
+definition hc :: nat where "hc = floor_log (K + 2) + 3"
 
 lemma size_mset_tree: "size (mset_tree t) = size t"
   by (induction t) auto
 
 lemma min_height_log:
   assumes "size t \<le> K + 1"
-  shows "min_height t \<le> Discrete.log (K + 2)"
+  shows "min_height t \<le> floor_log (K + 2)"
 proof -
   have "2 ^ min_height t \<le> size1 t" by (rule min_height_size1)
   also have "\<dots> \<le> K + 2" using assms by (simp add: size1_size)
-  finally have "Discrete.log (2 ^ min_height t) \<le> Discrete.log (K + 2)" by (rule Discrete.log_le_iff)
+  finally have "floor_log (2 ^ min_height t) \<le> floor_log (K + 2)" by (rule floor_log_le_iff)
   then show ?thesis by simp
 qed
 
-lemma min_height_size: "min_height t \<le> Discrete.log (size t + 1)"
+lemma min_height_size: "min_height t \<le> floor_log (size t + 1)"
 proof -
   have "2 ^ min_height t \<le> size1 t" by (rule min_height_size1)
   also have "\<dots> = size t + 1" by (simp add: size1_size)
-  finally have "Discrete.log (2 ^ min_height t) \<le> Discrete.log (size t + 1)" by (rule Discrete.log_le_iff)
+  finally have "floor_log (2 ^ min_height t) \<le> floor_log (size t + 1)" by (rule floor_log_le_iff)
   then show ?thesis by simp
 qed
 
-lemma T_insert_size: "ltree t \<Longrightarrow> T_insert x t \<le> Discrete.log (size t + 1) + 3"
-  using T_merge_min_height[of "Node Leaf (x, 1::nat) Leaf" t] min_height_size[of t] by (simp add: T_insert_def)
+lemma heap_insert_steps_size: "ltree t \<Longrightarrow> heap_insert_steps x t \<le> floor_log (size t + 1) + 3"
+  using T_merge_min_height[of "Node Leaf (x, 1::nat) Leaf" t] min_height_size[of t] by simp
 
-lemma T_del_min_size:
+lemma heap_delete_steps_size:
   assumes lt: "ltree t"
-  shows "T_del_min t \<le> 2 * Discrete.log (size t + 1) + 2"
+  shows "heap_delete_steps t \<le> 2 * floor_log (size t + 1) + 2"
 proof (cases t)
   case Leaf then show ?thesis by simp
 next
   case (Node l a r)
   have lr: "ltree l" "ltree r" using lt Node by (cases a; simp)+
-  have "Discrete.log (size l + 1) \<le> Discrete.log (size t + 1)" "Discrete.log (size r + 1) \<le> Discrete.log (size t + 1)"
-    using Node by (simp_all add: Discrete.log_le_iff)
+  have "floor_log (size l + 1) \<le> floor_log (size t + 1)" "floor_log (size r + 1) \<le> floor_log (size t + 1)"
+    using Node by (simp_all add: floor_log_le_iff)
   then show ?thesis using T_merge_min_height[OF lr] min_height_size[of l] min_height_size[of r] Node by simp
 qed
 
-lemma log_size_hc: "size t \<le> K + 1 \<Longrightarrow> Discrete.log (size t + 1) + 3 \<le> hc"
-  unfolding hc_def by (simp add: Discrete.log_le_iff)
+lemma log_size_hc: "size t \<le> K + 1 \<Longrightarrow> floor_log (size t + 1) + 3 \<le> hc"
+  unfolding hc_def by (simp add: floor_log_le_iff)
 
-lemma T_insert_hc:
+lemma heap_insert_steps_hc:
   assumes "ltree t" "size t \<le> K + 1"
-  shows "T_insert x t \<le> hc"
+  shows "heap_insert_steps x t \<le> hc"
 proof -
   have "T_merge (Node Leaf (x, 1) Leaf) t \<le> min_height (Node Leaf (x, 1::nat) Leaf) + min_height t + 1"
     by (rule T_merge_min_height) (simp_all add: assms(1))
-  then show ?thesis using min_height_log[OF assms(2)] unfolding T_insert_def hc_def by simp
+  then show ?thesis using min_height_log[OF assms(2)] unfolding hc_def by simp
 qed
 
-lemma T_del_min_hc:
+lemma heap_delete_steps_hc:
   assumes "ltree t" "size t \<le> K + 1"
-  shows "T_del_min t \<le> 2 * hc"
+  shows "heap_delete_steps t \<le> 2 * hc"
 proof (cases t)
   case Leaf then show ?thesis by (simp add: hc_def)
 next
@@ -182,11 +188,11 @@ next
   then show ?thesis using min_height_log[OF sz(1)] min_height_log[OF sz(2)] Node unfolding hc_def by simp
 qed
 
-text \<open>The heap operations run the merge of the leftist heap one node at a time, so their counts
-  are the library's time functions \<open>T_insert\<close> and \<open>T_del_min\<close>. Each then idles up to a
+text \<open>The heap operations run the merge of the leftist heap one node at a time, with one
+  step in addition to the library's merge count. Each then idles up to a
   bound in the size \<open>s\<close> of the heap, \<open>log (s + 1) + 3\<close> for an insertion and
   \<open>2 log (s + 1) + 2\<close> for a deletion, which the merge meets on every leftist heap
-  (\<open>T_insert_size\<close>, \<open>T_del_min_size\<close>). A charge that depends only on the size lets a
+  (\<open>heap_insert_steps_size\<close>, \<open>heap_delete_steps_size\<close>). A charge that depends only on the size lets a
   machine keep the tags in any heap with logarithmic operations, such as a binary heap in an
   array.\<close>
 
@@ -207,25 +213,25 @@ definition hins :: "nat \<Rightarrow> nat lheap \<Rightarrow> nat lheap tick" wh
   hins_flat: "hins t h = do {
      _ \<leftarrow> step 1 ();
      m \<leftarrow> tmerge (Node Leaf (t, 1) Leaf) h;
-     _ \<leftarrow> step (Discrete.log (size h + 1) + 3 - T_insert t h) ();
+     _ \<leftarrow> step (floor_log (size h + 1) + 3 - heap_insert_steps t h) ();
      tret m }"
 definition hdel :: "nat lheap \<Rightarrow> nat lheap tick" where
   hdel_flat: "hdel h = (case h of Leaf \<Rightarrow> step 2 Leaf | Node l _ r \<Rightarrow> do {
      _ \<leftarrow> step 1 ();
      m \<leftarrow> tmerge l r;
-     _ \<leftarrow> step (2 * Discrete.log (size h + 1) + 2 - T_del_min h) ();
+     _ \<leftarrow> step (2 * floor_log (size h + 1) + 2 - heap_delete_steps h) ();
      tret m })"
 
-lemma hins_def: "hins t h = Tick (Leftist_Heap.insert t h) (max (T_insert t h) (Discrete.log (size h + 1) + 3))
+lemma hins_def: "hins t h = Tick (Leftist_Heap.insert t h) (max (heap_insert_steps t h) (floor_log (size h + 1) + 3))
     (mag (Leftist_Heap.insert t h))"
-  by (simp add: hins_flat tmerge_eq tbind_def step_def tret_def Leftist_Heap.insert_def T_insert_def mag_unit_def max_def)
+  by (simp add: hins_flat tmerge_eq tbind_def step_def tret_def Leftist_Heap.insert_def mag_unit_def max_def)
 
-lemma hdel_def: "hdel h = Tick (del_min h) (max (T_del_min h) (2 * Discrete.log (size h + 1) + 2)) (mag (del_min h))"
+lemma hdel_def: "hdel h = Tick (del_min h) (max (heap_delete_steps h) (2 * floor_log (size h + 1) + 2)) (mag (del_min h))"
   by (cases h) (simp_all add: hdel_flat tmerge_eq tbind_def step_def tret_def mag_unit_def max_def)
 
 lemma heap_ops [simp]:
-  "tval (hins t h) = Leftist_Heap.insert t h" "ttime (hins t h) = max (T_insert t h) (Discrete.log (size h + 1) + 3)"
-  "tval (hdel h) = del_min h" "ttime (hdel h) = max (T_del_min h) (2 * Discrete.log (size h + 1) + 2)"
+  "tval (hins t h) = Leftist_Heap.insert t h" "ttime (hins t h) = max (heap_insert_steps t h) (floor_log (size h + 1) + 3)"
+  "tval (hdel h) = del_min h" "ttime (hdel h) = max (heap_delete_steps h) (2 * floor_log (size h + 1) + 2)"
   "tmag (hins t h) = mag (Leftist_Heap.insert t h)" "tmag (hdel h) = mag (del_min h)"
   by (simp_all add: hins_def hdel_def)
 
@@ -281,7 +287,7 @@ proof -
     then show ?thesis using ok o False len unfolding v bk_ok_def by simp
   qed
   show "ttime (put t p (bk, hp)) \<le> 4 + (if bk!t = [] then hc else 0)"
-    using T_insert_hc[of hp t] ok heap_size[OF ok] log_size_hc[OF heap_size[OF ok]] by (simp add: put_def bk_ok_def)
+    using heap_insert_steps_hc[of hp t] ok heap_size[OF ok] log_size_hc[OF heap_size[OF ok]] by (simp add: put_def bk_ok_def)
 qed
 
 fun spread :: "'key \<Rightarrow> ('key \<times> 'a::mag) list \<Rightarrow> ('key, 'a::mag) bks \<Rightarrow> ('key, 'a::mag) bks tick" where
@@ -567,7 +573,7 @@ proof -
   have v: "snd (tval (take0 (l, bk, hp))) = (l, bk[0 := tl ?b], if tl ?b = [] then del_min hp else hp)"
     by (simp add: take0_def)
   show "rq_inv (snd (tval (take0 (l, bk, hp))))" unfolding v rq_inv_def prod.case using ok' bk' l by blast
-  have "T_del_min hp \<le> 2 * hc" by (rule T_del_min_hc[OF lt sz])
+  have "heap_delete_steps hp \<le> 2 * hc" by (rule heap_delete_steps_hc[OF lt sz])
   then show "ttime (take0 (l, bk, hp)) \<le> 4 + 2 * hc" using log_size_hc[OF sz] by (simp add: take0_def)
 qed
 
@@ -815,8 +821,9 @@ proof -
       have a: "mset (bk2 ! t0) = mset (bk1 ! t0) + filter_mset (\<lambda>q. tg x (fst q) = t0) (mset ?b)" using m2 t0K by blast
       have b1: "bk1 ! t0 = []" unfolding bk1_def using len t0K by simp
       have "filter (\<lambda>q. tg x (fst q) = t0) ?b = []" by (rule filter_False) (use below in auto)
-      then have "filter_mset (\<lambda>q. tg x (fst q) = t0) (mset ?b) = {#}" by (simp flip: mset_filter)
-      then show ?thesis using a b1 by simp
+      then have none: "filter_mset (\<lambda>q. tg x (fst q) = t0) (mset ?b) = {#}" by (simp flip: mset_filter)
+      have "mset (bk2 ! t0) = {#}" using a by (simp only: b1 none mset.simps add_0)
+      then show ?thesis by (cases "bk2 ! t0") simp_all
     qed
     have bkt2: "\<forall>u<Suc K. \<forall>q\<in>set (bk2 ! u). kv (fst q) \<and> x \<le> fst q \<and> tg x (fst q) = u"
     proof (intro allI impI ballI)
@@ -866,7 +873,7 @@ proof -
     have rv: "res = tval (take0 (x, bk2, hp2))"
       unfolding res_def rq_pop_def using gm False
       by (simp add: x_def m_def bk1_def hp1_def s2_def bk2_def hp2_def)
-    have rt: "ttime (rq_pop (l, bk, hp)) = 6 + ttime (min_rec (hd ?b) (tl ?b)) + max (T_del_min hp) (2 * Discrete.log (size hp + 1) + 2) +
+    have rt: "ttime (rq_pop (l, bk, hp)) = 6 + ttime (min_rec (hd ?b) (tl ?b)) + max (heap_delete_steps hp) (2 * floor_log (size hp + 1) + 2) +
         ttime (spread x ?b (bk1, hp1)) + ttime (take0 (x, bk2, hp2))"
       unfolding rq_pop_def using gm False
       by (simp add: x_def m_def bk1_def hp1_def s2_def bk2_def hp2_def)
@@ -964,8 +971,8 @@ proof -
       by (rule change_of_tags[OF zero_less_one onz_finite onz_finite])
     have e1: "pot (snd res) = int cp * int (\<Sum>q\<in>#?M3. hgt x (fst q)) + int hc * (int (size ?M3) - int (card (onz x ?M3)))"
       unfolding sres by (simp only: pot_def prod.case)
-    have tdm: "max (T_del_min hp) (2 * Discrete.log (size hp + 1) + 2) \<le> 2 * hc"
-      using T_del_min_hc[OF lt sz] log_size_hc[OF sz] by simp
+    have tdm: "max (heap_delete_steps hp) (2 * floor_log (size hp + 1) + 2) \<le> 2 * hc"
+      using heap_delete_steps_hc[OF lt sz] log_size_hc[OF sz] by simp
     have lb: "length (tl ?b) + 1 = ?B" using bt0 by (cases ?b) auto
     have tm: "int (ttime (rq_pop (l, bk, hp))) \<le> 11 + int cp * int ?B + 4 * int hc + int hc * int (card (occ bk2 - occ bk1))"
     proof -
@@ -1165,10 +1172,13 @@ proof -
   have u: "mag (bk[0 := tl (bk ! 0)]) \<le> B" using B(2) b by simp
   have h: "mag hp \<le> B" "mag (del_min hp) \<le> B" using heap_mag[OF ok] del_min_mag[OF ok] B(1) by simp_all
   have x: "mag (hd (bk ! 0)) \<le> B" using out by (simp add: take0_def)
-  have "tmag (take0 (l, bk, hp)) = max (mag (bk ! 0)) (max (mag (hd (bk ! 0))) (max (mag (bk[0 := tl (bk ! 0)]))
+  have bound: "(if tl (bk ! 0) = [] then mag (del_min hp) else mag hp) \<le> B"
+    using h by (cases "tl (bk ! 0) = []") simp_all
+  have m: "tmag (take0 (l, bk, hp)) = max (mag (bk ! 0)) (max (mag (hd (bk ! 0))) (max (mag (bk[0 := tl (bk ! 0)]))
       (max (if tl (bk ! 0) = [] then mag (del_min hp) else mag hp) (mag (tval (take0 (l, bk, hp)))))))"
-    by (simp add: take0_def)
-  then show ?thesis using b x u h out by simp
+    by (cases "tl (bk ! 0) = []")
+       (simp_all only: take0_def prod.case tick_simps tmag_simps heap_ops mag_simps(3) max_0L if_P[OF refl] if_True if_False)
+  show ?thesis unfolding m max.bounded_iff by (intro conjI b x u bound out)
 qed
 
 lemma rq_heap_mag: "rq_inv q \<Longrightarrow> mag (snd (snd q)) \<le> Suc K"
@@ -1265,10 +1275,11 @@ proof -
       unfolding res_def rq_pop_def using gm False by (simp add: m_def bk1_def hp1_def s2_def)
     have tk: "tmag (take0 (fst m, fst s2, snd s2)) \<le> B"
       by (rule take0_mag[OF ok2 B(1)]) (use sp out v in \<open>simp_all add: s2_def res_def\<close>)
-    have "tmag (rq_pop (l, bk, hp)) = max (mag t0) (max (mag ?b) (max (tmag (min_rec (hd ?b) (tl ?b)))
+    have m: "tmag (rq_pop (l, bk, hp)) = max (mag t0) (max (mag ?b) (max (tmag (min_rec (hd ?b) (tl ?b)))
         (max (mag bk1) (max (mag hp1) (max (tmag (spread (fst m) ?b (bk1, hp1))) (tmag (take0 (fst m, fst s2, snd s2))))))))"
-      unfolding rq_pop_def using gm False by (simp add: m_def bk1_def hp1_def s2_def)
-    then show ?thesis using g bB rm b1 h1 sp tk by simp
+      by (simp only: rq_pop_def prod.case tick_simps tmag_simps heap_ops gm if_not_P[OF False]
+          m_def bk1_def hp1_def s2_def)
+    show ?thesis unfolding m max.bounded_iff by (intro conjI g bB rm b1 h1 conjunct1[OF sp] tk)
   qed
 qed
 

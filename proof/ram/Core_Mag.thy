@@ -46,9 +46,11 @@ qed
 lemma bits_pow_le: "0 < n \<Longrightarrow> 2 ^ Suc (bits n) \<le> 4 * n"
 proof -
   assume n: "0 < n"
-  have "2 ^ (bits n - 1) \<le> n" by (rule two_power_bits_le[OF n])
-  moreover have "bits n = Suc (bits n - 1)" using bits_pos[OF n] by simp
-  ultimately show ?thesis by (metis mult_le_mono2 power_Suc mult.assoc numeral_Bit0 numeral_One mult_2)
+  have step: "bits n = Suc (bits n - 1)" using bits_pos[OF n] by simp
+  have "2 ^ Suc (bits n) = (4::nat) * 2 ^ (bits n - 1)"
+    by (subst step) (simp add: power_Suc mult.assoc[symmetric])
+  also have "\<dots> \<le> 4 * n" by (rule mult_le_mono2[OF two_power_bits_le[OF n]])
+  finally show ?thesis .
 qed
 
 context band_scaling_ram

@@ -498,7 +498,7 @@ definition BC :: "nat \<Rightarrow> bool" where
      (\<forall>d. 2 \<le> d \<longrightarrow> d \<le> 4 * N \<longrightarrow> band_ram.bconst bL N to cl (d div 64) d bb r k w Tm B)"
 
 theorem rband_mag:
-  assumes SQ: "SHw \<le> Q * Suc (Discrete.sqrt bandL)" and C: "BC B"
+  assumes SQ: "SHw \<le> Q * Suc (floor_sqrt bandL)" and C: "BC B"
   shows "sorted_wrt (<) vs \<Longrightarrow> set vs \<subseteq> V \<Longrightarrow> 1 \<le> inc \<Longrightarrow> call_inv edges c (set vs) inc \<Longrightarrow>
     sum ((!) masses) (set vs) + inc < f \<Longrightarrow> bws_ok W \<Longrightarrow> bm B W \<Longrightarrow> tok B W (ttime (rband f vs inc W)) \<Longrightarrow>
     tmag (rband f vs inc W) \<le> B \<and> bm B (snd (tval (rband f vs inc W))) \<and>
@@ -657,7 +657,7 @@ next
       moreover have "bep (snd (tval ?bd)) \<le> bep W + ttime (rband (Suc f) vs inc W)" unfolding tvb exe using EM ep2 tt exe by simp
       ultimately show ?thesis by blast
     qed
-    have "tmag (rband (Suc f) vs inc W) \<le> B" unfolding tm0 using hd tr big by simp
+    have "tmag (rband (Suc f) vs inc W) \<le> B" unfolding tm0 using hd tr big by (simp del: rband.simps)
     then show ?thesis unfolding tv0 using big by blast
   qed
 qed
@@ -671,7 +671,7 @@ lemma rq_empty_mag: "mag (RK.rq_empty (0::nat) :: (nat, 'b::mag) rq) = 0"
   by (simp add: RK.rq_empty_def mag_rep_nil)
 
 theorem band_scale_mag:
-  assumes SQ: "SHw \<le> Q * Suc (Discrete.sqrt bandL)" and C: "BC B"
+  assumes SQ: "SHw \<le> Q * Suc (floor_sqrt bandL)" and C: "BC B"
   defines "x \<equiv> bscale"
   assumes T: "16 * ttime x + mag cst + 5 * N + 5 \<le> B"
   shows "tmag x \<le> B" "fst (tval x) = Return ys \<Longrightarrow> length ys = N \<and> mag ys \<le> 2 * N"
@@ -714,7 +714,7 @@ proof -
   then have "8 * (Tm + 1) \<le> 4 * (Tm + 1) * (Tm + 1)" unfolding e8 mult.assoc .
   then have fm: "mag (Suc (vo + 4 * N)) \<le> B" using Tq vT nV vv by simp
   have um: "mag [0..<N] \<le> B" by (rule mag_upt_le) (use B2 in simp)
-  show "tmag x \<le> B" unfolding tm using i0 RM B2 fm um by simp
+  show "tmag x \<le> B" unfolding tm using i0 RM B2 fm um by (simp del: rband.simps)
   note R = rband_spec[OF SQ so XV inc inv' fuel' W0]
   have ra: "region_answer edges c (set [0..<N]) [0..<N] (bsolve (Suc (volume + 4 * N)) (set [0..<N]) (4 * N))"
   proof -

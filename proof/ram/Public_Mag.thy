@@ -237,11 +237,11 @@ interpretation R: band_scaling_ram rN rst rto rid "tails C" "targets C" rW rraw 
     S.H.G.saved "rH - S.H.G.saved" "bits rW + (rH - S.H.G.saved)"
 proof (intro band_scaling_ram.intro[OF compact_rows(1)] nat_keys.intro band_scaling_ram_axioms.intro)
   show "0 < rr" by simp
-  show "rkw \<le> rr * rr" using Suc_sqrt_power2_gt[of rkw] by (simp add: power2_eq_square)
+  show "rkw \<le> rr * rr" using Suc_floor_sqrt_power2_gt[of rkw] by (simp add: power2_eq_square)
   show "rN < 2 ^ rkw" by (rule less_two_power_bits)
   show "\<And>x. x \<le> rvol \<Longrightarrow> btab_dp (Suc rvol) ! x = bits x" using btab_dp[of "Suc rvol"] by simp
   show "S.volume \<le> rvol" using rvol by simp
-  show "rr = Discrete.sqrt rkw + 1" "rr = Discrete.sqrt rkw + 1" by simp_all
+  show "rr = floor_sqrt rkw + 1" "rr = floor_sqrt rkw + 1" by simp_all
   have "rkw \<le> bits S.volume" using n_le_vol rvol by (intro bits_mono) simp
   also have "\<dots> \<le> S.bandL" by (rule bits_le_levels)
   finally show "rkw \<le> S.bandL" .
@@ -403,7 +403,7 @@ proof -
   have kwN: "bits rN \<le> rN" by (rule bits_le)
   have p4: "2 ^ rH \<le> 4 * rN" by (rule bits_pow_le[OF N0])
   have p2: "2 ^ rkw \<le> 2 * rN" by (rule two_power_bits[OF N0])
-  have rrb: "rr \<le> rH" using sqrt_le[of rkw] by simp
+  have rrb: "rr \<le> rH" using floor_sqrt_le[of rkw] by simp
   have rrY: "rr \<le> Y" using rrb kwN nY(1) Y1 unfolding Y_def by simp
   have prr0: "2 ^ rr \<le> (2::nat) ^ rH" by (rule power_increasing[OF rrb]) simp
   have prr: "2 ^ rr \<le> 4 * rN" using prr0 p4 by linarith
@@ -565,7 +565,7 @@ proof -
     have "\<forall>x\<in>set (word_rows.masses rN rst). mag x \<le> ?M"
     proof
       fix x assume "x \<in> set (word_rows.masses rN rst)"
-      then have "x \<le> rvol" by (rule member_le_sum_list)
+      then have "x \<le> rvol" by (rule member_le_sum_list; simp)
       then show "mag x \<le> ?M" using vY YM by simp
     qed
     then have "mag (word_rows.masses rN rst) \<le> ?M" by (simp only: mag_list_le)

@@ -184,11 +184,11 @@ definition rattempt :: "nat \<Rightarrow> bool list \<Rightarrow> bool list \<Ri
      lw \<leftarrow> step 1 (D div (4*n));
      r1 \<leftarrow> search_ram.rsearch (st True) (to True) (eid True) cst (\<lambda>v. v < N \<and> ua ! v) mass s cd t r ltb
        bud lab seen q;
-     z1 \<leftarrow> rreader.rread mass (fst (snd (snd (snd r1)))) btab L T g n D sS lw (snd (snd (snd (snd r1))));
+     z1 \<leftarrow> rreader.rread mass (fst (snd (snd (snd r1)))) btab L T g n D sS lw T (snd (snd (snd (snd r1))));
      t1 \<leftarrow> step 1 (Suc t);
      r2 \<leftarrow> search_ram.rsearch (st False) (to False) (eid False) cst (\<lambda>v. v < N \<and> wa ! v) mass s cd t1
        r ltb bud (fst r1) (fst (snd r1)) (fst (snd (snd r1)));
-     z2 \<leftarrow> rreader.rread mass (fst (snd (snd (snd r2)))) btab L T g n D sS lw (snd (snd (snd (snd r2))));
+     z2 \<leftarrow> rreader.rread mass (fst (snd (snd (snd r2)))) btab L T g n D sS lw T (snd (snd (snd (snd r2))));
      t2 \<leftarrow> step 1 (Suc t1);
      res \<leftarrow> step 1 (rearly (fst (snd (snd (snd r1)))) z1 (fst (snd (snd (snd r2)))) z2);
      tret (res, (fst r2, fst (snd r2), fst (snd (snd r2)), t2)) })"
@@ -203,13 +203,13 @@ lemma side_search:
   defines "res \<equiv> tval (search_ram.rsearch (st out) (to out) (eid out) cst (\<lambda>v. v < N \<and> ua ! v) mass s (int (2*D)) t r ltb
        bud lab seen q)"
   shows "rabs (fst (snd (snd (snd res))))
-      (tval (rreader.rread mass (fst (snd (snd (snd res)))) btab L T B.bG B.bN D B.bS B.lw (snd (snd (snd (snd res))))))
+      (tval (rreader.rread mass (fst (snd (snd (snd res)))) btab L T B.bG B.bN D B.bS B.lw T (snd (snd (snd (snd res))))))
       = side_at P out U s bud"
     "length (fst res) = N" "length (fst (snd res)) = N" "\<forall>v<N. fst (snd res) ! v \<le> t"
     "RK.rq_inv (fst (snd (snd res)))" "RK.recs (fst (snd (fst (snd (snd res))))) = {#}" "fst (fst (snd (snd res))) = 0"
     "ttime (search_ram.rsearch (st out) (to out) (eid out) cst (\<lambda>v. v < N \<and> ua ! v) mass s (int (2*D)) t r ltb
        bud lab seen q) \<le> SC * (bud + 1)"
-    "ttime (rreader.rread mass (fst (snd (snd (snd res)))) btab L T B.bG B.bN D B.bS B.lw (snd (snd (snd (snd res)))))
+    "ttime (rreader.rread mass (fst (snd (snd (snd res)))) btab L T B.bG B.bN D B.bS B.lw T (snd (snd (snd (snd res)))))
        \<le> 116 * bud + 143"
     "length (fst (snd (snd (snd res)))) \<le> bud"
     "distinct (map snd (fst (snd (snd (snd res)))))" "set (map snd (fst (snd (snd (snd res))))) \<subseteq> U"
@@ -227,10 +227,10 @@ proof -
   interpret R: rreader mass ?ps btab L T B.bG B.bN D B.bS B.lw
     by unfold_locales (use btab TV in simp)
   have lr: "(\<lambda>i. D * i div B.bS) = B.lrad" by (rule ext) (simp add: B.lrad_def)
-  have "rabs ?ps (tval (R.rread ?inc)) = read_at T ?ps ?inc" using R.rread_spec(1)[of ?inc] unfolding lr .
+  have "rabs ?ps (tval (R.rread T ?inc)) = read_at T ?ps ?inc" using R.rread_spec(1)[of ?inc] unfolding lr .
   also have "\<dots> = read_at T (qrec out U s bud) (qcut out U s bud)" by (rule read_any[OF UV s F(1,2)])
   finally show "rabs (fst (snd (snd (snd res))))
-      (tval (rreader.rread mass (fst (snd (snd (snd res)))) btab L T B.bG B.bN D B.bS B.lw (snd (snd (snd (snd res))))))
+      (tval (rreader.rread mass (fst (snd (snd (snd res)))) btab L T B.bG B.bN D B.bS B.lw T (snd (snd (snd (snd res))))))
       = side_at P out U s bud" unfolding rs side_at_def T .
   show "length (fst res) = N" "length (fst (snd res)) = N" "\<forall>v<N. fst (snd res) ! v \<le> t"
     "RK.rq_inv (fst (snd (snd res)))" "RK.recs (fst (snd (fst (snd (snd res))))) = {#}" "fst (fst (snd (snd res))) = 0"
@@ -246,7 +246,7 @@ proof -
   show "distinct (map snd (fst (snd (snd (snd res)))))" using F(1) unfolding rs S.ball_post_def by blast
   show "set (map snd (fst (snd (snd (snd res))))) \<subseteq> U" using S.post_ok[OF F(1)] s unfolding rs by auto
   show "vol_pts mass (fst (snd (snd (snd res)))) \<le> bud" using F(1) unfolding rs S.ball_post_def vol_pts_def by blast
-  from \<open>length ?ps \<le> bud\<close> show "ttime (rreader.rread mass (fst (snd (snd (snd res)))) btab L T B.bG B.bN D B.bS B.lw (snd (snd (snd (snd res)))))
+  from \<open>length ?ps \<le> bud\<close> show "ttime (rreader.rread mass (fst (snd (snd (snd res)))) btab L T B.bG B.bN D B.bS B.lw T (snd (snd (snd (snd res)))))
        \<le> 116 * bud + 143" using R.rread_spec(2)[of ?inc] unfolding rs by linarith
 qed
 
@@ -271,8 +271,8 @@ proof -
   note B = side_search[OF P U(2) s(2) wa T A(2,3) m1 A(5,6,7), of False bud]
   let ?r2 = "tval (search_ram.rsearch (st False) (to False) (eid False) cst (\<lambda>v. v < N \<and> wa ! v) mass s (int (2*D)) (Suc t)
        r ltb bud (fst ?r1) (fst (snd ?r1)) (fst (snd (snd ?r1))))"
-  let ?z1 = "tval (rreader.rread mass (fst (snd (snd (snd ?r1)))) btab L T B.bG B.bN D B.bS B.lw (snd (snd (snd (snd ?r1)))))"
-  let ?z2 = "tval (rreader.rread mass (fst (snd (snd (snd ?r2)))) btab L T B.bG B.bN D B.bS B.lw (snd (snd (snd (snd ?r2)))))"
+  let ?z1 = "tval (rreader.rread mass (fst (snd (snd (snd ?r1)))) btab L T B.bG B.bN D B.bS B.lw T (snd (snd (snd (snd ?r1)))))"
+  let ?z2 = "tval (rreader.rread mass (fst (snd (snd (snd ?r2)))) btab L T B.bG B.bN D B.bS B.lw T (snd (snd (snd (snd ?r2)))))"
   have v: "tval (rattempt T ua wa s bud ws) = (rearly (fst (snd (snd (snd ?r1)))) ?z1 (fst (snd (snd (snd ?r2)))) ?z2,
       (fst ?r2, fst (snd ?r2), fst (snd (snd ?r2)), Suc (Suc t)))" by (simp add: rattempt_def e band_flat)
   show "map_option rtabs (fst (tval (rattempt T ua wa s bud ws))) =
@@ -282,10 +282,10 @@ proof -
   show "ws_ok (snd (tval (rattempt T ua wa s bud ws)))" unfolding v using B(2,3,5,6,7) m2 by (simp add: ws_ok_def)
   have tm: "ttime (rattempt T ua wa s bud ws) =
       ttime (search_ram.rsearch (st True) (to True) (eid True) cst (\<lambda>v. v < N \<and> ua ! v) mass s (int (2*D)) t r ltb bud lab seen q)
-    + ttime (rreader.rread mass (fst (snd (snd (snd ?r1)))) btab L T B.bG B.bN D B.bS B.lw (snd (snd (snd (snd ?r1)))))
+    + ttime (rreader.rread mass (fst (snd (snd (snd ?r1)))) btab L T B.bG B.bN D B.bS B.lw T (snd (snd (snd (snd ?r1)))))
     + ttime (search_ram.rsearch (st False) (to False) (eid False) cst (\<lambda>v. v < N \<and> wa ! v) mass s (int (2*D)) (Suc t)
        r ltb bud (fst ?r1) (fst (snd ?r1)) (fst (snd (snd ?r1))))
-    + ttime (rreader.rread mass (fst (snd (snd (snd ?r2)))) btab L T B.bG B.bN D B.bS B.lw (snd (snd (snd (snd ?r2)))))
+    + ttime (rreader.rread mass (fst (snd (snd (snd ?r2)))) btab L T B.bG B.bN D B.bS B.lw T (snd (snd (snd (snd ?r2)))))
     + 9" by (simp add: rattempt_def e band_flat)
   show "\<forall>z. fst (tval (rattempt T ua wa s bud ws)) = Some z \<longrightarrow> rsize z \<le> bud"
     unfolding v fst_conv using rearly_size A(10) B(10) by blast

@@ -58,8 +58,8 @@ lemma side_mag:
        bud lab seen q)"
   shows "tmag (search_ram.rsearch (st out) (to out) (eid out) cst (\<lambda>v. v < N \<and> ua ! v) mass s (int (2*D)) t r ltb
        bud lab seen q) \<le> B" "mag res \<le> B"
-    "tmag (rreader.rread mass (fst (snd (snd (snd res)))) btab L T B.bG B.bN D B.bS B.lw (snd (snd (snd (snd res))))) \<le> B"
-    "mag (tval (rreader.rread mass (fst (snd (snd (snd res)))) btab L T B.bG B.bN D B.bS B.lw (snd (snd (snd (snd res)))))) \<le> B"
+    "tmag (rreader.rread mass (fst (snd (snd (snd res)))) btab L T B.bG B.bN D B.bS B.lw T (snd (snd (snd (snd res))))) \<le> B"
+    "mag (tval (rreader.rread mass (fst (snd (snd (snd res)))) btab L T B.bG B.bN D B.bS B.lw T (snd (snd (snd (snd res)))))) \<le> B"
 proof -
   have UV: "U \<subseteq> V" using U P by blast
   have okU: "(\<lambda>v. v < N \<and> ua ! v) = (\<lambda>v. v \<in> U)" using ua by (auto simp: marked_def)
@@ -79,8 +79,8 @@ proof -
     by unfold_locales (use btab TV in simp)
   have nB: "B.bN \<le> B" "4*B.bG*Suc B.bN \<le> B" "D * (4*B.bG*Suc B.bN) + B.lw \<le> B" using C unfolding bconst_def by linarith+
   have RC: "R.rconst B" unfolding R.rconst_def using SS(10,13) bud TB nB unfolding res_def by simp
-  show "tmag (R.rread (snd (snd (snd (snd res))))) \<le> B" "mag (tval (R.rread (snd (snd (snd (snd res)))))) \<le> B"
-    using R.rread_mag[OF RC] by simp_all
+  show "tmag (R.rread T (snd (snd (snd (snd res))))) \<le> B" "mag (tval (R.rread T (snd (snd (snd (snd res)))))) \<le> B"
+    using R.rread_mag[where H=T, OF RC] by simp_all
 qed
 
 text \<open>The light constants a program computes for the reader.\<close>
@@ -126,8 +126,8 @@ proof -
   note BM = side_mag[OF P U(2) s(2) wa T A(2,3) m1 A(5,6,7) r1m C t1(2) bud, of False]
   let ?r2 = "tval (search_ram.rsearch (st False) (to False) (eid False) cst (\<lambda>v. v < N \<and> wa ! v) mass s (int (2*D)) (Suc t)
        r ltb bud (fst ?r1) (fst (snd ?r1)) (fst (snd (snd ?r1))))"
-  let ?z1 = "tval (rreader.rread mass (fst (snd (snd (snd ?r1)))) btab L T B.bG B.bN D B.bS B.lw (snd (snd (snd (snd ?r1)))))"
-  let ?z2 = "tval (rreader.rread mass (fst (snd (snd (snd ?r2)))) btab L T B.bG B.bN D B.bS B.lw (snd (snd (snd (snd ?r2)))))"
+  let ?z1 = "tval (rreader.rread mass (fst (snd (snd (snd ?r1)))) btab L T B.bG B.bN D B.bS B.lw T (snd (snd (snd (snd ?r1)))))"
+  let ?z2 = "tval (rreader.rread mass (fst (snd (snd (snd ?r2)))) btab L T B.bG B.bN D B.bS B.lw T (snd (snd (snd (snd ?r2)))))"
   have r2B: "mag ?r2 \<le> B" using BM(2) by simp
   have zB: "mag ?z1 \<le> B" "mag ?z2 \<le> B" using AM(4) BM(4) by simp_all
   have r2m: "mag (fst (snd (snd (snd ?r2)))) \<le> B" "mag (fst (snd (snd (snd ?r1)))) \<le> B"
@@ -144,10 +144,10 @@ proof -
     unfolding v using t2 e by simp
   have tm: "tmag (rattempt T ua wa s bud ws) = max (mag (int (2*D))) (max (mag B.bG) (max (mag ((2::nat)^(7*b)))
       (max (mag B.bN) (max (mag B.bS) (max (mag B.lw) (max (tmag (search_ram.rsearch (st True) (to True) (eid True) cst (\<lambda>v. v < N \<and> ua ! v) mass s (int (2*D)) t r ltb
-       bud lab seen q)) (max (tmag (rreader.rread mass (fst (snd (snd (snd ?r1)))) btab L T B.bG B.bN D B.bS B.lw (snd (snd (snd (snd ?r1))))))
+       bud lab seen q)) (max (tmag (rreader.rread mass (fst (snd (snd (snd ?r1)))) btab L T B.bG B.bN D B.bS B.lw T (snd (snd (snd (snd ?r1))))))
       (max (mag (Suc t)) (max (tmag (search_ram.rsearch (st False) (to False) (eid False) cst (\<lambda>v. v < N \<and> wa ! v) mass s (int (2*D)) (Suc t)
        r ltb bud (fst ?r1) (fst (snd ?r1)) (fst (snd (snd ?r1)))))
-      (max (tmag (rreader.rread mass (fst (snd (snd (snd ?r2)))) btab L T B.bG B.bN D B.bS B.lw (snd (snd (snd (snd ?r2))))))
+      (max (tmag (rreader.rread mass (fst (snd (snd (snd ?r2)))) btab L T B.bG B.bN D B.bS B.lw T (snd (snd (snd (snd ?r2))))))
       (max (mag (Suc (Suc t))) (max (mag (rearly (fst (snd (snd (snd ?r1)))) ?z1 (fst (snd (snd (snd ?r2)))) ?z2))
        (mag (rearly (fst (snd (snd (snd ?r1)))) ?z1 (fst (snd (snd (snd ?r2)))) ?z2, ?o))))))))))))))"
     unfolding rattempt_def e prod.case tmag_simps tick_simps band_flat by (rule refl)
@@ -159,9 +159,10 @@ proof -
     ultimately show ?thesis by simp
   qed
   have pm: "mag (rearly (fst (snd (snd (snd ?r1)))) ?z1 (fst (snd (snd (snd ?r2)))) ?z2, ?o) \<le> B"
-    using early om by simp
+    by (subst mag_simps(5), subst max.bounded_iff, rule conjI[OF early om])
   show "tmag (rattempt T ua wa s bud ws) \<le> B"
-    unfolding tm max.bounded_iff using AM(1) AM(3) BM(1) BM(3) early pm cD bc t1 tB2 by simp
+    by (simp only: tm max.bounded_iff AM(1,3) BM(1,3) early pm cD bc[unfolded mag_simps(1)]
+          mag_simps(1) t1 tB2 simp_thms)
 qed
 
 lemma rdouble_bud: "bd \<le> T \<Longrightarrow> fst (snd (fst (tval (rdouble T ua wa s j bd ws)))) \<le> T"

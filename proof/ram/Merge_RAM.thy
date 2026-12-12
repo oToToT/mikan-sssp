@@ -1160,18 +1160,19 @@ proof -
   have Kn: "K \<le> nbk" "rk \<le> nbk"
     using total_shift_eq rk by (simp_all add: nbk_def low_def floor_def)
   note S = rmerge_flat tmark tcp_all tedges_all tdown_parts cpass_all K_def[symmetric] lK nbk_def[symmetric]
+  have lb: "mag (low,nbk,rk) = mag (low,nbk)"
+    by (simp only: mag_simps max_absorb1[OF Kn(2)])
+  have copies: "K \<le> mag (low,nbk)" by (simp only: mag_simps; rule max.coboundedI2[OF Kn(1)])
+  have absorb: "max (mag (low,nbk)) (max (max d K) tail) = max (mag (low,nbk)) (max d tail)"
+    for d tail :: nat
+    by (subst max.commute[of d K], simp only: max.assoc[symmetric] max_absorb1[OF copies])
   show ?thesis
   proof (rule tick_eqI)
     show "tval (rmerge mb) = tval ?old" by (simp add: S del: rrounds.simps)
     show "ttime (rmerge mb) = ttime ?old" by (simp add: S del: rrounds.simps)
     show "tmag (rmerge mb) = tmag ?old"
-    proof (rule antisym)
-      show "tmag (rmerge mb) \<le> tmag ?old" unfolding rmerge_flat rk[symmetric]
-        by (simp add: S del: rrounds.simps;
-            blast intro: max.coboundedI1 max.coboundedI2 order_refl le_trans[OF Kn(1)] le_trans[OF Kn(2)])
-      show "tmag ?old \<le> tmag (rmerge mb)" unfolding rmerge_flat rk[symmetric]
-        by (simp add: S del: rrounds.simps; blast intro: max.coboundedI1 max.coboundedI2 order_refl)
-    qed
+      unfolding rmerge_flat rk[symmetric]
+      by (simp only: S tick_simps tmag_simps fst_conv snd_conv mag_unit_def lb absorb max_0L)
   qed
 qed
 

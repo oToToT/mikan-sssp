@@ -650,29 +650,34 @@ lemma rhsets_band: "rhsets Ps T ps qs pa qa = do {
 
 lemmas rhsets_def = rhsets_band[unfolded rposw_eq rposc_eq tfilter8_eq tfilter12_eq]
 
-lemma rhsets_spec:
-  assumes P: "P \<subseteq> V" and s: "s \<in> P" and Ps: "sorted_wrt (<) Ps" "set Ps = P" and T: "T = G.vol P"
-    and ag1: "\<And>rr. rr \<le> 2*D \<Longrightarrow> prefix_ball ps rr = prefix_ball (points True P s) rr \<and>
-        prefix_weight mass ps rr = prefix_weight mass (points True P s) rr"
-    and ag2: "\<And>rr. rr \<le> 2*D \<Longrightarrow> prefix_ball qs rr = prefix_ball (points False P s) rr \<and>
-        prefix_weight mass qs rr = prefix_weight mass (points False P s) rr"
+text \<open>The records supplied to the implementation need only represent
+  the prefix sets and weights at the radii inspected by the two passes.
+  The reference lists may come from a shifted search.\<close>
+
+lemma rhsets_records:
+  assumes P: "P \<subseteq> V" and Ps: "sorted_wrt (<) Ps" "set Ps = P" and T: "T = G.vol P"
+    and ag1: "\<And>rr. rr \<le> 2*D \<Longrightarrow> prefix_ball ps rr = prefix_ball (PS) rr \<and>
+        prefix_weight mass ps rr = prefix_weight mass (PS) rr"
+    and ag2: "\<And>rr. rr \<le> 2*D \<Longrightarrow> prefix_ball qs rr = prefix_ball (QS) rr \<and>
+        prefix_weight mass qs rr = prefix_weight mass (QS) rr"
     and d1: "distinct (map snd ps)" "\<forall>x \<in> set (map snd ps). x < N"
     and d2: "distinct (map snd qs)" "\<forall>x \<in> set (map snd qs). x < N"
     and pa: "length pa = N" "\<forall>v<N. pa ! v = 0" and qa: "length qa = N" "\<forall>v<N. qa ! v = 0"
+    and sp: "\<And>r. r \<le> 2*D \<Longrightarrow> prefix_ball PS r \<subseteq> P"
+      "\<And>r. r \<le> 2*D \<Longrightarrow> prefix_ball QS r \<subseteq> P"
   defines "x \<equiv> rhsets Ps T ps qs pa qa"
-  shows "nabs (fst (tval x)) = B.band_heavy_node P s" "nsorted (fst (tval x))"
+  shows "nabs (fst (tval x)) = B.band_heavy_node_at P B.hvrad PS QS" "nsorted (fst (tval x))"
     "length (fst (snd (tval x))) = N" "\<forall>v<N. fst (snd (tval x)) ! v = 0"
     "length (snd (snd (tval x))) = N" "\<forall>v<N. snd (snd (tval x)) ! v = 0"
     "ttime x \<le> 68 * length Ps + 124 * length ps + 124 * length qs + 280"
 proof -
-  let ?PS = "points True P s" and ?QS = "points False P s"
   have PN: "P \<subseteq> {..<N}" using P region by blast
-  have i: "B.heavy_pick T ps = B.heavy_pick T ?PS"
+  have i: "B.heavy_pick T ps = B.heavy_pick T PS"
     by (rule B.heavy_pick_cong) (use ag1 B.hvrad_le in blast)
-  have j: "B.heavy_pick T qs = B.heavy_pick T ?QS"
+  have j: "B.heavy_pick T qs = B.heavy_pick T QS"
     by (rule B.heavy_pick_cong) (use ag2 B.hvrad_le in blast)
-  define iv where "iv = B.heavy_pick T ?PS"
-  define jv where "jv = B.heavy_pick T ?QS"
+  define iv where "iv = B.heavy_pick T PS"
+  define jv where "jv = B.heavy_pick T QS"
   have ir: "iv + B.bG \<le> B.hS" "jv + B.bG \<le> B.hS" unfolding iv_def jv_def by (rule B.heavy_pick_range)+
   have g1: "1 \<le> B.bG" using B.params_pos(1) by simp
   have rad: "B.hvrad iv \<le> 2*D" "B.hvrad (Suc iv) \<le> 2*D" "B.hvrad iv + B.hw \<le> 2*D" "B.hvrad iv - B.hw \<le> 2*D"
@@ -689,14 +694,14 @@ proof -
   let ?pa1 = "posw ps (length ps) pa" and ?qa1 = "posw qs (length qs) qa"
   have dz1: "\<forall>x \<in> set (map snd ps). x < length pa" using d1(2) pa(1) by simp
   have dz2: "\<forall>x \<in> set (map snd qs). x < length qa" using d2(2) qa(1) by simp
-  have mp: "inpos ?pa1 (cnt ps rr) v \<longleftrightarrow> v \<in> prefix_ball ?PS rr" if "v \<in> P" "rr \<le> 2*D" for v rr
+  have mp: "inpos ?pa1 (cnt ps rr) v \<longleftrightarrow> v \<in> prefix_ball PS rr" if "v \<in> P" "rr \<le> 2*D" for v rr
   proof -
     have "v < length pa" using that PN pa(1) by auto
     then have "inpos ?pa1 (cnt ps rr) v \<longleftrightarrow> v \<in> prefix_ball ps rr"
       using posw_full(2)[OF d1(1) dz1] pa prefix_ball_cnt[of ps rr] by simp
     then show ?thesis using ag1[OF that(2)] by simp
   qed
-  have mq: "inpos ?qa1 (cnt qs rr) v \<longleftrightarrow> v \<in> prefix_ball ?QS rr" if "v \<in> P" "rr \<le> 2*D" for v rr
+  have mq: "inpos ?qa1 (cnt qs rr) v \<longleftrightarrow> v \<in> prefix_ball QS rr" if "v \<in> P" "rr \<le> 2*D" for v rr
   proof -
     have "v < length qa" using that PN qa(1) by auto
     then have "inpos ?qa1 (cnt qs rr) v \<longleftrightarrow> v \<in> prefix_ball qs rr"
@@ -704,14 +709,12 @@ proof -
     then show ?thesis using ag2[OF that(2)] by simp
   qed
   have z0: "\<not> inpos a 0 v" for a v unfolding inpos_def by linarith
-  have sp: "prefix_ball ?PS rr \<subseteq> P" "prefix_ball ?QS rr \<subseteq> P" if "rr \<le> 2*D" for rr
-    using points_ball[OF P s that] by blast+
-  define oc where "oc = prefix_ball ?PS (B.hvrad iv)"
-  define op where "op = prefix_ball ?PS (B.hvrad (Suc iv))"
-  define ic where "ic = prefix_ball ?QS (B.hvrad jv)"
-  define ip where "ip = prefix_ball ?QS (B.hvrad (Suc jv))"
-  define bp where "bp = prefix_band ?PS (B.hvrad iv) B.hw"
-  define bq where "bq = prefix_band ?QS (B.hvrad jv) B.hw"
+  define oc where "oc = prefix_ball PS (B.hvrad iv)"
+  define op where "op = prefix_ball PS (B.hvrad (Suc iv))"
+  define ic where "ic = prefix_ball QS (B.hvrad jv)"
+  define ip where "ip = prefix_ball QS (B.hvrad (Suc jv))"
+  define bp where "bp = prefix_band PS (B.hvrad iv) B.hw"
+  define bq where "bq = prefix_band QS (B.hvrad jv) B.hw"
   define nl where "nl = (if B.hw \<le> B.hvrad iv then cnt ps (B.hvrad iv - B.hw) else 0)"
   define ml where "ml = (if B.hw \<le> B.hvrad jv then cnt qs (B.hvrad jv - B.hw) else 0)"
   have m_oc: "v \<in> P \<Longrightarrow> inpos ?pa1 (cnt ps (B.hvrad iv)) v \<longleftrightarrow> v \<in> oc" for v using mp rad by (simp add: oc_def)
@@ -749,10 +752,10 @@ proof -
         [(Some 0, ?o1), (None, ?o2), (Some 1, ?o3), (None, ?o4), (Some 2, ?k3)] B.hw (512*B.bH),
       posc ps (length ps) ?pa1, posc qs (length qs) ?qa1)"
     unfolding x_def rhsets_def by (simp add: pk cnt0 nlr mlr split del: if_split)
-  have node: "B.band_heavy_node P s = Band_Node P [(op - ic, d), (op \<inter> ip, d div 2), (P - oc, d)] B.ht (128*B.hS)
+  have node: "B.band_heavy_node_at P B.hvrad PS QS = Band_Node P [(op - ic, d), (op \<inter> ip, d div 2), (P - oc, d)] B.ht (128*B.hS)
       [(Some 0, oc - ic), (None, oc \<inter> bq), (Some 1, oc \<inter> ic), (None, bp), (Some 2, P - oc)] B.hw (512*B.bH)"
-    by (simp add: B.band_heavy_node_def Let_def oc_def op_def ic_def ip_def bp_def bq_def iv_def jv_def T)
-  show "nabs (fst (tval x)) = B.band_heavy_node P s"
+    by (simp add: B.band_heavy_node_at_def B.heavy_pick_def B.heavy_pick_on_def Let_def oc_def op_def ic_def ip_def bp_def bq_def iv_def jv_def T)
+  show "nabs (fst (tval x)) = B.band_heavy_node_at P B.hvrad PS QS"
     unfolding v node nabs_def by (simp only: fst_conv rnode.case list.map case_prod_conv e1 e2 e3 e4 e5 e6 e7 Ps(2))
   show "nsorted (fst (tval x))" unfolding v using Ps(1) by (simp add: nsorted_def sorted_wrt_filter)
   note C1 = posc_clears[OF d1(1) dz1] and C2 = posc_clears[OF d2(1) dz2]
@@ -774,6 +777,34 @@ proof -
     using t tp[of ps] tp[of qs] ta[of ps "B.hvrad iv"] ta[of ps "B.hvrad (Suc iv)"] ta[of ps "B.hvrad iv + B.hw"]
       ta[of ps "B.hvrad iv - B.hw"] ta[of qs "B.hvrad jv"] ta[of qs "B.hvrad (Suc jv)"] ta[of qs "B.hvrad jv + B.hw"]
       ta[of qs "B.hvrad jv - B.hw"] e6 by linarith
+qed
+
+lemma rhsets_spec:
+  assumes P: "P \<subseteq> V" and s: "s \<in> P" and Ps: "sorted_wrt (<) Ps" "set Ps = P" and T: "T = G.vol P"
+    and ag1: "\<And>rr. rr \<le> 2*D \<Longrightarrow> prefix_ball ps rr = prefix_ball (points True P s) rr \<and>
+        prefix_weight mass ps rr = prefix_weight mass (points True P s) rr"
+    and ag2: "\<And>rr. rr \<le> 2*D \<Longrightarrow> prefix_ball qs rr = prefix_ball (points False P s) rr \<and>
+        prefix_weight mass qs rr = prefix_weight mass (points False P s) rr"
+    and d1: "distinct (map snd ps)" "\<forall>x \<in> set (map snd ps). x < N"
+    and d2: "distinct (map snd qs)" "\<forall>x \<in> set (map snd qs). x < N"
+    and pa: "length pa = N" "\<forall>v<N. pa ! v = 0" and qa: "length qa = N" "\<forall>v<N. qa ! v = 0"
+  defines "x \<equiv> rhsets Ps T ps qs pa qa"
+  shows "nabs (fst (tval x)) = B.band_heavy_node P s" "nsorted (fst (tval x))"
+    "length (fst (snd (tval x))) = N" "\<forall>v<N. fst (snd (tval x)) ! v = 0"
+    "length (snd (snd (tval x))) = N" "\<forall>v<N. snd (snd (tval x)) ! v = 0"
+    "ttime x \<le> 68 * length Ps + 124 * length ps + 124 * length qs + 280"
+proof -
+  have node: "B.band_heavy_node P s =
+      B.band_heavy_node_at P B.hvrad (points True P s) (points False P s)"
+    by (simp only: B.band_heavy_node_def B.band_heavy_node_at_def B.heavy_pick_def B.heavy_pick_on_def Let_def)
+  note result = rhsets_records[OF P Ps T ag1 ag2 d1 d2 pa qa
+    points_ball[OF P s] points_ball[OF P s], folded x_def]
+  show "nabs (fst (tval x)) = B.band_heavy_node P s" unfolding node by (rule result(1))
+  show "nsorted (fst (tval x))"
+    "length (fst (snd (tval x))) = N" "\<forall>v<N. fst (snd (tval x)) ! v = 0"
+    "length (snd (snd (tval x))) = N" "\<forall>v<N. snd (snd (tval x)) ! v = 0"
+    "ttime x \<le> 68 * length Ps + 124 * length ps + 124 * length qs + 280"
+    using result(2-7) by simp_all
 qed
 
 
