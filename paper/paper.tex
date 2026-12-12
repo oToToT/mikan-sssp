@@ -50,7 +50,7 @@
 \urlstyle{same}
 \setcounter{tocdepth}{1}
 \makeatletter
-\AtBeginDocument{\patchcmd{\l@section}{1.0em}{0.4em}{}{\PackageWarning{paper}{toc patch failed}}}
+\AtBeginDocument{\patchcmd{\l@section}{1.0em}{0.25em}{}{\PackageWarning{paper}{toc patch failed}}}
 \makeatother
 \setlength{\emergencystretch}{2em}
 
@@ -82,40 +82,40 @@
 \newcommand{\Overflow}{\proc{Overflow}}
 \newcommand{\Dist}{\proc{Distances}}
 
-\hypersetup{pdftitle={Mikan: Deterministic Negative-Weight Shortest Paths in O(n + (m+1)(log n / log log n)\string^2 log(nW)) Time},pdfauthor={Tommy Chiang}}
+\hypersetup{pdftitle={Mikan: Deterministic Negative-Weight Shortest Paths in O(n + m log\string^(15/8) n log(nW) / sqrt(log log n)) Time},pdfauthor={Tommy Chiang}}
 \title{Mikan: Deterministic Negative-Weight Shortest Paths\\[.2em]
-in $O\bigl(n+(m+1)(\log n/\log\log n)^2\log(nW)\bigr)$ Time}
+in $O\bigl(n+m\log^{15/8} n\log(nW)/\sqrt{\log\log n}\bigr)$ Time}
 \author{Tommy Chiang}
-\date{December 12, 2026}
+\date{December 13, 2026}
 
 \begin{document}
 \maketitle
 \vspace{-1.5em}
 \begin{abstract}
-We give a deterministic algorithm for single-source shortest paths in
-directed graphs with integer edge weights at least $-W$. On a graph with
-$n$ vertices and $m$ edges, it computes all distances or reports a reachable
-negative cycle in $O\bigl(n+(m+1)(\log n/\log\log n)^2\log(nW)\bigr)$
-time on a word RAM. This improves the coefficient of $m\log(nW)$ in
-Duong's bound by a factor of $(\log\log n)^2$.
+We give a deterministic word-RAM algorithm for single-source shortest
+paths in directed graphs with integer edge weights at least $-W$.
+On a graph with $n$ vertices and $m$ edges, it computes all distances
+or reports a reachable negative cycle in
+$O\bigl(n+m\log^{15/8} n\log(nW)/\sqrt{\log\log n}\bigr)$ time.
 
-Each factor of $\log\log n$ comes from a different use of overlap.
-We first use a narrow overlap to limit duplication in the recursion
-and a wider one to reduce the number of merge rounds. We then use a
-common width across several levels of cuts, allowing one pair of merges
-to combine the answers from all their leaves.
+The algorithm divides a graph into overlapping pieces and merges the
+recursive solutions from several levels of cuts at once. A large piece
+of small diameter can interrupt this division. We finish the division
+and count the vertices assigned to such pieces, excluding extra copies
+from overlap. Either the other pieces pay for the merge or a single
+batch of cuts removes more than a quarter of the remaining mass.
 
-In Isabelle/HOL we prove correctness and bound the total work charged
-to the scaling rounds, including both savings. Using Isabelle-LLVM with
-Time, we prove an instruction bound for the band solver, which processes
-one level of cuts per recursive call. For the deep split we verify
-individual routines, including the decision at a restart center.
+We formalize the stopping rule, the cost of repeated divisions and
+the parameter bounds in Isabelle/HOL. For the earlier algorithm that
+restarts at each large piece, we prove correctness from the input edge
+list and bound the total correction charges. For the single-level
+algorithm we also prove an instruction bound in Isabelle-LLVM with Time.
 \end{abstract}
 
 \begingroup
 \small
 \setlength{\parskip}{0pt}
-\setlength{\baselineskip}{11pt}
+\setlength{\baselineskip}{10.3pt}
 \tableofcontents
 \endgroup
 \clearpage
@@ -141,13 +141,13 @@ approach, obtaining $O((m+n\log\log n)\log^2 n\log(nW))$ time.
 We give the following bound.
 
 \begin{theorem}[Main result]
-\label{thm:deep}
+\label{thm:batch}
 There is a deterministic word-RAM algorithm that, given a directed multigraph
 with $n$ vertices, $m$ edges, integer weights at least $-W$ and a source $s$,
 computes all distances from $s$, marking unreachable vertices, or reports
 that $s$ reaches a negative cycle. Its worst-case running time is
 \[
-  O\left(n+(m+1)\left(\frac{\lg(2+n)}{\lg\lg(4+n)}\right)^2\lg(2+nW)\right).
+  O\left(n+m\frac{\lg^{15/8}(2+n)}{\sqrt{\lg\lg(4+n)}}\lg(2+nW)\right).
 \]
 \end{theorem}
 
@@ -161,24 +161,34 @@ large constant suffice. We allow parallel edges and self-loops. The
 negative-cycle output is a decision. Duong's algorithm also produces a
 cycle as a witness.
 
-We call the algorithm \emph{Mikan}. We will first prove a bound for a
-simpler version, used as a subroutine by the full algorithm.
+We call the algorithm \emph{Mikan}. Two intermediate versions isolate
+the effects of the merge and the restart rule. The first is also the
+subroutine for small calls in the other two versions.
 
 \begin{theorem}[Band split]
 \label{thm:band}
 With a single level of cuts per recursive call, Mikan solves the problem
-of \cref{thm:deep} in deterministic time
+of \cref{thm:batch} in deterministic time
 \[
  O\left(n+(m+1)\frac{\log^2 n}{\log\log n}\log(nW)\right).
 \]
 \end{theorem}
 
-For $m\ge n\log\log n$, the bound in \cref{thm:deep} saves a factor of
-$(\log\log n)^2$ over Duong's expression. For $m=\Theta(n)$ the factor is
-$(\log\log n)^3$. These are comparisons of upper bounds.
-The threshold for the second improvement is large enough that all the
-ordinary benchmark instances in \cref{sec:implementation} use the simpler
-split whenever a split is needed.
+\begin{theorem}[Deep split with individual restarts]
+\label{thm:deep}
+With several levels of cuts per recursive call and a restart at each
+oversized middle piece, Mikan solves the problem of \cref{thm:batch}
+in deterministic time
+\[
+ O\left(n+(m+1)\left(\frac{\log n}{\log\log n}\right)^2\log(nW)\right).
+\]
+\end{theorem}
+
+For $m\ge n\log\log n$, the bound in \cref{thm:batch} saves a factor of
+$\log^{1/8} n\sqrt{\log\log n}$ over Duong's expression. For $m=\Theta(n)$
+the factor is $\log^{1/8} n(\log\log n)^{3/2}$. These comparisons are
+between upper bounds. Both multilevel algorithms use the band solver
+throughout the benchmark range of \cref{sec:implementation}.
 
 \begin{table}[!hb]
 \centering\small
@@ -191,6 +201,7 @@ Li~\cite{Li26} & $(m+n\log\log n)\log^3 n$ & deterministic\\
 Duong~\cite{Duong26} & $(m+n\log\log n)\log^2 n$ & deterministic\\
 Band split (\cref{thm:band}) & $m\log^2 n/\log\log n$ & deterministic\\
 Deep split (\cref{thm:deep}) & $m(\log n/\log\log n)^2$ & deterministic\\
+Batched split (\cref{thm:batch}) & $m\log^{15/8} n/\sqrt{\log\log n}$ & deterministic\\
 \bottomrule
 \end{tabular}
 \caption{Selected bounds for integer weights, for $m\ge n$, omitting
@@ -215,8 +226,7 @@ counting vertices and edge incidences, and $L=\Theta(\log V)$.
 A child of mass $y$ in a piece of mass $M$ earns $y\lg(M/y)$ units of
 credit. A second term rewards decreases in the diameter parameter.
 Following Duong, we show that the total credit in a scaling round is
-$O(VL)$. Thus it suffices to spend $O(L/(\log L)^2)$ per unit of credit.
-Two observations give this bound.
+$O(VL)$. We reduce the cost per unit of credit in three steps.
 
 \paragraph{Use different covers for recursion and merging.}
 The recursion duplicates only a thin layer, the \emph{skin}, at each
@@ -241,8 +251,18 @@ argument and a separate block test around each stored center. The mass
 near such a center is already large enough to skip the slowest part of
 a new search. This pays for the additional merges and all failed attempts.
 
+\paragraph{Process many compact leaves together.}
+In the batched split, a large middle piece becomes a leaf and the
+division continues elsewhere. We can afford such leaves if their exact
+parts are small in total. If too much mass is assigned to them, we
+grow balls from whole sets of vertices and remove their cores in one
+batch. The sum of the masses we divide is now $O(M)$, so we can take
+$\tau=\Theta(L^{1/8}/\sqrt{\log L})$. The cost per unit of credit
+falls to $O(L^{7/8}/\sqrt{\log L})$.
+
 \paragraph{Formal results.}
-For the deep split, Isabelle/HOL~\cite{NipkowPW02} checks correctness
+The proof of \cref{thm:batch} combines machine-checked lemmas with
+a paper analysis of the algorithm. For the deep split, Isabelle/HOL~\cite{NipkowPW02} checks correctness
 from the input edge list and bounds the sum of the correction charges
 over the scales actually visited. The word-RAM implementation of these
 charges is analyzed in this paper. For the band split we additionally
@@ -256,6 +276,7 @@ algorithm supplies the 64-bit library entry points.
 The proof starts in \cref{sec:prelim,sec:framework,sec:accounting}.
 \Cref{sec:band,sec:bandcost} prove \cref{thm:band}, and
 \cref{sec:deep,sec:deepcost} prove \cref{thm:deep}.
+\Cref{sec:batch} changes the restart rule and proves \cref{thm:batch}.
 \Cref{app:found} describes how the construction developed.
 \Cref{app:formal} gives the specifications and a guide to the formal proofs.
 
@@ -699,10 +720,19 @@ limits the number of attempts (\cref{lem:deeprestart}).
 \paragraph{Where the two factors come from.}
 In the balanced example, $L$ halvings at $O(L/b)$ rounds per merge would
 cost $O(VL^2/b)$ for one correction. Grouping $\tau$ halvings reduces
-the count to $O(VL^2/(b\tau))$. Both $b$ and $\tau$ are of order
-$\log L$. The proof below replaces the assumption of balanced cuts by a
+the count to $O(VL^2/(b\tau))$. With one restart at a time, both $b$ and $\tau$
+are of order $\log L$. The proof below replaces the assumption of balanced cuts by a
 sum over all the children, including overlapping copies. It also pays for
 searches, restarts and the merges on peels.
+
+\paragraph{Why finish the division?}
+Imagine that one large middle piece appears just before the last
+split. Repeating all the earlier work for that piece alone can be
+expensive. In \cref{sec:batch} we leave it on the frontier and ask
+how much mass all such pieces own together. If the answer is small,
+we can afford to scan them with the other leaves. If it is large,
+they provide many starting vertices for cuts that shrink the next
+attempt. This is what lets $\tau$ grow faster than $\log L$.
 
 \section{Preliminaries}
 \label{sec:prelim}
@@ -2333,6 +2363,362 @@ which follows from feasibility at the previous scale. Restrictedness is
 needed only to rule out a false report.
 \end{proof}
 
+\section{Batching the compact leaves}
+\label{sec:batch}
+
+Suppose a division has almost finished when it finds a large middle
+piece. The algorithm of \cref{sec:deep} discards the division, even if
+almost all the vertices already lie in small leaves. What would it cost
+to keep the middle piece? The difficulty is the main merge on the
+remainder. It scans every vertex for $O(N)$ rounds, but a large middle
+piece may earn only a constant amount of credit per vertex.
+
+There are two ways out. If enough vertices lie in small leaves, their
+credit pays for the scan of the entire remainder. Otherwise, the large
+middle pieces identify a large set of vertices that we can remove before
+trying again. To count these vertices we have to distinguish copies made
+by padding from the vertices assigned to a leaf by the partition.
+
+\subsection{The stopping rule}
+
+Keep the band parameters $b,L,\gamma,N,H$ of \cref{sec:bandparams,sec:band}.
+For $b<6$ use the band solver. For $b\ge6$ write $x=2^b$, so $L=x^8$,
+and choose the largest power $\tau=2^e$ satisfying
+\begin{equation}
+\label{eq:batchdepth}
+       b\tau^2\le x^2 .
+\end{equation}
+Thus $\tau\ge4$ and $x/(2\sqrt b)<\tau\le x/\sqrt b$.
+The exponent can be computed once, for example by testing
+$2e+\lceil\lg b\rceil\le 2b$ for $e=2,\ldots,b$.
+At mass $M<2^{2\tau}$ use the band solver for the entire subtree.
+At a larger call keep the trial passes of \cref{alg:potential}. If a
+split is needed, let $D=\lfloor\Delta/32\rfloor$ and use \cref{alg:batch}.
+As before, $\Delta$ is capped at entry, and every internal node of one
+division uses the same grid.
+
+Start with $A=S$. At every attempt divide $A$ as in \cref{sec:deep},
+with one change. Every middle piece of a heavy split becomes a leaf
+with parameter $\lfloor\Delta/2\rfloor$. Continue the division in all
+other branches until their masses are at most $M/2^\tau$. Call a leaf
+\emph{small} if its padded mass is at most $M/2^\tau$ and \emph{compact}
+otherwise. Thus every compact leaf is a middle piece. Write $Z^\circ$
+for the exact part of a padded leaf $Z$ and put
+\[
+  \mathcal F=\{Z\text{ compact}\mid 2\vol(Z^\circ)>\vol(Z)\},
+  \qquad C=\sum_{Z\in\mathcal F}\vol(Z^\circ),\qquad a=\vol(A).
+\]
+Here $\mathcal F$ indexes occurrences in the frontier. The exact sets
+partition $A$, so $C\le a$. Accept the division if
+\begin{equation}
+\label{eq:tolerate}
+             C\le a-C\qquad\text{or}\qquad \tau C\le M .
+\end{equation}
+For example, suppose $a=4M/\tau$. If the selected leaves own
+$48\%$ of $A$ by mass, we accept. If they own $60\%$, we try to
+remove at least $30\%$ of the mass of $A$. We test the surviving mass of each exact
+set again just before processing it, since an earlier cut may have
+done some of the work.
+
+\begin{algorithm}[t]
+\caption{Batched split of $(S,\Delta)$ after an inconclusive trial}
+\label{alg:batch}
+$A\gets S$, start with no wide cuts\;
+\For{attempt $1,\ldots,3e+1$}{
+  divide $A$ to the full frontier and form $\mathcal F,C,a$\;
+  \If{$2C\le a$ or $\tau C\le M$}{
+    solve all padded leaves recursively and make the two residual merges on $A$\;
+    \Return the two wide merges on $S$ using this solution and recursive solutions on the wide pads\;
+  }
+  $R\gets A$\;
+  \ForEach{$Z\in\mathcal F$ in frontier order}{
+    $T\gets Z^\circ\cap R$\;
+    \If{$2\vol(T)>\vol(Z^\circ)$}{
+      search from and to $T$ in $G[R]$ on the wide grid\;
+      \If{both directions are heavy}{
+        split $R$ around $T$, solve its children and make its two merges\;
+        \Return the two wide merges on $S$ with this solution on $R$ and recursive solutions on the wide pads\;
+      }
+      record the wide cut and set $R\gets R\setminus K^\circ$ for its core $K^\circ$\;
+    }
+  }
+  discard this division, keep the wide cuts and set $A\gets R$\;
+}
+\end{algorithm}
+
+\subsection{Searching from a set}
+
+Use the following grid for every wide cut of the call,
+\[
+   J=2\tau+(e+1)\lfloor12L/\gamma\rfloor,\qquad
+   k_1=4\gamma J,\qquad r_i=\lfloor Di/k_1\rfloor
+   \quad(0\le i\le k_1).
+\]
+The grid starts at zero. For an out-search the distance of $v$ is
+$\min_{u\in T}\operatorname{dist}_{G[R]}(u,v)$, with lengths $\pos c$.
+For an in-search reverse the arguments. Initialize Dijkstra's algorithm
+with all vertices of $T$ at distance zero. In both searches use the
+deficit relative to $M$, even after several removals.
+
+Let $p,z$ be the masses at the start and end of a block. Declare the
+direction heavy if $4z>M$. Otherwise accept if \eqref{eq:block} holds
+with start mass $p$ and, in addition, $z\le2p$. This last test lets us
+charge the search all the way through the block to the core that we
+remove. At the first accepted block choose the cut by
+\eqref{eq:bandcut}. Use the radii $r_i,r_{i+1}$ for the core and pad
+and thickness $\eta_1=\lfloor D/(4J)\rfloor$ for the peel. All three
+sets are taken in the current $R$. The core contains $T$, including
+when $D=0$.
+
+\begin{lemma}[A wide decision]
+\label[lemma]{lem:batchwide}
+Each direction accepts or becomes heavy within $J$ blocks. For an
+accepted cut the end mass is at most twice the core mass. The two tests
+of \eqref{eq:bandcut} hold, and $b\tau J\le3L$.
+\end{lemma}
+\begin{proof}
+The two strict half-mass tests imply
+\[
+  \vol(T)>\tfrac12\vol(Z^\circ)>\tfrac14\vol(Z)>M/2^{\tau+2}.
+\]
+As $\tau+2\le2\tau$, the first mass is at least $M/2^{2\tau}$.
+In a phase starting at mass at least $M/2^{2h}$, consider a rejected
+block ending below $M/2^h$. Either it more than doubles the mass or
+it adds more than $ph\gamma/(12L)$. Consequently, while the phase
+continues, any $1+\lfloor12L/(h\gamma)\rfloor$ consecutive rejections
+at least double the mass. Indeed, if none doubles it alone, each
+increment exceeds the stated fraction of the \emph{initial} mass of
+the group. At most $h+\lfloor12L/\gamma\rfloor$ rejections suffice
+for $h$ doublings. Summing for $h=\tau,\tau/2,\ldots,1$ gives $J-1$.
+The mass would then be at least $M/2$, so the heavy test must succeed
+by the next block. On acceptance, $z\le2p\le2\vol(K^\circ)$, and the
+middle-shell argument of \cref{sec:band} gives both cut inequalities.
+
+Finally $e+1\le\tau$, so $b\tau(e+1)\le b\tau^2\le x^2$. Thus
+$b\tau J\le2x^2+x^2(12L/\gamma)\le3L$ since $\gamma=16x^2$.
+\end{proof}
+
+Run the two directions with equal mass budgets, starting at $\vol(T)$
+and doubling up to $\vol(R)$. Use completed layers only. Take the first
+budget that certifies a light cut in either direction, breaking a tie
+by smaller end mass and then in favor of the out-search. If both
+directions become heavy, finish on the current $R$ by the heavy band
+split around $T$ with $H$ blocks on $[D,2D]$. The split uses the mass
+of $R$ for the heavy shell and peel bounds. In particular all earlier
+wide cuts survive a heavy ending.
+
+\begin{lemma}[Progress of a batch]
+\label[lemma]{lem:batchshrink}
+A completed batch that starts another division leaves mass less than
+$3a/4$. At most $3e+1$ divisions are made and their starting masses sum
+to at most $4M$.
+\end{lemma}
+\begin{proof}
+Fix a selected leaf $Z$. If its search is skipped, at most half of
+$Z^\circ$ remains by mass. Otherwise the core removes all of
+$Z^\circ\cap R$. Later cuts can only decrease the surviving mass.
+The sets $Z^\circ$ are disjoint, so at least $C/2>a/4$ has left $A$
+by the end of the batch. Their padded sets need not be disjoint.
+
+Since $(3/4)^3<1/2$, after $3e$ such batches the mass is at most
+$M/2^e=M/\tau$. Then $\tau C\le M$ forces acceptance. Summing the
+geometric series proves the mass bound, including the last division.
+\end{proof}
+
+\subsection{Reconstruction and conservation}
+
+There is a single sequence of wide cuts for the entire call. It forms
+a path in the cut tree, with the final remainder as the last unsplit
+piece. An out-cut puts the core before the rest, an in-cut puts it
+after the rest. Thus the segments are the out-cores in creation order,
+the final remainder and the in-cores in reverse creation order. At a
+cut the peel goes between the two sides. We can forget the abandoned
+divisions, including the centers that produced the selected leaves.
+
+\begin{lemma}[The two possible endings]
+\label[lemma]{lem:batchend}
+On restricted costs the four merges return feasible prices within
+their limits. The recursive children conserve $\Phi$, and each loses
+at least an eighth of the parent mass or at least half the parameter.
+\end{lemma}
+\begin{proof}
+In an accepted division use the two residual merges of \cref{sec:deep}
+with \emph{all} the leaves. The proof of \cref{lem:deepmerge} uses only
+the two widths and the partition by exact parts. Neither depends on a
+mass bound on the leaves.
+
+For a heavy ending, both balls at $D$ in $G[R]$ have mass greater than
+$M/4\ge\vol(R)/4$. Use the two heavy merges of \cref{lem:twomerge} on
+$R$ with the original parameter $\Delta$. To check the parameter of
+the middle child, take any two vertices $v,w$ in it. There are seeds
+$u,u'\in T$ with walks $v\to u$ and $u'\to w$ of positive length at
+most $2D$ each. These seeds can be different. In the division that
+gave $Z$, both were within $2D$ in both directions of its center $s$.
+Hence in the ambient graph we have the walk
+\[
+  v\xrightarrow{\le2D}u\xrightarrow{\le2D}s
+   \xrightarrow{\le2D}u'\xrightarrow{\le2D}w .
+\]
+Its positive length is at most $8D\le\lfloor\Delta/2\rfloor$.
+The middle two walks can leave $R$, as allowed by weak diameter.
+
+Both endings now give a solution on the final remainder. Use this
+solution and those on the wide pads for the two wide merges. For each
+edge $(v,w)$ in the remainder at the time of its cut, a walk from
+$T$ to $v$ can be extended to $w$. Thus distance from $T$, clipped as
+in \cref{lem:twomerge}, rises by at most $\pos c(v,w)$. The negative
+distance to $T$ satisfies the same inequality. Every later cut acts
+on a subset of that domain. This proves the height condition at
+every node and gives the padding condition for the corresponding
+oriented split. The wide merges therefore take at most $512\gamma J$
+and $512J$ rounds, with widths $1+\lfloor D/k_1\rfloor$ and
+$\eta_1+1$, respectively.
+
+The wide cores are disjoint across batches. By \eqref{eq:bandcut}
+their pads have mass at most $(25/24)M/4$ and satisfy the same skin
+bound relative to $M$ as in \cref{lem:deepphi}. Consequently their
+potentials plus that of the final remainder sum to at most
+$\Phi(M,\Delta)$. Substitute the local conservation inequalities on
+that remainder, either down the accepted division or at its single
+heavy split. In the former case each leaf is small or has the halved
+parameter. In the latter the outer children lose at least an eighth of
+the remainder mass and the middle child has the halved parameter.
+Only these final children and the wide pads are solved recursively.
+\end{proof}
+
+\subsection{Paying for a mixed frontier}
+
+Write $\Psi=\Psi_{\swide}+\Psi_{\sres}$ for the credit of the
+recursive children relative to $(M,\Delta)$. The residual term counts
+the leaves of the accepted division or the children of the heavy
+ending. In particular $M\le8\Psi$ by \cref{lem:pricing,lem:batchend}.
+
+\begin{lemma}[Tolerance]
+\label[lemma]{lem:batchtolerate}
+If the division is accepted, then
+$\tau a\le4\Psi_{\sres}+M$.
+\end{lemma}
+\begin{proof}
+The small leaves earn at least $\tau$ times their padded mass.
+For every compact leaf outside $\mathcal F$,
+$\vol(Z^\circ)\le\vol(Z)-\vol(Z^\circ)$. Summing the differences
+over \emph{all} leaves gives exactly the excess $X_{\sres}$ because
+the exact parts partition $A$. Thus
+\[
+  \tau(a-C)\le\Psi_{\sres}+\tau X_{\sres}
+   \le \left(1+\frac{\tau}{9L}\right)\Psi_{\sres}
+   \le 2\Psi_{\sres}.
+\]
+The second inequality is the excess estimate in \cref{lem:deepDX}.
+Its proof telescopes the local credits and needs no upper bound on a
+leaf's mass beyond containment in its parent. The same observation
+gives $Y_{\sres}\le\gamma\Psi_{\sres}/(4L)$.
+By \eqref{eq:tolerate}, $\tau a\le2\tau(a-C)+M$, proving the claim.
+\end{proof}
+
+\begin{lemma}[Cost of a batched split]
+\label[lemma]{lem:batchcost}
+A splitting call spends $O(L\Psi/(b\tau))$ outside recursive solves.
+\end{lemma}
+\begin{proof}
+\emph{Merges.} In the accepted case $a\le12\Psi/\tau$ by
+\cref{lem:batchtolerate}. The residual main and peel merges cost
+\[
+    O\bigl(N(a+Y_{\sres})+\gamma N(Y_{\sres}+X_{\sres})\bigr)
+    = O\left(N\Psi\left(\frac1\tau+\frac{\gamma^2}{L}\right)\right).
+\]
+We have $\tau\gamma^2\le256x^5\le L$ and $bN\le87L$.
+For the wide merges the last two inequalities of \cref{lem:deepDX}
+apply to every recorded cut. Hence their cost is
+$O(J(M+Y_{\swide})+\gamma J(Y_{\swide}+X_{\swide}))=O(J\Psi)$,
+and $b\tau J\le3L$ by \cref{lem:batchwide}.
+For the heavy ending, write $\mu=\vol(R)$. Its two peels have mass
+at most $2\mu/H$ and the excess is at most $2\mu/(384L)$ in total.
+The two merges cost $O(H\mu+\gamma H(\mu/H+\mu/L))=O(H\mu)$,
+since $H=24x^6$ and $\gamma=16x^2$. Here $b\tau H\le24L$ by
+$b\tau\le x^2$. The wide merges still have the preceding bound.
+
+\emph{Divisions.} Every branch stops at a middle child or shrinks by
+a factor of at least $8/7$ per level. There are $O(\tau)$ levels by
+\cref{lem:deeprestart}. At any level, conservation bounds the sum of
+the masses by $\Phi(a,\Delta)\le143a/128$, using the starting mass
+of \emph{this} division. Applying the search analysis of
+\cref{lem:bandcharge} at each level and then \cref{lem:batchshrink}
+gives a total of
+\[
+    O\Bigl(\tau\gamma\sqrt L\sum_{\text{divisions}}a\Bigr)
+        = O(\tau M\gamma\sqrt L).
+\]
+This is where the choice of depth matters. By \eqref{eq:batchdepth},
+\[
+   b\tau\cdot\tau\gamma\sqrt L
+    =16b\tau^2x^6\le16x^8=16L.
+\]
+The trial passes cost $O(M)$.
+
+\emph{Wide searches.} A light decision with core mass $q$ needs
+budget at most $2q$ to certify its block in that direction, by
+\cref{lem:batchwide}. The first successful common budget is therefore
+at most $4q$. Initializing all seeds costs $O(\vol(T))$ per trial,
+within even the first budget. Both directions over all trials thus
+cost $O(q\sqrt L)$ by \cref{sec:radix}. Rejected blocks increase
+mass strictly, including those rejected by the doubling test. The
+cursor argument of \cref{lem:bandcharge} still bounds all block and
+shell tests by the number of settled records plus a constant. Since
+the removed cores are disjoint, and there is at most one heavy
+ending with two additional full searches, the total is $O(M\sqrt L)$.
+
+\emph{Lists and words.} Mark current membership in $R$. Intersect
+each selected exact set with $R$ by scanning it once, and unmark
+the vertices of each removed core. The exact lists are disjoint within
+a batch, so the scans cost $O(a)$ in that batch. A search tests
+membership on incident edges. It never scans all of $R$ to construct
+a subgraph for one seed set. Store the wide pad, direction, core and
+peel at the time of the cut. Their total size is bounded by
+$O(M+X_{\swide}+Y_{\swide})$. Empty pieces need no merge rounds.
+At a split there are at most three child slots per heavy split and
+one per nonempty light core plus a remainder for a light split.
+Thus keeping the inherited exact marks and traversing even the
+discarded trees is covered by the division bound.
+The remaining preparation is the same as in \cref{lem:deepcharge}.
+
+Since $2\tau\le L=O(\log(2+V))$, the threshold $2^{2\tau}$, all
+mass products in the tests, and all grid indices are polynomial in
+$V+2$. The word sizes and the one-time tables of \cref{sec:bandcost}
+suffice. The logarithms in the potential are for analysis only.
+\end{proof}
+
+\begin{proof}[Proof of \cref{thm:batch}]
+\Cref{lem:batchshrink,lem:batchend} give termination and the recursive
+invariants. The induction of \cref{thm:never} and the scaling and
+recovery arguments now give correctness. Construction and round
+limits apply even on a scale that reports a negative cycle.
+
+For $b\ge6$, the splitting calls of mass at least $2^{2\tau}$ cost
+$O(VL^2/(b\tau))$ by \cref{lem:pricing,lem:batchcost}.
+The calls returning after the trial passes cost $O(V)$ together.
+For each maximal subtree below the cutoff, let $u$ be its root mass.
+After capping, its parameter is at most $4u$, so $F=O(u\tau)$ there.
+By \cref{lem:bandcharge} and the telescoping proof of \cref{cor:tree}
+the entire subtree costs $O(u\tau L/b)$. Their roots form an antichain,
+so their masses sum to $O(V)$ by conservation. Since $\tau^2\le L$,
+the same bound as for the large calls covers these subtrees. For
+$b<6$ the parameter $L$ is bounded and the band solver costs $O(V)$
+per scale. For $b\ge6$ the choice
+$\tau>x/(2\sqrt b)$ gives
+\[
+   O\left(\frac{VL^2}{b\tau}\right)
+      = O\left(\frac{VL^{15/8}}{\sqrt b}\right).
+\]
+The right-hand bound also covers $b<6$.
+For $m=0$ return the source distance and the unreachable marks in
+$O(n)$ time. Otherwise $V\le3m'+1=O(m)$ and $m'\le n^2$.
+Since $L=O(\log n)$, $b=(\lg L)/8$, and $z^{15/8}/\sqrt{\lg z}$
+is increasing for $z\ge2$, the scale bound is
+$O(m\log^{15/8} n/\sqrt{\log\log n})$. The $O(\log(nW))$ scales,
+linear preprocessing and final Dijkstra search give the result.
+\end{proof}
+
 \section{Formal verification}
 \label{sec:verification}
 
@@ -2343,6 +2729,29 @@ generate? How many elementary operations implement that work?
 matters for the deep split, for which the second question has a
 machine-checked answer and the third is addressed by the word-RAM
 analysis in \cref{sec:deepcost}.
+
+\paragraph{The batched split.}
+The session \isa{Mikan\_Batch} reuses the division from
+\isa{Mikan\_Deep}. It pairs the padded and exact traversals of the
+same cut tree. The theorem \isa{tolerate\_frontier} charges the exact
+parts of the omitted compact leaves to excess copies, using
+\isa{residual\_frontier\_payment} for the excess. The theorem
+\isa{target\_decision} proves the cut inequalities or the two heavy
+tests for a search from a surviving set. The theorem
+\isa{seeded\_middle} proves the call invariant for a middle piece
+lying in both set balls. In \isa{batch\_divisions} the actual list
+of successive remainders has length at most $3e+1$ and total mass
+at most $4M$. The same theorem bounds the sum of the search allowances
+of their division trees.
+
+The theorem \isa{batch\_scale\_price} is conditional. For a call tree
+with the stated size, covering, conservation and local cost bounds,
+it gives an upper bound proportional to $Vx^{15}/\sqrt b$.
+The per-call inputs include the peel and excess estimates and the
+bound on the work charged to searches and merges. The paper proves
+that the batched algorithm meets these hypotheses. We have no public
+Isabelle or LLVM theorem for this algorithm. The following public
+theorems for the deep split use \cref{alg:deep}.
 
 \begin{table}[ht]
 \centering\small
@@ -2912,12 +3321,12 @@ RAM program.
 \section{Open questions}
 \label{sec:conclusion}
 
-The bound of \cref{thm:deep} depends on two parameters with different
-limitations. The staircase of \cref{prop:staircase} constrains the block
-test. The inequality $2^\tau\tau^2 b\le4^b$ pays for rebuilding the
-division after each restart. Can one retain part of the division when a
-new center is added? A proof would have to control both changed search
-domains and the exact parts of the surviving leaves.
+The batch rule removes the factor $2^\tau$ from the cost of constructing
+a split. Now \eqref{eq:batchdepth} pays for the searches at the
+$O(\tau)$ levels of a single division. How far can one reduce their
+cost while keeping the two merge bounds? The staircase in
+\cref{prop:staircase} concerns the original block test on arbitrary
+monotone profiles.
 
 A second question concerns scaling. The residue test in \cref{app:residue}
 can remove some of the $\log n$ bits, but a single discrepancy can
@@ -2999,6 +3408,16 @@ commits \isa{ab8e669} and \isa{74e0450}. At that point the written
 argument was separate from the checked band result. The later
 \isa{Mikan\_Deep} development proves the public specification and
 the correction charges in \cref{thm:deepformal}.
+
+\paragraph{Counting the vertices a restart can remove.}
+The factor $2^\tau$ in \eqref{eq:deeptau} came from a bound on the
+number of large middle pieces. We asked how much of the remainder
+those pieces represented together. Padding made their combined mass
+unsuitable for this purpose. The partition already used by the main
+merge supplies the right count. A piece with many duplicate vertices
+can be paid for from the excess. The other large pieces either fit in
+the merge budget or account for enough distinct mass to justify a new
+division. This led to \cref{alg:batch}.
 
 \section{Formal statements}
 \label[appendix]{app:formal}
