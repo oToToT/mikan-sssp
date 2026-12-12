@@ -95,7 +95,7 @@ proof -
   have "G.vol (S.ball D) \<le> ?s ?i"
     by (rule G.vol_mono[OF S.ball_mono[OF B.hvrad_low] subset_trans[OF S.ball_sub PV]])
   then show "(G.vol P + 7) div 8 \<le> G.vol (set_core P T out)"
-    using cap G.vol_mono[OF P X] by presburger
+    using cap G.vol_mono[OF P X] div_times_less_eq_dividend[of 8 "G.vol P+7"] by arith
   have "G.vol P div B.bH div (2*B.bG) = G.vol P div (B.bH*(2*B.bG))" by (simp add: div_mult2_eq)
   also have "\<dots> \<le> G.vol P div (384*L)" by (rule div_le_mono2) (use B.params_pos B.heavy_blocks in simp_all)
   finally show "G.vol (set_pad P T out)-G.vol (set_core P T out) \<le> G.vol P div (384*L)" using k(4) by arith
