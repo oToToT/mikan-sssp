@@ -1,6 +1,6 @@
 section \<open>The search reader in LLVM\<close>
 theory Reader_W
-  imports Search_W Mikan_RAM.Reader_Mag
+  imports Radix_W Mikan_RAM.Reader_Mag
 begin
 
 text \<open>The reader of a search, the block and shell tests of \<open>Reader_RAM\<close>, refined to LLVM at
@@ -155,9 +155,9 @@ definition wpcond :: "nat \<Rightarrow> wps \<Rightarrow> (bool, ecost) nrest" w
      c \<leftarrow> SPECc2 ''icmp_slt'' (<) k e;
      SPECc2 ''and'' (\<and>) nh c })"
 
-definition wbbody :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> (nat \<times> nat) list \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat
+definition wbbody :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> (nat \<times> nat) list \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat
     \<Rightarrow> wps \<Rightarrow> (wps, ecost) nrest" where
-  "wbbody TY mass pts btab L tv G D S x = (case x of (k, p, s, hit) \<Rightarrow> doN {
+  "wbbody TY mass pts btab L tv H G D S x = (case x of (k, p, s, hit) \<Rightarrow> doN {
      ASSERT (4 < max_snat LENGTH('l) \<and> k + 1 < max_snat LENGTH('l) \<and> 4 * G < max_snat LENGTH('l)
        \<and> 4 * G * (k + 1) < max_snat LENGTH('l));
      k1 \<leftarrow> SPECc2 ''add'' (+) k 1;
@@ -166,7 +166,7 @@ definition wbbody :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> (nat 
      rr \<leftarrow> wrad TY D S a;
      (p', s') \<leftarrow> wadv TY mass pts rr (p, s);
      df \<leftarrow> wdtab btab tv s';
-     h \<leftarrow> wbhit TY tv G L s s' df;
+     h \<leftarrow> wbhit TY H G L s s' df;
      MIf h (RETURN (k, p', s', True)) (RETURN (k1, p', s', False)) })"
 
 definition wsbody :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> (nat \<times> nat) list \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat
@@ -180,9 +180,9 @@ definition wsbody :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> (nat 
      h \<leftarrow> wshit TY L s s' df;
      MIf h (RETURN (i, p', s', True)) (RETURN (i1, p', s', False)) })"
 
-definition wbpass :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> (nat \<times> nat) list \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat
+definition wbpass :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> (nat \<times> nat) list \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat
     \<Rightarrow> nat \<Rightarrow> wps \<Rightarrow> (wps, ecost) nrest" where
-  "wbpass TY mass pts btab L tv G n D S x = monadic_WHILEIT (\<lambda>_. True) (wpcond n) (wbbody TY mass pts btab L tv G D S) x"
+  "wbpass TY mass pts btab L tv H G n D S x = monadic_WHILEIT (\<lambda>_. True) (wpcond n) (wbbody TY mass pts btab L tv H G D S) x"
 
 definition wspass :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> (nat \<times> nat) list \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat
     \<Rightarrow> nat \<Rightarrow> wps \<Rightarrow> (wps, ecost) nrest" where
@@ -197,10 +197,10 @@ sepref_def wpcond_impl is "uncurry wpcond" :: "(snat_assn' TYPE('l::len2))\<^sup
   unfolding wpcond_def
   by sepref
 
-sepref_def wbbody_impl is "uncurry8 (PR_CONST (wbbody TYPE('l::len2)))"
+sepref_def wbbody_impl is "uncurry9 (PR_CONST (wbbody TYPE('l::len2)))"
   :: "(array_assn (snat_assn' TYPE('l::len2)))\<^sup>k *\<^sub>a (bkt_assn TYPE('l))\<^sup>k *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>k
       *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
-      *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (wps_assn TYPE('l))\<^sup>k \<rightarrow>\<^sub>a wps_assn TYPE('l)"
+      *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (wps_assn TYPE('l))\<^sup>k \<rightarrow>\<^sub>a wps_assn TYPE('l)"
   unfolding PR_CONST_def wbbody_def
   apply (annot_snat_const "TYPE('l)")
   by sepref
@@ -213,10 +213,10 @@ sepref_def wsbody_impl is "uncurry7 (PR_CONST (wsbody TYPE('l::len2)))"
   apply (annot_snat_const "TYPE('l)")
   by sepref
 
-sepref_def wbpass_impl is "uncurry9 (PR_CONST (wbpass TYPE('l::len2)))"
+sepref_def wbpass_impl is "uncurry10 (PR_CONST (wbpass TYPE('l::len2)))"
   :: "(array_assn (snat_assn' TYPE('l::len2)))\<^sup>k *\<^sub>a (bkt_assn TYPE('l))\<^sup>k *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>k
       *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
-      *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (wps_assn TYPE('l))\<^sup>k \<rightarrow>\<^sub>a wps_assn TYPE('l)"
+      *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (wps_assn TYPE('l))\<^sup>k \<rightarrow>\<^sub>a wps_assn TYPE('l)"
   unfolding PR_CONST_def wbpass_def
   by sepref
 
@@ -235,14 +235,14 @@ text \<open>A choice is \<open>(found, heavy, k, i)\<close>; an answer is \<open
 type_synonym wch = "bool \<times> bool \<times> nat \<times> nat"
 type_synonym wrs = "bool \<times> bool \<times> nat \<times> nat \<times> nat \<times> nat"
 
-definition wrchoose :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> (nat \<times> nat) list \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat
+definition wrchoose :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> (nat \<times> nat) list \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat
     \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> (wch, ecost) nrest" where
-  "wrchoose TY mass pts btab L tv G n D S = doN {
+  "wrchoose TY mass pts btab L tv H G n D S = doN {
      (p0, s0) \<leftarrow> wadv TY mass pts 0 (0, 0);
-     (k, p, s, hit) \<leftarrow> wbpass TY mass pts btab L tv G n D S (0, p0, s0, False);
+     (k, p, s, hit) \<leftarrow> wbpass TY mass pts btab L tv H G n D S (0, p0, s0, False);
      MIf hit (doN {
-       ASSERT (8 < max_snat LENGTH('l) \<and> tv + 7 < max_snat LENGTH('l));
-       t7 \<leftarrow> SPECc2 ''add'' (+) tv 7;
+       ASSERT (8 < max_snat LENGTH('l) \<and> H + 7 < max_snat LENGTH('l));
+       t7 \<leftarrow> SPECc2 ''add'' (+) H 7;
        t8 \<leftarrow> wdivz t7 8;
        heavy \<leftarrow> SPECc2 ''icmp_sle'' (\<le>) t8 s;
        MIf heavy (RETURN (True, True, k, 0)) (doN {
@@ -260,10 +260,10 @@ definition wrchoose :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> (na
          RETURN (hit2, False, k, i) }) })
      (RETURN (False, False, 0, 0)) }"
 
-definition wrread :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> (nat \<times> nat) list \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat
+definition wrread :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> (nat \<times> nat) list \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat
     \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> bool \<Rightarrow> nat \<Rightarrow> (wrs, ecost) nrest" where
-  "wrread TY mass pts btab L tv G n D S w stop ik = doN {
-     (found, heavy, k, i) \<leftarrow> wrchoose TY mass pts btab L tv G n D S;
+  "wrread TY mass pts btab L tv H G n D S w stop ik = doN {
+     (found, heavy, k, i) \<leftarrow> wrchoose TY mass pts btab L tv H G n D S;
      MIf found (doN {
        ASSERT (4 < max_snat LENGTH('l) \<and> k + 1 < max_snat LENGTH('l) \<and> 4 * G < max_snat LENGTH('l)
          \<and> 4 * G * (k + 1) < max_snat LENGTH('l));
@@ -300,17 +300,17 @@ abbreviation wrs_assn :: "'l::len2 itself \<Rightarrow> wrs \<Rightarrow> _ \<Ri
 
 sepref_register "wrchoose TYPE('l::len2)" "wrread TYPE('l::len2)"
 
-sepref_def wrchoose_impl is "uncurry8 (PR_CONST (wrchoose TYPE('l::len2)))"
+sepref_def wrchoose_impl is "uncurry9 (PR_CONST (wrchoose TYPE('l::len2)))"
   :: "(array_assn (snat_assn' TYPE('l::len2)))\<^sup>k *\<^sub>a (bkt_assn TYPE('l))\<^sup>k *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>k
-      *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
+      *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
       *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k \<rightarrow>\<^sub>a wch_assn TYPE('l)"
   unfolding PR_CONST_def wrchoose_def
   apply (annot_snat_const "TYPE('l)")
   by sepref
 
-sepref_def wrread_impl is "uncurry11 (PR_CONST (wrread TYPE('l::len2)))"
+sepref_def wrread_impl is "uncurry12 (PR_CONST (wrread TYPE('l::len2)))"
   :: "(array_assn (snat_assn' TYPE('l::len2)))\<^sup>k *\<^sub>a (bkt_assn TYPE('l))\<^sup>k *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>k
-      *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
+      *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
       *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a bool1_assn\<^sup>k
       *\<^sub>a (snat_assn' TYPE('l))\<^sup>k \<rightarrow>\<^sub>a wrs_assn TYPE('l)"
   unfolding PR_CONST_def wrread_def
@@ -689,9 +689,9 @@ subsection \<open>The passes\<close>
 lemma wbbody_simr:
   assumes P: "ps = map hrec pts" and V: "\<forall>x\<in>set pts. snd x < length mass"
     and C: "rconst B" and bt: "T < length btab" and fit: "(B + 8) * (B + 8) * (B + 8) < max_snat LENGTH('l::len2)"
-    and fL: "24 * L < max_snat LENGTH('l)"
-    and I: "BI (pab t)" and live: "(\<lambda>(k, p, s, res). res = None \<and> k < n) (pab t)"
-  shows "simr (\<lambda>t' s'. s' = pab t' \<and> BI (pab t')) Kp (bbody (pab t)) (wbbody TYPE('l) mass pts btab L T G D S t)"
+    and HB: "H \<le> B" and fL: "24 * L < max_snat LENGTH('l)"
+    and I: "BI H (pab t)" and live: "(\<lambda>(k, p, s, res). res = None \<and> k < n) (pab t)"
+  shows "simr (\<lambda>t' s'. s' = pab t' \<and> BI H (pab t')) Kp (bbody H (pab t)) (wbbody TYPE('l) mass pts btab L T H G D S t)"
 proof -
   obtain k p s hit where t: "t = (k, p, s, hit)" by (metis prod_cases4)
   have h0: "\<not> hit" "k < n" using live by (simp_all add: t pab_def split: if_splits)
@@ -726,18 +726,18 @@ proof -
   note DT = wdtab_spec[OF dt]
   have h8: "8 < max_snat LENGTH('l)" using F(4) by linarith
   have h12: "12 < max_snat LENGTH('l)" using F(4) by linarith
-  have hT: "T + 7 < max_snat LENGTH('l)" using F(1) cB(5) by linarith
+  have hT: "H + 7 < max_snat LENGTH('l)" using F(1) HB by linarith
   have hL: "12 * L < max_snat LENGTH('l)" using fL by linarith
   note BH = wbhit_spec[OF h8 h12 hT hL F(2)[OF dB GB] F(3)[OF sB dB GB]]
   let ?Ta = "ttime (adv mass ps ?r (p, s))"
-  let ?h = "(T + 7) div 8 \<le> wt ?a \<or> wt ?a - s \<le> s * (dtab btab T (wt ?a) * G) div (12 * L)"
-  have bv: "tval (bbody (k, p, s, None)) = (if ?h then (k, ct ?a, wt ?a, Some (k, wt ?a)) else (Suc k, ct ?a, wt ?a, None))"
+  let ?h = "(H + 7) div 8 \<le> wt ?a \<or> wt ?a - s \<le> s * (dtab btab T (wt ?a) * G) div (12 * L)"
+  have bv: "tval (bbody H (k, p, s, None)) = (if ?h then (k, ct ?a, wt ?a, Some (k, wt ?a)) else (Suc k, ct ?a, wt ?a, None))"
     by (simp add: bbody_def c del: mult_Suc_right)
-  have tm: "ttime (bbody (k, p, s, None)) = 23 + ?Ta" by (simp add: bbody_def c del: mult_Suc_right)
-  have BIr: "BI (tval (bbody (k, p, s, None)))" using bpass_body[OF I live] pt by simp
+  have tm: "ttime (bbody H (k, p, s, None)) = 23 + ?Ta" by (simp add: bbody_def c del: mult_Suc_right)
+  have BIr: "BI H (tval (bbody H (k, p, s, None)))" using bpass_body[OF I live] pt by simp
   let ?tg = "blk_b1 + ?Ta *m Ka + blk_dt + blk_bh + cost ''if'' 1"
-  have B: "wbbody TYPE('l) mass pts btab L T G D S t
-      \<le> SPECT (emb (\<lambda>r. tval (bbody (pab t)) = pab r \<and> BI (pab r)) (lift_acost ?tg))"
+  have B: "wbbody TYPE('l) mass pts btab L T H G D S t
+      \<le> SPECT (emb (\<lambda>r. tval (bbody H (pab t)) = pab r \<and> BI H (pab r)) (lift_acost ?tg))"
     unfolding t wbbody_def SPECc2_def prod.case
     apply (rule gwp_specifies_I)
     apply (refine_vcg \<open>-\<close>)
@@ -768,12 +768,12 @@ proof -
       by (simp add: sym_cost_simps lift_acost_zero)
     subgoal using h0(2) cB(3,6) aB BM F(4) GB by simp
     done
-  have Cst: "?tg \<le> ttime (bbody (pab t)) *m Kp"
+  have Cst: "?tg \<le> ttime (bbody H (pab t)) *m Kp"
   proof -
     have "?tg \<le> 6 *m Kp + ?Ta *m Kp + 4 *m Kp + 12 *m Kp + 1 *m Kp"
       by (intro acost_add_mono_nat costmult_mono_right le_nK Kp_Ka Kp_blocks) simp_all
     also have "\<dots> = (6 + ?Ta + 4 + 12 + 1) *m Kp" by (simp only: costmult_add_left)
-    also have "\<dots> = ttime (bbody (pab t)) *m Kp" using tm pt by (intro arg_cong[where f = "\<lambda>x. x *m Kp"]) simp
+    also have "\<dots> = ttime (bbody H (pab t)) *m Kp" using tm pt by (intro arg_cong[where f = "\<lambda>x. x *m Kp"]) simp
     finally show ?thesis .
   qed
   show ?thesis unfolding simr_def by (rule spec_weaken[OF B Cst])
@@ -783,20 +783,20 @@ qed
 text \<open>Both passes stop: the measures are those of \<open>bpass_body\<close> and \<open>spass_body\<close>.\<close>
 
 lemma bpass_run:
-  assumes I0: "BI x0" shows "while_option (\<lambda>(k, p, s, res). res = None \<and> k < n) (\<lambda>s. tval (bbody s)) x0 \<noteq> None"
+  assumes I0: "BI H x0" shows "while_option (\<lambda>(k, p, s, res). res = None \<and> k < n) (\<lambda>s. tval (bbody H s)) x0 \<noteq> None"
 proof -
   let ?b = "\<lambda>(k, p, s, res). res = None \<and> k < n"
-  have "\<exists>s'. while_option ?b (\<lambda>s. tval (bbody s)) x0 = Some s'"
-  proof (rule wf_while_option_Some[where P = BI])
-    show "wf {(t, s). (BI s \<and> ?b s) \<and> t = tval (bbody s)}"
+  have "\<exists>s'. while_option ?b (\<lambda>s. tval (bbody H s)) x0 = Some s'"
+  proof (rule wf_while_option_Some[where P = "BI H"])
+    show "wf {(t, s). (BI H s \<and> ?b s) \<and> t = tval (bbody H s)}"
       by (rule wf_subset[OF wf_measure[of "\<lambda>(k, p, s, res). (n - k) + (if res = None then 1 else 0)"]])
         (auto dest: bpass_body)
-    show "BI (tval (bbody s))" if "BI s" "?b s" for s using bpass_body[OF that] by blast
+    show "BI H (tval (bbody H s))" if "BI H s" "?b s" for s using bpass_body[OF that] by blast
   qed (rule I0)
   then show ?thesis by auto
 qed
 
-lemma bpass_ge: "BI x0 \<Longrightarrow> 3 \<le> ttime (bpass x0)"
+lemma bpass_ge: "BI H x0 \<Longrightarrow> 3 \<le> ttime (bpass H x0)"
   unfolding bpass_def by (rule twhile_ge[OF bpass_run])
 
 lemma spass_run:
@@ -815,11 +815,11 @@ qed
 lemma wbpass_simr:
   assumes P: "ps = map hrec pts" and V: "\<forall>x\<in>set pts. snd x < length mass"
     and C: "rconst B" and bt: "T < length btab" and fit: "(B + 8) * (B + 8) * (B + 8) < max_snat LENGTH('l::len2)"
-    and fL: "24 * L < max_snat LENGTH('l)" and I0: "BI (pab t0)"
-  shows "simr (\<lambda>t s. s = pab t \<and> BI (pab t)) Kp (bpass (pab t0)) (wbpass TYPE('l) mass pts btab L T G n D S t0)"
+    and HB: "H \<le> B" and fL: "24 * L < max_snat LENGTH('l)" and I0: "BI H (pab t0)"
+  shows "simr (\<lambda>t s. s = pab t \<and> BI H (pab t)) Kp (bpass H (pab t0)) (wbpass TYPE('l) mass pts btab L T H G n D S t0)"
 proof -
   let ?b = "\<lambda>(k, p, s, res). res = None \<and> k < n"
-  have run: "while_option ?b (\<lambda>s. tval (bbody s)) (pab t0) \<noteq> None" by (rule bpass_run[OF I0])
+  have run: "while_option ?b (\<lambda>s. tval (bbody H s)) (pab t0) \<noteq> None" by (rule bpass_run[OF I0])
   have cond: "wpcond n t \<le> SPECT [?b (pab t) \<mapsto> lift_acost (cost ''add'' 1 + cost ''icmp_slt'' 1 + cost ''and'' 1)]" for t
   proof -
     obtain k p s hit where t: "t = (k, p, s, hit)" by (metis prod_cases4)
@@ -828,8 +828,8 @@ proof -
   qed
   have cost: "cost ''add'' 1 + cost ''icmp_slt'' 1 + cost ''and'' 1 + cost ''if'' 1 + cost ''call'' 1 \<le> 3 *m Kp"
     using le_nK[OF Kp_blocks(1), of 3] by (simp add: blk_pcc_def)
-  note T = twhile_simr[where \<alpha> = pab and W = "\<lambda>t. BI (pab t)" and c = 3 and b = ?b and f = bbody and cq = "wpcond n"
-      and fq = "wbbody TYPE('l) mass pts btab L T G D S" and K = Kp, OF run I0 wfR2_Kp cond wbbody_simr[OF P V C bt fit fL] cost]
+  note T = twhile_simr[where \<alpha> = pab and W = "\<lambda>t. BI H (pab t)" and c = 3 and b = ?b and f = "bbody H" and cq = "wpcond n"
+      and fq = "wbbody TYPE('l) mass pts btab L T H G D S" and K = Kp, OF run I0 wfR2_Kp cond wbbody_simr[OF P V C bt fit HB fL] cost]
   show ?thesis unfolding bpass_def wbpass_def by (rule T)
 qed
 
@@ -944,8 +944,8 @@ subsection \<open>The choice and the read\<close>
 lemma wrchoose_simr:
   assumes P: "ps = map hrec pts" and V: "\<forall>x\<in>set pts. snd x < length mass"
     and C: "rconst B" and bt: "T < length btab" and fit: "(B + 8) * (B + 8) * (B + 8) < max_snat LENGTH('l::len2)"
-    and fL: "24 * L < max_snat LENGTH('l)"
-  shows "simr (\<lambda>x z. z = cab x) Kc rchoose (wrchoose TYPE('l) mass pts btab L T G n D S)"
+    and HB: "H \<le> B" and fL: "24 * L < max_snat LENGTH('l)"
+  shows "simr (\<lambda>x z. z = cab x) Kc (rchoose H) (wrchoose TYPE('l) mass pts btab L T H G n D S)"
 proof -
   have cB: "q \<le> B" "vol_pts mass ps \<le> B" "4*G*Suc n \<le> B" "D * (4*G*Suc n) + w \<le> B" "T \<le> B" "n \<le> B"
     using C by (simp_all add: rconst_def)
@@ -957,12 +957,12 @@ proof -
     using wadv0_simr[OF P V cB(1,2) BM, of 0] c0 by (simp add: simr_def)
   let ?x0 = "(0::nat, cnt ps 0, prefix_weight mass ps 0, False)"
   have pab0: "pab ?x0 = (0, cnt ps 0, prefix_weight mass ps 0, None)" by (simp add: pab_def)
-  have I0: "BI (pab ?x0)" by (simp add: pab0 BI_def cnt_le)
-  let ?bv = "tval (bpass (pab ?x0))"
-  have BP: "wbpass TYPE('l) mass pts btab L T G n D S ?x0
-      \<le> SPECT (emb (\<lambda>y. ?bv = pab y \<and> BI (pab y)) (lift_acost (ttime (bpass (pab ?x0)) *m Kp)))"
-    using wbpass_simr[OF P V C bt fit fL I0] unfolding simr_def .
-  let ?Tz = "ttime (adv mass ps 0 (0, 0))" and ?Tb = "ttime (bpass (pab ?x0))"
+  have I0: "BI H (pab ?x0)" by (simp add: pab0 BI_def cnt_le)
+  let ?bv = "tval (bpass H (pab ?x0))"
+  have BP: "wbpass TYPE('l) mass pts btab L T H G n D S ?x0
+      \<le> SPECT (emb (\<lambda>y. ?bv = pab y \<and> BI H (pab y)) (lift_acost (ttime (bpass H (pab ?x0)) *m Kp)))"
+    using wbpass_simr[OF P V C bt fit HB fL I0] unfolding simr_def .
+  let ?Tz = "ttime (adv mass ps 0 (0, 0))" and ?Tb = "ttime (bpass H (pab ?x0))"
   have Tb1: "1 \<le> ?Tb" using bpass_ge[OF I0] by linarith
   have KaKc: "Ka \<le> Kc" and KpKc: "Kp \<le> Kc" using Kp_Ka Kc_Kp acost_le_trans_nat by blast+
   have Kcb: "X \<le> Kp \<Longrightarrow> X \<le> 4 *m Kc" for X
@@ -985,17 +985,17 @@ proof -
     subgoal premises pb for x y
     proof -
       obtain k p s hit where y: "y = (k, p, s, hit)" by (metis prod_cases4)
-      have bv: "?bv = (k, p, s, if hit then Some (k, s) else None)" and BIy: "BI (k, p, s, if hit then Some (k, s) else None)"
+      have bv: "?bv = (k, p, s, if hit then Some (k, s) else None)" and BIy: "BI H (k, p, s, if hit then Some (k, s) else None)"
         using pb by (simp_all add: y pab_def)
-      have rc: "rchoose = do { c0 \<leftarrow> adv mass ps 0 (0, 0); b \<leftarrow> bpass (0, fst c0, snd c0, None);
+      have rc: "(rchoose H) = do { c0 \<leftarrow> adv mass ps 0 (0, 0); b \<leftarrow> bpass H (0, fst c0, snd c0, None);
           (case snd (snd (snd b)) of None \<Rightarrow> tret None
            | Some (k, s1) \<Rightarrow> do {
-              heavy \<leftarrow> step 4 ((T+7) div 8 \<le> s1);
+              heavy \<leftarrow> step 4 ((H+7) div 8 \<le> s1);
               if heavy then tret (Some (Heavy_Block k)) else do {
                 a \<leftarrow> step 4 (4*G*k + G); ra \<leftarrow> step 4 (D * a div S); ca \<leftarrow> adv mass ps ra (0, 0);
                 e \<leftarrow> step 4 (4*G*k + 3*G); sp \<leftarrow> spass e (a, fst ca, snd ca, None);
                 tret (map_option (Light_Cut k) (snd (snd (snd sp)))) } }) }" by (rule rchoose_def)
-      have bv': "tval (bpass (0, cnt ps 0, prefix_weight mass ps 0, None)) = (k, p, s, if hit then Some (k, s) else None)"
+      have bv': "tval (bpass H (0, cnt ps 0, prefix_weight mass ps 0, None)) = (k, p, s, if hit then Some (k, s) else None)"
         using bv pab0 by simp
       show ?thesis unfolding y prod.case
         apply (refine_vcg \<open>-\<close>)
@@ -1028,13 +1028,13 @@ proof -
             apply (refine_vcg \<open>-\<close>)
             subgoal premises hv
             proof -
-              have tv: "tval rchoose = Some (Heavy_Block k)" "ttime rchoose = ?Tz + ?Tb + 4"
+              have tv: "tval (rchoose H) = Some (Heavy_Block k)" "ttime (rchoose H) = ?Tz + ?Tb + 4"
                 using ph(1) hv(1) by (simp_all add: rc c0 bv' pab0)
-              have Cb: "?Tz *m Ka + (?Tb *m Kp + cost ''if'' 1) + blk_hv \<le> ttime rchoose *m Kc"
+              have Cb: "?Tz *m Ka + (?Tb *m Kp + cost ''if'' 1) + blk_hv \<le> ttime (rchoose H) *m Kc"
               proof -
                 have "?Tz *m Ka + (?Tb *m Kp + cost ''if'' 1) + blk_hv \<le> ?Tz *m Kc + ?Tb *m Kc + 4 *m Kc"
                   by (intro acost_add_mono_nat head Kcb Kp_blocks)
-                also have "\<dots> = ttime rchoose *m Kc" unfolding tv(2) by (simp only: costmult_add_left)
+                also have "\<dots> = ttime (rchoose H) *m Kc" unfolding tv(2) by (simp only: costmult_add_left)
                 finally show ?thesis .
               qed
               show ?thesis
@@ -1057,16 +1057,16 @@ proof -
             proof -
               obtain i p2 s2 hit2 where z: "z = (i, p2, s2, hit2)" by (metis prod_cases4)
               have sv: "?sv = (i, p2, s2, if hit2 then Some i else None)" using ps2 by (simp add: z sab_def)
-              have tv: "tval rchoose = (if hit2 then Some (Light_Cut k i) else None)"
-                  "ttime rchoose = ?Tz + ?Tb + 4 + 4 + 4 + ?Ta + 4 + ?Ts"
+              have tv: "tval (rchoose H) = (if hit2 then Some (Light_Cut k i) else None)"
+                  "ttime (rchoose H) = ?Tz + ?Tb + 4 + 4 + 4 + ?Ta + 4 + ?Ts"
                 using ph(1) ps2 sv by (simp_all add: rc c0 bv' pab0 ca sab0 del: mult_Suc_right)
               have Cb: "?Tz *m Ka + (?Tb *m Kp + cost ''if'' 1) + blk_hv + blk_la + blk_rad + ?Ta *m Ka + blk_le + ?Ts *m Kp
-                  \<le> ttime rchoose *m Kc"
+                  \<le> ttime (rchoose H) *m Kc"
               proof -
                 have "?Tz *m Ka + (?Tb *m Kp + cost ''if'' 1) + blk_hv + blk_la + blk_rad + ?Ta *m Ka + blk_le + ?Ts *m Kp
                     \<le> ?Tz *m Kc + ?Tb *m Kc + 4 *m Kc + 4 *m Kc + 4 *m Kc + ?Ta *m Kc + 4 *m Kc + ?Ts *m Kc"
                   by (intro acost_add_mono_nat head Kcb Kp_blocks costmult_mono_right KaKc KpKc)
-                also have "\<dots> = ttime rchoose *m Kc" unfolding tv(2) by (simp only: costmult_add_left)
+                also have "\<dots> = ttime (rchoose H) *m Kc" unfolding tv(2) by (simp only: costmult_add_left)
                 finally show ?thesis .
               qed
               show ?thesis unfolding z prod.case
@@ -1081,12 +1081,12 @@ proof -
             subgoal using kB F(4) cB(3) BM by simp
             done
         qed
-        subgoal using F(4) F(1) cB(5) by linarith
+        subgoal using F(4) F(1) HB by linarith
         subgoal premises ph
         proof -
-          have tv: "tval rchoose = None" "ttime rchoose = ?Tz + ?Tb"
+          have tv: "tval (rchoose H) = None" "ttime (rchoose H) = ?Tz + ?Tb"
             using ph(1) by (simp_all add: rc c0 bv' pab0)
-          have Cb: "?Tz *m Ka + (?Tb *m Kp + cost ''if'' 1) \<le> ttime rchoose *m Kc"
+          have Cb: "?Tz *m Ka + (?Tb *m Kp + cost ''if'' 1) \<le> ttime (rchoose H) *m Kc"
             using head unfolding tv(2) by (simp only: costmult_add_left)
           show ?thesis
             apply (rule emb_leI)
@@ -1104,20 +1104,20 @@ qed
 
 text \<open>The choice takes at least one counted step, which pays the read's test of its flag.\<close>
 
-lemma rchoose_ge: "1 \<le> ttime rchoose"
+lemma rchoose_ge: "1 \<le> ttime (rchoose H)"
 proof -
   let ?x = "(0::nat, cnt ps 0, prefix_weight mass ps 0, None :: (nat \<times> nat) option)"
-  have I: "BI ?x" by (simp add: BI_def cnt_le)
-  have "ttime (bpass ?x) \<le> ttime rchoose" by (simp add: rchoose_def adv0(1))
+  have I: "BI H ?x" by (simp add: BI_def cnt_le)
+  have "ttime (bpass H ?x) \<le> ttime (rchoose H)" by (simp add: rchoose_def adv0(1))
   then show ?thesis using bpass_ge[OF I] by linarith
 qed
 
 lemma wrread_simr:
   assumes P: "ps = map hrec pts" and V: "\<forall>x\<in>set pts. snd x < length mass"
     and C: "rconst B" and bt: "T < length btab" and fit: "(B + 8) * (B + 8) * (B + 8) < max_snat LENGTH('l::len2)"
-    and fL: "24 * L < max_snat LENGTH('l)"
-  shows "simr (\<lambda>x z. z = zab x) Kd (rread (if stop then Some (int ik) else None))
-    (wrread TYPE('l) mass pts btab L T G n D S w stop ik)"
+    and HB: "H \<le> B" and fL: "24 * L < max_snat LENGTH('l)"
+  shows "simr (\<lambda>x z. z = zab x) Kd (rread H (if stop then Some (int ik) else None))
+    (wrread TYPE('l) mass pts btab L T H G n D S w stop ik)"
 proof -
   let ?inc = "if stop then Some (int ik) else None"
   have cB: "q \<le> B" "vol_pts mass ps \<le> B" "4*G*Suc n \<le> B" "D * (4*G*Suc n) + w \<le> B" "T \<le> B" "n \<le> B"
@@ -1129,9 +1129,10 @@ proof -
     using wadv0_simr[OF P V cB(1,2) BM, of r] adv0(1)[of mass ps r] by (simp add: simr_def)
   have RS: "D * a \<le> B \<Longrightarrow> wrad TYPE('l) D S a \<le> SPECT (emb (\<lambda>r. r = D * a div S) (lift_acost blk_rad))" for a
     by (rule wrad_spec) (use BM in simp)
-  have CH: "wrchoose TYPE('l) mass pts btab L T G n D S \<le> SPECT (emb (\<lambda>x. tval rchoose = cab x) (lift_acost (ttime rchoose *m Kc)))"
-    using wrchoose_simr[OF P V C bt fit fL] unfolding simr_def .
-  let ?tr = "ttime rchoose"
+  note bounds = rchoose_mag(2)[where H=H, OF C, rule_format]
+  have CH: "wrchoose TYPE('l) mass pts btab L T H G n D S \<le> SPECT (emb (\<lambda>x. tval (rchoose H) = cab x) (lift_acost (ttime (rchoose H) *m Kc)))"
+    using wrchoose_simr[OF P V C bt fit HB fL] unfolding simr_def .
+  let ?tr = "ttime (rchoose H)"
   have KaKd: "Ka \<le> Kd" using Kp_Ka Kc_Kp Kd_Kc acost_le_trans_nat by blast
   have Kdb: "X \<le> Kp \<Longrightarrow> 1 \<le> m \<Longrightarrow> X \<le> m *m Kd" for X m
   proof -
@@ -1148,7 +1149,7 @@ proof -
     subgoal premises pc for x
     proof -
       obtain found heavy k i where x: "x = (found, heavy, k, i)" by (metis prod_cases4)
-      have ch: "tval rchoose = (if found then Some (if heavy then Heavy_Block k else Light_Cut k i) else None)"
+      have ch: "tval (rchoose H) = (if found then Some (if heavy then Heavy_Block k else Light_Cut k i) else None)"
         using pc by (simp add: x cab_def)
       let ?e = "D * (4 * G * (k + 1)) div S"
       have Cb9: "?tr *m Kc + cost ''if'' 1 + blk_b1 + blk_cut \<le> (?tr + 9) *m Kd"
@@ -1164,14 +1165,14 @@ proof -
         subgoal premises pf
         proof -
           let ?z = "if heavy then Heavy_Block k else Light_Cut k i"
-          have cz: "choose_band L T G (\<lambda>i. wt i) n = Some ?z" using ch pf(1) rchoose_spec(1) by simp
-          obtain k' where "block_of ?z = k'" "k' < n" by (rule choose_band_parts[OF cz])
+          have cz: "tval (rchoose H) = Some ?z" using ch pf(1) by simp
+          have "block_of ?z < n" using bounds[OF cz] by blast
           then have kn: "k < n" by (cases heavy) (simp_all add: block_of_def)
           have kX: "4*G*(k+1) \<le> 4*G*Suc n" using kn by simp
           have DkB: "D * (4*G*(k+1)) \<le> B" using mult_le_mono2[OF kX, of D] cB(4) by linarith
-          have rd_cut: "tval (rread ?inc) = RMore" "ttime (rread ?inc) = ?tr + 9" if "stop \<and> ik \<le> ?e"
+          have rd_cut: "tval (rread H ?inc) = RMore" "ttime (rread H ?inc) = ?tr + 9" if "stop \<and> ik \<le> ?e"
             using that pf(1) ch by (cases heavy; simp add: rread_def block_of_def inc_le_def del: mult_Suc_right)+
-          have rd_hv: "tval (rread ?inc) = RHeavy" "ttime (rread ?inc) = ?tr + 9" if "\<not> (stop \<and> ik \<le> ?e)" "heavy"
+          have rd_hv: "tval (rread H ?inc) = RHeavy" "ttime (rread H ?inc) = ?tr + 9" if "\<not> (stop \<and> ik \<le> ?e)" "heavy"
             using that pf(1) ch by (cases stop; simp add: rread_def block_of_def inc_le_def del: mult_Suc_right)+
           show ?thesis
             apply (rule gwp_use_spec[OF RS[OF DkB]])
@@ -1193,10 +1194,10 @@ proof -
               by (simp add: sym_cost_simps lift_acost_zero)
             subgoal premises pl for x
             proof -
-              have cl: "choose_band L T G (\<lambda>i. wt i) n = Some (Light_Cut k i)" using cz pl(2) by simp
-              note LI = choose_band_light[OF cl]
+              have cl: "tval (rchoose H) = Some (Light_Cut k i)" using cz pl(2) by simp
+              have LI: "i < 4*G*k + 3*G" using bounds[OF cl] by blast
               have kS: "4*G*Suc k \<le> 4*G*Suc n" using kn by simp
-              have iX: "i + 1 \<le> 4*G*Suc n" using LI(4) kS unfolding mult_Suc_right by linarith
+              have iX: "i + 1 \<le> 4*G*Suc n" using LI kS unfolding mult_Suc_right by linarith
               have Di1B: "D * (i + 1) \<le> B" using mult_le_mono2[OF iX, of D] cB(4) by linarith
               have DiB: "D * i \<le> B" using Di1B by (simp add: algebra_simps)
               have riw: "D * i div S + w \<le> B"
@@ -1206,14 +1207,14 @@ proof -
               let ?ri = "D * i div S" and ?rj = "D * (i + 1) div S"
               let ?Ta = "ttime (adv mass ps ?ri (0, 0))" and ?Tb = "ttime (adv mass ps ?rj (0, 0))"
                 and ?Tc = "ttime (adv mass ps (?ri - w) (0, 0))" and ?Td = "ttime (adv mass ps (?ri + w) (0, 0))"
-              have rd_lw: "tval (rread ?inc) = RLight (cnt ps ?ri) (cnt ps ?rj) (cnt ps (?ri - w)) (cnt ps (?ri + w))"
-                  "ttime (rread ?inc) = ?tr + 9 + 4 + ?Ta + 4 + ?Tb + (1 + ?Tc) + 1 + ?Td + 4" if "w \<le> ?ri"
+              have rd_lw: "tval (rread H ?inc) = RLight (cnt ps ?ri) (cnt ps ?rj) (cnt ps (?ri - w)) (cnt ps (?ri + w))"
+                  "ttime (rread H ?inc) = ?tr + 9 + 4 + ?Ta + 4 + ?Tb + (1 + ?Tc) + 1 + ?Td + 4" if "w \<le> ?ri"
                 using that pl(1,2) pf(1) ch by (cases stop; simp add: rread_def block_of_def inc_le_def adv0(1) del: mult_Suc_right)+
-              have rd_ln: "tval (rread ?inc) = RLight (cnt ps ?ri) (cnt ps ?rj) 0 (cnt ps (?ri + w))"
-                  "ttime (rread ?inc) = ?tr + 9 + 4 + ?Ta + 4 + ?Tb + 1 + ?Td + 4" if "\<not> w \<le> ?ri"
+              have rd_ln: "tval (rread H ?inc) = RLight (cnt ps ?ri) (cnt ps ?rj) 0 (cnt ps (?ri + w))"
+                  "ttime (rread H ?inc) = ?tr + 9 + 4 + ?Ta + 4 + ?Tb + 1 + ?Td + 4" if "\<not> w \<le> ?ri"
                 using that pl(1,2) pf(1) ch by (cases stop; simp add: rread_def block_of_def inc_le_def adv0(1) del: mult_Suc_right)+
               have Cw: "?tr *m Kc + cost ''if'' 1 + blk_b1 + blk_cut + blk_rad + ?Ta *m Ka + blk_s1 + ?Tb *m Ka
-                  + cost ''sub'' 1 + ?Tc *m Ka + blk_rh + ?Td *m Ka \<le> ttime (rread ?inc) *m Kd" if "w \<le> ?ri"
+                  + cost ''sub'' 1 + ?Tc *m Ka + blk_rh + ?Td *m Ka \<le> ttime (rread H ?inc) *m Kd" if "w \<le> ?ri"
               proof -
                 have "?tr *m Kc + cost ''if'' 1 + blk_b1 + blk_cut + blk_rad + ?Ta *m Ka + blk_s1 + ?Tb *m Ka
                     + cost ''sub'' 1 + ?Tc *m Ka + blk_rh + ?Td *m Ka
@@ -1222,11 +1223,11 @@ proof -
                   by (intro acost_add_mono_nat hd costmult_mono_right KaKd Kdb Kp_blocks) simp_all
                 also have "\<dots> = (?tr + 6 + 3 + 4 + ?Ta + 4 + ?Tb + 1 + ?Tc + 1 + ?Td) *m Kd"
                   by (simp only: costmult_add_left)
-                also have "\<dots> \<le> ttime (rread ?inc) *m Kd" using rd_lw(2)[OF that] by (intro costmult_mono_left) simp
+                also have "\<dots> \<le> ttime (rread H ?inc) *m Kd" using rd_lw(2)[OF that] by (intro costmult_mono_left) simp
                 finally show ?thesis .
               qed
               have Cn: "?tr *m Kc + cost ''if'' 1 + blk_b1 + blk_cut + blk_rad + ?Ta *m Ka + blk_s1 + ?Tb *m Ka
-                  + blk_rh + ?Td *m Ka \<le> ttime (rread ?inc) *m Kd" if "\<not> w \<le> ?ri"
+                  + blk_rh + ?Td *m Ka \<le> ttime (rread H ?inc) *m Kd" if "\<not> w \<le> ?ri"
               proof -
                 have "?tr *m Kc + cost ''if'' 1 + blk_b1 + blk_cut + blk_rad + ?Ta *m Ka + blk_s1 + ?Tb *m Ka
                     + blk_rh + ?Td *m Ka
@@ -1235,7 +1236,7 @@ proof -
                   by (intro acost_add_mono_nat hd costmult_mono_right KaKd Kdb Kp_blocks) simp_all
                 also have "\<dots> = (?tr + 6 + 3 + 4 + ?Ta + 4 + ?Tb + 1 + ?Td) *m Kd"
                   by (simp only: costmult_add_left)
-                also have "\<dots> \<le> ttime (rread ?inc) *m Kd" using rd_ln(2)[OF that] by (intro costmult_mono_left) simp
+                also have "\<dots> \<le> ttime (rread H ?inc) *m Kd" using rd_ln(2)[OF that] by (intro costmult_mono_left) simp
                 finally show ?thesis .
               qed
               show ?thesis
@@ -1287,10 +1288,9 @@ proof -
         qed
         subgoal premises pa
         proof -
-          have cz: "choose_band L T G (\<lambda>i. wt i) n = Some (if heavy then Heavy_Block k else Light_Cut k i)"
-            using ch pa rchoose_spec(1) by simp
-          obtain k' where "block_of (if heavy then Heavy_Block k else Light_Cut k i) = k'" "k' < n"
-            by (rule choose_band_parts[OF cz])
+          have cz: "tval (rchoose H) = Some (if heavy then Heavy_Block k else Light_Cut k i)"
+            using ch pa by simp
+          have "block_of (if heavy then Heavy_Block k else Light_Cut k i) < n" using bounds[OF cz] by blast
           then have kn: "k < n" by (cases heavy) (simp_all add: block_of_def)
           have "4*G*(k+1) \<le> 4*G*Suc n" using kn by simp
           then have b4: "4*G*(k+1) < max_snat LENGTH('l)" using cB(3) BM by linarith
@@ -1302,8 +1302,8 @@ proof -
         qed
         subgoal premises pn
         proof -
-          have rd: "tval (rread ?inc) = RMore" "ttime (rread ?inc) = ?tr" using ch pn by (simp_all add: rread_def)
-          have hn: "?tr *m Kc + cost ''if'' 1 \<le> ttime (rread ?inc) *m Kd" unfolding rd(2) by (rule hd)
+          have rd: "tval (rread H ?inc) = RMore" "ttime (rread H ?inc) = ?tr" using ch pn by (simp_all add: rread_def)
+          have hn: "?tr *m Kc + cost ''if'' 1 \<le> ttime (rread H ?inc) *m Kd" unfolding rd(2) by (rule hd)
           show ?thesis
             apply (rule emb_leI)
             subgoal using rd(1) by (simp add: zab_def)
@@ -1324,15 +1324,15 @@ text \<open>The closed bound: the read runs within \<open>116q + 143\<close> ste
 corollary wrread_spec:
   assumes P: "ps = map hrec pts" and V: "\<forall>x\<in>set pts. snd x < length mass"
     and C: "rconst B" and bt: "T < length btab" and fit: "(B + 8) * (B + 8) * (B + 8) < max_snat LENGTH('l::len2)"
-    and fL: "24 * L < max_snat LENGTH('l)"
-  shows "wrread TYPE('l) mass pts btab L T G n D S w stop ik
-    \<le> SPECT (emb (\<lambda>x. tval (rread (if stop then Some (int ik) else None)) = zab x) (lift_acost ((116 * q + 143) *m Kd)))"
+    and HB: "H \<le> B" and fL: "24 * L < max_snat LENGTH('l)"
+  shows "wrread TYPE('l) mass pts btab L T H G n D S w stop ik
+    \<le> SPECT (emb (\<lambda>x. tval (rread H (if stop then Some (int ik) else None)) = zab x) (lift_acost ((116 * q + 143) *m Kd)))"
 proof -
   let ?inc = "if stop then Some (int ik) else None"
-  have T: "ttime (rread ?inc) *m Kd \<le> (116 * q + 143) *m Kd" using rread_spec(2) by (rule costmult_mono_left)
-  have W: "wrread TYPE('l) mass pts btab L T G n D S w stop ik
-      \<le> SPECT (emb (\<lambda>x. tval (rread ?inc) = zab x) (lift_acost (ttime (rread ?inc) *m Kd)))"
-    using wrread_simr[OF P V C bt fit fL] by (simp only: simr_def)
+  have T: "ttime (rread H ?inc) *m Kd \<le> (116 * q + 143) *m Kd" using rread_guarded(2)[where H=H] by (rule costmult_mono_left)
+  have W: "wrread TYPE('l) mass pts btab L T H G n D S w stop ik
+      \<le> SPECT (emb (\<lambda>x. tval (rread H ?inc) = zab x) (lift_acost (ttime (rread H ?inc) *m Kd)))"
+    using wrread_simr[OF P V C bt fit HB fL] by (simp only: simr_def)
   show ?thesis by (rule spec_weaken[OF W T])
 qed
 

@@ -17,8 +17,9 @@ text \<open>The exporter expects unconditional code equations. Some Sepref code
   context replace those entries by the already defined unconditional raw
   equation for the same constant when available.\<close>
 
-local_setup \<open>fn lthy =>
+declaration \<open>
   let
+    val lthy = @{context}
     val thy = Proof_Context.theory_of lthy
     val n = @{named_theorems llvm_code}
     val old = Named_Theorems.get lthy n
@@ -36,25 +37,23 @@ local_setup \<open>fn lthy =>
     val defs = map_filter raw bad
     val _ = writeln ("Unconditional code equations substituted: " ^ string_of_int (length defs) ^
       " of " ^ string_of_int (length bad))
-  in Local_Theory.declaration {syntax = false, pervasive = false}
-    (fn phi => fold (Named_Theorems.del_thm n o Morphism.thm phi) bad #>
-               fold (Named_Theorems.add_thm n o Morphism.thm phi) defs) lthy end
+  in fn phi => fold (Named_Theorems.del_thm n o Morphism.thm phi) bad #>
+               fold (Named_Theorems.add_thm n o Morphism.thm phi) defs end
 \<close>
 
-local_setup \<open>fn lthy =>
+declaration \<open>
   let
-    val thy = Proof_Context.theory_of lthy
+    val thy = Proof_Context.theory_of @{context}
     fun helper c =
       (exists (fn p => String.isPrefix p c)
         ["Exec_W.", "Dyn.", "Heavy_W.", "Merge_W.", "Finish_W.", "Collect_W.",
          "Trial_W.", "Reader_W.", "Search_W.", "Radix_W.", "Dijkstra_W.", "Shape_W.", "Heap_W."]
-        orelse exists (fn p => String.isPrefix p c) ["Band_W.", "Mikan_W."])
+        orelse exists (fn p => String.isPrefix p c) ["Band_W.", "Public_W.", "Mikan_W."])
       andalso String.isSuffix "_impl" c andalso c <> @{const_name wb_band_impl}
     val cs = filter helper (map fst (#constants (Consts.dest (Sign.consts_of thy))))
     val defs = map_filter (fn c => try (Thm.axiom thy) (c ^ "_def_raw")) cs
     val _ = writeln ("Inlined conservative machine definitions: " ^ string_of_int (length defs))
-  in Local_Theory.declaration {syntax = false, pervasive = false}
-     (fn phi => fold (Named_Simpsets.add_simp @{named_simpset llvm_inline} o Morphism.thm phi) defs) lthy end
+  in fn phi => fold (Named_Simpsets.add_simp @{named_simpset llvm_inline} o Morphism.thm phi) defs end
 \<close>
 
 lemma wb_band_emit_mono[partial_function_mono]:

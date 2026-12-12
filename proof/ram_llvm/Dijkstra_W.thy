@@ -1,6 +1,6 @@
 section \<open>The final Dijkstra at any word size\<close>
 theory Dijkstra_W
-  imports Heap_W Mikan_Verified.Dijkstra Mikan_RAM.Finish_Mag
+  imports Heap_W Mikan_Shared.Dijkstra_Core Mikan_RAM.Finish_Mag
 begin
 
 text \<open>\<open>Dijkstra\<close> on \<open>'l\<close>-bit words. The arithmetic is safe when the reduced lengths and the
@@ -13,9 +13,6 @@ definition wdpre :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> nat \<Right
   "wdpre T M n st to sc pr \<longleftrightarrow> nonnegative_csr n st to sc pr
      \<and> (\<forall>e < length to. \<bar>sc ! e\<bar> \<le> int M) \<and> (\<forall>v < n. \<bar>pr ! v\<bar> \<le> int M)
      \<and> (n + 4) * (M + 2) < max_snat LENGTH('l) \<and> 2 * (length to + 2) < max_snat LENGTH('l)"
-
-lemma wsints: "\<bar>x\<bar> < int (max_snat LENGTH('l::len2)) \<Longrightarrow> x \<in> sints LENGTH('l)"
-  by (simp add: min_sint_def max_sint_def max_snat_def abs_less_iff)
 
 lemma wdpre_facts:
   assumes "wdpre (T :: 'l::len2 itself) M n st to sc pr"
@@ -632,16 +629,35 @@ qed
 
 subsection \<open>Refinement to LLVM\<close>
 
+abbreviation "wdijkstra_state_assn T \<equiv> array_assn (sint_assn' T) \<times>\<^sub>a array_assn bool1_assn
+  \<times>\<^sub>a array_assn (sint_assn' T) \<times>\<^sub>a array_assn (snat_assn' T) \<times>\<^sub>a snat_assn' T"
+
+text \<open>An edge relaxation adds the signed literal 2. The check at the
+  start of \<open>wdijkstra_prog\<close> establishes this premise for every scan.\<close>
+
+sepref_register "wsettle_prog TYPE('l::len2)"
+
+sepref_def wsettle_impl is "uncurry6 (PR_CONST (wsettle_prog TYPE('l::len2)))"
+  :: "[\<lambda>_. 2 \<in> sints LENGTH('l)]\<^sub>a
+      (array_assn (snat_assn' TYPE('l)))\<^sup>k *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>k
+      *\<^sub>a (array_assn (sint_assn' TYPE('l)))\<^sup>k *\<^sub>a (array_assn (sint_assn' TYPE('l)))\<^sup>k
+      *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (sint_assn' TYPE('l))\<^sup>k
+      *\<^sub>a (wdijkstra_state_assn TYPE('l))\<^sup>d \<rightarrow> wdijkstra_state_assn TYPE('l)"
+  unfolding PR_CONST_def wsettle_prog_def wrelax_prog_def wfor_def
+  apply (annot_snat_const "TYPE('l)")
+  apply (annot_sint_const "TYPE('l)")
+  by sepref_solver
+
 sepref_register "wdijkstra_prog TYPE('l::len2)"
 
 sepref_def wdijkstra_impl is "uncurry4 (PR_CONST (wdijkstra_prog TYPE('l::len2)))"
   :: "(snat_assn' TYPE('l))\<^sup>k *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>k *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>k
       *\<^sub>a (array_assn (sint_assn' TYPE('l)))\<^sup>k *\<^sub>a (array_assn (sint_assn' TYPE('l)))\<^sup>k
       \<rightarrow>\<^sub>a array_assn (sint_assn' TYPE('l)) \<times>\<^sub>a array_assn bool1_assn"
-  unfolding PR_CONST_def wdijkstra_prog_def wdloop_prog_def wdbody_def wsettle_prog_def wrelax_prog_def wfor_def
+  unfolding PR_CONST_def wdijkstra_prog_def wdloop_prog_def wdbody_def
   apply (annot_snat_const "TYPE('l)")
   apply (annot_sint_const "TYPE('l)")
-  by sepref
+  by sepref_solver
 
 text \<open>The LLVM program, at every word size, computes the labels and flags of \<open>drun\<close> within
   \<open>dijkstra_cost\<close>.\<close>

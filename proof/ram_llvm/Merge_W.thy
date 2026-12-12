@@ -1,7 +1,7 @@
 section \<open>LLVM refinement of merge\<close>
 
 theory Merge_W
-  imports Shape_W Mikan_RAM.Merge_Mag
+  imports Bucket_W Mikan_RAM.Merge_Mag
 begin
 
 text \<open>The counted merge is refined in three parts: constructing the copy and edge
@@ -1705,7 +1705,7 @@ definition wdial_step :: "'l::len2 itself \<Rightarrow> int \<Rightarrow> wdial_
      (bk, got, u) \<leftarrow> wdial_take TY i bk;
      MIf got
        (doN {
-         si \<leftarrow> Trial_W.wint i;
+         si \<leftarrow> Bucket_W.wint i;
          ASSERT (low + si \<in> sints LENGTH('l));
          lev \<leftarrow> SPECc2 ''add'' (+) low si;
          ku \<leftarrow> mop_array_nth key u;
@@ -1906,11 +1906,11 @@ proof -
   have live_if: "MIf (?lev = key ! ?u) ?L (RETURN (key, ?bs, i, ?ds)) \<le>
     SPECT (emb ?Y (lift_acost (((3 + ?n) + 1) *m Kround)))"
     unfolding LI by (rule mif_K[OF live stale Kround_parts(5)])
-  have V: "Trial_W.wint i \<le> SPECT (emb (\<lambda>x. x = int i) (lift_acost (0 *m Kround)))"
-    unfolding Trial_W.wint_def by (rule spec_retK) simp
+  have V: "Bucket_W.wint i \<le> SPECT (emb (\<lambda>x. x = int i) (lift_acost (0 *m Kround)))"
+    unfolding Bucket_W.wint_def by (rule spec_retK) simp
   have A: "mop_array_nth key ?u \<le> SPECT (emb (\<lambda>x. x = key ! ?u) (lift_acost (1 *m Kround)))"
     by (rule nth_K[OF F(2) Kround_parts(7)])
-  let ?branch = "doN { si \<leftarrow> Trial_W.wint i;
+  let ?branch = "doN { si \<leftarrow> Bucket_W.wint i;
       ASSERT (low + si \<in> sints LENGTH('l));
       lev \<leftarrow> SPECc2 ''add'' (+) low si;
       ku \<leftarrow> mop_array_nth key ?u;

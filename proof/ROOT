@@ -264,13 +264,12 @@ session Mikan_RAM in ram = Mikan_Band +
     Audit
     Flat_Steps
 
-session Mikan_RAM_LLVM in ram_llvm = Mikan_RAM +
+session Mikan_Word_Ops in ram_llvm = Mikan_RAM +
   description "
-    Refinement of the counted RAM operations and recursive band solver to LLVM.
+    Refinement of the counted RAM operations to LLVM.
     Each operation returns the same value within a fixed cost per counted step.
   "
   options [browser_info = false]
-  sessions Mikan_Verified
   theories
     Sim
     Sim_Loops
@@ -282,13 +281,20 @@ session Mikan_RAM_LLVM in ram_llvm = Mikan_RAM +
     Radix_W
     Search_W
     Reader_W
+    Bucket_W
     Trial_W
     Collect_W
     Heavy_W
     Shape_W
     Merge_W
     Exec_W
+
+session Mikan_RAM_LLVM in "ram_llvm/band" = Mikan_Word_Ops +
+  description "Recursive band solver, public input and scaling operations, and their instruction costs."
+  options [browser_info = false]
+  theories
     Band_W
+    Public_W
 
 session Mikan_LLVM in mikan_llvm = Mikan_RAM_LLVM +
   description "

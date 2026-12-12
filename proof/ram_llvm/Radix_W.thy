@@ -1,6 +1,6 @@
 section \<open>The radix queue in LLVM\<close>
 theory Radix_W
-  imports Dyn Finish_W Mikan_RAM.Radix_Keys
+  imports Dyn Heap_W Mikan_RAM.Radix_Keys
 begin
 
 text \<open>The queue of \<open>Radix_RAM\<close> with the keys of \<open>Radix_Keys\<close>, as an LLVM program at every
@@ -702,19 +702,19 @@ context nat_keys
 begin
 
 lemma ttime_put: "ttime (put t p (bk, hp))
-    = 4 + (if bk ! t = [] then max (T_insert t hp) (Discrete.log (size hp + 1) + 3) else 0)"
+    = 4 + (if bk ! t = [] then max (heap_insert_steps t hp) (floor_log (size hp + 1) + 3) else 0)"
   by (simp add: put_def)
 
 lemma put_cost_le: "put_cost (size hp) (bk ! t = []) \<le> ttime (put t p (bk, hp)) *m Kr"
 proof -
   have b: "put_base \<le> 4 *m Kr" using acost_le_trans_nat[OF Kr_put acost_le_scale[of 4 Kr]] by simp
   have h: "(if bk ! t = [] then push_cost (Suc (size hp)) else 0)
-      \<le> (if bk ! t = [] then max (T_insert t hp) (Discrete.log (size hp + 1) + 3) else 0) *m Kr"
+      \<le> (if bk ! t = [] then max (heap_insert_steps t hp) (floor_log (size hp + 1) + 3) else 0) *m Kr"
   proof (cases "bk ! t = []")
     case True
-    have "push_cost (Suc (size hp)) \<le> (Discrete.log (Suc (size hp)) + 1) *m push_cost 0" by (rule push_cost_scale)
-    also have "\<dots> \<le> (Discrete.log (Suc (size hp)) + 1) *m Kr" by (rule costmult_mono_right[OF Kr_push])
-    also have "\<dots> \<le> max (T_insert t hp) (Discrete.log (size hp + 1) + 3) *m Kr" by (rule costmult_mono_left) simp
+    have "push_cost (Suc (size hp)) \<le> (floor_log (Suc (size hp)) + 1) *m push_cost 0" by (rule push_cost_scale)
+    also have "\<dots> \<le> (floor_log (Suc (size hp)) + 1) *m Kr" by (rule costmult_mono_right[OF Kr_push])
+    also have "\<dots> \<le> max (heap_insert_steps t hp) (floor_log (size hp + 1) + 3) *m Kr" by (rule costmult_mono_left) simp
     finally show ?thesis using True by simp
   next
     case False then show ?thesis by (simp add: acost_le_refl)
@@ -985,18 +985,18 @@ qed
 lemma take_cost_le: "take_cost (size hp) (tl (bk ! 0) = []) \<le> ttime (take0 (l, bk, hp)) *m Kr"
 proof -
   have tt: "ttime (take0 (l, bk, hp))
-      = 4 + (if tl (bk ! 0) = [] then max (T_del_min hp) (2 * Discrete.log (size hp + 1) + 2) else 0)"
+      = 4 + (if tl (bk ! 0) = [] then max (heap_delete_steps hp) (2 * floor_log (size hp + 1) + 2) else 0)"
     by (simp add: take0_def hdel_def)
   have b: "take_base \<le> 4 *m Kr" using acost_le_trans_nat[OF Kr_take acost_le_scale[of 4 Kr]] by simp
   have h: "(if tl (bk ! 0) = [] then pop_cost (size hp) else 0)
-      \<le> (if tl (bk ! 0) = [] then max (T_del_min hp) (2 * Discrete.log (size hp + 1) + 2) else 0) *m Kr"
+      \<le> (if tl (bk ! 0) = [] then max (heap_delete_steps hp) (2 * floor_log (size hp + 1) + 2) else 0) *m Kr"
   proof (cases "tl (bk ! 0) = []")
     case True
-    have lg: "Discrete.log (size hp) + 1 \<le> 2 * Discrete.log (size hp + 1) + 2"
-      using Discrete.log_le_iff[of "size hp" "size hp + 1"] by linarith
-    have "pop_cost (size hp) \<le> (Discrete.log (size hp) + 1) *m pop_cost 0" by (rule pop_cost_scale)
-    also have "\<dots> \<le> (Discrete.log (size hp) + 1) *m Kr" by (rule costmult_mono_right[OF Kr_pop])
-    also have "\<dots> \<le> max (T_del_min hp) (2 * Discrete.log (size hp + 1) + 2) *m Kr"
+    have lg: "floor_log (size hp) + 1 \<le> 2 * floor_log (size hp + 1) + 2"
+      using floor_log_le_iff[of "size hp" "size hp + 1"] by linarith
+    have "pop_cost (size hp) \<le> (floor_log (size hp) + 1) *m pop_cost 0" by (rule pop_cost_scale)
+    also have "\<dots> \<le> (floor_log (size hp) + 1) *m Kr" by (rule costmult_mono_right[OF Kr_pop])
+    also have "\<dots> \<le> max (heap_delete_steps hp) (2 * floor_log (size hp + 1) + 2) *m Kr"
       by (rule costmult_mono_left) (rule max.coboundedI2[OF lg])
     finally show ?thesis using True by simp
   next
@@ -1107,7 +1107,7 @@ proof -
     have vv: "tval (rq_pop (l, bk, hp)) = tval (take0 (x, fst s2, snd s2))"
       unfolding rq_pop_def using gm False by (simp add: x_def m_def bk1_def hp1_def s2_def)
     have tt: "ttime (rq_pop (l, bk, hp)) = 6 + ttime (min_rec (hd ?b) (tl ?b))
-        + max (T_del_min hp) (2 * Discrete.log (size hp + 1) + 2)
+        + max (heap_delete_steps hp) (2 * floor_log (size hp + 1) + 2)
         + ttime (spread x ?b (bk1, hp1)) + ttime (take0 (x, fst s2, snd s2))"
       unfolding rq_pop_def using gm False by (simp add: x_def m_def bk1_def hp1_def s2_def hdel_def)
     have bt: "bks ! t0 = Some (rev ?b)" "t0 < length bks" using B len t0K by simp_all
@@ -1181,13 +1181,13 @@ proof -
       subgoal using bt by simp
       subgoal using R by simp
       done
-    have D: "pop_cost hn \<le> max (T_del_min hp) (2 * Discrete.log (size hp + 1) + 2) *m Kr"
+    have D: "pop_cost hn \<le> max (heap_delete_steps hp) (2 * floor_log (size hp + 1) + 2) *m Kr"
     proof -
-      have lg: "Discrete.log (size hp) + 1 \<le> 2 * Discrete.log (size hp + 1) + 2"
-        using Discrete.log_le_iff[of "size hp" "size hp + 1"] by linarith
-      have "pop_cost hn \<le> (Discrete.log (size hp) + 1) *m pop_cost 0" unfolding hn by (rule pop_cost_scale)
-      also have "\<dots> \<le> (Discrete.log (size hp) + 1) *m Kr" by (rule costmult_mono_right[OF Kr_pop])
-      also have "\<dots> \<le> max (T_del_min hp) (2 * Discrete.log (size hp + 1) + 2) *m Kr"
+      have lg: "floor_log (size hp) + 1 \<le> 2 * floor_log (size hp + 1) + 2"
+        using floor_log_le_iff[of "size hp" "size hp + 1"] by linarith
+      have "pop_cost hn \<le> (floor_log (size hp) + 1) *m pop_cost 0" unfolding hn by (rule pop_cost_scale)
+      also have "\<dots> \<le> (floor_log (size hp) + 1) *m Kr" by (rule costmult_mono_right[OF Kr_pop])
+      also have "\<dots> \<le> max (heap_delete_steps hp) (2 * floor_log (size hp + 1) + 2) *m Kr"
         by (rule costmult_mono_left) (rule max.coboundedI2[OF lg])
       finally show ?thesis .
     qed

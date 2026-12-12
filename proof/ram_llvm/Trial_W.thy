@@ -1,6 +1,6 @@
 section \<open>The trial of a center in LLVM\<close>
 theory Trial_W
-  imports Reader_W Mikan_RAM.Trial_Mag
+  imports Bucket_W Mikan_RAM.Trial_Mag
 begin
 
 text \<open>The trial of a center, \<open>rtrial\<close> of \<open>Trial_RAM\<close>, refined to LLVM at every word size
@@ -10,21 +10,6 @@ text \<open>The trial of a center, \<open>rtrial\<close> of \<open>Trial_RAM\<cl
   (\<open>wtrial_spec\<close>, with the closed bound \<open>wtrial_bound\<close>). The word-size premises are
   \<open>bconst B\<close> of \<open>Trial_Mag\<close>, that the time stamp plus the counted trial's steps stay within
   \<open>B\<close>, and that \<open>(B + 8)^3\<close> and \<open>2^r\<close> fit the signed word.\<close>
-
-subsection \<open>A natural as an integer\<close>
-
-definition wint :: "nat \<Rightarrow> (int, ecost) nrest" where "wint x = RETURN (int x)"
-
-lemma wint_hnr[sepref_fr_rules]:
-  "(\<lambda>x. return x, wint) \<in> (snat_assn' TYPE('l::len2))\<^sup>k \<rightarrow>\<^sub>a sint_assn' TYPE('l)"
-  unfolding wint_def
-  supply [simp] = in_br_conv sint_rel_def sint.rel_def snat_rel_def snat.rel_def
-  apply sepref_to_hoare
-  apply vcg
-  apply (simp add: snat_def snat_invar_def word_msb_sint sep_algebra_simps)
-  unfolding ENTAILS_def by (subst sep_conj_commute) (rule entails_intro_GC)
-
-sepref_register wint
 
 subsection \<open>The programs\<close>
 
@@ -56,14 +41,17 @@ sepref_def wearly_impl is "uncurry3 wearly"
   supply dyn_free[OF is_init_snat2, sepref_frame_free_rules]
   unfolding wearly_def
   apply (annot_snat_const "TYPE('l)")
-  by sepref
+  by sepref_solver
 
 text \<open>One attempt. The band constants are computed as in \<open>rattempt\<close>, the powers by shifts.\<close>
 
-definition wattempt :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat list
-    \<Rightarrow> nat list \<Rightarrow> int list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> bool list \<Rightarrow> bool list \<Rightarrow> nat \<Rightarrow> nat
-    \<Rightarrow> wws \<Rightarrow> (wtr \<times> wws, ecost) nrest" where
-  "wattempt TY r lt st1 to1 eid1 st2 to2 eid2 cst mass btab L b D T ua wa s bud ws = (case ws of (lab, seen, qm, t) \<Rightarrow> doN {
+text \<open>The grid depends only on the three scale parameters. Keep the shifts
+  and divisions separate from the two searches, so the refinement of the
+  arithmetic does not have to carry any heap or graph arrays.\<close>
+
+definition wtrial_grid :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow>
+    (int \<times> nat \<times> nat \<times> nat \<times> nat,ecost) nrest" where
+  "wtrial_grid TY L b D = doN {
      ASSERT (2 < max_snat LENGTH('l) \<and> 4 < max_snat LENGTH('l) \<and> 7 < max_snat LENGTH('l)
        \<and> 12 < max_snat LENGTH('l) \<and> 2 * D < max_snat LENGTH('l) \<and> 2 * b < max_snat LENGTH('l)
        \<and> 2 * b + 4 < max_snat LENGTH('l) \<and> 7 * b < max_snat LENGTH('l) \<and> 12 * L < max_snat LENGTH('l) \<and> b \<noteq> 0);
@@ -93,12 +81,29 @@ definition wattempt :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> nat list
      sS \<leftarrow> SPECc2 ''mul'' (*) g4 n;
      n4 \<leftarrow> SPECc2 ''mul'' (*) 4 n;
      lw \<leftarrow> SPECc2 ''udiv'' (div) D n4;
+     RETURN (cd,g,n,sS,lw) }"
+
+sepref_register "wtrial_grid TYPE('l::len2)"
+
+sepref_def wtrial_grid_impl is "uncurry2 (PR_CONST (wtrial_grid TYPE('l::len2)))"
+  :: "(snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
+      \<rightarrow>\<^sub>a sint_assn' TYPE('l) \<times>\<^sub>a snat_assn' TYPE('l) \<times>\<^sub>a snat_assn' TYPE('l)
+       \<times>\<^sub>a snat_assn' TYPE('l) \<times>\<^sub>a snat_assn' TYPE('l)"
+  unfolding PR_CONST_def wtrial_grid_def
+  apply (annot_snat_const "TYPE('l)")
+  by sepref
+
+definition wattempt :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat list
+    \<Rightarrow> nat list \<Rightarrow> int list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> bool list \<Rightarrow> bool list \<Rightarrow> nat \<Rightarrow> nat
+    \<Rightarrow> wws \<Rightarrow> (wtr \<times> wws, ecost) nrest" where
+  "wattempt TY r lt st1 to1 eid1 st2 to2 eid2 cst mass btab L b D T ua wa s bud ws = (case ws of (lab, seen, qm, t) \<Rightarrow> doN {
+     (cd,g,n,sS,lw) \<leftarrow> wtrial_grid TY L b D;
      (lab, seen, qm, p1, stop1, ik1) \<leftarrow> wsearch TY r lt st1 to1 eid1 cst ua mass cd t s bud lab seen qm;
-     z1 \<leftarrow> wrread TY mass p1 btab L T g n D sS lw stop1 ik1;
+     z1 \<leftarrow> wrread TY mass p1 btab L T T g n D sS lw stop1 ik1;
      ASSERT (t + 1 < max_snat LENGTH('l) \<and> t + 1 + 1 < max_snat LENGTH('l));
      t1 \<leftarrow> SPECc2 ''add'' (+) t 1;
      (lab, seen, qm, p2, stop2, ik2) \<leftarrow> wsearch TY r lt st2 to2 eid2 cst wa mass cd t1 s bud lab seen qm;
-     z2 \<leftarrow> wrread TY mass p2 btab L T g n D sS lw stop2 ik2;
+     z2 \<leftarrow> wrread TY mass p2 btab L T T g n D sS lw stop2 ik2;
      t2 \<leftarrow> SPECc2 ''add'' (+) t1 1;
      res \<leftarrow> wearly z1 p1 z2 p2;
      RETURN (res, (lab, seen, qm, t2)) })"
@@ -115,7 +120,7 @@ sepref_def wattempt_impl is "uncurry19 (PR_CONST (wattempt TYPE('l::len2)))"
       *\<^sub>a (wws_assn TYPE('l))\<^sup>d \<rightarrow>\<^sub>a wtr_assn TYPE('l) \<times>\<^sub>a wws_assn TYPE('l)"
   unfolding PR_CONST_def wattempt_def
   apply (annot_snat_const "TYPE('l)")
-  by sepref
+  by sepref_solver
 
 
 text \<open>The doubling loop: \<open>(j, bud, acc, res, ws)\<close> with \<open>j\<close> attempts left, the budget, the
@@ -129,37 +134,6 @@ definition wdcond :: "wds \<Rightarrow> (bool, ecost) nrest" where
      nf \<leftarrow> SPECc1 ''add'' Not f;
      c \<leftarrow> SPECc2 ''icmp_slt'' (<) 0 j;
      SPECc2 ''and'' (\<and>) nf c })"
-
-text \<open>The previous answer's record array is dropped at the start of an attempt; \<open>wforget\<close>
-  takes it as a consumed argument, so Sepref frees it.\<close>
-
-definition wforget :: "(nat \<times> nat) list \<Rightarrow> (unit, ecost) nrest" where
-  "wforget x = SPECT (emb (\<lambda>r. r = ()) 0)"
-
-lemma wforget_hfref: "(dfree_impl, wforget) \<in> (bkt_assn TYPE('l::len2))\<^sup>d \<rightarrow>\<^sub>a unit_assn"
-proof -
-  have F: "llvm_htriple (bkt_assn TYPE('l) xs si) (dfree_impl si) (\<lambda>_. \<box>)" for xs si
-    by (rule MK_FREED[OF dyn_free[OF is_init_snat2]])
-  have T: "llvm_htriple ($0 ** hn_ctxt (bkt_assn TYPE('l)) xs si) (dfree_impl si)
-      (\<lambda>r. (EXS x. \<up>(x = ()) ** unit_assn x r) ** hn_invalid (bkt_assn TYPE('l)) xs si)" for xs si
-  proof (rule htriple_pure_preI)
-    assume "pure_part ($0 ** hn_ctxt (bkt_assn TYPE('l)) xs si)"
-    then have pb: "pure_part (bkt_assn TYPE('l) xs si)" unfolding hn_ctxt_def using pure_part_split_conj by blast
-    show ?thesis
-      apply (rule htriple_ent_pre[OF _ htriple_ent_post[OF _ F[of xs si]]])
-      subgoal unfolding hn_ctxt_def dollar_zero by (simp add: sep_algebra_simps)
-      subgoal for r using pb unfolding invalid_assn_def hn_ctxt_def
-        by (auto simp: entails_def sep_algebra_simps pure_def)
-      done
-  qed
-  show ?thesis
-    apply (rule hfrefI)
-    apply (simp only: keep_drop_sels wforget_def)
-    by (rule hnr_of_htriple[OF T, unfolded hn_ctxt_def])
-qed
-
-lemmas [sepref_fr_rules] = wforget_hfref
-sepref_register wforget
 
 definition wdbody :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat list
     \<Rightarrow> nat list \<Rightarrow> int list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> bool list \<Rightarrow> bool list \<Rightarrow> nat
@@ -215,7 +189,7 @@ sepref_def wdbody_impl is "uncurry18 (PR_CONST (wdbody TYPE('l::len2)))"
   supply dyn_free[OF is_init_snat2, sepref_frame_free_rules]
   unfolding PR_CONST_def wdbody_def
   apply (annot_snat_const "TYPE('l)")
-  by sepref
+  by sepref_solver
 
 sepref_def wdouble_impl is "uncurry18 (PR_CONST (wdouble TYPE('l::len2)))"
   :: "(snat_assn' TYPE('l))\<^sup>k *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>k
@@ -529,7 +503,7 @@ proof -
     show "t + 1 < max_snat LENGTH('l)" "t + 1 + 1 < max_snat LENGTH('l)" using tB2 BM by linarith+
     show "B.bS < max_snat LENGTH('l)" using gN(3) BM by (simp add: B.bS_def)
   qed
-  show ?thesis unfolding simr_def em wattempt_def prod.case SPECc2_def wint_def
+  show ?thesis unfolding simr_def em wattempt_def wtrial_grid_def nres_acost_bind_assoc nres_bind_left_identity prod.case SPECc2_def wint_def
     apply (rule gwp_specifies_I)
     apply (refine_vcg \<open>-\<close>)
     apply (unfold band_vals)
@@ -560,9 +534,9 @@ proof -
       qed
       have btT: "T < length btab" using TV bt by linarith
       have fL: "24 * L < max_snat LENGTH('l)" using L12 BB by linarith
-      note R1W = R1.wrread_simr[OF rel1(4) V1 RC1 btT fit(1) fL, of stop1 ik1]
-      have R1S: "wrread TYPE('l) mass p1 btab L T B.bG B.bN D B.bS B.lw stop1 ik1
-          \<le> SPECT (emb (\<lambda>x. tval (R1.rread inc1) = zab x) (lift_acost (ttime (R1.rread inc1) *m Kd)))"
+      note R1W = R1.wrread_simr[OF rel1(4) V1 RC1 btT fit(1) TB fL, of stop1 ik1]
+      have R1S: "wrread TYPE('l) mass p1 btab L T T B.bG B.bN D B.bS B.lw stop1 ik1
+          \<le> SPECT (emb (\<lambda>x. tval (R1.rread T inc1) = zab x) (lift_acost (ttime (R1.rread T inc1) *m Kd)))"
         using R1W unfolding simr_def rel1(5) .
       have m1: "\<forall>v<N. se1 ! v < t + 1" using A1(3) by (simp add: le_imp_less_Suc)
       interpret S2: search_ram N "st False" "to False" "eid False" cst "\<lambda>v. v < N \<and> wa ! v" mass s "int (2*D)" "t + 1"
@@ -603,18 +577,18 @@ proof -
             then have "snd x \<in> set (map snd ps2)" using rel2(4) by (force simp: hrec_def)
             then show "snd x < length mass" using B1(2) UV(2) region ml by auto
           qed
-          note R2W = R2.wrread_simr[OF rel2(4) V2 RC2 btT fit(1) fL, of stop2 ik2]
-          have R2S: "wrread TYPE('l) mass p2 btab L T B.bG B.bN D B.bS B.lw stop2 ik2
-              \<le> SPECT (emb (\<lambda>x. tval (R2.rread inc2) = zab x) (lift_acost (ttime (R2.rread inc2) *m Kd)))"
+          note R2W = R2.wrread_simr[OF rel2(4) V2 RC2 btT fit(1) TB fL, of stop2 ik2]
+          have R2S: "wrread TYPE('l) mass p2 btab L T T B.bG B.bN D B.bS B.lw stop2 ik2
+              \<le> SPECT (emb (\<lambda>x. tval (R2.rread T inc2) = zab x) (lift_acost (ttime (R2.rread T inc2) *m Kd)))"
             using R2W unfolding simr_def rel2(5) .
-          have v: "tval (rattempt T ua wa s bud ws) = (rearly ps1 (tval (R1.rread inc1)) ps2 (tval (R2.rread inc2)),
+          have v: "tval (rattempt T ua wa s bud ws) = (rearly ps1 (tval (R1.rread T inc1)) ps2 (tval (R2.rread T inc2)),
               (la2, se2, q2, Suc (Suc t)))" using rs1 rs2 by (simp add: rattempt_def e band_flat)
-          have tm: "ttime (rattempt T ua wa s bud ws) = ttime (S1.rsearch bud lab seen q) + ttime (R1.rread inc1)
-              + ttime (S2.rsearch bud la1 se1 q1) + ttime (R2.rread inc2) + 9"
+          have tm: "ttime (rattempt T ua wa s bud ws) = ttime (S1.rsearch bud lab seen q) + ttime (R1.rread T inc1)
+              + ttime (S2.rsearch bud la1 se1 q1) + ttime (R2.rread T inc2) + 9"
             using rs1 rs2 by (simp add: rattempt_def e band_flat)
           have hn: "blk_cst + cost ''add'' 1 + cost ''add'' 1 + cost ''if'' 4 + ttime (S1.rsearch bud lab seen q) *m Ks
-              + ttime (R1.rread inc1) *m Reader_W.Kd + ttime (S2.rsearch bud la1 se1 q1) *m Ks
-              + ttime (R2.rread inc2) *m Reader_W.Kd
+              + ttime (R1.rread T inc1) *m Reader_W.Kd + ttime (S2.rsearch bud la1 se1 q1) *m Ks
+              + ttime (R2.rread T inc2) *m Reader_W.Kd
               \<le> ttime (rattempt T ua wa s bud ws) *m Kt" unfolding tm by (rule att_cost)
           show ?thesis unfolding x2 prod.case
             apply (refine_vcg \<open>-\<close>)

@@ -1,6 +1,6 @@
 section \<open>The collection over the centers in LLVM\<close>
 theory Collect_W
-  imports Trial_W Mikan_Verified.Solver_Refinement Mikan_RAM.Collect_Mag
+  imports Trial_W Mikan_Shared.Solver_Refinement Mikan_RAM.Collect_Mag
 begin
 
 text \<open>The collection of cuts over the centers of one call, \<open>rcollect\<close> of \<open>Collect_RAM\<close>,
@@ -79,6 +79,39 @@ abbreviation wcs_assn :: "'l::len2 itself \<Rightarrow> wcs \<Rightarrow> _ \<Ri
 definition wccond :: "wcs \<Rightarrow> (bool, ecost) nrest" where
   "wccond x = (case x of (i, ua, wa, vU, vW, ws, cuts, nc, fk, sc) \<Rightarrow> SPECc2 ''icmp_eq'' (=) fk 0)"
 
+text \<open>At a light center, unmark the chosen prefix and transfer the
+  record array to the new cut. Otherwise release the array and return
+  the center. This part uses neither the graph nor the reader's grid.\<close>
+
+definition wcfinish :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> bool list \<Rightarrow> bool list \<Rightarrow>
+    nat \<Rightarrow> nat \<Rightarrow> wws \<Rightarrow> wcut option list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> wtr \<Rightarrow> (wcs,ecost) nrest" where
+  "wcfinish TY n mass i1 ua wa vU vW ws cuts nc sc s res =
+     (case res of (f0, hv, out, pts, a0, b0, c1, c2) \<Rightarrow> doN {
+       ASSERT (2 < max_snat LENGTH('l));
+       nh \<leftarrow> SPECc1 ''add'' Not hv;
+       ct \<leftarrow> SPECc2 ''and'' (\<and>) f0 nh;
+       MIf ct (doN {
+         (ua, wa, vU, vW) \<leftarrow> MIf out
+           (doN { (ua, vU) \<leftarrow> wunmark TY n mass pts a0 ua vU; RETURN (ua, wa, vU, vW) })
+           (doN { (wa, vW) \<leftarrow> wunmark TY n mass pts a0 wa vW; RETURN (ua, wa, vU, vW) });
+         cuts \<leftarrow> mop_oarray_upd cuts nc (out, pts, a0, b0, c1, c2);
+         ASSERT (nc + 1 < max_snat LENGTH('l));
+         nc \<leftarrow> SPECc2 ''add'' (+) nc 1;
+         RETURN (i1, ua, wa, vU, vW, ws, cuts, nc, 0, sc) })
+       (doN { wforget pts; RETURN (i1, ua, wa, vU, vW, ws, cuts, nc, 2, s) }) })"
+
+sepref_register "wcfinish TYPE('l::len2)"
+
+sepref_def wcfinish_impl is "uncurry12 (PR_CONST (wcfinish TYPE('l::len2)))"
+  :: "(snat_assn' TYPE('l))\<^sup>k *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
+      *\<^sub>a (array_assn bool1_assn)\<^sup>d *\<^sub>a (array_assn bool1_assn)\<^sup>d *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
+      *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (wws_assn TYPE('l))\<^sup>d *\<^sub>a (eoarray_assn (wcut_assn TYPE('l)))\<^sup>d
+      *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
+      *\<^sub>a (wtr_assn TYPE('l))\<^sup>d \<rightarrow>\<^sub>a wcs_assn TYPE('l)"
+  unfolding PR_CONST_def wcfinish_def
+  apply (annot_snat_const "TYPE('l)")
+  by sepref_solver
+
 definition wcbody :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat list
     \<Rightarrow> nat list \<Rightarrow> int list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat list \<Rightarrow> nat
     \<Rightarrow> wcs \<Rightarrow> (wcs, ecost) nrest" where
@@ -108,18 +141,7 @@ definition wcbody :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> nat list \
            h \<leftarrow> MIf c (doN { y \<leftarrow> mop_array_nth ua s; MIf y (mop_array_nth wa s) (RETURN False) }) (RETURN False);
            MIf h (doN {
              (res, ws) \<leftarrow> wtrial TY r lt st1 to1 eid1 st2 to2 eid2 cst mass btab L b D T ua wa s ws;
-             (case res of (f0, hv, out, pts, a0, b0, c1, c2) \<Rightarrow> doN {
-               nh \<leftarrow> SPECc1 ''add'' Not hv;
-               ct \<leftarrow> SPECc2 ''and'' (\<and>) f0 nh;
-               MIf ct (doN {
-                 (ua, wa, vU, vW) \<leftarrow> MIf out
-                   (doN { (ua, vU) \<leftarrow> wunmark TY n mass pts a0 ua vU; RETURN (ua, wa, vU, vW) })
-                   (doN { (wa, vW) \<leftarrow> wunmark TY n mass pts a0 wa vW; RETURN (ua, wa, vU, vW) });
-                 cuts \<leftarrow> mop_oarray_upd cuts nc (out, pts, a0, b0, c1, c2);
-                 ASSERT (nc + 1 < max_snat LENGTH('l));
-                 nc \<leftarrow> SPECc2 ''add'' (+) nc 1;
-                 RETURN (i1, ua, wa, vU, vW, ws, cuts, nc, 0, sc) })
-               (doN { wforget pts; RETURN (i1, ua, wa, vU, vW, ws, cuts, nc, 2, s) }) }) })
+             wcfinish TY n mass i1 ua wa vU vW ws cuts nc sc s res })
            (RETURN (i1, ua, wa, vU, vW, ws, cuts, nc, 0, sc)) }) }) })"
 
 definition wcloop :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat list
@@ -230,7 +252,7 @@ sepref_def wcollect_impl is "uncurry18 (PR_CONST (wcollect TYPE('l::len2)))"
           \<times>\<^sub>a array_assn bool1_assn \<times>\<^sub>a array_assn bool1_assn \<times>\<^sub>a wws_assn TYPE('l)"
   unfolding PR_CONST_def wcollect_def
   apply (annot_snat_const "TYPE('l)")
-  by sepref
+  by sepref_solver
 
 subsection \<open>The collect loop as a counted while loop\<close>
 
@@ -692,7 +714,7 @@ proof -
     if "tval (rcbody T ?y) = (cs', ua, wa, vU, vW, ws, zs, fin')" "cs' = drop i' Ps" "i \<le> i'" "i' \<le> length Ps"
       "f \<le> 4" "fin' = fkab f sc" for i' cs' f fin'
     using tl3 rr that unfolding crel_def prod.case that(1) by auto
-  show ?thesis unfolding simr_def x yy wcbody_def prod.case SPECc2_def SPECc1_def rr(3-6) np n mop_array_nth_def
+  show ?thesis unfolding simr_def x yy wcbody_def wcfinish_def prod.case SPECc2_def SPECc1_def rr(3-6) np n mop_array_nth_def
       mop_list_get_def mop_oarray_upd_def mop_eo_set_def wforget_def
     apply (rule gwp_specifies_I)
     apply (refine_vcg \<open>-\<close>)
@@ -864,7 +886,7 @@ proof -
                 apply sc_solve
                 by (simp add: sym_cost_simps lift_acost_zero)
             qed
-            done
+            using AS(1) by linarith
         qed
         done
     qed

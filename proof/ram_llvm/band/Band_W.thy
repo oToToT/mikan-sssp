@@ -1,8 +1,10 @@
 section \<open>LLVM refinement of the Band recursion\<close>
 
 theory Band_W
-  imports Exec_W Mikan_RAM.Band_Mag Mikan_Verified.Credits
+  imports Mikan_Word_Ops.Exec_W Mikan_Word_Ops.Shape_W Mikan_RAM.Band_Mag Mikan_Shared.Credits
 begin
+
+named_theorems band_word_checks
 
 subsection \<open>Marking the free outer targets\<close>
 
@@ -1247,7 +1249,7 @@ sepref_def wbi_exec_impl is "uncurry7 (PR_CONST (wbi_exec TYPE('l::len2)))"
     *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
     *\<^sub>a (cpcs_assn TYPE('l) \<times>\<^sub>a wbout_assn TYPE('l))\<^sup>d
     *\<^sub>a (wbi_ws_assn TYPE('l))\<^sup>d \<rightarrow>\<^sub>a wbi_mid_assn TYPE('l)"
-  unfolding PR_CONST_def wbi_exec_def by sepref
+  unfolding PR_CONST_def wbi_exec_def by sepref_solver
 
 sepref_def wbi_free_outer_at_impl is "uncurry wbi_free_outer_at"
   :: "(snat_assn' TYPE('l::len2))\<^sup>k *\<^sub>a (wbout_assn TYPE('l) \<times>\<^sub>a snat_assn' TYPE('l))\<^sup>d
@@ -1303,7 +1305,12 @@ proof -
     if z: "z \<in> set outs" for z
     using o[OF z] by (cases "fst z"; auto simp: out_ok_def nth_append S_def)+
   show gt: "\<forall>t\<in>set tg. fst t < length S \<and> distinct (snd t) \<and> set (snd t) \<subseteq> set (fst (S ! fst t))"
-    using c unfolding tg_def by force
+  proof (intro ballI)
+    fix t assume "t \<in> set tg"
+    then obtain z where z: "z \<in> set outs" "t = ?f z" unfolding tg_def set_map by blast
+    show "fst t < length S \<and> distinct (snd t) \<and> set (snd t) \<subseteq> set (fst (S ! fst t))"
+      unfolding z(2) by (simp only: c(1,2)[OF z(1)] snd_conv c(3,4)[OF z(1)])
+  qed
   note M = rmany_spec[OF gS gt w(4)]
   have rv: "ro = map (\<lambda>z. restrict_to (?src z) (snd z)) outs"
   proof -
@@ -3146,10 +3153,8 @@ lemma wvs_flat_take_spec:
 lemmas wvs_flat_take_llvm = llvm_costed_refinement[
   OF wvs_flat_take_impl.refine[to_hnr, unfolded APP_def PR_CONST_def], OF wvs_flat_take_simr[unfolded simr_def]]
 
-ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms wvs_flat_take_simr wvs_flat_take_llvm}) then ()
-  else error "The charged growable-to-flat copy depends on an oracle"
-\<close>
+lemmas [band_word_checks] =
+  wvs_flat_take_simr wvs_flat_take_llvm
 
 subsection \<open>Flat tables for the child and outer passes\<close>
 
@@ -3426,10 +3431,8 @@ lemmas wflat_children_llvm = llvm_costed_refinement[
 
 end
 
-ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms band_word_ram.wflat_outer_llvm band_word_ram.wflat_children_llvm}) then ()
-  else error "The Band table-flattening refinements depend on an oracle"
-\<close>
+lemmas [band_word_checks] =
+  band_word_ram.wflat_outer_llvm band_word_ram.wflat_children_llvm
 
 subsection \<open>Reclaiming an unneeded outer layout\<close>
 
@@ -3517,10 +3520,8 @@ qed
 lemmas wouter_drop_llvm = llvm_costed_refinement[
   OF wouter_drop_impl.refine[to_hnr, unfolded APP_def PR_CONST_def], OF wouter_drop_scan_simr[unfolded simr_def]]
 
-ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms wouter_drop_llvm wouter_drop_scan_simr}) then ()
-  else error "The failure-branch disposal depends on an oracle"
-\<close>
+lemmas [band_word_checks] =
+  wouter_drop_llvm wouter_drop_scan_simr
 
 subsection \<open>Workspace for the Band recursion\<close>
 
@@ -4287,11 +4288,9 @@ lemmas wshape_full_llvm = llvm_costed_refinement[
 
 end
 
-ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms wnab_full_recover band_ram.wheavy_full_simr
-      band_ram.wshape_full_simr band_ram.wshape_full_llvm}) then ()
-  else error "The full Shape ownership proofs depend on an oracle"
-\<close>
+lemmas [band_word_checks] =
+  wnab_full_recover band_ram.wheavy_full_simr
+  band_ram.wshape_full_simr band_ram.wshape_full_llvm
 
 subsection \<open>The runtime lengths of the two layout tables\<close>
 
@@ -4448,7 +4447,7 @@ sepref_def wshape_tail_impl is "uncurry23_shape (PR_CONST (wshape_tail TYPE('l::
       \<rightarrow>\<^sub>a wnode_assn TYPE('l) \<times>\<^sub>a wrws_assn TYPE('l)"
   unfolding PR_CONST_def wshape_tail_def
   apply (annot_snat_const "TYPE('l)")
-  by sepref
+  by sepref_solver
 
 subsection \<open>A layout with explicit ownership-table lengths\<close>
 
@@ -4509,7 +4508,7 @@ sepref_def wshape_sized_impl is "uncurry24 (PR_CONST (wshape_sized TYPE('l::len2
       *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (wrws_assn TYPE('l))\<^sup>d
       \<rightarrow>\<^sub>a wsized_node_assn TYPE('l) \<times>\<^sub>a wrws_assn TYPE('l)"
   unfolding PR_CONST_def wshape_sized_def
-  by sepref
+  by sepref_solver
 
 lemma wshape_sized_split:
 "wshape_sized TY r lt st1 to1 eid1 st2 to2 eid2 cst mass btab L b D d g h hs bS lw bN n Ps np (ua, wa, pa, qa, bk, ws) = doN {
@@ -4605,17 +4604,32 @@ proof -
   qed
 qed
 
-theorem wshape_sized_simr:
-assumes P: "P \<subseteq> V" and Ps: "sorted_wrt (<) Ps" "set Ps = P"
+text \<open>The band solver keeps the layout alone. The residual
+  division also needs the collector's center. The last return can pack
+  either result without repeating the collector or the layout proof.\<close>
+
+lemma wshape_report:
+  assumes P: "P \<subseteq> V" and Ps: "sorted_wrt (<) Ps" "set Ps = P"
     and ok: "rws_ok (ua, wa, pa, qa, bk, ws)" and wsm: "wsr RK.K wm ws"
     and wm: "wmag B ws" and C: "bconst B"
     and fit: "(B + 8) * (B + 8) * (B + 8) < max_snat LENGTH('l::len2)" "2 ^ r < max_snat LENGTH('l)"
     and bt: "Tm < length btab" and ml: "length mass = N"
     and bud: "ep ws + ttime (rshape Ps (ua, wa, pa, qa, bk, ws)) \<le> B"
-  shows "simr (shrel_full_sized RK.K Ps) Kshape_sized (rshape Ps (ua, wa, pa, qa, bk, ws))
-    (wshape_sized TYPE('l) r ltb (st True) (to True) (eid True) (st False) (to False) (eid False)
-      cst mass btab L b D d B.bG B.bH B.hS B.bS B.lw B.bN N Ps (length Ps)
-      (ua, wa, pa, qa, map Some bk, wm))"
+    and out: "\<And>fk sc cs nc z. fst (tval (rcollect (sum_list (map ((!) mass) Ps)) Ps
+      (fold (\<lambda>v a. a[v := True]) Ps ua) (fold (\<lambda>v a. a[v := True]) Ps wa)
+      (sum_list (map ((!) mass) Ps)) (sum_list (map ((!) mass) Ps)) ws)) = rcab fk sc cs nc \<Longrightarrow>
+      shrel_full_sized RK.K Ps z (tval (rshape Ps (ua,wa,pa,qa,bk,ws))) \<Longrightarrow> Q (pack fk sc z)"
+  shows "doN {
+     T \<leftarrow> wsum TYPE('l) mass Ps (length Ps);
+     u \<leftarrow> wmark TYPE('l) Ps (length Ps) True ua;
+     w \<leftarrow> wmark TYPE('l) Ps (length Ps) True wa;
+     cs \<leftarrow> mop_oarray_new (length Ps);
+     x \<leftarrow> wcollect TYPE('l) r ltb (st True) (to True) (eid True) (st False) (to False) (eid False)
+       cst mass btab L b D T N Ps (length Ps) (u,w,T,T,wm,cs);
+     z \<leftarrow> wshape_tail_sized TYPE('l) r ltb (st True) (to True) (eid True) (st False) (to False) (eid False)
+       cst mass D d B.bG B.bH B.hS B.bS B.lw B.bN Ps (length Ps) pa qa (map Some bk) x;
+     RETURN (pack (fst x) (fst (snd x)) z) } \<le> SPECT (emb Q
+       (lift_acost (ttime (rshape Ps (ua,wa,pa,qa,bk,ws)) *m Kshape_sized)))"
 proof -
   let ?np = "length Ps" and ?K = Kshape_base
   let ?p = "rshape Ps (ua, wa, pa, qa, bk, ws)"
@@ -4626,7 +4640,6 @@ proof -
   define ws2 where "ws2 = snd (snd (snd ?y))"
   let ?ws2 = ws2
   let ?z = "rshape_end Ps pa qa bk ?y"
-  let ?post = "\<lambda>r. shrel_full_sized RK.K Ps r (tval ?p)"
   note K = Kshape0_parts[THEN acost_le_trans_nat, OF Kshape_base_parts(1)]
   have w0: "cleared ua" "cleared wa" "zeroed pa" "zeroed qa" "emptied N bk" "ws_ok ws"
     using ok by (simp_all add: rws_ok_def)
@@ -4685,8 +4698,7 @@ proof -
     unfolding Kshape_sized_def costmult_assoc tp
     by (rule costmult_mono_left[OF price_arith])
   show ?thesis
-    unfolding wshape_sized_split
-    apply (rule simrI[OF _ price])
+    apply (rule spec_weaken[OF _ price])
     apply (rule spec_moreK)
      apply (rule spec_bindK[OF SUM], hypsubst)
      apply (rule spec_bindK[OF UM], hypsubst)
@@ -4709,21 +4721,41 @@ proof -
       have ss: "wsr RK.K mc (?ws2)" "nc \<le> length cs" "nc \<le> ?np" "\<forall>q<nc. cs ! q \<noteq> None"
         "\<forall>q. nc \<le> q \<longrightarrow> q < length cs \<longrightarrow> cs ! q = None" using a by blast+
       note T = wshape_tail_sized_spec[OF P Ps refl lu al(5) ss(1) w0(3,4,5) ss(2-5) mo C fit ml b1[unfolded yy]]
-      show ?thesis unfolding xx using T vp yy by simp
+      have tag: "fst ?y = rcab fk sc cs nc" by (simp only: yy fst_conv)
+      show ?thesis unfolding xx fst_conv snd_conv
+        apply (rule spec_moreK)
+         apply (rule spec_bindK[OF T])
+         apply (rule spec_retK[where n=0])
+         apply (rule out[unfolded TT, OF tag])
+         apply (simp only: vp yy)
+        by (simp only: yy add_0 order_refl)
     qed
     by (subst chain_arith, rule order_refl)
 qed
+
+theorem wshape_sized_simr:
+  assumes P: "P \<subseteq> V" and Ps: "sorted_wrt (<) Ps" "set Ps = P"
+    and ok: "rws_ok (ua, wa, pa, qa, bk, ws)" and wsm: "wsr RK.K wm ws"
+    and wm: "wmag B ws" and C: "bconst B"
+    and fit: "(B + 8) * (B + 8) * (B + 8) < max_snat LENGTH('l::len2)" "2 ^ r < max_snat LENGTH('l)"
+    and bt: "Tm < length btab" and ml: "length mass = N"
+    and bud: "ep ws + ttime (rshape Ps (ua, wa, pa, qa, bk, ws)) \<le> B"
+  shows "simr (shrel_full_sized RK.K Ps) Kshape_sized (rshape Ps (ua, wa, pa, qa, bk, ws))
+    (wshape_sized TYPE('l) r ltb (st True) (to True) (eid True) (st False) (to False) (eid False)
+      cst mass btab L b D d B.bG B.bH B.hS B.bS B.lw B.bN N Ps (length Ps)
+      (ua, wa, pa, qa, map Some bk, wm))"
+  using wshape_report[OF P Ps ok wsm wm C fit bt ml bud, where pack="\<lambda>_ _ z. z"
+      and Q="\<lambda>z. shrel_full_sized RK.K Ps z (tval (rshape Ps (ua,wa,pa,qa,bk,ws)))"]
+  by (simp only: simr_def wshape_sized_split f_nres_bind_right_identity)
 
 lemmas wshape_sized_llvm = llvm_costed_refinement[
   OF wshape_sized_impl.refine[to_hnr, unfolded APP_def PR_CONST_def], OF wshape_sized_simr[unfolded simr_def]]
 
 end
 
-ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms band_ram.shrel_full_sized_view
-      band_ram.wshape_sized_simr band_ram.wshape_sized_llvm}) then ()
-  else error "The sized Shape refinement depends on an oracle"
-\<close>
+lemmas [band_word_checks] =
+  band_ram.shrel_full_sized_view
+  band_ram.wshape_sized_simr band_ram.wshape_sized_llvm
 
 subsection \<open>Running the sized layout with the recursive configuration\<close>
 
@@ -4861,10 +4893,8 @@ lemmas wbshape_run_llvm = llvm_costed_refinement[
 
 end
 
-ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms wfR2_Kwbshape band_word_ram.wbshape_run_simr band_word_ram.wbshape_run_llvm}) then ()
-  else error "The recursive Band layout depends on an oracle"
-\<close>
+lemmas [band_word_checks] =
+  wfR2_Kwbshape band_word_ram.wbshape_run_simr band_word_ram.wbshape_run_llvm
 
 subsection \<open>Executing the child loop and the two band merges\<close>
 
@@ -4899,7 +4929,7 @@ sepref_def wbex_finish_impl is "uncurry4 (PR_CONST (wbex_finish TYPE('l::len2)))
      *\<^sub>a (wb_workspace_assn TYPE('l))\<^sup>d \<rightarrow>\<^sub>a wb_exec_out_assn TYPE('l)"
   unfolding PR_CONST_def wbex_finish_def fst_conv
   apply (annot_snat_const "TYPE('l)")
-  by sepref
+  by sepref_solver
 
 
 context
@@ -5077,10 +5107,8 @@ qed
 
 end
 
-ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms wbex_finish_bad_exact wbex_finish_bad band_word_ram.wbex_finish_good}) then ()
-  else error "The Band finish proofs depend on an oracle"
-\<close>
+lemmas [band_word_checks] =
+  wbex_finish_bad_exact wbex_finish_bad band_word_ram.wbex_finish_good
 
 subsection \<open>Authorized callbacks for the Band child loop\<close>
 
@@ -5414,11 +5442,9 @@ lemmas wbsolve_kids_authorized_llvm =
 
 end
 
-ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms band_word_ram.wbsolve_kids_authorized
-       band_word_ram.wbsk_prefix_budget band_word_ram.wbsolve_kids_authorized_llvm}) then ()
-  else error "The authorized Band child loop depends on an oracle"
-\<close>
+lemmas [band_word_checks] =
+  band_word_ram.wbsolve_kids_authorized
+  band_word_ram.wbsk_prefix_budget band_word_ram.wbsolve_kids_authorized_llvm
 
 subsection \<open>Separating callback costs from the Band child-loop overhead\<close>
 
@@ -5718,12 +5744,10 @@ lemmas wbsolve_kids_weighted_llvm =
 
 end
 
-ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms band_word_ram.wbsolve_kids_weighted
-       band_word_ram.wbsolve_kids_weighted_llvm band_word_ram.wbsk_child_time_sum
-       band_word_ram.wbsk_child_vertices_sum}) then ()
-  else error "The weighted Band child loop depends on an oracle"
-\<close>
+lemmas [band_word_checks] =
+  band_word_ram.wbsolve_kids_weighted
+  band_word_ram.wbsolve_kids_weighted_llvm band_word_ram.wbsk_child_time_sum
+  band_word_ram.wbsk_child_vertices_sum
 
 subsection \<open>Dispatching one band call\<close>
 
@@ -6026,11 +6050,9 @@ lemma wb_head_local:
 
 end
 
-ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms band_word_ram.wb_child_net_sum
-       band_word_ram.wb_head_net band_word_ram.wb_head_local}) then ()
-  else error "The Band execution clock identities depend on an oracle"
-\<close>
+lemmas [band_word_checks] =
+  band_word_ram.wb_child_net_sum
+  band_word_ram.wb_head_net band_word_ram.wb_head_local
 
 subsection \<open>Counted prerequisites for expanding a Band node\<close>
 
@@ -6254,7 +6276,7 @@ qed
 
 lemma rband_counted_child_value:
   fixes Ks :: "nat list"
-  assumes SQ: "SHw \<le> Q * Suc (Discrete.sqrt bandL)"
+  assumes SQ: "SHw \<le> Q * Suc (floor_sqrt bandL)"
     and K: "sorted_wrt (<) Ks" "set Ks \<subseteq> V" "1 \<le> e"
       "call_inv edges c (set Ks) e" "sum ((!) masses) (set Ks) + e < f"
     and W: "bws_ok W"
@@ -6363,14 +6385,12 @@ qed
 
 end
 
-ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms band_word_ram.rband_expand_split
-    band_word_ram.rband_expand_shape_ready band_word_ram.rband_expand_children
-    band_word_ram.rband_counted_child_answer band_word_ram.rband_counted_child_value
-    band_word_ram.rexec_counted_split band_word_ram.rexec_counted_children_tok
-    band_word_ram.rband_expand_inner}) then ()
-  else error "The counted Band expansion facts depend on an oracle"
-\<close>
+lemmas [band_word_checks] =
+  band_word_ram.rband_expand_split
+  band_word_ram.rband_expand_shape_ready band_word_ram.rband_expand_children
+  band_word_ram.rband_counted_child_answer band_word_ram.rband_counted_child_value
+  band_word_ram.rexec_counted_split band_word_ram.rexec_counted_children_tok
+  band_word_ram.rband_expand_inner
 
 subsection \<open>Composing the weighted child loop and the Band node finish\<close>
 
@@ -6499,10 +6519,8 @@ lemmas wb_execute_llvm =
 
 end
 
-ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms band_word_ram.wb_execute_spec band_word_ram.wb_execute_llvm}) then ()
-  else error "The weighted Band node execution depends on an oracle"
-\<close>
+lemmas [band_word_checks] =
+  band_word_ram.wb_execute_spec band_word_ram.wb_execute_llvm
 
 subsection \<open>Band Rec Leaf\<close>
 
@@ -6595,7 +6613,7 @@ context band_word_ram
 begin
 
 lemma wb_band_expanded:
-  assumes SQ: "SHw \<le> Q * Suc (Discrete.sqrt bandL)" and C: "BC B"
+  assumes SQ: "SHw \<le> Q * Suc (floor_sqrt bandL)" and C: "BC B"
     and wd: "(B+8)*(B+8)*(B+8) < max_snat LENGTH('l::len2)" "2^r < max_snat LENGTH('l)"
     and bt: "Tm < length btab" and ml: "length ms = N"
     and Pw: "sorted_wrt (<) vs" "set vs \<subseteq> V" "1 \<le> inc" "call_inv edges c (set vs) inc"
@@ -6764,11 +6782,9 @@ qed
 
 end
 
-ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms band_ram.wb_band_shape_output wbhead_obs_expand
-      band_word_ram.wb_band_leaf band_word_ram.wb_band_expanded}) then ()
-  else error "The recursive Band expansion proof depends on an oracle"
-\<close>
+lemmas [band_word_checks] =
+  band_ram.wb_band_shape_output wbhead_obs_expand
+  band_word_ram.wb_band_leaf band_word_ram.wb_band_expanded
 
 subsection \<open>LLVM Band recursion\<close>
 
@@ -6825,7 +6841,7 @@ sepref_def wbb_body_impl is "PR_CONST (wbb_body TYPE('l::len2) f)"
   :: "(wbb_in_assn TYPE('l::len2))\<^sup>d \<rightarrow>\<^sub>a wbb_out_assn TYPE('l)"
   unfolding PR_CONST_def wbb_body_def
   apply (annot_snat_const "TYPE('l)")
-  by sepref
+  by sepref_solver
 
 end
 
@@ -7012,7 +7028,7 @@ text \<open>Reserve the vertex-count part of each call's clock for the linear
    clock. The root does not need to spend the reserve.\<close>
 
 theorem wb_band_net_spec:
-  assumes SQ: "SHw \<le> Q * Suc (Discrete.sqrt bandL)" and B: "BC B"
+  assumes SQ: "SHw \<le> Q * Suc (floor_sqrt bandL)" and B: "BC B"
     and wd: "(B+8)*(B+8)*(B+8) < max_snat LENGTH('l::len2)" "2^r < max_snat LENGTH('l)"
     and bt: "Tm < length btab" and ml: "length ms = N"
   shows "sorted_wrt (<) vs \<Longrightarrow> set vs \<subseteq> V \<Longrightarrow> 1 \<le> inc \<Longrightarrow> call_inv edges c (set vs) inc \<Longrightarrow>
@@ -7127,7 +7143,7 @@ next
 qed
 
 theorem wb_band_simr:
-  assumes SQ: "SHw \<le> Q * Suc (Discrete.sqrt bandL)" and B: "BC B"
+  assumes SQ: "SHw \<le> Q * Suc (floor_sqrt bandL)" and B: "BC B"
     and wd: "(B+8)*(B+8)*(B+8) < max_snat LENGTH('l::len2)" "2^r < max_snat LENGTH('l)"
     and bt: "Tm < length btab" and ml: "length ms = N"
     and A: "sorted_wrt (<) vs" "set vs \<subseteq> V" "1 \<le> inc" "call_inv edges c (set vs) inc"
@@ -7144,12 +7160,16 @@ end
 
 subsection \<open>Band Rec Audit\<close>
 
+lemmas [band_word_checks] =
+  wb_band_refine band_word_ram.wb_band_expanded band_word_ram.wb_band_net_spec
+  band_word_ram.wb_band_simr band_word_ram.wb_band_llvm
+
+text \<open>Check the listed results together so that intermediate checks do not
+  force Isabelle to wait for the preceding proofs.\<close>
+
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms
-    wb_band_refine band_word_ram.wb_band_expanded band_word_ram.wb_band_net_spec
-    band_word_ram.wb_band_simr band_word_ram.wb_band_llvm})
-  then writeln "Band recursion: LLVM refinement and time bound are oracle-free"
-  else error "Unexpected oracle dependency in Band recursion"
+  if null (Thm_Deps.all_oracles @{thms band_word_checks}) then ()
+  else error "Oracle dependency in band_word_checks"
 \<close>
 
 end

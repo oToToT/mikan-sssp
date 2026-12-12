@@ -7,28 +7,11 @@ text \<open>\<open>tdrun\<close> is padded to \<open>tdrun_bound\<close>, which 
   vector \<open>Kd\<close>: the four arrays are paid by the \<open>2 n + 2 (m + 1)\<close> in the bound, and every heap
   operation, at \<open>log (m + 1) + 1\<close> sift rounds, by the \<open>(2 m + 1) (14 log (m + 2) + 32)\<close>.\<close>
 
-lemma acost_le_scale: "1 \<le> k \<Longrightarrow> (X :: ('x, nat) acost) \<le> k *m X"
-  by (cases X) (auto simp: costmult_def less_eq_acost_def)
-
-lemma cost_le_scale: "a \<le> k * b \<Longrightarrow> cost x a \<le> k *m cost x (b :: nat)"
-  by (auto simp: costmult_def cost_def less_eq_acost_def zero_acost_def)
-
-lemma costmult_assoc_nat: "(a::nat) *m (b *m (c :: ('x, nat) acost)) = (a * b) *m c"
-  by (cases c) (simp add: costmult_def mult.assoc)
-
-lemma push_cost_scale: "push_cost c \<le> (Discrete.log c + 1) *m push_cost 0"
-  unfolding push_cost_def costmult_add_distrib
-  by (intro acost_add_mono_nat acost_le_scale) (simp_all add: acost_le_refl)
-
-lemma pop_cost_scale: "pop_cost c \<le> (Discrete.log c + 1) *m pop_cost 0"
-  unfolding pop_cost_def costmult_add_distrib
-  by (intro acost_add_mono_nat acost_le_scale) (simp_all add: acost_le_refl)
-
-lemma dloop_P_scale: "dloop_P c \<le> (Discrete.log c + 1) *m dloop_P 0"
+lemma dloop_P_scale: "dloop_P c \<le> (floor_log c + 1) *m dloop_P 0"
   unfolding dloop_P_def costmult_add_distrib
   by (intro acost_add_mono_nat acost_le_scale pop_cost_scale) simp_all
 
-lemma dloop_R_scale: "dloop_R c \<le> (Discrete.log c + 1) *m dloop_R 0"
+lemma dloop_R_scale: "dloop_R c \<le> (floor_log c + 1) *m dloop_R 0"
   unfolding dloop_R_def relax_cost_def costmult_add_distrib
   by (intro acost_add_mono_nat acost_le_scale push_cost_scale) simp_all
 
@@ -41,9 +24,9 @@ definition Kd :: "(char list, nat) acost" where
 lemma dijkstra_cost_bound: "dijkstra_cost n m \<le> tdrun_bound n m *m Kd"
 proof -
   define T where "T = tdrun_bound n m"
-  define L where "L = Discrete.log (Suc m)"
-  define L' where "L' = Discrete.log (m + 2)"
-  have LL: "L \<le> L'" unfolding L_def L'_def by (rule log_le_iff) simp
+  define L where "L = floor_log (Suc m)"
+  define L' where "L' = floor_log (m + 2)"
+  have LL: "L \<le> L'" unfolding L_def L'_def by (rule floor_log_le_iff) simp
   have a: "(2 * m + 1) * 32 \<le> (2 * m + 1) * (14 * L' + 32)" by (rule mult_le_mono2) simp
   have T1: "2 * n + 6 + (2 * m + 1) * 32 \<le> T" unfolding T_def tdrun_bound_def L'_def[symmetric] using a by linarith
   then have Tn: "n \<le> T" "Suc m \<le> T" "1 \<le> T" by simp_all

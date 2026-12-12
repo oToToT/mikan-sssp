@@ -1,6 +1,6 @@
 section \<open>The heavy node in LLVM\<close>
 theory Heavy_W
-  imports Collect_W Mikan_RAM.Heavy_Mag
+  imports Trial_W Mikan_RAM.Heavy_Mag
 begin
 
 text \<open>The heavy node of one call, \<open>rheavy\<close> of \<open>Heavy_RAM\<close>, refined to LLVM at every word
@@ -13,15 +13,6 @@ text \<open>The heavy node of one call, \<open>rheavy\<close> of \<open>Heavy_RA
   whole node simulates \<open>rheavy\<close> at the cost vector \<open>Kh\<close> (\<open>wheavy_simr\<close>), so with
   \<open>rheavy_spec\<close> it stays within \<open>HC * (vol P + 1)\<close> times \<open>Kh\<close> (\<open>wheavy_bound\<close>). The
   word-size premises are those of \<open>Trial_W\<close>, with the node's counted steps in their place.\<close>
-
-subsection \<open>Vertex lists\<close>
-
-text \<open>A list of vertices is a growable array of words.\<close>
-
-type_synonym 'l wvs = "'l word ptr \<times> 'l word \<times> 'l word"
-
-abbreviation vs_assn :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> 'l wvs \<Rightarrow> assn" where
-  "vs_assn T \<equiv> dyn_assn (snat_assn' T)"
 
 subsection \<open>Passes over the piece\<close>
 
@@ -498,7 +489,7 @@ sepref_def whsets_impl is "uncurry12 (PR_CONST (whsets TYPE('l::len2)))"
       \<rightarrow>\<^sub>a wnode_assn TYPE('l) \<times>\<^sub>a array_assn (snat_assn' TYPE('l)) \<times>\<^sub>a array_assn (snat_assn' TYPE('l))"
   unfolding PR_CONST_def whsets_def
   apply (annot_snat_const "TYPE('l)")
-  by sepref
+  by sepref_solver
 
 subsection \<open>The heavy node\<close>
 
@@ -561,15 +552,12 @@ sepref_def wheavy_impl is "uncurry21 (PR_CONST (wheavy TYPE('l::len2)))"
       \<rightarrow>\<^sub>a wnode_assn TYPE('l) \<times>\<^sub>a array_assn bool1_assn \<times>\<^sub>a array_assn (snat_assn' TYPE('l))
         \<times>\<^sub>a array_assn (snat_assn' TYPE('l)) \<times>\<^sub>a wws_assn TYPE('l)"
   unfolding PR_CONST_def wheavy_def
-  by sepref
+  by sepref_solver
 
 subsection \<open>A branch after a call\<close>
 
 text \<open>A machine test whose branches simulate counted programs of at least one step each: the
   test is paid by that step at the next vector.\<close>
-
-lemma consume_emb: "consume (SPECT (emb P c)) t = SPECT (emb P (t + c))"
-  unfolding consume_def by (auto simp: emb'_def fun_eq_iff)
 
 lemma simr_mif:
   assumes t: "f \<Longrightarrow> simr R K p1 q1" and e: "\<not> f \<Longrightarrow> simr R K p2 q2" and p: "1 \<le> ttime p1" "1 \<le> ttime p2"
@@ -718,10 +706,6 @@ lemma wpcb_spec:
 
 lemma fold_pos_len: "length (fold (\<lambda>j a. a[snd (ps ! j) := f j]) xs pa) = length pa"
   by (induction xs arbitrary: pa) simp_all
-
-lemma mop_dlen_bind: "bindT (mop_dlen xs) g = g (length xs)"
-  unfolding mop_dlen_def lift_acost_zero
-  by (simp add: emb'_def RETURNT_def[symmetric] flip: SPECT_single_emb')
 
 lemma wposw_eq: "wposw TYPE('l::len2) pts a = wfor TYPE('l) 0 (length pts) (wpwb TYPE('l) pts) a"
   unfolding wposw_def mop_dlen_bind ..
@@ -1167,9 +1151,6 @@ lemma mif_ret_spec: "MIf f (RETURNT a) (RETURNT b) \<le> SPECT (emb (\<lambda>r.
   apply ((rule emb_leI, (auto; fail), (unfold lift_acost_propagate lift_acost_cost)?, sc_solve,
       (simp add: sym_cost_simps lift_acost_zero)?) | (simp; fail))+
   done
-
-lemma ret_spec: "RETURNT a \<le> SPECT (emb (\<lambda>r. r = a) (lift_acost 0))"
-  unfolding RETURNT_alt by (auto simp: le_fun_def emb'_def lift_acost_zero)
 
 lemma case_if_some: "(case (if f then Some k else None) of None \<Rightarrow> x | Some k' \<Rightarrow> y k') = (if f then y k else x)"
   by simp
@@ -1644,8 +1625,6 @@ qed
 
 subsection \<open>The heavy node\<close>
 
-method kh_le = ((rule acost_le_refl | rule acost_le_add_right_trans[OF acost_le_refl] | rule acost_le_add_left_trans)+)
-
 definition Khs :: "(char list, nat) acost" where
   "Khs = Ka + (blk_gr + (blk_gh + ((blk_gc + cost ''if'' 1 + cost ''call'' 1) + (blk_k0 + (blk_k1 + (cost ''if'' 1
      + ((blk_pw + for_it_cost) + ((blk_pc + for_it_cost) + (for_exit_cost + (blk_rd + (blk_sl + ((blk_fb + for_it_cost)
@@ -1691,9 +1670,6 @@ proof (rule simr_bind[OF S])
   have "simr S' K (f' (la, se, qq, ps, inc)) (g (la, se, c, d, e, f))" using C r by blast
   then show "simr S' K (f' (tval p)) (g y)" unfolding v yy using r by simp
 qed
-
-lemma wforget_ret: "wforget x = RETURNT ()"
-  unfolding wforget_def RETURNT_def by (auto simp: emb'_def fun_eq_iff)
 
 lemma wunmk_eq: "wunmk TYPE('l::len2) Ps np pts qts ua = wmark TYPE('l) Ps np False ua"
   unfolding wunmk_def wforget_ret by simp

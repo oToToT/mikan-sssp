@@ -1,6 +1,6 @@
 section \<open>The ball search in LLVM\<close>
 theory Search_W
-  imports Radix_W Mikan_RAM.Search_Mag
+  imports Radix_W Mikan_Shared.Solver_Refinement Mikan_RAM.Search_Mag
 begin
 
 text \<open>The ball search of \<open>Search_RAM\<close> as an LLVM program at every word size, on the radix
@@ -341,7 +341,7 @@ sepref_def wstep_impl is "uncurry10 (PR_CONST (wstep TYPE('l::len2)))"
       *\<^sub>a (wss_assn TYPE('l))\<^sup>d \<rightarrow>\<^sub>a wss_assn TYPE('l)"
   unfolding PR_CONST_def wstep_def wfor_def
   apply (annot_snat_const "TYPE('l)")
-  by sepref
+  by sepref_solver
 
 text \<open>The loop test: the heap is not empty and the search has not stopped.\<close>
 
