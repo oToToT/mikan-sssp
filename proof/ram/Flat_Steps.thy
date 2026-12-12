@@ -30,15 +30,17 @@ text \<open>Every step of the public solver is flat. The time of a program in \<
   the build if any program breaks a rule.\<close>
 
 ML \<open>
-  val (flat_programs, flat_offences) = Flat_Audit.check @{context} @{const_name rpublic};
+  local val ctxt = Flat_Audit.indexed_axioms @{context} in
+  val (flat_programs, flat_offences) = Flat_Audit.check ctxt @{const_name rpublic};
   val _ = if null flat_offences
     then writeln ("Every step is flat in the " ^ string_of_int (length flat_programs) ^ " programs reachable from rpublic.")
     else error (cat_lines ("Steps that are not flat:" :: flat_offences));
-  val (_, own_programs, own_conflicts) = Own_Audit.check @{context} @{const_name rpublic};
+  val (_, own_programs, own_conflicts) = Own_Audit.check ctxt @{const_name rpublic};
   val _ = if null own_conflicts
     then writeln ("Every list is changed in place only where no other use sees it, in the " ^
       string_of_int (length own_programs) ^ " programs and types reachable from rpublic.")
     else error (cat_lines ("Lists that are not used linearly:" :: own_conflicts));
+  end
 \<close>
 
 end

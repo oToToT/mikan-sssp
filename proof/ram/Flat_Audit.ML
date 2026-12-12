@@ -11,9 +11,64 @@ fun head_const t = (case head_of t of Const (n, _) => SOME n | _ => NONE);
 fun eq_parts prop = (case prop of
     @{const Trueprop} $ (Const (@{const_name HOL.eq}, _) $ l $ r) => SOME (l, r)
   | Const (@{const_name Pure.eq}, _) $ l $ r => SOME (l, r) | _ => NONE);
-fun def_axioms thy n =
-  Theory.all_axioms_of thy |> map_filter (fn (_, prop) =>
-    (case eq_parts prop of SOME (l, r) => if head_const l = SOME n then SOME (l, r) else NONE | NONE => NONE));
+(* Several hundred locale constants can fall back to the definitional
+   axioms. Index that list at most once per audit, in its own context.
+   Keep all equations for a head constant, in their original order. *)
+structure Axiom_Index = Proof_Data (
+  type T = (Context.theory_id * (term * term) list Symtab.table Lazy.lazy) option
+  val init = K NONE)
+
+fun index_axioms thy =
+  let
+    fun insert_eq (_, prop) tab =
+      (case eq_parts prop of
+         SOME (eq as (l, _)) =>
+           (case head_const l of SOME n => Symtab.map_default (n, []) (cons eq) tab | NONE => tab)
+       | NONE => tab)
+  in fold_rev insert_eq (Theory.all_axioms_of thy) Symtab.empty end
+
+(* A flatness check and an ownership check in the same theory can
+   use the same lazy index. Never reuse it after a theory change. *)
+fun current_index ctxt =
+  (case Axiom_Index.get ctxt of
+     SOME (id, table) =>
+       if Context.eq_thy_id (id, Context.theory_id (Proof_Context.theory_of ctxt))
+       then SOME table else NONE
+   | NONE => NONE)
+
+fun indexed_axioms ctxt =
+  if is_some (current_index ctxt) then ctxt
+  else
+    let val thy = Proof_Context.theory_of ctxt
+    in Axiom_Index.put (SOME (Context.theory_id thy, Lazy.lazy (fn () => index_axioms thy))) ctxt end
+
+(* Ctr_Sugar.ctr_sugar_of_case searches the full datatype registry.
+   Look up the same list of constructors at each occurrence of a case
+   operator. fold_rev preserves the first match in registry order.
+   Rebuild the table in the proof context of each traversal. *)
+structure Case_Index = Proof_Data (
+  type T = term list Symtab.table option
+  val init = K NONE)
+
+fun indexed ctxt =
+  let
+    fun add ({casex = Const (name, _), ctrs, ...}: Ctr_Sugar.ctr_sugar) =
+          Symtab.update (name, ctrs)
+      | add _ = I
+    val cases = fold_rev add (Ctr_Sugar.ctr_sugars_of ctxt) Symtab.empty
+  in Case_Index.put (SOME cases) (indexed_axioms ctxt) end
+
+fun case_constructors ctxt n =
+  (case Case_Index.get ctxt of
+     SOME cases => Symtab.lookup cases n
+   | NONE => Option.map #ctrs (Ctr_Sugar.ctr_sugar_of_case ctxt n))
+
+fun def_axioms ctxt n =
+  let val table = (case current_index ctxt of
+      SOME table => Lazy.force table
+    | NONE => index_axioms (Proof_Context.theory_of ctxt))
+  in the_default [] (Symtab.lookup table n) end
+
 fun equations ctxt n =
   let
     val thy = Proof_Context.theory_of ctxt
@@ -28,7 +83,7 @@ fun equations ctxt n =
       | ([@{const Trueprop} $ p], SOME (l, _)) =>
           (case strip_comb p of
              (Const (loc, _), ps) => Long_Name.base_name (Long_Name.qualifier n) = Long_Name.base_name loc andalso
-               is_some (try (Locale.check (Proof_Context.theory_of ctxt)) (loc, Position.none)) andalso
+               Locale.defined thy (Locale.intern thy loc) andalso
                forall is_Var ps andalso not (has_duplicates (op =) ps)
            | _ => false)
       | _ => false);
@@ -36,7 +91,7 @@ fun equations ctxt n =
       if not (locale_prem th) then NONE else
       (case eq_parts (Thm.concl_of th) of SOME (l, r) => if head_const l = SOME n then SOME (l, r) else NONE | NONE => NONE))
     val simps = (Global_Theory.get_thms thy (n ^ ".simps") handle ERROR _ => []) |> from_thms
-  in if not (null from_rules) then from_rules else if not (null simps) then simps else def_axioms thy n end
+  in if not (null from_rules) then from_rules else if not (null simps) then simps else def_axioms ctxt n end
   handle TYPE _ => [];
 
 (* Bound variables of the equation's left side become free variables. *)
@@ -70,7 +125,7 @@ val prim = [
   @{const_name Fun.comp}, @{const_name Fun.id}];
 
 fun ctr_or_case ctxt n =
-  is_some (Ctr_Sugar.ctr_sugar_of_case ctxt n) orelse
+  is_some (case_constructors ctxt n) orelse
   (case try (Sign.the_const_type (Proof_Context.theory_of ctxt)) n of
      SOME T => (case body_type T of
          Type (ty, _) => (case Ctr_Sugar.ctr_sugar_of ctxt ty of
@@ -130,7 +185,7 @@ fun trivial ctxt t =
                 @{const_name List.nth}, @{const_name List.list.hd}, @{const_name List.list.tl},
                 @{const_name List.last}, @{const_name List.butlast}, @{const_name Nat.size_class.size},
                 @{const_name HOL.True}, @{const_name HOL.False}, @{const_name Option.option.map_option}] n
-            orelse (ctr_or_case ctxt n andalso not (is_some (Ctr_Sugar.ctr_sugar_of_case ctxt n)))
+            orelse (ctr_or_case ctxt n andalso not (is_some (case_constructors ctxt n)))
          then forall (trivial ctxt) args
        else if null args andalso not (is_tick T) andalso length (binder_types T) > 0 then null (helper ctxt n)
        else false
@@ -236,7 +291,7 @@ and body ctxt n t =
         distinct (op =) (body ctxt n x @ body ctxt n y))
    | (Const (@{const_name HOL.Let}, _), [x, f]) => (arg ctxt n x; lam ctxt n f)
    | (Const (m, T), args) =>
-       if is_some (Ctr_Sugar.ctr_sugar_of_case ctxt m) orelse m = @{const_name Product_Type.prod.case_prod} then
+       if is_some (case_constructors ctxt m) orelse m = @{const_name Product_Type.prod.case_prod} then
          let val nb = length (binder_types T) - 1
          in if length args < nb + 1 then (offend n ("partial case " ^ str ctxt t); [C]) else
            (arg ctxt n (nth args nb);
@@ -300,6 +355,7 @@ and lam ctxt n f =
 (* Audit the programs reachable from n: their names and the offences found. *)
 fun check ctxt n =
   let
+    val ctxt = indexed ctxt
     val _ = (memo := Symtab.empty; programs := Symtab.empty; stack := []; offences := []; edges := [];
              params_of := Symtab.empty; reqs := Symtab.empty; calls := []; owed := []; passed_self := false)
     val _ = program ctxt n

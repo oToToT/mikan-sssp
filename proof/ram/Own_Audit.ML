@@ -37,7 +37,12 @@ datatype seg = F of string | E of string option;
 type path = string * seg list;
 type pos = string * string * seg list;
 type dyn = {tags: (int * int) list, grp: int, within: int list};
-type occ = {path: path, kind: kind, tags: (int * int) list, what: string, pos: int, grp: int,
+(* Keep the term describing a use. Formatting it on every visit to
+   the program dominates the ownership fixed point. Only an actual
+   diagnostic needs to print it. Reports take the context as an
+   argument so the tables do not retain a proof context. *)
+type report = Proof.context -> string;
+type occ = {path: path, kind: kind, tags: (int * int) list, what: term, pos: int, grp: int,
   within: int list, did: int, refill: string option};
 
 val counter = Unsynchronized.ref 0;
@@ -103,13 +108,13 @@ val dmodes = Unsynchronized.ref (Symtab.empty : seg list list list Symtab.table)
 val mmodes = Unsynchronized.ref (Symtab.empty : seg list list list Symtab.table);
 val fmodes = Unsynchronized.ref (Symtab.empty : bool list Symtab.table);
 val changed = Unsynchronized.ref false;
-val trace = Unsynchronized.ref ([] : string list);
+val trace = Unsynchronized.ref ([] : report list);
 val eq_memo = Unsynchronized.ref (Symtab.empty : (term * term) list Symtab.table);
 
 (* Where stored pointers go, what is shared, what is changed. *)
 val edges = Unsynchronized.ref ([] : (pos * pos) list);
-val seeds = Unsynchronized.ref ([] : (pos * string) list);
-val destroyed = Unsynchronized.ref ([] : (pos * string) list);
+val seeds = Unsynchronized.ref ([] : (pos * report) list);
+val destroyed = Unsynchronized.ref ([] : (pos * report) list);
 
 fun norm_rel ps =
   let val qs = map_filter (fn F "tail" => NONE | E _ => SOME (E NONE) | s => SOME s) ps
@@ -119,7 +124,17 @@ fun fun_root i = "#fun" ^ string_of_int i;
 fun fparam_root i j = "#fparam" ^ string_of_int i ^ "." ^ string_of_int j;
 val result_root = "#result";
 
-fun type_key ctxt m T = m ^ " :: " ^ YXML.content_of (Syntax.string_of_typ ctxt T);
+(* Program types recur at every round of the fixed point. Pretty-print
+   each distinct type only once in this check's proof context. *)
+val type_names = Unsynchronized.ref (Typtab.empty : string Typtab.table)
+fun type_key ctxt m T =
+  let
+    val name = (case Typtab.lookup (!type_names) T of
+        SOME s => s
+      | NONE =>
+          let val s = XML.content_of (YXML.parse_body (Syntax.string_of_typ ctxt T))
+          in type_names := Typtab.update (T, s) (!type_names); s end)
+  in m ^ " :: " ^ name end;
 fun register ctxt m T =
   let val k = type_key ctxt m T in
     (if Symtab.defined (!keys) k then () else (keys := Symtab.update (k, (m, T)) (!keys); changed := true)); k
@@ -205,7 +220,7 @@ fun unfold_comb t =
    | (Const (@{const_name Fun.id}, _), x :: rest) => unfold_comb (list_comb (x, rest))
    | _ => t);
 
-fun is_case ctxt m = is_some (Ctr_Sugar.ctr_sugar_of_case ctxt m) orelse m = @{const_name Product_Type.prod.case_prod};
+fun is_case ctxt m = is_some (Flat_Audit.case_constructors ctxt m) orelse m = @{const_name Product_Type.prod.case_prod};
 fun is_ctr ctxt m = Flat_Audit.ctr_or_case ctxt m andalso not (is_case ctxt m);
 fun is_prog_type T = Flat_Audit.is_tick T;
 
@@ -216,8 +231,8 @@ fun ctr_fields cn arity =
 
 fun case_fields ctxt m k arity =
   if m = @{const_name Product_Type.prod.case_prod} then [F "fst", F "snd"]
-  else (case Ctr_Sugar.ctr_sugar_of_case ctxt m of
-     SOME {ctrs, ...} => (case nth ctrs k of Const (cn, _) => ctr_fields cn arity | _ => map (fn j => F ("f" ^ string_of_int j)) (0 upto arity - 1))
+  else (case Flat_Audit.case_constructors ctxt m of
+     SOME ctrs => (case nth ctrs k of Const (cn, _) => ctr_fields cn arity | _ => map (fn j => F ("f" ^ string_of_int j)) (0 upto arity - 1))
    | NONE => map (fn j => F ("f" ^ string_of_int j)) (0 upto arity - 1));
 
 fun bind_vars env sp vs fs =
@@ -239,7 +254,7 @@ fun sub_dst dst rel = Option.map (fn q => add_pos q rel) dst;
 fun mk (c : ctx) (d : dyn) p k what did refill dst : occ =
   let
     val _ = (case (k, dst) of (Move, SOME q) => edge (pos_of c p) q | _ => ())
-    val _ = if k = Destroy then destroyed := (pos_of c p, short (#prog c) ^ ": " ^ what) :: !destroyed else ()
+    val _ = if k = Destroy then destroyed := (pos_of c p, fn ctxt => short (#prog c) ^ ": " ^ str ctxt what) :: !destroyed else ()
   in {path = p, kind = k, tags = #tags d, what = what, pos = next (), grp = #grp d, within = #within d, did = did, refill = refill} end;
 
 (* Occurrences of lists in a value term used in the given way (Spine, Borrow or Move); dst is
@@ -248,7 +263,7 @@ fun occ ctxt (c : ctx) (d : dyn) mode dst t0 : occ list =
   let
     val t = unfold_comb t0
     val T = (fastype_of t handle TERM _ => dummyT)
-    val what = str ctxt t
+    val what = t
     fun at p k = [mk c d p k what 0 NONE dst]
     fun sub m dst' u = occ ctxt c d m dst' u
     fun store m = if m = Spine then Borrow else m
@@ -318,7 +333,7 @@ fun occ ctxt (c : ctx) (d : dyn) mode dst t0 : occ list =
        else if m = @{const_name Option.option.map_option} then
          (case args of [f, x] => closure_value ctxt c d (sub_dst dst [F "Some.0"]) f @ sub mode dst x | _ => maps (sub Move dst) args)
        else if member (op =) Flat_Audit.prim m then maps (sub Spine NONE) args
-       else if is_prog_type Tm then (conflict (#prog c) ("a program inside a value: " ^ what); [])
+       else if is_prog_type Tm then (conflict (#prog c) ("a program inside a value: " ^ str ctxt what); [])
        else
          let
            (* the arguments are evaluated first, then the helper changes its own *)
@@ -331,7 +346,7 @@ fun occ ctxt (c : ctx) (d : dyn) mode dst t0 : occ list =
                | _ =>
                  if not (null (mode_of dmodes hk i)) then
                    (case apath ctxt c a of
-                      SOME p => if holds ctxt (fastype_of a) then ([], [mk c d p Destroy (str ctxt a) did NONE NONE]) else ([], [])
+                      SOME p => if holds ctxt (fastype_of a) then ([], [mk c d p Destroy a did NONE NONE]) else ([], [])
                     | NONE => (occ ctxt c d' Move dst a, []))
                  else if not (null (mode_of mmodes hk i)) then (occ ctxt c d' Move dst a, [])
                  else (occ ctxt c d' Borrow NONE a, []))) args
@@ -361,14 +376,14 @@ and closure_value ctxt (c : ctx) (d : dyn) dst f =
   let
     val (_, b) = strip_abs_fresh f
     val os = occ ctxt c d Move dst b
-  in captured c (outer_roots c f) os end
+  in captured ctxt c (outer_roots c f) os end
 
-and captured (c : ctx) outer os =
+and captured ctxt (c : ctx) outer os =
   let
     val outside = filter (fn (x : occ) => member (op =) outer (fst (#path x)) andalso not (is_slot (fst (#path x)))) os
     val _ = List.app (fn (x : occ) =>
-        if #kind x = Destroy then conflict (#prog c) ("a closure changes what it captures: " ^ #what x)
-        else if #kind x = Move then seeds := (pos_of c (#path x), short (#prog c) ^ ": a closure returns or stores " ^ #what x) :: !seeds
+        if #kind x = Destroy then conflict (#prog c) ("a closure changes what it captures: " ^ str ctxt (#what x))
+        else if #kind x = Move then seeds := (pos_of c (#path x), fn ctxt => short (#prog c) ^ ": a closure returns or stores " ^ str ctxt (#what x)) :: !seeds
         else ()) outside
   in map (fn (x : occ) => {path = #path x, kind = if #kind x = Spine then Spine else Borrow, tags = #tags x, what = #what x,
        pos = #pos x, grp = #grp x, within = #within x, did = 0, refill = NONE}) outside end
@@ -418,7 +433,7 @@ and helper ctxt m T =
 
 (* Pairs of uses within one step or one call: a change meets no other use, except as said
    above; storing a pointer that is also stored or borrowed shares it. *)
-fun unit_check (c : ctx) (os : occ list) =
+fun unit_check ctxt (c : ctx) (os : occ list) =
   let
     val arr = Array.fromList (sort (fn (a : occ, b : occ) => int_ord (#pos a, #pos b)) os)
     val len = Array.length arr
@@ -430,13 +445,13 @@ fun unit_check (c : ctx) (os : occ list) =
            (_, Destroy) =>
              if (if member (op =) (#within a) (#did b) then gives (#kind a)
                  else (case #kind a of Spine => false | Destroy => true | _ => not (in_elem (#path a) (#path b))))
-             then conflict (#prog c) ("one step uses " ^ path_str (#path a) ^ " and changes it: " ^ #what a ^ "  /  " ^ #what b) else ()
-         | (Destroy, _) => conflict (#prog c) ("one step changes " ^ path_str (#path a) ^ " and uses it: " ^ #what a ^ "  /  " ^ #what b)
+             then conflict (#prog c) ("one step uses " ^ path_str (#path a) ^ " and changes it: " ^ str ctxt (#what a) ^ "  /  " ^ str ctxt (#what b)) else ()
+         | (Destroy, _) => conflict (#prog c) ("one step changes " ^ path_str (#path a) ^ " and uses it: " ^ str ctxt (#what a) ^ "  /  " ^ str ctxt (#what b))
          | (Move, Spine) => ()
          | (Spine, _) => ()
          | (Borrow, Borrow) => ()
-         | _ => seeds := (pos_of c (#path a), short (#prog c) ^ ": stored twice in one step: " ^ #what a) ::
-                         (pos_of c (#path b), short (#prog c) ^ ": stored twice in one step: " ^ #what b) :: !seeds)
+         | _ => seeds := (pos_of c (#path a), fn ctxt => short (#prog c) ^ ": stored twice in one step: " ^ str ctxt (#what a)) ::
+                         (pos_of c (#path b), fn ctxt => short (#prog c) ^ ": stored twice in one step: " ^ str ctxt (#what b)) :: !seeds)
     val _ = List.app (fn i => List.app (fn j => pair (Array.sub (arr, i)) (Array.sub (arr, j))) (i + 1 upto len - 1)) (0 upto len - 1)
   in os end;
 
@@ -447,15 +462,15 @@ fun refill (a : occ) (b : occ) =
    | _ => false);
 
 (* A later use of a changed list is an error; of a stored one, shares it. *)
-fun seq_check (c : ctx) (first : occ list) (rest : occ list) =
+fun seq_check ctxt (c : ctx) (first : occ list) (rest : occ list) =
   List.app (fn (a : occ) =>
     if #kind a = Destroy then
       List.app (fn (b : occ) => if hits (#path a) b andalso compatible (#tags a) (#tags b)
-        then conflict (#prog c) ("used after it was changed: " ^ path_str (#path a) ^ ": " ^ #what a ^ "  then  " ^ #what b)
+        then conflict (#prog c) ("used after it was changed: " ^ path_str (#path a) ^ ": " ^ str ctxt (#what a) ^ "  then  " ^ str ctxt (#what b))
         else ()) rest
     else if #kind a = Move then
       (case find_first (fn (b : occ) => hits (#path a) b andalso compatible (#tags a) (#tags b) andalso not (refill a b)) rest of
-         SOME b => seeds := (pos_of c (#path a), short (#prog c) ^ ": stored, then used: " ^ #what a ^ "  then  " ^ #what b) :: !seeds
+         SOME b => seeds := (pos_of c (#path a), fn ctxt => short (#prog c) ^ ": stored, then used: " ^ str ctxt (#what a) ^ "  then  " ^ str ctxt (#what b)) :: !seeds
        | NONE => ())
     else ()) first;
 
@@ -464,27 +479,27 @@ fun uses v t = exists_subterm (fn u => u = v) t;
 (* Occurrences in a program term; disc: its value is thrown away; dst: where it goes. *)
 fun body ctxt (c : ctx) (d : dyn) disc dst t : occ list =
   (case strip_comb t of
-     (Const (@{const_name Tick.step}, _), [_, e]) => unit_check c (occ ctxt c d (if disc then Borrow else Move) dst e)
-   | (Const (@{const_name Tick.tret}, _), [x]) => unit_check c (occ ctxt c d (if disc then Borrow else Move) dst x)
+     (Const (@{const_name Tick.step}, _), [_, e]) => unit_check ctxt c (occ ctxt c d (if disc then Borrow else Move) dst e)
+   | (Const (@{const_name Tick.tret}, _), [x]) => unit_check ctxt c (occ ctxt c d (if disc then Borrow else Move) dst x)
    | (Const (@{const_name Tick.tbind}, _), [m, f]) =>
        let
          val (v, rest) = dest_abs_fresh (Envir.eta_long [] f)
          val om = body ctxt c d (not (uses v rest)) (SOME (#prog c, vname v, [])) m
          val orest = body ctxt c d disc dst rest
-       in seq_check c om orest; om @ orest end
+       in seq_check ctxt c om orest; om @ orest end
    | (Const (@{const_name HOL.Let}, _), [x, f]) =>
        let
          val (v, rest) = dest_abs_fresh (Envir.eta_long [] f)
-         val ox = unit_check c (occ ctxt c d (if uses v rest then Move else Borrow) (SOME (#prog c, vname v, [])) x)
+         val ox = unit_check ctxt c (occ ctxt c d (if uses v rest then Move else Borrow) (SOME (#prog c, vname v, [])) x)
          val orest = body ctxt c d disc dst rest
-       in seq_check c ox orest; ox @ orest end
+       in seq_check ctxt c ox orest; ox @ orest end
    | (Const (@{const_name HOL.If}, _), [b, x, y]) =>
        let
          val id = next ()
          val ob = occ ctxt c d Spine NONE b
          val ox = body ctxt c {tags = #tags d @ [(id, 0)], grp = #grp d, within = #within d} disc dst x
          val oy = body ctxt c {tags = #tags d @ [(id, 1)], grp = #grp d, within = #within d} disc dst y
-       in seq_check c ob (ox @ oy); ob @ ox @ oy end
+       in seq_check ctxt c ob (ox @ oy); ob @ ox @ oy end
    | (Const (@{const_name Tick.twhile}, _), [_, b, f, s]) =>
        let
          (* the state: s, then each round's value; the last is the loop's *)
@@ -497,16 +512,16 @@ fun body ctxt (c : ctx) (d : dyn) disc dst t : occ list =
          val os = occ ctxt c d Move (SOME stp) s
          val of_ = body ctxt c d false (SOME stp) fb
          val ob = occ ctxt c d Spine NONE bb
-         val cf = captured c (outer_roots c f) of_
-         val cb = captured c (outer_roots c b) ob
-       in unit_check c (cb @ cf @ os) end
+         val cf = captured ctxt c (outer_roots c f) of_
+         val cb = captured ctxt c (outer_roots c b) ob
+       in unit_check ctxt c (cb @ cf @ os) end
    | (Const (m, T), args) =>
        if is_case ctxt m then
          let
            val nb = length (binder_types T) - 1
            val scrut = nth args nb
            val sp = path_of c scrut
-           val so = (case sp of SOME _ => [] | NONE => unit_check c (occ ctxt c d Borrow NONE scrut))
+           val so = (case sp of SOME _ => [] | NONE => unit_check ctxt c (occ ctxt c d Borrow NONE scrut))
            val id = next ()
            val bs = flat (map_index (fn (k, br) =>
              let
@@ -514,7 +529,7 @@ fun body ctxt (c : ctx) (d : dyn) disc dst t : occ list =
                val vs = take (length (binder_types (fastype_of br))) vs
                val c' = {prog = #prog c, params = #params c, env = bind_vars (#env c) sp vs (case_fields ctxt m k (length vs))}
              in body ctxt c' {tags = #tags d @ [(id, k)], grp = #grp d, within = #within d} disc dst b end) (take nb args))
-         in seq_check c so bs; so @ bs end
+         in seq_check ctxt c so bs; so @ bs end
        else if is_prog_type T then
          let
            val k = register ctxt m T
@@ -523,10 +538,10 @@ fun body ctxt (c : ctx) (d : dyn) disc dst t : occ list =
              (case fastype_of a of
                 Type ("fun", _) => closure_arg ctxt c d a (k, i)
               | Ta => if is_prog_type Ta then closure_arg ctxt c d a (k, i) else call_arg ctxt c d (k, i) a)) args)
-         in unit_check c os end
+         in unit_check ctxt c os end
        else (conflict (#prog c) ("not a program: " ^ str ctxt t); [])
-   | (Free _, args) => unit_check c (fun_args ctxt c d dst (vname (head_of t)) args)
-   | (Var _, args) => unit_check c (fun_args ctxt c d dst (vname (head_of t)) args)
+   | (Free _, args) => unit_check ctxt c (fun_args ctxt c d dst (vname (head_of t)) args)
+   | (Var _, args) => unit_check ctxt c (fun_args ctxt c d dst (vname (head_of t)) args)
    | _ => (conflict (#prog c) ("unknown program " ^ str ctxt t); []))
 
 (* An argument of a call: borrowed; the parts the callee changes are changed, those it stores
@@ -550,7 +565,7 @@ and call_arg ctxt (c : ctx) (d : dyn) (k, i) a =
     fun part kd rel = maps (fn (po, t, r) =>
         (case po of
            SOME (rt, ps) => if holds ctxt (fastype_of t)
-             then [mk c d' (rt, ps @ r) kd (str ctxt a) 0 NONE (if kd = Move then SOME (k, arg_root i, rel) else NONE)] else []
+             then [mk c d' (rt, ps @ r) kd a 0 NONE (if kd = Move then SOME (k, arg_root i, rel) else NONE)] else []
          | NONE => occ ctxt c d' Move (SOME (k, arg_root i, [])) t)) (parts a rel)
   in occ ctxt c d' Borrow NONE a @ maps (part Destroy) drels @ maps (part Move) mrels end
 
@@ -565,7 +580,7 @@ and closure_arg ctxt (c : ctx) (d : dyn) f (k, i) =
     val os = if is_prog_type (fastype_of b) then body ctxt c d false dst b else occ ctxt c d Move dst b
     val flags = map (fn v => exists (fn (x : occ) => fst (#path x) = vname v andalso gives (#kind x)) os) vs
     val _ = or_fmodes (fkey k i) flags
-  in captured c (outer_roots c f) os end;
+  in captured ctxt c (outer_roots c f) os end;
 
 (* Variables of a pattern on the left of an equation are parts of the parameter. *)
 fun bind_pattern root ps pat env =
@@ -593,7 +608,7 @@ fun program ctxt key =
           (filter (fn (x : occ) => fst (#path x) = arg_root i andalso #kind x = kd) os)
         val _ = List.app (fn (x : occ) =>
             if String.isPrefix "#arg" (fst (#path x)) andalso gives (#kind x) then
-              trace := (short key ^ (if #kind x = Destroy then " changes " else " stores ") ^ path_str (#path x) ^ " in " ^ #what x) :: !trace
+              trace := (fn ctxt => short key ^ (if #kind x = Destroy then " changes " else " stores ") ^ path_str (#path x) ^ " in " ^ str ctxt (#what x)) :: !trace
             else ()) os
       in (map_index (fn (i, _) => rels Destroy i) ps, map_index (fn (i, _) => rels Move i) ps) end
     val ls = map one eqs
@@ -605,7 +620,7 @@ fun program ctxt key =
 fun propagate () =
   let
     val by_src = fold (fn (a as (s, r, _), b) => Symtab.map_default (s ^ " | " ^ r, []) (cons (a, b))) (!edges) Symtab.empty
-    val tab = Unsynchronized.ref (Symtab.empty : (seg list * string) list Symtab.table)
+    val tab = Unsynchronized.ref (Symtab.empty : (seg list * report) list Symtab.table)
     fun known (s, r, q) = exists (fn (q', _) => is_pre q' q) (the_default [] (Symtab.lookup (!tab) (s ^ " | " ^ r)))
     fun add (p as (s, r, q), why) work =
       if known p then work
@@ -624,6 +639,8 @@ fun propagate () =
 
 fun check ctxt n =
   let
+    val ctxt = Flat_Audit.indexed ctxt
+    val _ = type_names := Typtab.empty
     val _ = (trace := []; keys := Symtab.empty; dmodes := Symtab.empty; mmodes := Symtab.empty; fmodes := Symtab.empty;
              holds_memo := Symtab.empty; eq_memo := Symtab.empty)
     val thy = Proof_Context.theory_of ctxt
@@ -637,7 +654,7 @@ fun check ctxt n =
     val shared = propagate ()
     val _ = List.app (fn ((s, r, q), what) =>
         (case find_first (fn (q', _) => is_pre q' q) (the_default [] (Symtab.lookup shared (s ^ " | " ^ r))) of
-           SOME (_, why) => conflicts := (what ^ "  changes a shared list (" ^ why ^ ")") :: !conflicts
+           SOME (_, why) => conflicts := (what ctxt ^ "  changes a shared list (" ^ why ctxt ^ ")") :: !conflicts
          | NONE => ())) (!destroyed)
   in (rounds, Symtab.keys (!keys), distinct (op =) (rev (!conflicts))) end;
 
