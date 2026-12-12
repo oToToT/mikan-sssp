@@ -72,6 +72,8 @@ shortest_paths_sparse(const DirectedGraph &graph, Vertex source);
 // The hand-written C++ solver, with full statistics. It runs Mikan. It is the
 // reference in tests and benchmarks; with MIKAN_VERIFIED it is in the separate
 // mikan_reference library target.
+// It requires compiler support for signed 128-bit integers and throws
+// std::range_error if an intermediate exceeds that range.
 namespace reference {
 [[nodiscard]] SolverResult
 shortest_paths(const DirectedGraph &graph, Vertex source);

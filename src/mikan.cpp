@@ -34,71 +34,52 @@ unsigned bits(std::uint64_t x) {
   return n;
 }
 
-// Signed two's complement with four unsigned limbs. For at most 64-bit
-// indices and weights the scaled path lengths and prices need < 200 bits.
-struct Wide {
-  std::array<std::uint64_t, 4> limb{};
+#if !defined(__SIZEOF_INT128__)
+#error "The Mikan reference solver requires compiler support for signed 128-bit integers."
+#endif
 
-  Wide() = default;
-  explicit Wide(Weight x) {
-    limb.fill(x < 0 ? UINT64_MAX : 0);
-    limb[0] = static_cast<std::uint64_t>(x);
-  }
-  bool negative() const { return (limb.back() >> 63) != 0; }
-  friend bool operator==(const Wide &a, const Wide &b) { return a.limb == b.limb; }
-  friend bool operator<(const Wide &a, const Wide &b) {
-    if (a.negative() != b.negative()) return a.negative();
-    return std::lexicographical_compare(a.limb.rbegin(), a.limb.rend(),
-                                        b.limb.rbegin(), b.limb.rend());
-  }
-  friend Wide operator+(Wide a, const Wide &b) {
-    std::uint64_t carry = 0;
-    for (std::size_t i = 0; i < a.limb.size(); ++i) {
-      const auto sum = a.limb[i] + b.limb[i];
-      const auto total = sum + carry;
-      carry = sum < a.limb[i] || total < sum;
-      a.limb[i] = total;
-    }
-    return a;
-  }
-  friend Wide operator-(Wide a, Wide b) {
-    for (auto &word : b.limb) word = ~word;
-    return a + b + Wide(1);
-  }
-  Wide left(unsigned count) const {
-    Wide out;
-    const unsigned words = count / 64, shift = count % 64;
-    for (unsigned i = words; i < 4; ++i) {
-      out.limb[i] = limb[i - words] << shift;
-      if (shift && i > words) out.limb[i] |= limb[i - words - 1] >> (64 - shift);
-    }
-    return out;
-  }
-  Wide floor_shift(unsigned count) const {
-    Wide out;
-    const auto word = [&](unsigned i) {
-      return i < 4 ? limb[i] : (negative() ? UINT64_MAX : UINT64_C(0));
-    };
-    for (unsigned i = 0; i < 4; ++i) {
-      const unsigned j = i + count / 64, shift = count % 64;
-      out.limb[i] = word(j) >> shift;
-      if (shift) out.limb[i] |= word(j + 1) << (64 - shift);
-    }
-    return out;
-  }
-  // Greatest value at most *this with the specified low bits.
-  Wide round_down_residue(std::uint64_t residue, std::uint64_t mask) const {
-    Wide excess;
-    excess.limb[0] = (limb[0] - residue) & mask;
-    return *this - excess;
-  }
-  Weight narrow() const {
-    if (*this < Wide(INT64_MIN) || Wide(INT64_MAX) < *this)
-      throw std::overflow_error("shortest distance exceeds int64");
-    if (!negative()) return static_cast<Weight>(limb[0]);
-    return -1 - static_cast<Weight>(~limb[0]);
-  }
-};
+using Wide = __int128_t;
+constexpr unsigned wide_sign_bit = 127;
+static_assert((Wide{-3} >> 1) == -2, "scaling needs arithmetic right shift");
+
+Wide add_wide(Wide a, Wide b) {
+  Wide result;
+  if (__builtin_add_overflow(a, b, &result))
+    throw std::range_error("reference intermediate exceeds signed 128-bit range");
+  return result;
+}
+
+Wide subtract_wide(Wide a, Wide b) {
+  Wide result;
+  if (__builtin_sub_overflow(a, b, &result))
+    throw std::range_error("reference intermediate exceeds signed 128-bit range");
+  return result;
+}
+
+Wide scale_up(Wide value, unsigned count) {
+  Wide result;
+  if (count >= wide_sign_bit ||
+      __builtin_mul_overflow(value, Wide{1} << count, &result))
+    throw std::range_error("reference intermediate exceeds signed 128-bit range");
+  return result;
+}
+
+Wide floor_shift(Wide value, unsigned count) {
+  // Preserve floor division even when the scale count is wider than the type.
+  return value >> std::min(count, wide_sign_bit);
+}
+
+// Greatest value at most value with the specified low bits.
+Wide round_down_residue(Wide value, std::uint64_t residue, std::uint64_t mask) {
+  const auto excess = (static_cast<std::uint64_t>(value) - residue) & mask;
+  return subtract_wide(value, excess);
+}
+
+Weight narrow_distance(Wide value) {
+  if (value < INT64_MIN || value > INT64_MAX)
+    throw std::overflow_error("shortest distance exceeds int64");
+  return static_cast<Weight>(value);
+}
 
 // Build only the reachable component, even for a huge sparse public ID space.
 // DFS finish order also supplies one inexpensive candidate for exact distances.
@@ -154,7 +135,7 @@ struct Graph {
       if (!finite[u]) continue;
       for (auto [v, id] : adj[0][u]) {
         ++stats.edge_scans;
-        Wide value = labels[u] + Wide(edges[id].weight);
+        const Wide value = add_wide(labels[u], edges[id].weight);
         if (!finite[v] || value < labels[v]) {
           labels[v] = value;
           finite[v] = true;
@@ -163,7 +144,7 @@ struct Graph {
     }
     for (const auto &e : edges) {
       ++stats.edge_scans;
-      if (!finite[e.to] || labels[e.from] + Wide(e.weight) < labels[e.to])
+      if (!finite[e.to] || add_wide(labels[e.from], e.weight) < labels[e.to])
         return std::nullopt;
     }
     return labels;
@@ -1413,7 +1394,7 @@ public:
     std::vector<Wide> scaled;
     scaled.reserve(g.edges.size());
     for (const auto &e : g.edges) {
-      scaled.push_back(Wide(e.weight).left(shift));
+      scaled.push_back(scale_up(e.weight, shift));
       if (e.weight < 0)
         negative = std::max(negative, UINT64_C(0) - static_cast<std::uint64_t>(e.weight));
     }
@@ -1425,15 +1406,19 @@ public:
     const unsigned scales = already_feasible ? 0 : bits(negative) + shift;
     for (unsigned j = scales; j-- > 0;) {
       ++stats.integer_scales;
-      for (auto &p : price) p = p.left(1);
+      for (auto &p : price) p = scale_up(p, 1);
       for (V i = 0; i < cost.size(); ++i) {
         const auto &e = g.edges[i];
-        const Wide c = scaled[i].floor_shift(j) + Wide(2) + price[e.from] - price[e.to];
-        cost[i] = Wide(limit) < c ? limit : c.narrow();
+        const Wide tail = add_wide(add_wide(floor_shift(scaled[i], j), 2), price[e.from]);
+        const Wide c = subtract_wide(tail, price[e.to]);
+        cost[i] = limit < c ? limit : narrow_distance(c);
         if (cost[i] < -2) throw std::logic_error("infeasible bit-scaling potential");
       }
       auto correction = potential(g.order, 4 * n, 0);
-      for (V i = 0; i < n; ++i) price[g.order[i]] = price[g.order[i]] + Wide(correction[i]);
+      for (V i = 0; i < n; ++i) {
+        const V v = g.order[i];
+        price[v] = add_wide(price[v], correction[i]);
+      }
     }
 
     using Entry = std::pair<Wide, V>;
@@ -1441,16 +1426,17 @@ public:
     std::vector<Wide> dist(n);
     std::vector<bool> finite(n);
     finite[0] = true;
-    heap.emplace(Wide(0), 0);
+    heap.emplace(0, 0);
     while (!heap.empty()) {
       auto [key, u] = heap.top();
       heap.pop();
       if (!(dist[u] == key)) continue;
       for (auto [v, id] : g.adj[0][u]) {
         ++stats.edge_scans;
-        const Wide length = scaled[id] + Wide(2) + price[u] - price[v];
-        if (length.negative()) throw std::logic_error("negative final reduced cost");
-        const Wide next = key + length;
+        const Wide tail = add_wide(add_wide(scaled[id], 2), price[u]);
+        const Wide length = subtract_wide(tail, price[v]);
+        if (length < 0) throw std::logic_error("negative final reduced cost");
+        const Wide next = add_wide(key, length);
         if (!finite[v] || next < dist[v]) {
           finite[v] = true;
           dist[v] = next;
@@ -1459,8 +1445,8 @@ public:
       }
     }
     for (V v = 0; v < n; ++v) {
-      auto rounded = (dist[v] + price[v] - price[0]).floor_shift(shift);
-      dist[v] = h ? rounded.round_down_residue(sums[v], mask) : rounded;
+      const Wide rounded = floor_shift(subtract_wide(add_wide(dist[v], price[v]), price[0]), shift);
+      dist[v] = h ? round_down_residue(rounded, sums[v], mask) : rounded;
     }
     return dist;
   }
@@ -1760,22 +1746,43 @@ void verify_deep_for_testing() {
         throw std::runtime_error("deep solve disagrees with Bellman-Ford on the cycle");
       if (cycle) continue;
       for (auto [original, compact] : graph.ids)
-        if (values[compact].narrow() != oracle.distance[original].value)
+        if (narrow_distance(values[compact]) != oracle.distance[original].value)
           throw std::runtime_error("deep solve disagrees with Bellman-Ford on a distance");
     }
   }
 }
 
 void verify_residue_scaling_for_testing() {
-  // Exercise limb boundaries too large to reach through an allocated graph.
+  // Check the native word boundary and residues that span all 64 low bits.
+  constexpr Wide half = Wide{1} << 126;
+  constexpr Wide maximum = half + (half - 1);
+  constexpr Wide minimum = -maximum - 1;
+  if (scale_up(INT64_MIN, 64) != minimum ||
+      floor_shift(maximum, wide_sign_bit + 1) != 0 ||
+      floor_shift(minimum, wide_sign_bit + 1) != -1)
+    throw std::runtime_error("signed 128-bit scaling boundary");
+
+  const auto expect_range_error = [](auto operation) {
+    try {
+      (void)operation();
+    } catch (const std::range_error &) {
+      return;
+    }
+    throw std::runtime_error("signed 128-bit intermediate overflow was accepted");
+  };
+  expect_range_error([&] { return add_wide(maximum, 1); });
+  expect_range_error([&] { return subtract_wide(minimum, 1); });
+  expect_range_error([] { return scale_up(INT64_MIN, 65); });
+  expect_range_error([&] { return round_down_residue(minimum, 1, 1); });
+
   for (unsigned h : {0U, 1U, 31U, 63U, 64U}) {
     const auto mask = h == 64 ? UINT64_MAX : (UINT64_C(1) << h) - 1;
     for (auto r : {UINT64_C(0), UINT64_C(1), UINT64_MAX}) {
-      Wide low;
-      low.limb[0] = r & mask;
-      for (Wide q : {Wide(INT64_MIN).left(3), Wide(-1), Wide(0), Wide(INT64_MAX).left(3)}) {
-        if (!(q.round_down_residue(r, mask) == (q - low).floor_shift(h).left(h) + low))
-          throw std::runtime_error("residue subtraction crossed a limb incorrectly");
+      const Wide low = r & mask;
+      for (Wide q : {scale_up(INT64_MIN, 3), Wide{-1}, Wide{0}, scale_up(INT64_MAX, 3)}) {
+        const Wide expected = add_wide(scale_up(floor_shift(subtract_wide(q, low), h), h), low);
+        if (round_down_residue(q, r, mask) != expected)
+          throw std::runtime_error("incorrect unsigned residue subtraction");
       }
     }
   }
@@ -1796,7 +1803,7 @@ void verify_residue_scaling_for_testing() {
     if (stats.saved_scale_bits != h || stats.integer_scales != (shift <= 1 ? 0 : shift + 1))
       throw std::runtime_error("residue certificate used the wrong number of scales");
     for (auto [v, i] : graph.ids)
-      if (answer[i].narrow() != -static_cast<Weight>(v))
+      if (narrow_distance(answer[i]) != -static_cast<Weight>(v))
         throw std::runtime_error("incorrect signed residue rounding");
     input.add_edge(n - 1, n - 1, -gap);
     Graph cyclic(input, 0);
@@ -1850,7 +1857,7 @@ static SparseSolverResult compact_distances(const DirectedGraph &input, Vertex s
   }
   result.sssp.distance.reserve(graph.ids.size());
   for (auto [original, compact] : graph.ids)
-    result.sssp.distance.push_back({original, (*values)[compact].narrow()});
+    result.sssp.distance.push_back({original, narrow_distance((*values)[compact])});
   return result;
 }
 
