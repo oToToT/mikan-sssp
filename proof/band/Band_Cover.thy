@@ -583,7 +583,14 @@ fun carve :: "(('v \<Rightarrow> int) \<times> int) list \<Rightarrow> 'v set \<
 | "carve ((h, r) # cs) P = Cut h r (Leaf {v \<in> P. h v \<le> r}) (carve cs {v \<in> P. r < h v})"
 
 lemma verts_carve: "verts (carve cs P) = P"
-  by (induction cs P rule: carve.induct) auto
+proof (induction cs P rule: carve.induct)
+  case (1 P)
+  show ?case by (simp only: carve.simps verts.simps)
+next
+  case (2 h r cs P)
+  have "{v \<in> P. h v \<le> r} \<union> {v \<in> P. r < h v} = P" by auto
+  then show ?case by (simp only: carve.simps verts.simps "2.IH")
+qed
 
 lemma cut_ok_carve:
   "(\<And>h r. (h, r) \<in> set cs \<Longrightarrow> rises E c P h) \<Longrightarrow> cut_ok E c (carve cs P)"

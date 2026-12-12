@@ -274,15 +274,23 @@ definition read_band :: "nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarr
 lemma inc_le_mono: "inc_le inc r \<Longrightarrow> r \<le> r' \<Longrightarrow> inc_le inc r'"
   unfolding inc_le_def by auto
 
+lemma legacy_band_grid: "8*(d div 64) \<le> (d::nat)"
+proof -
+  have "8*(d div 64) \<le> 64*(d div 64)" by (rule mult_le_mono1) simp
+  also have "\<dots> \<le> d" using div_times_less_eq_dividend[of d 64] by (simp add: mult.commute)
+  finally show ?thesis .
+qed
+
 locale band_csr = csr_regions V mass L N st to eid cst E c D d arrange
   for V mass L N st to eid cst E c D d arrange +
   fixes b :: nat
-  assumes b_pos: "1 \<le> b" and L_band: "L = (2^b)^8" and D_scale: "D = d div 64"
+  assumes b_pos: "1 \<le> b" and L_band: "L = (2^b)^8"
+    and D_lower: "d div 64 \<le> D" and D_upper: "8*D \<le> d"
 begin
 
 sublocale B: band_divider V mass L E c D d points b
-  by (rule band_divider.intro[OF divider.trace_divider_axioms], rule band_divider_axioms.intro)
-    (rule b_pos L_band D_scale)+
+  by (rule band_divider.intro[OF divider.trace_divider_axioms],
+      rule band_divider_axioms.intro[OF b_pos L_band D_lower D_upper])
 
 abbreviation "qrec out U s bud \<equiv> fst(snd(snd(snd(queue_view.settled N (st out) (to out) (eid out) cst U mass s D arrange bud))))"
 abbreviation "qcut out U s bud \<equiv> snd(snd(snd(snd(snd(queue_view.settled N (st out) (to out) (eid out) cst U mass s D arrange bud)))))"

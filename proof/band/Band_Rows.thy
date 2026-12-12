@@ -93,7 +93,7 @@ proof -
     by (rule band_search_context[OF d(1) dn])
   interpret Bb: band_csr V masses bandL N st to eid "costs c" edges c "d div 64" d "\<lambda>_ h. h" bandb
     by (rule band_csr.intro[OF band_search_context[OF d(1) dn]], rule band_csr_axioms.intro)
-      (simp_all add: band_levels_def band_bits_def)
+      (simp_all add: legacy_band_grid band_levels_def band_bits_def)
   have shape: "band_shape_at c X d = Bb.budget_shape X" by (simp add: band_shape_at_def)
   note sc = Bb.budget_shape_correct[OF X(1) inv]
   have pos: "1\<le>Cr.G.vol X" by (rule Cr.G.vol_pos[OF X])

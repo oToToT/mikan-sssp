@@ -160,7 +160,7 @@ proof (cases "k = 0")
 qed simp
 
 lemma round_cap:
-  assumes k: "0 < k" and D: "D = d div 64"
+  assumes k: "0 < k" and D: "d div 64 \<le> D"
   shows "2*d \<le> Suc (128*k) * Suc (D div k)"
 proof -
   define q where "q = k * Suc (D div k)"
@@ -184,7 +184,8 @@ fun local_of :: "'v band_trial \<Rightarrow> 'v local_trial" where
 locale band_divider = trace_divider V mass L E c D d pts
   for V :: "nat set" and mass L E c D d pts +
   fixes b :: nat
-  assumes b_pos: "1 \<le> b" and L_band: "L = (2^b)^8" and D_scale: "D = d div 64"
+  assumes b_pos: "1 \<le> b" and L_band: "L = (2^b)^8"
+    and D_lower: "d div 64 \<le> D" and D_upper: "8*D \<le> d"
 begin
 
 definition bG :: nat where "bG = 16*(2^b)^2"
@@ -269,10 +270,10 @@ lemma caps:
   "2*d \<le> Suc (128*bS) * lt" "2*d \<le> Suc (512*bN) * Suc lw"
   "2*d \<le> Suc (128*hS) * ht" "2*d \<le> Suc (512*bH) * Suc hw"
 proof -
-  show "2*d \<le> Suc (128*bS) * lt" by (rule round_cap[OF params_pos(3) D_scale])
-  show "2*d \<le> Suc (128*hS) * ht" by (rule round_cap[OF params_pos(5) D_scale])
+  show "2*d \<le> Suc (128*bS) * lt" by (rule round_cap[OF params_pos(3) D_lower])
+  show "2*d \<le> Suc (128*hS) * ht" by (rule round_cap[OF params_pos(5) D_lower])
   have "0 < 4*bN" "0 < 4*bH" using params_pos by simp_all
-  from round_cap[OF this(1) D_scale] round_cap[OF this(2) D_scale]
+  from round_cap[OF this(1) D_lower] round_cap[OF this(2) D_lower]
   show "2*d \<le> Suc (512*bN) * Suc lw" "2*d \<le> Suc (512*bH) * Suc hw" by (simp_all add: lw_def hw_def)
 qed
 
@@ -690,6 +691,50 @@ definition heavy_pick :: "nat \<Rightarrow> helem list \<Rightarrow> nat" where
      | Some k \<Rightarrow> (case List.find (\<lambda>j. s (Suc j) - s j \<le> T div bH div (2*bG)) [4*bG*k+bG..<4*bG*k+3*bG] of
          None \<Rightarrow> 0 | Some j \<Rightarrow> j))"
 
+definition heavy_pick_on :: "nat \<Rightarrow> (nat \<Rightarrow> nat) \<Rightarrow> nat" where
+  "heavy_pick_on T s = (case List.find (\<lambda>k. s (4*bG*Suc k) - s (4*bG*k) \<le> T div bH) [0..<bH] of None \<Rightarrow> 0
+     | Some k \<Rightarrow> (case List.find (\<lambda>j. s (Suc j) - s j \<le> T div bH div (2*bG)) [4*bG*k+bG..<4*bG*k+3*bG] of
+         None \<Rightarrow> 0 | Some j \<Rightarrow> j))"
+
+lemma heavy_pick_on_found:
+  fixes s :: "nat \<Rightarrow> nat"
+  assumes top: "s hS \<le> T" and mono: "\<And>j. s j \<le> s (Suc j)"
+  shows "\<exists>k<bH. 4*bG*k+bG \<le> heavy_pick_on T s \<and> heavy_pick_on T s < 4*bG*k+3*bG \<and>
+    s (Suc (heavy_pick_on T s)) - s (heavy_pick_on T s)
+      \<le> T div bH div (2*bG) \<and>
+    s (4*bG*Suc k) - s (4*bG*k) \<le> T div bH"
+proof -
+  have up: "s a \<le> s b" if "a \<le> b" for a b using lift_Suc_mono_le[of s, OF mono that] .
+  have bh: "T < bH * Suc (T div bH)" by (rule lt_mult_suc_div[OF params_pos(4)])
+  let ?f = "\<lambda>k. s (4*bG*k)"
+  have fmono: "?f k \<le> ?f (Suc k)" for k by (rule up) simp
+  have "?f bH - ?f 0 \<le> T" using top by (simp add: hS_def mult.assoc)
+  then have "\<exists>k<bH. ?f (Suc k) - ?f k \<le> T div bH" using small_step[of ?f bH "T div bH", OF fmono] bh by simp
+  then obtain k where fk: "List.find (\<lambda>k. s (4*bG*Suc k) - s (4*bG*k) \<le> T div bH) [0..<bH] = Some k"
+    by (cases "List.find (\<lambda>k. s (4*bG*Suc k) - s (4*bG*k) \<le> T div bH) [0..<bH]") (auto simp: find_None_iff)
+  have k: "k < bH" "s (4*bG*Suc k) - s (4*bG*k) \<le> T div bH" using fk by (auto dest: find_Some_iff[THEN iffD1])
+  let ?g = "\<lambda>j. s (4*bG*k+bG+j)"
+  have gmono: "?g j \<le> ?g (Suc j)" for j by (rule up) simp
+  have "?g (2*bG) - ?g 0 \<le> s (4*bG*Suc k) - s (4*bG*k)"
+  proof -
+    have "s (4*bG*k) \<le> ?g 0" "?g (2*bG) \<le> s (4*bG*Suc k)" by (rule up; simp)+
+    then show ?thesis by simp
+  qed
+  moreover have "T div bH < 2*bG * Suc (T div bH div (2*bG))" by (rule lt_mult_suc_div) (use params_pos(1) in simp)
+  ultimately have "\<exists>j<2*bG. ?g (Suc j) - ?g j \<le> T div bH div (2*bG)"
+    using small_step[of ?g "2*bG" "T div bH div (2*bG)", OF gmono] k(2) by simp
+  then obtain j where j: "j < 2*bG" "s (Suc (4*bG*k+bG+j)) - s (4*bG*k+bG+j) \<le> T div bH div (2*bG)" by auto
+  have "\<exists>i\<in>set [4*bG*k+bG..<4*bG*k+3*bG]. s (Suc i) - s i \<le> T div bH div (2*bG)"
+    using j by (intro bexI[of _ "4*bG*k+bG+j"]) auto
+  then obtain i where fi: "List.find (\<lambda>i. s (Suc i) - s i \<le> T div bH div (2*bG)) [4*bG*k+bG..<4*bG*k+3*bG] = Some i"
+    by (cases "List.find (\<lambda>i. s (Suc i) - s i \<le> T div bH div (2*bG)) [4*bG*k+bG..<4*bG*k+3*bG]")
+      (auto simp: find_None_iff)
+  have i: "i \<in> set [4*bG*k+bG..<4*bG*k+3*bG]" "s (Suc i) - s i \<le> T div bH div (2*bG)"
+    using fi by (auto dest: find_Some_iff[THEN iffD1])
+  have pick: "heavy_pick_on T s = i" by (simp only: heavy_pick_on_def fk fi option.case)
+  show ?thesis using k i unfolding pick by auto
+qed
+
 lemma heavy_pick_found:
   assumes top: "prefix_weight mass ps (hvrad hS) \<le> T"
   shows "\<exists>k<bH. 4*bG*k+bG \<le> heavy_pick T ps \<and> heavy_pick T ps < 4*bG*k+3*bG \<and>
@@ -699,35 +744,8 @@ lemma heavy_pick_found:
 proof -
   let ?s = "\<lambda>j. prefix_weight mass ps (hvrad j)"
   have mono: "?s j \<le> ?s (Suc j)" for j by (rule prefix_weight_mono[OF hvrad_mono]) simp
-  have up: "?s a \<le> ?s b" if "a \<le> b" for a b using lift_Suc_mono_le[of ?s, OF mono that] .
-  have bh: "T < bH * Suc (T div bH)" by (rule lt_mult_suc_div[OF params_pos(4)])
-  let ?f = "\<lambda>k. ?s (4*bG*k)"
-  have fmono: "?f k \<le> ?f (Suc k)" for k by (rule up) simp
-  have "?f bH - ?f 0 \<le> T" using top by (simp add: hS_def mult.assoc)
-  then have "\<exists>k<bH. ?f (Suc k) - ?f k \<le> T div bH" using small_step[of ?f bH "T div bH", OF fmono] bh by simp
-  then obtain k where fk: "List.find (\<lambda>k. ?s (4*bG*Suc k) - ?s (4*bG*k) \<le> T div bH) [0..<bH] = Some k"
-    by (cases "List.find (\<lambda>k. ?s (4*bG*Suc k) - ?s (4*bG*k) \<le> T div bH) [0..<bH]") (auto simp: find_None_iff)
-  have k: "k < bH" "?s (4*bG*Suc k) - ?s (4*bG*k) \<le> T div bH" using fk by (auto dest: find_Some_iff[THEN iffD1])
-  let ?g = "\<lambda>j. ?s (4*bG*k+bG+j)"
-  have gmono: "?g j \<le> ?g (Suc j)" for j by (rule up) simp
-  have "?g (2*bG) - ?g 0 \<le> ?s (4*bG*Suc k) - ?s (4*bG*k)"
-  proof -
-    have "?s (4*bG*k) \<le> ?g 0" "?g (2*bG) \<le> ?s (4*bG*Suc k)" by (rule up; simp)+
-    then show ?thesis by simp
-  qed
-  moreover have "T div bH < 2*bG * Suc (T div bH div (2*bG))" by (rule lt_mult_suc_div) (use params_pos(1) in simp)
-  ultimately have "\<exists>j<2*bG. ?g (Suc j) - ?g j \<le> T div bH div (2*bG)"
-    using small_step[of ?g "2*bG" "T div bH div (2*bG)", OF gmono] k(2) by simp
-  then obtain j where j: "j < 2*bG" "?s (Suc (4*bG*k+bG+j)) - ?s (4*bG*k+bG+j) \<le> T div bH div (2*bG)" by auto
-  have "\<exists>i\<in>set [4*bG*k+bG..<4*bG*k+3*bG]. ?s (Suc i) - ?s i \<le> T div bH div (2*bG)"
-    using j by (intro bexI[of _ "4*bG*k+bG+j"]) auto
-  then obtain i where fi: "List.find (\<lambda>i. ?s (Suc i) - ?s i \<le> T div bH div (2*bG)) [4*bG*k+bG..<4*bG*k+3*bG] = Some i"
-    by (cases "List.find (\<lambda>i. ?s (Suc i) - ?s i \<le> T div bH div (2*bG)) [4*bG*k+bG..<4*bG*k+3*bG]")
-      (auto simp: find_None_iff)
-  have i: "i \<in> set [4*bG*k+bG..<4*bG*k+3*bG]" "?s (Suc i) - ?s i \<le> T div bH div (2*bG)"
-    using fi by (auto dest: find_Some_iff[THEN iffD1])
-  have pick: "heavy_pick T ps = i" by (simp only: heavy_pick_def Let_def fk fi option.case)
-  show ?thesis using k i unfolding pick by auto
+  have same: "heavy_pick_on T ?s = heavy_pick T ps" by (simp add: heavy_pick_on_def heavy_pick_def)
+  show ?thesis using heavy_pick_on_found[where s="?s" and T=T, OF top mono] unfolding same .
 qed
 
 definition band_heavy_node :: "nat set \<Rightarrow> nat \<Rightarrow> band_node" where
@@ -739,58 +757,83 @@ definition band_heavy_node :: "nat set \<Rightarrow> nat \<Rightarrow> band_node
        [(Some 0, oc - ic), (None, oc \<inter> prefix_band qs (hvrad j) hw), (Some 1, oc \<inter> ic),
         (None, prefix_band ps (hvrad i) hw), (Some 2, P - oc)] hw (512*bH))"
 
+definition band_heavy_node_at :: "nat set \<Rightarrow> (nat \<Rightarrow> nat) \<Rightarrow> helem list \<Rightarrow> helem list \<Rightarrow> band_node" where
+  "band_heavy_node_at P rad ps qs = (let T = G.vol P;
+     i = heavy_pick_on T (\<lambda>k. prefix_weight mass ps (rad k));
+     j = heavy_pick_on T (\<lambda>k. prefix_weight mass qs (rad k));
+     oc = prefix_ball ps (rad i); op = prefix_ball ps (rad (Suc i));
+     ic = prefix_ball qs (rad j); ip = prefix_ball qs (rad (Suc j)) in
+     Band_Node P [(op - ic, d), (op \<inter> ip, d div 2), (P - oc, d)] ht (128*hS)
+       [(Some 0, oc - ic), (None, oc \<inter> prefix_band qs (rad j) hw), (Some 1, oc \<inter> ic),
+        (None, prefix_band ps (rad i) hw), (Some 2, P - oc)] hw (512*bH))"
+
 abbreviation kids_ok :: "nat set \<Rightarrow> (nat set \<times> nat) list \<Rightarrow> bool" where
   "kids_ok P ks \<equiv> (\<forall>(B,e)\<in>set ks. B \<subseteq> P \<and> 1 \<le> e \<and> e \<le> d \<and> (8*G.vol B \<le> 7*G.vol P \<or> 2*e \<le> d) \<and>
       call_inv E c B e) \<and> G.vol P \<le> (\<Sum>(B,e)\<leftarrow>ks. G.vol B) \<and>
     (\<Sum>(B,e)\<leftarrow>ks. Phi (real L) (real (G.vol B)) (real e)) \<le> Phi (real L) (real (G.vol P)) (real d)"
 
-lemma band_heavy_post:
-  assumes P: "P\<subseteq>V" and s: "s\<in>P" and big: "large_balls P s" and inv: "call_inv E c P d"
-  shows "node_domain (band_heavy_node P s) = P \<and> band_lawful E c d (band_heavy_node P s) \<and>
-    kids_ok P (node_kids (band_heavy_node P s))"
+lemma band_heavy_post_at:
+  fixes R :: nat and rad :: "nat \<Rightarrow> nat"
+  assumes P: "P\<subseteq>V" and s: "s\<in>P" and inv: "call_inv E c P d"
+    and out: "settled_balls E c P s True R mass ps"
+    and inward: "settled_balls E c P s False R mass qs"
+    and scale: "8*R \<le> d"
+    and limit: "rad hS \<le> 2*R"
+    and mono: "\<And>i j. i \<le> j \<Longrightarrow> rad i \<le> rad j"
+    and steps: "\<And>i. rad i + D div hS \<le> rad (Suc i)"
+    and band_step: "\<And>i. rad i + hw \<le> rad (i+bG)"
+    and big: "\<And>out. G.vol P \<le> 8*G.vol (oriented_ball E c P s out (rad 0))"
+  shows "node_domain (band_heavy_node_at P rad ps qs) = P \<and>
+    band_lawful E c d (band_heavy_node_at P rad ps qs) \<and>
+    kids_ok P (node_kids (band_heavy_node_at P rad ps qs)) \<and>
+    (\<forall>(B,e)\<in>set (node_kids (band_heavy_node_at P rad ps qs)).
+      e < d \<longrightarrow> s \<in> B \<and> directed_balls.compact_at (walk_radius E c P) R s B)"
 proof -
-  interpret Out: settled_balls E c P s True D mass "pts True P s" by (rule traces[OF P s])
-  interpret In: settled_balls E c P s False D mass "pts False P s" by (rule traces[OF P s])
-  let ?ps = "pts True P s" and ?qs = "pts False P s" and ?T = "G.vol P"
-  have vol_eq: "Out.vol A = G.vol A" for A by (simp add: G.vol_def)
+  interpret Out: settled_balls E c P s True R mass ps by (rule out)
+  interpret In: settled_balls E c P s False R mass qs by (rule inward)
+  let ?T = "G.vol P"
+  let ?os = "\<lambda>i. prefix_weight mass ps (rad i)" and ?is = "\<lambda>i. prefix_weight mass qs (rad i)"
+  have r_le: "rad i \<le> 2*R" if "i \<le> hS" for i by (rule le_trans[OF mono[OF that] limit])
+  have prefix_mono: "prefix_weight mass ys (rad i) \<le> prefix_weight mass ys (rad (Suc i))" for ys i
+    by (rule prefix_weight_mono; rule mono; simp)
   have fin: "finite P" using G.finite_sub[OF P] .
-  have topw: "prefix_weight mass ps (hvrad hS) \<le> ?T" if "settled_balls E c P s out D mass ps" for out ps
+  have topw: "prefix_weight mass ys (rad hS) \<le> ?T" if "settled_balls E c P s out R mass ys" for out ys
   proof -
-    interpret S: settled_balls E c P s out D mass ps by (rule that)
-    have "prefix_weight mass ps (hvrad hS) = G.vol (S.ball (2*D))"
-      using S.prefix_facts(2)[of "2*D"] hvrad_top by (simp add: G.vol_def)
+    interpret S: settled_balls E c P s out R mass ys by (rule that)
+    have "prefix_weight mass ys (rad hS) = G.vol (S.ball (rad hS))"
+      using S.prefix_facts(2)[OF limit] by (simp add: G.vol_def)
     also have "\<dots> \<le> ?T" by (rule G.vol_mono[OF S.ball_sub P])
     finally show ?thesis .
   qed
-  obtain k where ko: "k<bH" "4*bG*k+bG \<le> heavy_pick ?T ?ps" "heavy_pick ?T ?ps < 4*bG*k+3*bG"
-    "prefix_weight mass ?ps (hvrad (Suc (heavy_pick ?T ?ps))) - prefix_weight mass ?ps (hvrad (heavy_pick ?T ?ps))
+  obtain k where ko: "k<bH" "4*bG*k+bG \<le> heavy_pick_on ?T ?os" "heavy_pick_on ?T ?os < 4*bG*k+3*bG"
+    "prefix_weight mass ps (rad (Suc (heavy_pick_on ?T ?os))) - prefix_weight mass ps (rad (heavy_pick_on ?T ?os))
       \<le> ?T div bH div (2*bG)"
-    using heavy_pick_found[OF topw[OF Out.settled_balls_axioms]] by blast
-  obtain k' where ki: "k'<bH" "4*bG*k'+bG \<le> heavy_pick ?T ?qs" "heavy_pick ?T ?qs < 4*bG*k'+3*bG"
-    "prefix_weight mass ?qs (hvrad (Suc (heavy_pick ?T ?qs))) - prefix_weight mass ?qs (hvrad (heavy_pick ?T ?qs))
+    using heavy_pick_on_found[where s="?os" and T="?T", OF topw[OF out] prefix_mono] by blast
+  obtain k' where ki: "k'<bH" "4*bG*k'+bG \<le> heavy_pick_on ?T ?is" "heavy_pick_on ?T ?is < 4*bG*k'+3*bG"
+    "prefix_weight mass qs (rad (Suc (heavy_pick_on ?T ?is))) - prefix_weight mass qs (rad (heavy_pick_on ?T ?is))
       \<le> ?T div bH div (2*bG)"
-    using heavy_pick_found[OF topw[OF In.settled_balls_axioms]] by blast
-  define i where "i = heavy_pick ?T ?ps"
-  define j where "j = heavy_pick ?T ?qs"
+    using heavy_pick_on_found[where s="?is" and T="?T", OF topw[OF inward] prefix_mono] by blast
+  define i where "i = heavy_pick_on ?T ?os"
+  define j where "j = heavy_pick_on ?T ?is"
   have blk: "4*bG*Suc k \<le> hS" "4*bG*Suc k' \<le> hS" unfolding hS_def by (rule mult_le_mono2; use ko(1) ki(1) in simp)+
   have ij: "Suc i \<le> hS" "Suc j \<le> hS" "i + bG \<le> hS" "j + bG \<le> hS"
     using ko(3) ki(3) blk unfolding i_def j_def by simp_all
-  let ?ro = "hvrad i" and ?qo = "hvrad (Suc i)" and ?ri = "hvrad j" and ?qi = "hvrad (Suc j)"
-  have radii: "?qo \<le> 2*D" "?qi \<le> 2*D" "?ro \<le> 2*D" "?ri \<le> 2*D" using hvrad_le ij by simp_all
-  have wide: "?ro + hw \<le> 2*D" "?ri + hw \<le> 2*D"
-    using hvrad_band[of i] hvrad_band[of j] hvrad_le[OF ij(3)] hvrad_le[OF ij(4)] by linarith+
+  let ?ro = "rad i" and ?qo = "rad (Suc i)" and ?ri = "rad j" and ?qi = "rad (Suc j)"
+  have radii: "?qo \<le> 2*R" "?qi \<le> 2*R" "?ro \<le> 2*R" "?ri \<le> 2*R" using r_le ij by simp_all
+  have wide: "?ro + hw \<le> 2*R" "?ri + hw \<le> 2*R"
+    using band_step[of i] band_step[of j] r_le[OF ij(3)] r_le[OF ij(4)] by linarith+
   have steps: "?ro \<le> ?qo" "?ro + ht \<le> Suc ?qo" "?ri \<le> ?qi" "?ri + ht \<le> Suc ?qi"
-    using hvrad_step[of i] hvrad_step[of j] by simp_all
+    using steps[of i] steps[of j] by simp_all
   let ?O = "Out.ball ?ro" and ?Op = "Out.ball ?qo" and ?I = "In.ball ?ri" and ?Ip = "In.ball ?qi"
-  have sets: "prefix_ball ?ps ?ro = ?O" "prefix_ball ?ps ?qo = ?Op" "prefix_ball ?qs ?ri = ?I" "prefix_ball ?qs ?qi = ?Ip"
+  have sets: "prefix_ball ps ?ro = ?O" "prefix_ball ps ?qo = ?Op" "prefix_ball qs ?ri = ?I" "prefix_ball qs ?qi = ?Ip"
     using Out.prefix_facts(1) In.prefix_facts(1) radii by simp_all
-  have bands: "prefix_band ?ps ?ro hw = band hw Out.height (Out.level ?ro) P"
-    "prefix_band ?qs ?ri hw = band hw In.height (In.level ?ri) P"
+  have bands: "prefix_band ps ?ro hw = band hw Out.height (Out.level ?ro) P"
+    "prefix_band qs ?ri hw = band hw In.height (In.level ?ri) P"
     using Out.prefix_band_level[OF wide(1)] In.prefix_band_level[OF wide(2)] by simp_all
-  have node: "band_heavy_node P s = Band_Node P [(?Op - ?I, d), (?Op \<inter> ?Ip, d div 2), (P - ?O, d)] ht (128*hS)
+  have node: "band_heavy_node_at P rad ps qs = Band_Node P [(?Op - ?I, d), (?Op \<inter> ?Ip, d div 2), (P - ?O, d)] ht (128*hS)
        [(Some 0, ?O - ?I), (None, ?O \<inter> band hw In.height (In.level ?ri) P), (Some 1, ?O \<inter> ?I),
         (None, band hw Out.height (Out.level ?ro) P), (Some 2, P - ?O)] hw (512*bH)"
-    unfolding band_heavy_node_def Let_def i_def[symmetric] j_def[symmetric] sets bands by simp
+    unfolding band_heavy_node_at_def Let_def i_def[symmetric] j_def[symmetric] sets bands by simp
   note div = heavy_padded_division[OF steps radii(1,2), where E=E and c=c and s=s and X=P]
   have subs: "?Op \<subseteq> P" "?Ip \<subseteq> P" "?O \<subseteq> P" "?I \<subseteq> P" using Out.ball_sub In.ball_sub by blast+
   have nests: "?O \<subseteq> ?Op" "?I \<subseteq> ?Ip" by (rule Out.ball_mono[OF steps(1)], rule In.ball_mono[OF steps(3)])
@@ -818,11 +861,16 @@ proof -
   \<comment> \<open>The potential.\<close>
   have big_o: "(?T+7) div 8 \<le> G.vol ?O" and big_i: "(?T+7) div 8 \<le> G.vol ?I"
   proof -
-    have "G.vol (Out.ball D) \<le> G.vol ?O" "G.vol (In.ball D) \<le> G.vol ?I"
-      by (rule G.vol_mono[OF Out.ball_mono[OF hvrad_low]], use subs P in blast,
-          rule G.vol_mono[OF In.ball_mono[OF hvrad_low]], use subs P in blast)
-    then show "(?T+7) div 8 \<le> G.vol ?O" "(?T+7) div 8 \<le> G.vol ?I"
-      using big[rule_format, of True] big[rule_format, of False] by presburger+
+    have eighth: "(t+7) div 8 \<le> b" if "t \<le> 8*a" "a \<le> b" for t a b :: nat
+    proof -
+      have "t + 7 < Suc b * 8" using that by (simp only: mult_Suc; arith)
+      then show ?thesis by (simp flip: less_Suc_eq_le add: div_less_iff_less_mult)
+    qed
+    have grow: "G.vol (Out.ball (rad 0)) \<le> G.vol ?O" "G.vol (In.ball (rad 0)) \<le> G.vol ?I"
+      by (rule G.vol_mono[OF Out.ball_mono[OF mono[OF zero_le]]], use subs P in blast,
+          rule G.vol_mono[OF In.ball_mono[OF mono[OF zero_le]]], use subs P in blast)
+    show "(?T+7) div 8 \<le> G.vol ?O" by (rule eighth[OF big[of True] grow(1)])
+    show "(?T+7) div 8 \<le> G.vol ?I" by (rule eighth[OF big[of False] grow(2)])
   qed
   have thin: "G.vol ?Op - G.vol ?O \<le> ?T div (384*L)" "G.vol ?Ip - G.vol ?I \<le> ?T div (384*L)"
   proof -
@@ -832,8 +880,8 @@ proof -
       also have "\<dots> \<le> ?T div (384*L)" by (rule div_le_mono2) (use params_pos heavy_blocks in simp_all)
       finally show ?thesis .
     qed
-    have w: "prefix_weight mass ?ps r = G.vol (Out.ball r)" "prefix_weight mass ?qs r = G.vol (In.ball r)"
-      if "r \<le> 2*D" for r using Out.prefix_facts(2)[OF that] In.prefix_facts(2)[OF that] by (simp_all add: G.vol_def)
+    have w: "prefix_weight mass ps r = G.vol (Out.ball r)" "prefix_weight mass qs r = G.vol (In.ball r)"
+      if "r \<le> 2*R" for r using Out.prefix_facts(2)[OF that] In.prefix_facts(2)[OF that] by (simp_all add: G.vol_def)
     show "G.vol ?Op - G.vol ?O \<le> ?T div (384*L)" using ko(4) q w radii unfolding i_def by simp
     show "G.vol ?Ip - G.vol ?I \<le> ?T div (384*L)" using ki(4) q w radii unfolding j_def by simp
   qed
@@ -867,13 +915,14 @@ proof -
   have mid: "call_inv E c ?B (d div 2)"
   proof -
     interpret Balls: directed_balls "walk_radius E c P" by (rule walk_radius_directed)
-    have compact: "Balls.compact_at D s ?B" using div(2) by simp
+    have compact: "Balls.compact_at R s ?B" using div(2) by simp
     have "wd_le E c ?B (d div 2)" unfolding wd_le_def
     proof (intro ballI)
       fix x y assume "x\<in>?B" "y\<in>?B"
-      then have hops: "walk_radius E c P x (2*D) s" "walk_radius E c P s (2*D) y"
+      then have hops: "walk_radius E c P x (2*R) s" "walk_radius E c P s (2*R) y"
         using compact unfolding Balls.compact_at_def by blast+
-      have len: "2*D+2*D\<le>d div 2" using D_scale by linarith
+      have len: "2*R+2*R\<le>d div 2"
+        using scale by (simp add: less_eq_div_iff_mult_less_eq algebra_simps)
       show "\<exists>p. Correctness.walk E p \<and> hd p=x \<and> last p=y \<and> posc c p\<le>d div 2"
         using radius_mono[OF Balls.compose[OF hops] len] unfolding walk_radius_def by blast
     qed
@@ -882,7 +931,7 @@ proof -
   have ordinary: "call_inv E c X d" if "X \<subseteq> P" for X by (rule call_inv_mono[OF inv that fin order_refl])
   have kids: "kids_ok P [(?A, d), (?B, d div 2), (?C, d)]"
     using subs side mid ordinary[of ?A] ordinary[of ?C] dv cover price by (auto simp: Diff_subset_conv)
-  have lawful: "band_lawful E c d (band_heavy_node P s)"
+  have lawful: "band_lawful E c d (band_heavy_node_at P rad ps qs)"
     unfolding node band_lawful_def band_node.case
   proof (intro conjI)
     show "padded_refinement E c ht P (map fst [(?A, d), (?B, d div 2), (?C, d)])" using ref by simp
@@ -896,8 +945,40 @@ proof -
         i < length [(?A, d), (?B, d div 2), (?C, d)] \<and> A \<subseteq> fst ([(?A, d), (?B, d div 2), (?C, d)] ! i)"
       using nests by auto
   qed
-  show ?thesis using lawful kids side by (simp add: node)
+  have center: "s \<in> ?B"
+    using ball_contains_center[OF s, of E c True ?qo] ball_contains_center[OF s, of E c False ?qi] by blast
+  have compact: "\<forall>(B,e)\<in>set (node_kids (band_heavy_node_at P rad ps qs)).
+      e < d \<longrightarrow> s \<in> B \<and> directed_balls.compact_at (walk_radius E c P) R s B"
+    using div(2) center by (simp add: node)
+  show ?thesis using lawful kids compact side by (simp add: node)
 qed
+
+lemma band_heavy_post_compact:
+  assumes P: "P\<subseteq>V" and s: "s\<in>P" and big: "large_balls P s" and inv: "call_inv E c P d"
+  shows "node_domain (band_heavy_node P s) = P \<and> band_lawful E c d (band_heavy_node P s) \<and>
+    kids_ok P (node_kids (band_heavy_node P s)) \<and>
+    (\<forall>(B,e)\<in>set (node_kids (band_heavy_node P s)).
+      e < d \<longrightarrow> s \<in> B \<and> directed_balls.compact_at (walk_radius E c P) D s B)"
+proof -
+  have eq: "band_heavy_node P s = band_heavy_node_at P hvrad (pts True P s) (pts False P s)"
+    by (simp only: band_heavy_node_def band_heavy_node_at_def heavy_pick_def heavy_pick_on_def Let_def)
+  have rad0: "hvrad 0 = D" using params_pos(5) by (simp add: hvrad_def)
+  have finish: "hvrad hS \<le> 2*D" by (simp add: hvrad_top)
+  show ?thesis unfolding eq
+  proof (rule band_heavy_post_at[where R=D and rad=hvrad, OF P s inv traces[OF P s] traces[OF P s] D_upper finish])
+    show "hvrad i \<le> hvrad j" if "i \<le> j" for i j by (rule hvrad_mono[OF that])
+    show "hvrad i + D div hS \<le> hvrad (Suc i)" for i by (rule hvrad_step)
+    show "hvrad i + hw \<le> hvrad (i+bG)" for i by (rule hvrad_band)
+    show "G.vol P \<le> 8*G.vol (oriented_ball E c P s out (hvrad 0))" for out
+      unfolding rad0 using big by blast
+  qed
+qed
+
+lemma band_heavy_post:
+  assumes P: "P\<subseteq>V" and s: "s\<in>P" and big: "large_balls P s" and inv: "call_inv E c P d"
+  shows "node_domain (band_heavy_node P s) = P \<and> band_lawful E c d (band_heavy_node P s) \<and>
+    kids_ok P (node_kids (band_heavy_node P s))"
+  using band_heavy_post_compact[OF assms] by blast
 
 subsection \<open>The layout of one call\<close>
 
@@ -908,10 +989,19 @@ definition band_shape :: "(nat set \<Rightarrow> nat set \<Rightarrow> nat set \
         Band_Node P (map (\<lambda>B. (B, d)) (side_kids side xs R)) lt (128*bS) (side_outs side xs R) lw (512*bN)
     | None \<Rightarrow> Band_Node P [] 1 0 [] 0 0)"
 
-theorem band_shape_correct:
+definition band_center where
+  "band_center tr P = (case band_collect G.vol P (tr P) (sorted_list_of_set P) P P of
+      Some (Band_Center s) \<Rightarrow> Some s
+    | _ \<Rightarrow> None)"
+
+theorem band_shape_geometry:
   assumes P: "P\<subseteq>V" and inv: "call_inv E c P d" and ok: "trial_ok P (btr P)"
   shows "node_domain (band_shape btr P) = P \<and> band_lawful E c d (band_shape btr P) \<and>
-    kids_ok P (node_kids (band_shape btr P))"
+    kids_ok P (node_kids (band_shape btr P)) \<and>
+    min lt ht \<le> pad_width (band_shape btr P) \<and>
+    (\<forall>(B,e)\<in>set (node_kids (band_shape btr P)). e < d \<longrightarrow>
+      (\<exists>s. band_center btr P = Some s \<and> s \<in> B \<and>
+        directed_balls.compact_at (walk_radius E c P) D s B))"
 proof -
   interpret C: local_division V "(!) mass" L P E c d lt "\<lambda>U W s. local_of (btr P U W s)" "large_balls P"
     by (rule band_collector[OF P ok])
@@ -930,7 +1020,10 @@ proof -
     have re: "r = Heavy_Center s" using r0(2) Band_Center by simp
     have h: "s\<in>P" "large_balls P s" using post unfolding re by simp_all
     have shape: "band_shape btr P = band_heavy_node P s" by (simp add: band_shape_def r0(1) Band_Center)
-    show ?thesis unfolding shape by (rule band_heavy_post[OF P h inv])
+    have center: "band_center btr P = Some s"
+      by (simp add: band_center_def r0(1) Band_Center)
+    have geom: "pad_width (band_heavy_node P s) = ht" by (simp add: band_heavy_node_def Let_def)
+    show ?thesis using band_heavy_post_compact[OF P h inv] center geom by (fastforce simp: shape)
   next
     case (Band_Side side xs R)
     let ?ks = "side_kids side xs R"
@@ -974,6 +1067,12 @@ proof -
     show ?thesis using lawful kids by (simp add: shape)
   qed
 qed
+
+theorem band_shape_correct:
+  assumes P: "P\<subseteq>V" and inv: "call_inv E c P d" and ok: "trial_ok P (btr P)"
+  shows "node_domain (band_shape btr P) = P \<and> band_lawful E c d (band_shape btr P) \<and>
+    kids_ok P (node_kids (band_shape btr P))"
+  using band_shape_geometry[where btr=btr, OF assms] by blast
 
 end
 

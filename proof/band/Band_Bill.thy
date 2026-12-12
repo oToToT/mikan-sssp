@@ -1,6 +1,6 @@
 section \<open>The bill of one band correction\<close>
 theory Band_Bill
-  imports Band_Rows Band_Merge_Work "HOL-Library.Discrete"
+  imports Band_Rows Band_Merge_Work "HOL-Library.Discrete_Functions"
 begin
 
 text \<open>
@@ -368,7 +368,7 @@ qed
 subsection \<open>The merge bill of a node\<close>
 
 lemma bill_params: "b * bN \<le> 87*L" "bG^2 \<le> 256*L" "b * bG \<le> 16*L" "bG \<le> L" "b \<le> bG" "b \<le> L"
-  "b * bH \<le> 385*L" "b * bG * Discrete.sqrt L \<le> 16*L" "b * Discrete.sqrt L \<le> 16*L"
+  "b * bH \<le> 385*L" "b * bG * floor_sqrt L \<le> 16*L" "b * floor_sqrt L \<le> 16*L"
 proof -
   let ?x = "(2::nat)^b"
   note pb = band_parameter_bounds[OF refl L_band bG_def refl]
@@ -400,11 +400,11 @@ proof -
   also have "\<dots> = bG * (385*L)" by (simp add: algebra_simps)
   finally show "b * bH \<le> 385*L" using params_pos(1) by simp
   have l2: "L = (?x^4)^2" unfolding L_band by (simp flip: power_mult)
-  have sq: "Discrete.sqrt L = ?x^4" unfolding l2 by (rule Discrete.sqrt_inverse_power2)
-  show q: "b * bG * Discrete.sqrt L \<le> 16*L" using pb(4) unfolding sq .
-  have "b * Discrete.sqrt L * 1 \<le> b * Discrete.sqrt L * bG" by (rule mult_le_mono2) (use params_pos(1) in simp)
-  then have "b * Discrete.sqrt L \<le> b * bG * Discrete.sqrt L" by (simp add: mult_ac)
-  then show "b * Discrete.sqrt L \<le> 16*L" using q by (rule le_trans)
+  have sq: "floor_sqrt L = ?x^4" unfolding l2 by (rule floor_sqrt_inverse_power2)
+  show q: "b * bG * floor_sqrt L \<le> 16*L" using pb(4) unfolding sq .
+  have "b * floor_sqrt L * 1 \<le> b * floor_sqrt L * bG" by (rule mult_le_mono2) (use params_pos(1) in simp)
+  then have "b * floor_sqrt L \<le> b * bG * floor_sqrt L" by (simp add: mult_ac)
+  then show "b * floor_sqrt L \<le> 16*L" using q by (rule le_trans)
 qed
 
 text \<open>The children of a node cover it and each earns an eighth of its mass.\<close>
@@ -478,7 +478,7 @@ proof -
   proof -
     have "?f \<le> log 2 (real (?T div ?a))" unfolding deficit_def by (rule bits_minus_one_le_log[OF q])
     also have "\<dots> \<le> log 2 (real ?T / real ?a)"
-      using q c(3) real_of_nat_div4[of ?T ?a] by (subst log_le_cancel_iff) auto
+      using q c(3) of_nat_div_le_of_nat[of ?T ?a] by (subst log_le_cancel_iff) auto
     finally show ?thesis .
   qed
   have GL: "real bG^2 \<le> 256*real L" "0 < real L" "0 \<le> real bG"
@@ -492,7 +492,7 @@ proof -
   have z: "real ?z \<le> real ?a * ?f * real bG / (12*real L)"
   proof -
     have "real ?z \<le> real (?a * (deficit ?T ?a * bG) div (12*L))" using c(6) by simp
-    also have "\<dots> \<le> real (?a * (deficit ?T ?a * bG)) / real (12*L)" by (rule real_of_nat_div4)
+    also have "\<dots> \<le> real (?a * (deficit ?T ?a * bG)) / real (12*L)" by (rule of_nat_div_le_of_nat)
     finally show ?thesis by (simp add: mult.assoc)
   qed
   show "real bG * real ?z \<le> 32 * size_diameter_credit (real ?T) (real d) (real ?p) (real d)"
@@ -501,7 +501,7 @@ proof -
   proof -
     have "real ?p - real ?a = real (?p - ?a)" using ap by simp
     also have "\<dots> \<le> real (?a * deficit ?T ?a div (24*L))" using c(7) by (simp add: fraction_eq deficit_def)
-    also have "\<dots> \<le> real (?a * deficit ?T ?a) / real (24*L)" by (rule real_of_nat_div4)
+    also have "\<dots> \<le> real (?a * deficit ?T ?a) / real (24*L)" by (rule of_nat_div_le_of_nat)
     finally show ?thesis by simp
   qed
   have gl: "real bG \<le> real L" using bill_params(4) by simp
@@ -803,11 +803,11 @@ text \<open>The bill of a constructed node: its two merges, its budgeted searche
 theorem budget_node_bill:
   assumes P: "P\<subseteq>V" and inv: "call_inv E c P d"
   shows "real b * (real (merge_bill G.vol (budget_shape P)) +
-      real (band_allowance P (sorted_list_of_set P) P P) * real (Suc (Discrete.sqrt L)) + 18 * real (G.vol P))
+      real (band_allowance P (sorted_list_of_set P) P P) * real (Suc (floor_sqrt L)) + 18 * real (G.vol P))
     \<le> 2^25 * real L * node_credit (G.vol P) d G.vol (node_kids (budget_shape P))"
 proof -
   let ?C = "node_credit (G.vol P) d G.vol (node_kids (budget_shape P))" and ?T = "G.vol P"
-  let ?a = "band_allowance P (sorted_list_of_set P) P P" and ?Q = "Discrete.sqrt L"
+  let ?a = "band_allowance P (sorted_list_of_set P) P P" and ?Q = "floor_sqrt L"
   have kids: "B.kids_ok P (node_kids (budget_shape P))" using budget_shape_correct[OF P inv] by blast
   have par: "real ?T \<le> 8 * ?C" by (rule B.kids_credit[OF P kids])
   have C0: "0 \<le> ?C" using par of_nat_0_le_iff[of ?T] by linarith
@@ -900,7 +900,7 @@ text \<open>A call scans its region at most seventeen times in its trial. A call
 definition band_bill_at :: "(nat\<Rightarrow>nat\<Rightarrow>int) \<Rightarrow> nat set \<Rightarrow> nat \<Rightarrow> nat" where
   "band_bill_at c X d = merge_bill (sum ((!) masses)) (band_shape_at c X d) +
      band_csr.band_allowance masses bandL N st to eid (costs c) (d div 64) (\<lambda>_ h. h) bandb X (sorted_list_of_set X) X X
-       * Suc (Discrete.sqrt bandL) + sum ((!) masses) X"
+       * Suc (floor_sqrt bandL) + sum ((!) masses) X"
 
 definition call_work :: "(nat\<Rightarrow>nat\<Rightarrow>int) \<Rightarrow> nat call \<Rightarrow> real" where
   "call_work c s = 17 * real (sum ((!) masses) (piece s)) +
@@ -931,13 +931,13 @@ proof -
   then have dn: "d\<le>4*N" using d(2) by linarith
   have cr: "csr_regions V masses bandL N st to eid (costs c) edges c d (\<lambda>_ h. h)"
     by (rule band_search_context[OF low d(1) dn])
-  have ax: "band_csr_axioms bandL (d div 64) d bandb" by (rule band_csr_axioms.intro) (simp_all add: band_levels_def band_bits_def)
+  have ax: "band_csr_axioms bandL (d div 64) d bandb" by (rule band_csr_axioms.intro) (simp_all add: legacy_band_grid band_levels_def band_bits_def)
   interpret Bb: band_csr V masses bandL N st to eid "costs c" edges c "d div 64" d "\<lambda>_ h. h" bandb
     using band_csr.intro[OF cr ax] .
   have shape: "band_shape_at c X d = Bb.budget_shape X" by (simp add: band_shape_at_def)
   have vol: "Bb.G.vol = sum ((!) masses)" by (simp add: Bb.G.vol_def[abs_def])
   have eq: "real (band_bill_at c X d) + 17 * real (sum ((!) masses) X) = real (merge_bill (sum ((!) masses)) (Bb.budget_shape X)) +
-      real (Bb.band_allowance X (sorted_list_of_set X) X X) * real (Suc (Discrete.sqrt bandL)) + 18 * real (sum ((!) masses) X)"
+      real (Bb.band_allowance X (sorted_list_of_set X) X X) * real (Suc (floor_sqrt bandL)) + 18 * real (sum ((!) masses) X)"
     by (simp add: band_bill_at_def band_shape_at_def vol algebra_simps del: of_nat_sum)
   show "real bandb * (real (band_bill_at c X d) + 17 * real (sum ((!) masses) X))
       \<le> 2^25 * real bandL * node_credit (sum ((!) masses) X) d (sum ((!) masses)) (node_kids (band_shape_at c X d))"
@@ -1081,22 +1081,22 @@ next
   qed
 qed
 
-text \<open>The calls of one scale cost \<open>O(vol(V) L\<^sup>2/b)\<close>: the trials, the merges and the budgeted
-  searches, by the credit of \<open>Band_Merge_Work\<close>.\<close>
-theorem band_scale_bill:
-  "tsum (call_work c) (band_calls c (Suc(volume+4*N)) V (4*N)) \<le> 3 * 2^25 * real volume * real bandL^2 / real bandb"
+text \<open>The reconstruction potential at the root pays for the band subtree, including its
+  trials, the merges and the budgeted searches.\<close>
+theorem band_subtree_bill:
+  assumes X: "X \<subseteq> V" "X \<noteq> {}" and inc: "call_inv edges c X inc" "1 \<le> inc"
+  defines "m \<equiv> real (sum ((!) masses) X)" and "d \<equiv> real (min inc (4*card X))"
+  shows "tsum (call_work c) (band_calls c k X inc) \<le>
+    (2^25*real bandL/real bandb)*((143/128)*reconstruction_price (real bandL) m d + Phi (real bandL) m d)"
 proof -
   interpret R: recursion V "(!) masses" bandL by (rule band_recursion)
-  let ?tree = "band_calls c (Suc(volume+4*N)) V (4*N)"
+  let ?tree = "band_calls c k X inc"
   let ?mass = "\<lambda>s. real (sum ((!) masses) (piece s))" and ?diam = "\<lambda>s. real (dpar s)"
   let ?L = "real bandL" and ?b = "real bandb"
   have vol: "R.vol = sum ((!) masses)" by (simp add: R.vol_def[abs_def])
-  have Vn: "V \<noteq> {}" using npos by auto
-  have inv: "call_inv edges c V (4*N)" by (simp add: call_inv_def; arith)
-  have four: "1 \<le> 4*N" using npos by arith
-  note ok = band_calls_ok[OF subset_refl four inv Vn]
+  note ok = band_calls_ok[OF X(1) inc(2,1) X(2)]
   have hyp: "piece s \<subseteq> V" "piece s \<noteq> {}" "call_inv edges c (piece s) (dpar s)" "2 \<le> dpar s" "dpar s \<le> 4*card (piece s)"
-    if "s \<in> subtrees (band_calls c (Suc(volume+4*N)) V (4*N))" "children s \<noteq> []" for s
+    if "s \<in> subtrees (band_calls c k X inc)" "children s \<noteq> []" for s
     using ok[OF that(1)] that(2) by blast+
   have L1: "1 \<le> ?L" by (simp add: band_levels_def)
   have "1 \<le> bandb" by (rule band_levels_bound(2))
@@ -1108,7 +1108,6 @@ proof -
     finally have "bandb \<le> bandL" by (simp add: band_levels_def)
     then show ?thesis by (simp only: of_nat_le_iff)
   qed
-  have AN: "2^25/87 * (87*?L/?b) = 2^25 * ?L / ?b" by simp
   \<comment> \<open>Sums over the children are sums over the nonempty kids.\<close>
   have kidsum: "sum_list (map f (children s)) = sum_list (map (\<lambda>(K,e). g K (min e (4*card K))) (filter (\<lambda>(K,e). K \<noteq> {}) (node_kids (band_shape_at c (piece s) (dpar s)))))"
     if s: "s \<in> subtrees ?tree" "children s \<noteq> []" and fg: "\<And>i. f i = g (piece i) (dpar i)" for s and f :: "nat call \<Rightarrow> real" and g
@@ -1119,12 +1118,11 @@ proof -
       using ok[OF s(1)] s(2) by simp
     finally show ?thesis by (simp add: comp_def case_prod_unfold)
   qed
-  have tw: "tsum (call_work c) ?tree \<le> 261*(2^25/87) * ?mass ?tree * ?L^2/?b"
-  proof (rule band_tree_work[where L="?L" and N="87*?L/?b" and b="?b" and A="2^25/87" and mass="?mass" and diam="?diam"])
-    show "1 \<le> ?L" by (rule L1)
-    show "0 \<le> 87*?L/?b" "0 < ?b" "0 \<le> (2::real)^25/87" using L1 b1 by simp_all
-    show "?b * (87*?L/?b) \<le> 87*?L" using b1 by simp
-  next
+  let ?rate = "2^25/?b"
+  let ?price = "\<lambda>s. (143/128)*reconstruction_price ?L (?mass s) (?diam s) + Phi ?L (?mass s) (?diam s)"
+  have rate: "0 \<le> ?rate" using b1 by simp
+  have tw: "tsum (call_work c) ?tree \<le> (?rate*?L) * ?price ?tree"
+  proof (rule product_tree_price[where L="?L" and K="?rate" and mass="?mass" and diam="?diam", OF L1 rate])
     fix s assume s: "s \<in> subtrees ?tree"
     note o = ok[OF s]
     have pos: "1 \<le> R.vol (piece s)" by (rule R.vol_pos) (use o in blast)+
@@ -1206,9 +1204,9 @@ proof -
     finally show "(\<Sum>i\<leftarrow>children s. Phi ?L (?mass i) (?diam i)) \<le> Phi ?L (?mass s) (?diam s)" .
   next
     fix s assume s: "s \<in> subtrees ?tree" and leaf: "children s = []"
-    have "17 \<le> 2^25/87 * (87*?L/?b)" unfolding AN using b1 bL by (simp add: le_divide_eq)
-    then have "17 * ?mass s \<le> 2^25/87 * (87*?L/?b) * ?mass s" by (rule mult_right_mono) (simp del: of_nat_sum)
-    then show "call_work c s \<le> 2^25/87 * (87*?L/?b) * ?mass s" using leaf by (simp add: call_work_def del: of_nat_sum)
+    have "17 \<le> (?rate*?L)" using b1 bL by (simp add: le_divide_eq)
+    then have "17 * ?mass s \<le> (?rate*?L) * ?mass s" by (rule mult_right_mono) (simp del: of_nat_sum)
+    then show "call_work c s \<le> (?rate*?L) * ?mass s" using leaf by (simp add: call_work_def del: of_nat_sum)
   next
     fix s assume s: "s \<in> subtrees ?tree" and ne: "children s \<noteq> []"
     note o = ok[OF s]
@@ -1242,11 +1240,47 @@ proof -
       using ne by (simp add: call_work_def del: of_nat_sum)
     have "?b * call_work c s \<le> 2^25 * ?L * ?S" unfolding cw by (rule order_trans[OF nb step])
     then have "call_work c s \<le> 2^25 * ?L * ?S / ?b" using b1 by (simp add: le_divide_eq mult.commute del: of_nat_sum)
-    also have "\<dots> = 2^25/87 * (87*?L/?b) * ?S" by (simp del: of_nat_sum)
-    finally show "call_work c s \<le> 2^25/87 * (87*?L/?b) * ?S" .
+    also have "\<dots> = (?rate*?L) * ?S" by (simp del: of_nat_sum)
+    finally show "call_work c s \<le> (?rate*?L) * ?S" .
   qed
-  have root: "?mass ?tree = real volume" by (simp only: band_calls_top(1))
-  show ?thesis using tw unfolding root by simp
+  show ?thesis using tw unfolding band_calls_top m_def d_def by (simp only: mult_ac divide_inverse)
+qed
+
+theorem band_scale_bill:
+  "tsum (call_work c) (band_calls c (Suc(volume+4*N)) V (4*N)) \<le> 3 * 2^25 * real volume * real bandL^2 / real bandb"
+proof -
+  let ?L = "real bandL" and ?M = "real volume" and ?d = "real (min (4*N) (4*card V))"
+  let ?rate = "2^25*?L/real bandb"
+  let ?price = "(143/128)*reconstruction_price ?L ?M ?d + Phi ?L ?M ?d"
+  interpret R: recursion V "(!) masses" bandL by (rule band_recursion)
+  have inv: "call_inv edges c V (4*N)" by (simp add: call_inv_def; arith)
+  have four: "1 \<le> 4*N" and Vn: "V \<noteq> {}" using npos by auto
+  have L1: "1 \<le> ?L" by (simp add: band_levels_def)
+  have rate: "0 \<le> ?rate" using L1 by simp
+  have mn: "1 \<le> volume" using R.vol_pos[OF subset_refl Vn] by (simp only: R.vol_def)
+  have M: "1 \<le> ?M" "log 2 ?M \<le> ?L"
+    using of_nat_mono[OF mn, where 'a=real] R.log_vol_le[OF subset_refl Vn]
+    by (simp_all only: of_nat_1 R.vol_def)
+  have d: "1 \<le> ?d" using four by simp
+  have "?d \<le> 4*real (card V)" by simp
+  also have "\<dots> \<le> 4*?M"
+    using of_nat_mono[OF R.card_le_vol[OF subset_refl], where 'a=real, unfolded R.vol_def]
+    by (rule mult_left_mono) simp
+  finally have "?d \<le> 4*?M" .
+  then have "log 2 ?d \<le> log 2 (4*?M)" using d M by simp
+  also have "\<dots> = 2 + log 2 ?M"
+  proof -
+    have l4: "log 2 (4::real) = 2" using log_pow_cancel[of "2::real" 2] by simp
+    show ?thesis using M by (simp add: log_mult l4)
+  qed
+  also have "\<dots> \<le> 3*?L" using M L1 by linarith
+  finally have ld: "log 2 ?d \<le> 3*?L" .
+  have price: "?price \<le> (3*?M)*?L"
+    by (rule reconstruction_root_price[OF L1]) (use M d ld in simp)
+  have "tsum (call_work c) (band_calls c (Suc(volume+4*N)) V (4*N)) \<le> ?rate*?price"
+    by (rule band_subtree_bill[OF subset_refl Vn inv four])
+  also have "\<dots> \<le> ?rate*((3*?M)*?L)" by (rule mult_left_mono[OF price rate])
+  finally show ?thesis by (simp only: mult_ac power2_eq_square divide_inverse)
 qed
 
 text \<open>The bound holds for the calls that \<open>band_solve c\<close> makes.\<close>
