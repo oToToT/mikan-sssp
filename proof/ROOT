@@ -303,3 +303,9 @@ session Mikan_LLVM in mikan_llvm = Mikan_RAM_LLVM +
   "
   options [browser_info = false]
   theories Mikan_W Mikan_Alloc_Width
+
+session Mikan_Deep in deep = Mikan_Band +
+  description "Wide restart cuts, residual division and cost of the deep split."
+  sessions Mikan_Math Mikan_Staged Mikan_Adaptive
+  theories
+    Deep_Assembly
