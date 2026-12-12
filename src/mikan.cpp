@@ -158,7 +158,7 @@ using Cover = std::vector<Piece>;
 
 // The constructor of the recursion: the band split of Mikan (Sections 6 and 7 of paper/paper.tex),
 // the short local split with the staged fallback, the staged split alone, or
-// the experimental deep split, which merges several levels of band cuts at once.
+// the deep split, which merges several levels of band cuts at once.
 enum class Constructor { band, adaptive, staged, deep };
 
 // floor(value * numerator / denominator), exact whenever numerator times
@@ -961,11 +961,15 @@ class Scaling {
     return squeeze(kept);
   }
 
-  Labels band(const Vertices &vs, std::size_t d, unsigned depth) {
+  void prepare_deficits() {
     if (bit_lengths.empty()) {
       bit_lengths.resize(volume(g.order) + 1);
       for (V i = 1; i < bit_lengths.size(); ++i) bit_lengths[i] = 1 + bit_lengths[i / 2];
     }
+  }
+
+  Labels band(const Vertices &vs, std::size_t d, unsigned depth) {
+    prepare_deficits();
     auto plan = band_split(vs, d);
     return reconstruct(vs, plan, d, depth);
   }
@@ -1052,7 +1056,7 @@ class Scaling {
     return labels;
   }
 
-  // ---- The deep split (experimental): one pair of merges for several levels of cuts ----
+  // ---- The deep split (Sections 8 and 9 of paper/paper.tex) ----
   //
   // Mikan pays its long merge for cuts that may gain one bit each. Here a call
   // divides its piece on one grid of radii until every leaf holds at most the
@@ -1134,8 +1138,10 @@ class Scaling {
   static std::size_t rounds(std::size_t d, std::size_t width) { return (2 * d + width - 1) / width; }
 
   Labels deep(const Vertices &vs, std::size_t d, unsigned depth) {
+    if (!deep_bits) return band(vs, d, depth);
     const auto total = volume(vs);
-    if (!deep_bits || total < deep_floor) return band(vs, d, depth);
+    if (total < deep_floor) return band(vs, d, depth);
+    prepare_deficits();
     if (!outer_queue) outer_queue.emplace(mass.size());
     const auto G = band_G, gap = d / (radius_divisor / 2), limit = total >> deep_bits;
     std::vector<CenterBall> centers;
@@ -1236,9 +1242,9 @@ class Scaling {
     }
   }
 
-  void deep_parameters(unsigned bits_gained) {
+  void deep_parameters(unsigned bits_gained, std::size_t minimum_mass) {
     deep_bits = bits_gained;
-    deep_floor = std::size_t{1} << (2 * bits_gained);
+    deep_floor = minimum_mass;
     deep_N = bits_gained + bits(bits_gained) * (band_unit / band_G) + 1;
   }
 
@@ -1250,15 +1256,14 @@ public:
     return quarter ? (1U << (bits(quarter) - 1)) : 1;
   }
 
-  // A nonzero test cutoff forces the staged constructor with that cutoff, or
-  // sets the bits of the deep split if that constructor is chosen.
+  // The test cutoff fixes the exponent of the selected staged or deep split.
   Scaling(const Graph &graph, SolverStats &statistics, unsigned test_cutoff = 0,
           Constructor chosen = Constructor::band)
       : g(graph), stats(statistics), mass(g.order.size()), member(mass.size()),
         index(mass.size()), seen(mass.size()), banned{Vertices(mass.size()), Vertices(mass.size())},
         cost(g.edges.size()), distance(mass.size()),
         cutoff(test_cutoff ? test_cutoff : std::max(2U, stage_cutoff(mass.size() + 2 * graph.edges.size()))),
-        constructor(test_cutoff && chosen != Constructor::deep ? Constructor::staged : chosen),
+        constructor(chosen),
         ball_queue(mass.size() / 8),
         band_mark(mass.size()), band_rank(mass.size()), leaf_mark(mass.size()) {
     for (V i = 0; i < mass.size(); ++i)
@@ -1275,11 +1280,16 @@ public:
     band_parameters(x4 * x4, 16 * x2, b, 7 * b);
     // The deep split pays for its restarts only with t >= 4 bits such that
     // 2^t t^2 b <= x^2. No graph that fits in a computer reaches b = 6.
-    unsigned t = chosen == Constructor::deep ? test_cutoff : 0;
-    if (chosen == Constructor::deep && !test_cutoff)
-      for (unsigned u = 4; u < 32 && (std::size_t{1} << u) * u * u * b <= x2; u *= 2) t = u;
-    deep_parameters(t);
-    if (!test_cutoff) deep_floor = x4;
+    if (constructor == Constructor::deep) {
+      unsigned t = test_cutoff;
+      if (!t) {
+        for (unsigned u = 4; u <= 2 * b; u *= 2) {
+          if ((x2 >> u) < b * u * u) break;
+          t = u;
+        }
+      }
+      deep_parameters(t, test_cutoff ? std::size_t{1} << (2 * test_cutoff) : x4);
+    }
   }
 
 #ifdef MIKAN_TESTING
@@ -1311,7 +1321,7 @@ public:
   // the deep split. Every choice keeps the merges exact.
   void shrink_deep_parameters_for_testing(std::size_t G, unsigned bits_gained) {
     shrink_band_parameters_for_testing(G);
-    deep_parameters(bits_gained);
+    deep_parameters(bits_gained, std::size_t{1} << (2 * bits_gained));
   }
 
   // Coarse grids, so that shells and bands are several units wide on small
@@ -1326,7 +1336,7 @@ public:
     band_unit = unit;
     band_N = band_L + 3;
     band_H = H;
-    deep_parameters(bits_gained);
+    deep_parameters(bits_gained, std::size_t{1} << (2 * bits_gained));
   }
 
   void check_deep_for_testing() {
@@ -1471,7 +1481,8 @@ void verify_stages_for_testing() {
       input.add_edge(start, (start + width) % n, 4 * n);
     }
     Graph graph(input, 0);
-    for (unsigned cutoff : {2, 4, 8}) Scaling(graph, stats, cutoff).check_stages_for_testing();
+    for (unsigned cutoff : {2, 4, 8})
+      Scaling(graph, stats, cutoff, Constructor::staged).check_stages_for_testing();
   }
   DirectedGraph path(256);
   for (V v = 1; v < path.vertex_count(); ++v) path.add_edge(v - 1, v, 1);
@@ -1834,7 +1845,7 @@ void verify_integer_overlap_for_testing() {
 
 static SparseSolverResult compact_distances(const DirectedGraph &input, Vertex source,
                                             SolverStats initial_stats, unsigned cutoff = 0,
-                                            Constructor constructor = Constructor::band) {
+                                            Constructor constructor = Constructor::deep) {
   if (source >= input.vertex_count()) {
     throw std::out_of_range("source vertex is outside the graph");
   }
@@ -1903,7 +1914,7 @@ queue_certificate(const DirectedGraph &graph, Vertex source, SolverStats &stats)
 
 static SparseSolverResult
 sparse_solver(const DirectedGraph &input, Vertex source, unsigned cutoff, bool repair,
-              Constructor constructor = Constructor::band) {
+              Constructor constructor = Constructor::deep) {
   SparseSolverResult result;
   auto labels = detail::alternating_distances(input, source, result.stats);
   if (!labels && repair) labels = queue_certificate(input, source, result.stats);
@@ -1928,7 +1939,7 @@ reference::shortest_paths_sparse(const DirectedGraph &input, Vertex source) {
 
 SparseSolverResult
 detail::staged_sparse(const DirectedGraph &input, Vertex source) {
-  return sparse_solver(input, source, 4, false);
+  return sparse_solver(input, source, 4, false, Constructor::staged);
 }
 
 SparseSolverResult

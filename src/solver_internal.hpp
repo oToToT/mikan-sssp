@@ -13,7 +13,7 @@ SparseSolverResult staged_sparse(const DirectedGraph& graph, Vertex source);
 // The band split and two-level merge of Mikan (Sections 6 and 7 of paper/paper.tex), without the FIFO
 // repair of the reference entry, for paired comparisons with the two above.
 SparseSolverResult band_sparse(const DirectedGraph& graph, Vertex source);
-// The experimental deep split, which gains two bits per long merge here.
+// Force the deep split to gain two bits per long merge for regression tests.
 SparseSolverResult deep_sparse(const DirectedGraph& graph, Vertex source);
 
 // The dense DFS/scaling path also serves as the control in paired benchmarks.

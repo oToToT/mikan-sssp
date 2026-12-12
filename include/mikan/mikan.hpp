@@ -30,7 +30,7 @@ struct SolverStats {
   // number of rounds either kind of merge used.
   std::uint64_t band_light = 0, band_heavy = 0, band_inner_merges = 0, band_outer_merges = 0;
   std::uint64_t band_inner_rounds = 0, band_outer_rounds = 0;
-  // The experimental deep split: completed divisions, heavy outcomes, restarts,
+  // The deep split: completed divisions, heavy outcomes, restarts,
   // wide cuts and those with a nonempty band, and the deepest level of a
   // division, overall and among the cuts with a nonempty band.
   std::uint64_t deep_frontiers = 0, deep_heavy = 0, deep_restarts = 0;
