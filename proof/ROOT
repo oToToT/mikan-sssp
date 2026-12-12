@@ -309,3 +309,5 @@ session Mikan_Deep in deep = Mikan_Band +
   sessions Mikan_Math Mikan_Staged Mikan_Adaptive
   theories
     Deep_Assembly
+    Deep_Call_Tree
+    Deep_Rows
