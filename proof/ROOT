@@ -333,6 +333,9 @@ session Mikan_Batch in batch = Mikan_Deep +
     Batch_Seeds
     Batch_Decision
     Batch_Charges
+    Batch_Output
+    Batch_Wide_Bill
+    Batch_Heavy
 
 session Mikan_Deep_RAM in deep_ram = Mikan_RAM +
   description "Word-RAM operations for the deep split."
