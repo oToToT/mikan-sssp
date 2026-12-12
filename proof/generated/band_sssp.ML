@@ -1,3 +1,38 @@
+
+structure Bit_Shifts : sig
+  type int = IntInf.int
+  val push : int -> int -> int
+  val drop : int -> int -> int
+end = struct
+
+open IntInf;
+
+fun fold _ [] y = y
+  | fold f (x :: xs) y = fold f xs (f x y);
+
+fun replicate n x = (if n <= 0 then [] else x :: replicate (n - 1) x);
+
+val max_index = pow (fromInt 2, Word.wordSize) - fromInt 1; (*largest possible word*)
+
+val word_of_int = Word.fromLargeInt o toLarge;
+
+val word_max_index = word_of_int max_index;
+
+fun words_of_int k = case divMod (k, max_index)
+  of (b, s) => word_of_int s :: replicate b word_max_index;
+
+fun push' i k = << (k, i);
+
+fun drop' i k = ~>> (k, i);
+
+(* The implementations are formally total, though indices >~ max_index will produce heavy computation load *)
+
+fun push i = fold push' (words_of_int (abs i));
+
+fun drop i = fold drop' (words_of_int (abs i));
+
+end;
+
 structure Band_SSSP : sig
   datatype int = Int_of_integer of IntInf.int
   val integer_of_int : int -> IntInf.int
@@ -510,6 +545,19 @@ val order_linorder = #order_linorder : 'a linorder -> 'a order;
 
 val linorder_int = {order_linorder = order_int} : int linorder;
 
+type 'a divide_trivial =
+  {one_divide_trivial : 'a one, zero_divide_trivial : 'a zero,
+    divide_divide_trivial : 'a divide};
+val one_divide_trivial = #one_divide_trivial : 'a divide_trivial -> 'a one;
+val zero_divide_trivial = #zero_divide_trivial : 'a divide_trivial -> 'a zero;
+val divide_divide_trivial = #divide_divide_trivial :
+  'a divide_trivial -> 'a divide;
+
+val divide_trivial_int =
+  {one_divide_trivial = one_int, zero_divide_trivial = zero_int,
+    divide_divide_trivial = divide_int}
+  : int divide_trivial;
+
 type 'a semiring_no_zero_divisors_cancel =
   {semiring_no_zero_divisors_semiring_no_zero_divisors_cancel :
      'a semiring_no_zero_divisors};
@@ -518,11 +566,12 @@ val semiring_no_zero_divisors_semiring_no_zero_divisors_cancel =
   'a semiring_no_zero_divisors_cancel -> 'a semiring_no_zero_divisors;
 
 type 'a semidom_divide =
-  {divide_semidom_divide : 'a divide, semidom_semidom_divide : 'a semidom,
+  {divide_trivial_semidom_divide : 'a divide_trivial,
+    semidom_semidom_divide : 'a semidom,
     semiring_no_zero_divisors_cancel_semidom_divide :
       'a semiring_no_zero_divisors_cancel};
-val divide_semidom_divide = #divide_semidom_divide :
-  'a semidom_divide -> 'a divide;
+val divide_trivial_semidom_divide = #divide_trivial_semidom_divide :
+  'a semidom_divide -> 'a divide_trivial;
 val semidom_semidom_divide = #semidom_semidom_divide :
   'a semidom_divide -> 'a semidom;
 val semiring_no_zero_divisors_cancel_semidom_divide =
@@ -535,15 +584,11 @@ val semiring_no_zero_divisors_cancel_int =
   : int semiring_no_zero_divisors_cancel;
 
 val semidom_divide_int =
-  {divide_semidom_divide = divide_int, semidom_semidom_divide = semidom_int,
+  {divide_trivial_semidom_divide = divide_trivial_int,
+    semidom_semidom_divide = semidom_int,
     semiring_no_zero_divisors_cancel_semidom_divide =
       semiring_no_zero_divisors_cancel_int}
   : int semidom_divide;
-
-type 'a algebraic_semidom =
-  {semidom_divide_algebraic_semidom : 'a semidom_divide};
-val semidom_divide_algebraic_semidom = #semidom_divide_algebraic_semidom :
-  'a algebraic_semidom -> 'a semidom_divide;
 
 type 'a semiring_modulo =
   {comm_semiring_1_cancel_semiring_modulo : 'a comm_semiring_1_cancel,
@@ -554,26 +599,47 @@ val comm_semiring_1_cancel_semiring_modulo =
 val modulo_semiring_modulo = #modulo_semiring_modulo :
   'a semiring_modulo -> 'a modulo;
 
+type 'a semiring_modulo_trivial =
+  {divide_trivial_semiring_modulo_trivial : 'a divide_trivial,
+    semiring_modulo_semiring_modulo_trivial : 'a semiring_modulo};
+val divide_trivial_semiring_modulo_trivial =
+  #divide_trivial_semiring_modulo_trivial :
+  'a semiring_modulo_trivial -> 'a divide_trivial;
+val semiring_modulo_semiring_modulo_trivial =
+  #semiring_modulo_semiring_modulo_trivial :
+  'a semiring_modulo_trivial -> 'a semiring_modulo;
+
+type 'a algebraic_semidom =
+  {semidom_divide_algebraic_semidom : 'a semidom_divide};
+val semidom_divide_algebraic_semidom = #semidom_divide_algebraic_semidom :
+  'a algebraic_semidom -> 'a semidom_divide;
+
 type 'a semidom_modulo =
   {algebraic_semidom_semidom_modulo : 'a algebraic_semidom,
-    semiring_modulo_semidom_modulo : 'a semiring_modulo};
+    semiring_modulo_trivial_semidom_modulo : 'a semiring_modulo_trivial};
 val algebraic_semidom_semidom_modulo = #algebraic_semidom_semidom_modulo :
   'a semidom_modulo -> 'a algebraic_semidom;
-val semiring_modulo_semidom_modulo = #semiring_modulo_semidom_modulo :
-  'a semidom_modulo -> 'a semiring_modulo;
-
-val algebraic_semidom_int =
-  {semidom_divide_algebraic_semidom = semidom_divide_int} :
-  int algebraic_semidom;
+val semiring_modulo_trivial_semidom_modulo =
+  #semiring_modulo_trivial_semidom_modulo :
+  'a semidom_modulo -> 'a semiring_modulo_trivial;
 
 val semiring_modulo_int =
   {comm_semiring_1_cancel_semiring_modulo = comm_semiring_1_cancel_int,
     modulo_semiring_modulo = modulo_int}
   : int semiring_modulo;
 
+val semiring_modulo_trivial_int =
+  {divide_trivial_semiring_modulo_trivial = divide_trivial_int,
+    semiring_modulo_semiring_modulo_trivial = semiring_modulo_int}
+  : int semiring_modulo_trivial;
+
+val algebraic_semidom_int =
+  {semidom_divide_algebraic_semidom = semidom_divide_int} :
+  int algebraic_semidom;
+
 val semidom_modulo_int =
   {algebraic_semidom_semidom_modulo = algebraic_semidom_int,
-    semiring_modulo_semidom_modulo = semiring_modulo_int}
+    semiring_modulo_trivial_semidom_modulo = semiring_modulo_trivial_int}
   : int semidom_modulo;
 
 datatype nat = Nat of IntInf.int;
@@ -583,6 +649,12 @@ fun integer_of_nat (Nat x) = x;
 fun equal_nata m n = (((integer_of_nat m) : IntInf.int) = (integer_of_nat n));
 
 val equal_nat = {equal = equal_nata} : nat equal;
+
+fun times_nata m n = Nat (IntInf.* (integer_of_nat m, integer_of_nat n));
+
+val times_nat = {times = times_nata} : nat times;
+
+val dvd_nat = {times_dvd = times_nat} : nat dvd;
 
 val one_nata : nat = Nat (1 : IntInf.int);
 
@@ -602,15 +674,141 @@ val numeral_nat =
   {one_numeral = one_nat, semigroup_add_numeral = semigroup_add_nat} :
   nat numeral;
 
-fun times_nata m n = Nat (IntInf.* (integer_of_nat m, integer_of_nat n));
-
-val times_nat = {times = times_nata} : nat times;
-
 val power_nat = {one_power = one_nat, times_power = times_nat} : nat power;
+
+fun max A_ a b = (if less_eq A_ a b then b else a);
+
+val ord_integer =
+  {less_eq = (fn a => fn b => IntInf.<= (a, b)),
+    less = (fn a => fn b => IntInf.< (a, b))}
+  : IntInf.int ord;
+
+fun minus_nata m n =
+  Nat (max ord_integer (0 : IntInf.int)
+        (IntInf.- (integer_of_nat m, integer_of_nat n)));
+
+val minus_nat = {minus = minus_nata} : nat minus;
 
 fun less_eq_nat m n = IntInf.<= (integer_of_nat m, integer_of_nat n);
 
 fun less_nat m n = IntInf.< (integer_of_nat m, integer_of_nat n);
+
+type 'a interval =
+  {linorder_interval : 'a linorder,
+    comm_semiring_1_cancel_interval : 'a comm_semiring_1_cancel};
+val linorder_interval = #linorder_interval : 'a interval -> 'a linorder;
+val comm_semiring_1_cancel_interval = #comm_semiring_1_cancel_interval :
+  'a interval -> 'a comm_semiring_1_cancel;
+
+val cancel_semigroup_add_nat =
+  {semigroup_add_cancel_semigroup_add = semigroup_add_nat} :
+  nat cancel_semigroup_add;
+
+val ab_semigroup_add_nat = {semigroup_add_ab_semigroup_add = semigroup_add_nat}
+  : nat ab_semigroup_add;
+
+val cancel_ab_semigroup_add_nat =
+  {ab_semigroup_add_cancel_ab_semigroup_add = ab_semigroup_add_nat,
+    cancel_semigroup_add_cancel_ab_semigroup_add = cancel_semigroup_add_nat,
+    minus_cancel_ab_semigroup_add = minus_nat}
+  : nat cancel_ab_semigroup_add;
+
+val monoid_add_nat =
+  {semigroup_add_monoid_add = semigroup_add_nat, zero_monoid_add = zero_nat} :
+  nat monoid_add;
+
+val comm_monoid_add_nat =
+  {ab_semigroup_add_comm_monoid_add = ab_semigroup_add_nat,
+    monoid_add_comm_monoid_add = monoid_add_nat}
+  : nat comm_monoid_add;
+
+val cancel_comm_monoid_add_nat =
+  {cancel_ab_semigroup_add_cancel_comm_monoid_add = cancel_ab_semigroup_add_nat,
+    comm_monoid_add_cancel_comm_monoid_add = comm_monoid_add_nat}
+  : nat cancel_comm_monoid_add;
+
+val mult_zero_nat = {times_mult_zero = times_nat, zero_mult_zero = zero_nat} :
+  nat mult_zero;
+
+val semigroup_mult_nat = {times_semigroup_mult = times_nat} :
+  nat semigroup_mult;
+
+val semiring_nat =
+  {ab_semigroup_add_semiring = ab_semigroup_add_nat,
+    semigroup_mult_semiring = semigroup_mult_nat}
+  : nat semiring;
+
+val semiring_0_nat =
+  {comm_monoid_add_semiring_0 = comm_monoid_add_nat,
+    mult_zero_semiring_0 = mult_zero_nat, semiring_semiring_0 = semiring_nat}
+  : nat semiring_0;
+
+val semiring_0_cancel_nat =
+  {cancel_comm_monoid_add_semiring_0_cancel = cancel_comm_monoid_add_nat,
+    semiring_0_semiring_0_cancel = semiring_0_nat}
+  : nat semiring_0_cancel;
+
+val ab_semigroup_mult_nat =
+  {semigroup_mult_ab_semigroup_mult = semigroup_mult_nat} :
+  nat ab_semigroup_mult;
+
+val comm_semiring_nat =
+  {ab_semigroup_mult_comm_semiring = ab_semigroup_mult_nat,
+    semiring_comm_semiring = semiring_nat}
+  : nat comm_semiring;
+
+val comm_semiring_0_nat =
+  {comm_semiring_comm_semiring_0 = comm_semiring_nat,
+    semiring_0_comm_semiring_0 = semiring_0_nat}
+  : nat comm_semiring_0;
+
+val comm_semiring_0_cancel_nat =
+  {comm_semiring_0_comm_semiring_0_cancel = comm_semiring_0_nat,
+    semiring_0_cancel_comm_semiring_0_cancel = semiring_0_cancel_nat}
+  : nat comm_semiring_0_cancel;
+
+val monoid_mult_nat =
+  {semigroup_mult_monoid_mult = semigroup_mult_nat,
+    power_monoid_mult = power_nat}
+  : nat monoid_mult;
+
+val semiring_numeral_nat =
+  {monoid_mult_semiring_numeral = monoid_mult_nat,
+    numeral_semiring_numeral = numeral_nat,
+    semiring_semiring_numeral = semiring_nat}
+  : nat semiring_numeral;
+
+val zero_neq_one_nat =
+  {one_zero_neq_one = one_nat, zero_zero_neq_one = zero_nat} : nat zero_neq_one;
+
+val semiring_1_nat =
+  {semiring_numeral_semiring_1 = semiring_numeral_nat,
+    semiring_0_semiring_1 = semiring_0_nat,
+    zero_neq_one_semiring_1 = zero_neq_one_nat}
+  : nat semiring_1;
+
+val semiring_1_cancel_nat =
+  {semiring_0_cancel_semiring_1_cancel = semiring_0_cancel_nat,
+    semiring_1_semiring_1_cancel = semiring_1_nat}
+  : nat semiring_1_cancel;
+
+val comm_monoid_mult_nat =
+  {ab_semigroup_mult_comm_monoid_mult = ab_semigroup_mult_nat,
+    monoid_mult_comm_monoid_mult = monoid_mult_nat,
+    dvd_comm_monoid_mult = dvd_nat}
+  : nat comm_monoid_mult;
+
+val comm_semiring_1_nat =
+  {comm_monoid_mult_comm_semiring_1 = comm_monoid_mult_nat,
+    comm_semiring_0_comm_semiring_1 = comm_semiring_0_nat,
+    semiring_1_comm_semiring_1 = semiring_1_nat}
+  : nat comm_semiring_1;
+
+val comm_semiring_1_cancel_nat =
+  {comm_semiring_0_cancel_comm_semiring_1_cancel = comm_semiring_0_cancel_nat,
+    comm_semiring_1_comm_semiring_1_cancel = comm_semiring_1_nat,
+    semiring_1_cancel_comm_semiring_1_cancel = semiring_1_cancel_nat}
+  : nat comm_semiring_1_cancel;
 
 val ord_nat = {less_eq = less_eq_nat, less = less_nat} : nat ord;
 
@@ -618,19 +816,12 @@ val preorder_nat = {ord_preorder = ord_nat} : nat preorder;
 
 val order_nat = {preorder_order = preorder_nat} : nat order;
 
-val monoid_add_nat =
-  {semigroup_add_monoid_add = semigroup_add_nat, zero_monoid_add = zero_nat} :
-  nat monoid_add;
-
 val linorder_nat = {order_linorder = order_nat} : nat linorder;
 
-val ab_semigroup_add_nat = {semigroup_add_ab_semigroup_add = semigroup_add_nat}
-  : nat ab_semigroup_add;
-
-val comm_monoid_add_nat =
-  {ab_semigroup_add_comm_monoid_add = ab_semigroup_add_nat,
-    monoid_add_comm_monoid_add = monoid_add_nat}
-  : nat comm_monoid_add;
+val interval_nat =
+  {linorder_interval = linorder_nat,
+    comm_semiring_1_cancel_interval = comm_semiring_1_cancel_nat}
+  : nat interval;
 
 fun eq A_ a b = equal A_ a b;
 
@@ -648,21 +839,6 @@ fun equal_optiona A_ NONE (SOME x2) = false
   | equal_optiona A_ NONE NONE = true;
 
 fun equal_option A_ = {equal = equal_optiona A_} : ('a option) equal;
-
-val one_integera : IntInf.int = (1 : IntInf.int);
-
-val one_integer = {one = one_integera} : IntInf.int one;
-
-val times_integer = {times = (fn a => fn b => IntInf.* (a, b))} :
-  IntInf.int times;
-
-val power_integer = {one_power = one_integer, times_power = times_integer} :
-  IntInf.int power;
-
-val ord_integer =
-  {less_eq = (fn a => fn b => IntInf.<= (a, b)),
-    less = (fn a => fn b => IntInf.< (a, b))}
-  : IntInf.int ord;
 
 datatype 'a set = Set of 'a list | Coset of 'a list;
 
@@ -695,29 +871,25 @@ datatype gres = GNeg | GDone of int list | GMore;
 
 fun id x = (fn xa => xa) x;
 
-fun max A_ a b = (if less_eq A_ a b then b else a);
+fun nat_of_integer k = Nat (max ord_integer (0 : IntInf.int) k);
 
-fun nat k = Nat (max ord_integer (0 : IntInf.int) (integer_of_int k));
+fun nat x = (nat_of_integer o integer_of_int) x;
 
 fun suc n = plus_nata n one_nata;
 
-fun minus_nat m n =
-  Nat (max ord_integer (0 : IntInf.int)
-        (IntInf.- (integer_of_nat m, integer_of_nat n)));
-
 fun nth (x :: xs) n =
-  (if equal_nata n zero_nata then x else nth xs (minus_nat n one_nata));
+  (if equal_nata n zero_nata then x else nth xs (minus_nata n one_nata));
 
-fun fold f (x :: xs) s = fold f xs (f x s)
-  | fold f [] s = s;
+fun fold f [] s = s
+  | fold f (x :: xs) s = fold f xs (f x s);
 
 fun rev xs = fold (fn a => fn b => a :: b) xs [];
 
 fun upt i j = (if less_nat i j then i :: upt (suc i) j else []);
 
-fun zip (x :: xs) (y :: ys) = (x, y) :: zip xs ys
+fun zip [] ys = []
   | zip xs [] = []
-  | zip [] ys = [];
+  | zip (x :: xs) (y :: ys) = (x, y) :: zip xs ys;
 
 fun find uu [] = NONE
   | find p (x :: xs) = (if p x then SOME x else find p xs);
@@ -733,13 +905,13 @@ fun maps f [] = []
 fun take n [] = []
   | take n (x :: xs) =
     (if equal_nata n zero_nata then []
-      else x :: take (minus_nat n one_nata) xs);
+      else x :: take (minus_nata n one_nata) xs);
 
 fun foldr f [] = id
   | foldr f (x :: xs) = f x o foldr f xs;
 
-fun map_of A_ ((l, v) :: ps) k = (if eq A_ l k then SOME v else map_of A_ ps k)
-  | map_of A_ [] k = NONE;
+fun map_of A_ [] k = NONE
+  | map_of A_ ((l, v) :: ps) k = (if eq A_ l k then SOME v else map_of A_ ps k);
 
 fun removeAll A_ x [] = []
   | removeAll A_ x (y :: xs) =
@@ -750,14 +922,14 @@ fun membera A_ [] y = false
 
 fun inserta A_ x xs = (if membera A_ xs x then xs else x :: xs);
 
-fun insert A_ x (Coset xs) = Coset (removeAll A_ x xs)
-  | insert A_ x (Set xs) = Set (inserta A_ x xs);
+fun insert A_ x (Set xs) = Set (inserta A_ x xs)
+  | insert A_ x (Coset xs) = Coset (removeAll A_ x xs);
 
-fun member A_ x (Coset xs) = not (membera A_ xs x)
-  | member A_ x (Set xs) = membera A_ xs x;
+fun member A_ x (Set xs) = membera A_ xs x
+  | member A_ x (Coset xs) = not (membera A_ xs x);
 
-fun remove A_ x (Coset xs) = Coset (inserta A_ x xs)
-  | remove A_ x (Set xs) = Set (removeAll A_ x xs);
+fun remove A_ x (Set xs) = Set (removeAll A_ x xs)
+  | remove A_ x (Coset xs) = Coset (inserta A_ x xs);
 
 fun fun_upd A_ f a b = (fn x => (if eq A_ x a then b else f x));
 
@@ -781,12 +953,10 @@ fun remdups A_ [] = []
 fun map f [] = []
   | map f (x21 :: x22) = f x21 :: map f x22;
 
-fun gen_length n (x :: xs) = gen_length (suc n) xs
-  | gen_length n [] = n;
+fun length_tailrec [] n = n
+  | length_tailrec (x :: xs) n = length_tailrec xs (suc n);
 
-fun size_list x = gen_length zero_nata x;
-
-fun nat_of_integer k = Nat (max ord_integer (0 : IntInf.int) k);
+fun size_list xs = length_tailrec xs zero_nata;
 
 fun lchild i =
   plus_nata (times_nata (nat_of_integer (2 : IntInf.int)) i) one_nata;
@@ -799,7 +969,7 @@ fun min_child h i =
 fun list_update [] i y = []
   | list_update (x :: xs) i y =
     (if equal_nata i zero_nata then y :: xs
-      else x :: list_update xs (minus_nat i one_nata) y);
+      else x :: list_update xs (minus_nata i one_nata) y);
 
 fun swap h i j = list_update (list_update h i (nth h j)) j (nth h i);
 
@@ -814,13 +984,13 @@ fun pop h =
 
 fun replicate n x =
   (if equal_nata n zero_nata then []
-    else x :: replicate (minus_nat n one_nata) x);
+    else x :: replicate (minus_nata n one_nata) x);
 
 fun takeWhile p [] = []
   | takeWhile p (x :: xs) = (if p x then x :: takeWhile p xs else []);
 
-fun is_none (SOME x) = false
-  | is_none NONE = true;
+fun is_none NONE = true
+  | is_none (SOME x) = false;
 
 fun out_edges st u = upt (nth st u) (nth st (suc u));
 
@@ -831,7 +1001,7 @@ fun card A_ (Set xs) = size_list (remdups A_ xs);
 fun divide_nat m n = Nat (divide_integer (integer_of_nat m) (integer_of_nat n));
 
 fun parent i =
-  divide_nat (minus_nat i one_nata) (nat_of_integer (2 : IntInf.int));
+  divide_nat (minus_nata i one_nata) (nat_of_integer (2 : IntInf.int));
 
 fun sift_up h i =
   (if equal_nata i zero_nata orelse less_eq_nat (size_list h) i then h
@@ -883,15 +1053,15 @@ fun bits x =
     else suc (bits (divide_nat x (nat_of_integer (2 : IntInf.int)))));
 
 fun band_bits v =
-  suc (divide_nat (minus_nat (bits (minus_nat (bits v) one_nata)) one_nata)
+  suc (divide_nat (minus_nata (bits (minus_nata (bits v) one_nata)) one_nata)
         (nat_of_integer (8 : IntInf.int)));
 
-fun deficit t x = minus_nat (bits (divide_nat t x)) one_nata;
+fun deficit t x = minus_nata (bits (divide_nat t x)) one_nata;
 
-fun equal_bool p true = p
-  | equal_bool p false = not p
+fun equal_bool false p = not p
   | equal_bool true p = p
-  | equal_bool false p = not p;
+  | equal_bool p false = not p
+  | equal_bool p true = p;
 
 fun join_cut out x (Band_Side (side, xs, r)) =
   Band_Side (side, (if equal_bool out side then x :: xs else xs), r)
@@ -931,7 +1101,11 @@ fun drun n st to sc pr =
 
 fun dvd (A1_, A2_) a b =
   eq A1_
-    (modulo ((modulo_semiring_modulo o semiring_modulo_semidom_modulo) A2_) b a)
+    (modulo
+      ((modulo_semiring_modulo o semiring_modulo_semiring_modulo_trivial o
+         semiring_modulo_trivial_semidom_modulo)
+        A2_)
+      b a)
     (zero ((zero_mult_zero o mult_zero_semiring_0 o semiring_0_semiring_1 o
              semiring_1_comm_semiring_1 o
              comm_semiring_1_comm_semiring_1_cancel o
@@ -954,7 +1128,7 @@ fun block_of z = (case z of Heavy_Block k => k | Light_Cut (k, _) => k);
 
 fun dy_block l t g s k =
   less_eq_nat
-    (minus_nat
+    (minus_nata
       (s (times_nata (times_nata (nat_of_integer (4 : IntInf.int)) g) (suc k)))
       (s (times_nata (times_nata (nat_of_integer (4 : IntInf.int)) g) k)))
     (divide_nat
@@ -968,7 +1142,7 @@ fun dy_block l t g s k =
       (times_nata (nat_of_integer (12 : IntInf.int)) l));
 
 fun dy_shell l t s i =
-  less_eq_nat (minus_nat (s (suc i)) (s i))
+  less_eq_nat (minus_nata (s (suc i)) (s i))
     (divide_nat (times_nata (s i) (deficit t (s i)))
       (times_nata (nat_of_integer (24 : IntInf.int)) l));
 
@@ -1026,13 +1200,15 @@ fun druna k down key0 low nb =
   while_option (fn (_, (_, i)) => less_nat i nb) (dstepa down low)
     (key0, (buckets0 k key0 low nb, zero_nata));
 
+fun abort_empty_set _ = raise Fail "List.abort_empty_set";
+
 fun block_end g z =
   times_nata (times_nata (nat_of_integer (4 : IntInf.int)) g)
     (suc (block_of z));
 
 fun band_cut_test l t g s i =
   dy_shell l t s i andalso
-    less_eq_nat (minus_nat (s (plus_nata i g)) (s (minus_nat i g)))
+    less_eq_nat (minus_nata (s (plus_nata i g)) (s (minus_nata i g)))
       (divide_nat (times_nata (s i) (times_nata (deficit t (s i)) g))
         (times_nata (nat_of_integer (12 : IntInf.int)) l));
 
@@ -1065,8 +1241,8 @@ fun choose_band l t g s n =
 
 fun prefix_weight mass ps r = vol_pts mass (upto (int_of_nat r) ps);
 
-fun minus_set A_ a (Coset xs) = Set (filter (fn x => member A_ x a) xs)
-  | minus_set A_ a (Set xs) = fold (remove A_) xs a;
+fun minus_set A_ a (Set xs) = fold (remove A_) xs a
+  | minus_set A_ a (Coset xs) = Set (filter (fn x => member A_ x a) xs);
 
 val bot_set : 'a set = Set [];
 
@@ -1074,7 +1250,7 @@ fun prefix_ball ps r = Set (map snd (upto (int_of_nat r) ps));
 
 fun prefix_band ps r w =
   minus_set equal_nat (prefix_ball ps (plus_nata r w))
-    (if less_eq_nat w r then prefix_ball ps (minus_nat r w) else bot_set);
+    (if less_eq_nat w r then prefix_ball ps (minus_nata r w) else bot_set);
 
 fun read_band mass l g n rad w t ps inc =
   (case choose_band l t g (fn i => prefix_weight mass ps (rad i)) n
@@ -1089,15 +1265,12 @@ fun read_band mass l g n rad w t ps inc =
 
 fun power A_ a n =
   (if equal_nata n zero_nata then one (one_power A_)
-    else times (times_power A_) a (power A_ a (minus_nat n one_nata)));
+    else times (times_power A_) a (power A_ a (minus_nata n one_nata)));
 
 fun band_levels v =
   power power_nat
     (power power_nat (nat_of_integer (2 : IntInf.int)) (band_bits v))
     (nat_of_integer (8 : IntInf.int));
-
-fun all_interval_nat p i j =
-  less_eq_nat j i orelse p i andalso all_interval_nat p (suc i) j;
 
 fun edge_row A_ keys u =
   filter (fn i => eq A_ (nth keys i) u) (upt zero_nata (size_list keys));
@@ -1140,11 +1313,11 @@ fun heads es u =
 fun dfs_start es source =
   (map Discover (heads es source) @ [Finish source], ([source], []));
 
-fun dfs_step es ([], (seen, ord)) = ([], (seen, ord))
+fun dfs_step es (Discover v :: xs, (seen, ord)) =
+  (if membera equal_nat seen v then (xs, (seen, ord))
+    else (map Discover (heads es v) @ Finish v :: xs, (v :: seen, ord)))
   | dfs_step es (Finish v :: xs, (seen, ord)) = (xs, (seen, v :: ord))
-  | dfs_step es (Discover v :: xs, (seen, ord)) =
-    (if membera equal_nat seen v then (xs, (seen, ord))
-      else (map Discover (heads es v) @ Finish v :: xs, (v :: seen, ord)));
+  | dfs_step es ([], (seen, ord)) = ([], (seen, ord));
 
 fun dfs es source =
   while_option (fn s => not (null (fst s))) (dfs_step es) (dfs_start es source);
@@ -1172,8 +1345,9 @@ fun weights_between es u v =
             then SOME ((snd o snd) x) else NONE))
         es);
 
-fun mina A_ (Set (x :: xs)) =
-  fold (min ((ord_preorder o preorder_order o order_linorder) A_)) xs x;
+fun mina A_ (Set []) = abort_empty_set (mina A_)
+  | mina A_ (Set (x :: xs)) =
+    fold (min ((ord_preorder o preorder_order o order_linorder) A_)) xs x;
 
 fun records es =
   (fn ns =>
@@ -1232,11 +1406,11 @@ fun trim_bits h z =
   (if equal_nata h zero_nata then (zero_nata, one_nata)
     else (if dvd (equal_int, semidom_modulo_int)
                (power power_int (Int_of_integer (2 : IntInf.int))
-                 (suc (minus_nat h one_nata)))
+                 (suc (minus_nata h one_nata)))
                z
-           then (suc (minus_nat h one_nata), one_nata)
+           then (suc (minus_nata h one_nata), one_nata)
            else let
-                  val (b, c) = trim_bits (minus_nat h one_nata) z;
+                  val (b, c) = trim_bits (minus_nata h one_nata) z;
                 in
                   (b, suc c)
                 end));
@@ -1253,6 +1427,50 @@ fun saved es n t =
   fst (scan_bits (suc (bits n))
         (map (fn (u, (v, z)) => minus_inta (plus_inta z (t u)) (t v)) es));
 
+fun interval (A1_, A2_) a b =
+  (if less ((ord_preorder o preorder_order o order_linorder o linorder_interval)
+             A2_)
+        a b
+    then a :: interval (A1_, A2_)
+                (plus ((plus_semigroup_add o semigroup_add_numeral o
+                         numeral_semiring_numeral o
+                         semiring_numeral_semiring_1 o
+                         semiring_1_comm_semiring_1 o
+                         comm_semiring_1_comm_semiring_1_cancel o
+                         comm_semiring_1_cancel_interval)
+                        A2_)
+                  a (one ((one_numeral o numeral_semiring_numeral o
+                            semiring_numeral_semiring_1 o
+                            semiring_1_comm_semiring_1 o
+                            comm_semiring_1_comm_semiring_1_cancel o
+                            comm_semiring_1_cancel_interval)
+                           A2_)))
+                b
+    else (if eq A1_ a b then [a] else []));
+
+fun atLeastLessThan (A1_, A2_) a b =
+  let
+    val d =
+      minus ((minus_cancel_ab_semigroup_add o
+               cancel_ab_semigroup_add_cancel_comm_monoid_add o
+               cancel_comm_monoid_add_semiring_0_cancel o
+               semiring_0_cancel_semiring_1_cancel o
+               semiring_1_cancel_comm_semiring_1_cancel o
+               comm_semiring_1_cancel_interval)
+              A2_)
+        b (one ((one_numeral o numeral_semiring_numeral o
+                  semiring_numeral_semiring_1 o semiring_1_comm_semiring_1 o
+                  comm_semiring_1_comm_semiring_1_cancel o
+                  comm_semiring_1_cancel_interval)
+                 A2_));
+  in
+    (if less ((ord_preorder o preorder_order o order_linorder o
+                linorder_interval)
+               A2_)
+          d b
+      then Set (interval (A1_, A2_) a d) else bot_set)
+  end;
+
 fun capped A_ v w saved_bits =
   (fn j => fn p => fn u => fn va =>
     min ord_int
@@ -1265,37 +1483,37 @@ fun capped A_ v w saved_bits =
             (divide_inta
               (times_inta (w u va)
                 (power power_int (Int_of_integer (2 : IntInf.int))
-                  (minus_nat (suc (bits (card A_ v))) saved_bits)))
+                  (minus_nata (suc (bits (card A_ v))) saved_bits)))
               (power power_int (Int_of_integer (2 : IntInf.int)) j))
             (Int_of_integer (2 : IntInf.int)))
           (times_inta (Int_of_integer (2 : IntInf.int)) (p u)))
         (times_inta (Int_of_integer (2 : IntInf.int)) (p va))));
 
-fun numeral A_ (Bit1 n) =
-  let
-    val m = numeral A_ n;
-  in
-    plus ((plus_semigroup_add o semigroup_add_numeral) A_)
-      (plus ((plus_semigroup_add o semigroup_add_numeral) A_) m m)
-      (one (one_numeral A_))
-  end
+fun numeral A_ One = one (one_numeral A_)
   | numeral A_ (Bit0 n) =
     let
       val m = numeral A_ n;
     in
       plus ((plus_semigroup_add o semigroup_add_numeral) A_) m m
     end
-  | numeral A_ One = one (one_numeral A_);
+  | numeral A_ (Bit1 n) =
+    let
+      val m = numeral A_ n;
+    in
+      plus ((plus_semigroup_add o semigroup_add_numeral) A_)
+        (plus ((plus_semigroup_add o semigroup_add_numeral) A_) m m)
+        (one (one_numeral A_))
+    end;
 
 fun run_corrections (C1_, C2_) correct capped j p =
   (if equal_nata j zero_nata then (SOME p, [])
-    else (case correct (capped (minus_nat j one_nata) p)
+    else (case correct (capped (minus_nata j one_nata) p)
            of (NONE, t) => (NONE, [t])
            | (SOME h, t) =>
              let
                val (r, ts) =
                  run_corrections (C1_, C2_) correct capped
-                   (minus_nat j one_nata)
+                   (minus_nata j one_nata)
                    (fn u =>
                      plus ((plus_semigroup_add o semigroup_add_numeral) C2_)
                        (times C1_ (numeral C2_ (Bit0 One)) (p u)) (h u));
@@ -1313,13 +1531,14 @@ fun result es n wa w t correct =
             (plus_inta
               (times_inta
                 (power power_int (Int_of_integer (2 : IntInf.int))
-                  (minus_nat (suc (bits n)) (saved es n t)))
+                  (minus_nata (suc (bits n)) (saved es n t)))
                 z)
               (Int_of_integer (2 : IntInf.int))))
         es
     then (SOME (fn _ => zero_inta), [])
-    else run equal_nat (Set (upt zero_nata n)) w (saved es n t) correct
-           (plus_nata (bits wa) (minus_nat (suc (bits n)) (saved es n t)))
+    else run equal_nat (atLeastLessThan (equal_nat, interval_nat) zero_nata n) w
+           (saved es n t) correct
+           (plus_nata (bits wa) (minus_nata (suc (bits n)) (saved es n t)))
            (fn _ => zero_inta));
 
 fun decode r p a g =
@@ -1338,7 +1557,7 @@ fun finish_heap n st to raw t =
         map (fn v =>
               decode t p
                 (power power_int (Int_of_integer (2 : IntInf.int))
-                  (minus_nat (suc (bits n)) (saved (arcs n st to raw) n t)))
+                  (minus_nata (suc (bits n)) (saved (arcs n st to raw) n t)))
                 (power power_int (Int_of_integer (2 : IntInf.int))
                   (saved (arcs n st to raw) n t))
                 zero_nata v (nth lab v))
@@ -1346,7 +1565,7 @@ fun finish_heap n st to raw t =
       (drun n st to
         (map (times_inta
                (power power_int (Int_of_integer (2 : IntInf.int))
-                 (minus_nat (suc (bits n)) (saved (arcs n st to raw) n t))))
+                 (minus_nata (suc (bits n)) (saved (arcs n st to raw) n t))))
           raw)
         (map p (upt zero_nata n))));
 
@@ -1358,18 +1577,18 @@ fun solve_with_correction n st to wa raw w t =
         map_option (Distances o map SOME)
           (finish_heap n (st true) (to true) raw t prices)));
 
-fun part B_ f pivot (x :: xs) =
-  let
-    val (lts, (eqs, gts)) = part B_ f pivot xs;
-    val xa = f x;
-  in
-    (if less ((ord_preorder o preorder_order o order_linorder) B_) xa pivot
-      then (x :: lts, (eqs, gts))
-      else (if less ((ord_preorder o preorder_order o order_linorder) B_) pivot
-                 xa
-             then (lts, (eqs, x :: gts)) else (lts, (x :: eqs, gts))))
-  end
-  | part B_ f pivot [] = ([], ([], []));
+fun part B_ f pivot [] = ([], ([], []))
+  | part B_ f pivot (x :: xs) =
+    let
+      val (lts, (eqs, gts)) = part B_ f pivot xs;
+      val xa = f x;
+    in
+      (if less ((ord_preorder o preorder_order o order_linorder) B_) xa pivot
+        then (x :: lts, (eqs, gts))
+        else (if less ((ord_preorder o preorder_order o order_linorder) B_)
+                   pivot xa
+               then (lts, (eqs, x :: gts)) else (lts, (x :: eqs, gts))))
+    end;
 
 fun sort_key B_ f xs =
   (case xs of [] => [] | [_] => xs
@@ -1398,7 +1617,7 @@ fun bG b =
 
 fun bH l b =
   divide_nat
-    (minus_nat
+    (minus_nata
       (plus_nata (times_nata (nat_of_integer (384 : IntInf.int)) l) (bG b))
       one_nata)
     (bG b);
@@ -1416,7 +1635,7 @@ fun heavy_pick mass l d b =
     in
       (case find (fn k =>
                    less_eq_nat
-                     (minus_nat
+                     (minus_nata
                        (s (times_nata
                             (times_nata (nat_of_integer (4 : IntInf.int))
                               (bG b))
@@ -1430,7 +1649,7 @@ fun heavy_pick mass l d b =
         of NONE => zero_nata
         | SOME k =>
           (case find (fn j =>
-                       less_eq_nat (minus_nat (s (suc j)) (s j))
+                       less_eq_nat (minus_nata (s (suc j)) (s j))
                          (divide_nat (divide_nat t (bH l b))
                            (times_nata (nat_of_integer (2 : IntInf.int))
                              (bG b))))
@@ -1454,8 +1673,8 @@ fun vol A_ mass = sum A_ comm_monoid_add_nat mass;
 fun hw l d b =
   divide_nat d (times_nata (nat_of_integer (4 : IntInf.int)) (bH l b));
 
-fun inf_set A_ a (Coset xs) = fold (remove A_) xs a
-  | inf_set A_ a (Set xs) = Set (filter (fn x => member A_ x a) xs);
+fun inf_set A_ a (Set xs) = Set (filter (fn x => member A_ x a) xs)
+  | inf_set A_ a (Coset xs) = fold (remove A_) xs a;
 
 fun band_heavy_node mass l da d pts b =
   (fn p => fn s =>
@@ -1552,7 +1771,7 @@ fun double_until (A1_, A2_, A3_, A4_) t attempt k b =
              let
                val (a, (last_budget, spent)) =
                  double_until (A1_, A2_, A3_, A4_) t attempt
-                   (minus_nat k one_nata)
+                   (minus_nata k one_nata)
                    (min A4_ (times A1_ (numeral A3_ (Bit0 One)) b) t);
              in
                (a, (last_budget,
@@ -1596,7 +1815,7 @@ fun bstep st to eid cst ok mass cap t =
                       (laba,
                         (seena,
                           (ha, (pts @ [(k, v)],
-                                 (minus_nat bud (nth mass v), inc)))))
+                                 (minus_nata bud (nth mass v), inc)))))
                     end))
     end);
 
@@ -1667,21 +1886,52 @@ fun band_shape_at n st to eid ef et =
   (fn c => fn x => fn d =>
     band_shape (masses n st)
       (band_levels
-        (sum_list monoid_add_nat (map (nth (masses n st)) (upt zero_nata n))))
+        let
+          val da = minus_nata n one_nata;
+        in
+          (if less_nat da n
+            then sum_list monoid_add_nat
+                   (map (nth (masses n st))
+                     (interval (equal_nat, interval_nat) zero_nata da))
+            else zero_nata)
+        end)
       (divide_nat d (nat_of_integer (64 : IntInf.int))) d
       (fn out => fn u => fn s =>
         points n (st out) (to out) (eid out) (costs ef et c) u (masses n st) s
           (divide_nat d (nat_of_integer (64 : IntInf.int))) (fn _ => fn h => h))
       (band_bits
-        (sum_list monoid_add_nat (map (nth (masses n st)) (upt zero_nata n))))
+        let
+          val da = minus_nata n one_nata;
+        in
+          (if less_nat da n
+            then sum_list monoid_add_nat
+                   (map (nth (masses n st))
+                     (interval (equal_nat, interval_nat) zero_nata da))
+            else zero_nata)
+        end)
       (budget_trial (masses n st)
         (band_levels
-          (sum_list monoid_add_nat (map (nth (masses n st)) (upt zero_nata n))))
+          let
+            val da = minus_nata n one_nata;
+          in
+            (if less_nat da n
+              then sum_list monoid_add_nat
+                     (map (nth (masses n st))
+                       (interval (equal_nat, interval_nat) zero_nata da))
+              else zero_nata)
+          end)
         n st to eid (costs ef et c)
         (divide_nat d (nat_of_integer (64 : IntInf.int))) (fn _ => fn h => h)
         (band_bits
-          (sum_list monoid_add_nat
-            (map (nth (masses n st)) (upt zero_nata n)))))
+          let
+            val da = minus_nata n one_nata;
+          in
+            (if less_nat da n
+              then sum_list monoid_add_nat
+                     (map (nth (masses n st))
+                       (interval (equal_nat, interval_nat) zero_nata da))
+              else zero_nata)
+          end))
       x);
 
 fun uminus_int k = Int_of_integer (IntInf.~ (integer_of_int k));
@@ -1689,6 +1939,28 @@ fun uminus_int k = Int_of_integer (IntInf.~ (integer_of_int k));
 fun region vs ix =
   fold (fn i => fn a => list_update a (nth vs i) i)
     (upt zero_nata (size_list vs)) ix;
+
+fun all_interval (A1_, A2_) p a b =
+  (if less ((ord_preorder o preorder_order o order_linorder o linorder_interval)
+             A2_)
+        a b
+    then p a andalso
+           all_interval (A1_, A2_) p
+             (plus ((plus_semigroup_add o semigroup_add_numeral o
+                      numeral_semiring_numeral o semiring_numeral_semiring_1 o
+                      semiring_1_comm_semiring_1 o
+                      comm_semiring_1_comm_semiring_1_cancel o
+                      comm_semiring_1_cancel_interval)
+                     A2_)
+               a (one ((one_numeral o numeral_semiring_numeral o
+                         semiring_numeral_semiring_1 o
+                         semiring_1_comm_semiring_1 o
+                         comm_semiring_1_comm_semiring_1_cancel o
+                         comm_semiring_1_cancel_interval)
+                        A2_)))
+             b
+    else true) andalso
+    (if eq A1_ a b then p a else true);
 
 fun cvs children j = fst (nth children j);
 
@@ -1807,26 +2079,37 @@ fun rounds_from st to eid cst vs index children k labels =
     else let
            val l1 = closure st to eid cst vs index children labels;
          in
-           (if not (all_interval_nat
-                     (not o (fn u => less_int (nth l1 u) (floor vs))) zero_nata
-                     (n vs))
+           (if let
+                 val d = minus_nata (n vs) one_nata;
+               in
+                 less_nat d (n vs) andalso
+                   not (all_interval (equal_nat, interval_nat)
+                         (not o (fn u => less_int (nth l1 u) (floor vs)))
+                         zero_nata d)
+               end
              then NegCycle
              else let
                     val l2 = sweep st to eid cst vs index l1;
                   in
-                    (if not (all_interval_nat
-                              (not o (fn u => less_int (nth l2 u) (floor vs)))
-                              zero_nata (n vs))
+                    (if let
+                          val d = minus_nata (n vs) one_nata;
+                        in
+                          less_nat d (n vs) andalso
+                            not (all_interval (equal_nat, interval_nat)
+                                  (not o
+                                    (fn u => less_int (nth l2 u) (floor vs)))
+                                  zero_nata d)
+                        end
                       then NegCycle
                       else (if equal_lista equal_int l2 l1 then Return l1
                              else rounds_from st to eid cst vs index children
-                                    (minus_nat k one_nata) l2))
+                                    (minus_nata k one_nata) l2))
                   end)
          end);
 
 fun merge st to eid cst vs index children bound =
   rounds_from st to eid cst vs index children
-    (suc (min ord_nat bound (minus_nat (n vs) one_nata)))
+    (suc (min ord_nat bound (minus_nata (n vs) one_nata)))
     (replicate (n vs) zero_inta);
 
 fun combine n st to eid cst =
@@ -1847,8 +2130,8 @@ fun restrict_to z ws =
   (ws, squeeze_labels
          (map (fn v => nth (snd z) (index equal_nat (fst z) v)) ws));
 
-fun sup_set A_ (Coset xs) a = Coset (filter (fn x => not (member A_ x a)) xs)
-  | sup_set A_ (Set xs) a = fold (insert A_) xs a;
+fun sup_set A_ (Set xs) a = fold (insert A_) xs a
+  | sup_set A_ (Coset xs) a = Coset (filter (fn x => not (member A_ x a)) xs);
 
 fun sup_seta A_ (Set xs) = fold (sup_set A_) xs bot_set;
 
@@ -1885,9 +2168,9 @@ fun execute_band order join solve (Band_Node (p, ks, t, bi, outs, w, bo)) =
            end)
   end;
 
-fun dispatch_pass GMore neg done more = more ()
+fun dispatch_pass GNeg neg done more = neg ()
   | dispatch_pass (GDone xs) neg done more = done xs
-  | dispatch_pass GNeg neg done more = neg ();
+  | dispatch_pass GMore neg done more = more ();
 
 fun band_regions order trial shape join k =
   (if equal_nata k zero_nata then (fn _ => fn _ => NegCycle)
@@ -1907,32 +2190,32 @@ fun band_regions order trial shape join k =
                           then NegCycle
                           else execute_band order join
                                  (band_regions order trial shape join
-                                   (minus_nat k one_nata))
+                                   (minus_nata k one_nata))
                                  (shape x d))))
            end));
 
-fun gs_steps to0 eid0 cst vs ix ((i, e) :: ps) (lab, ch) =
-  let
-    val v = nth to0 e;
-  in
-    (if not (membera equal_nat vs v)
-      then gs_steps to0 eid0 cst vs ix ps (lab, ch)
-      else let
-             val nx = plus_inta (nth lab i) (nth cst (nth eid0 e));
-             val t = nth ix v;
-           in
-             (if less_int nx (nth lab t)
-               then (if less_int nx
-                          (times_inta
-                            (uminus_int (Int_of_integer (2 : IntInf.int)))
-                            (int_of_nat (size_list vs)))
-                      then NONE
-                      else gs_steps to0 eid0 cst vs ix ps
-                             (list_update lab t nx, true))
-               else gs_steps to0 eid0 cst vs ix ps (lab, ch))
-           end)
-  end
-  | gs_steps to0 eid0 cst vs ix [] s = SOME s;
+fun gs_steps to0 eid0 cst vs ix [] s = SOME s
+  | gs_steps to0 eid0 cst vs ix ((i, e) :: ps) (lab, ch) =
+    let
+      val v = nth to0 e;
+    in
+      (if not (membera equal_nat vs v)
+        then gs_steps to0 eid0 cst vs ix ps (lab, ch)
+        else let
+               val nx = plus_inta (nth lab i) (nth cst (nth eid0 e));
+               val t = nth ix v;
+             in
+               (if less_int nx (nth lab t)
+                 then (if less_int nx
+                            (times_inta
+                              (uminus_int (Int_of_integer (2 : IntInf.int)))
+                              (int_of_nat (size_list vs)))
+                        then NONE
+                        else gs_steps to0 eid0 cst vs ix ps
+                               (list_update lab t nx, true))
+                 else gs_steps to0 eid0 cst vs ix ps (lab, ch))
+             end)
+    end;
 
 fun gs_edges st0 vs =
   maps (fn i => map (fn a => (i, a)) (out_edges st0 (nth vs i)))
@@ -1945,7 +2228,7 @@ fun gs_loop st0 to0 eid0 cst vs ix k lab =
   (if equal_nata k zero_nata then GMore
     else (case gpass st0 to0 eid0 cst vs ix lab of NONE => GNeg
            | SOME (laba, true) =>
-             gs_loop st0 to0 eid0 cst vs ix (minus_nat k one_nata) laba
+             gs_loop st0 to0 eid0 cst vs ix (minus_nata k one_nata) laba
            | SOME (laba, false) => GDone laba));
 
 fun trial_region n st to eid cst vs =
@@ -1965,10 +2248,18 @@ fun band_correct n st to eid ef et =
                  (band_shape_at n st to eid ef et c)
                  (combine n (st true) (to true) (eid true) (costs ef et c))
                  (suc (plus_nata
-                        (sum_list monoid_add_nat
-                          (map (nth (masses n st)) (upt zero_nata n)))
+                        let
+                          val d = minus_nata n one_nata;
+                        in
+                          (if less_nat d n
+                            then sum_list monoid_add_nat
+                                   (map (nth (masses n st))
+                                     (interval (equal_nat, interval_nat)
+                                       zero_nata d))
+                            else zero_nata)
+                        end
                         (times_nata (nat_of_integer (4 : IntInf.int)) n)))
-                 (Set (upt zero_nata n))
+                 (atLeastLessThan (equal_nat, interval_nat) zero_nata n)
                  (times_nata (nat_of_integer (4 : IntInf.int)) n)))
       else NONE));
 
@@ -1976,11 +2267,15 @@ fun band_answer n st to eid ef et wa raw w t =
   solve_with_correction n st to wa raw w t
     (fn c =>
       (band_correct n st to eid ef et c,
-        Call (Set (upt zero_nata n),
+        Call (atLeastLessThan (equal_nat, interval_nat) zero_nata n,
                times_nata (nat_of_integer (4 : IntInf.int)) n, [])));
 
-fun take_bit_integer n k =
-  modulo_integer k (power power_integer (2 : IntInf.int) n);
+fun push_bit_integer n k = Bit_Shifts.push (integer_of_nat n) k;
+
+fun mask_integer n =
+  IntInf.- (push_bit_integer n (1 : IntInf.int), (1 : IntInf.int));
+
+fun take_bit_integer n k = IntInf.andb (k, mask_integer n);
 
 fun take_bit_int n (Int_of_integer k) = Int_of_integer (take_bit_integer n k);
 
@@ -2002,8 +2297,9 @@ fun residue_scan b h [] seen t = (h, t)
 fun row_certificate b h es =
   residue_scan b h es (fn v => equal_nata v zero_nata) (fn _ => zero_inta);
 
-fun maxa A_ (Set (x :: xs)) =
-  fold (max ((ord_preorder o preorder_order o order_linorder) A_)) xs x;
+fun maxa A_ (Set []) = abort_empty_set (maxa A_)
+  | maxa A_ (Set (x :: xs)) =
+    fold (max ((ord_preorder o preorder_order o order_linorder) A_)) xs x;
 
 fun weight_bound a =
   maxa linorder_nat
