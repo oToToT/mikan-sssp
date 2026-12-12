@@ -392,6 +392,8 @@ session Mikan_Deep_LLVM in deep_llvm = Mikan_LLVM +
     Deep_Wide_Lists_W
     Deep_Prepare_W
     Deep_Number_W
+    Deep_Wide_Rest_W
+    Deep_Scatter_W
     Deep_Fallback_W
     Deep_Region_W
     Deep_Front_W
