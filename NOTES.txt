@@ -1,0 +1,33 @@
+Possible improvements to the running time
+
+Apply the growth cap to local cuts as well
+
+This is a candidate for analysis, not a proved bound. Section 10 caps
+the end mass of the accepted wide block by twice its start mass.
+Batch_Blocks.thy proves a count for this rule as a function of the
+initial deficit. A local search currently pays up to O(gamma) times
+the core mass to reach the end of the accepted block. Try the same
+cap locally. The price is an O(L) local block count, since the
+initial deficit can be L. The benefit would be a constant factor in
+the mass paid per core, including the other search direction.
+
+Set x = 2^b, L = x^8. Try tau = x^2, gamma = x^3, N = 16L,
+J = 32x^6 and H = 384x^5. For b >= 6 the proposed N and J cover
+the phase counts L + 8b floor(12L/gamma) and
+2 tau + (2b+1) floor(12L/gamma), respectively.
+
+If a division costs O(tau M sqrt(L)), then tau^2 sqrt(L) = L.
+The other constraints read tau gamma^2 = L, J = O(L/tau)
+and H <= J. Thus the proposed cost per unit of credit would be
+O(L/tau) and the price per scale O(V L^(7/4)). This would improve
+the 15/8 exponent asymptotically.
+
+Still to check
+* Prove the local two-direction search bound with the extra test.
+  Include the cost of the interrupted direction and the heavy ending.
+* Recheck the skin, peel and grid inequalities under the new parameters.
+  Account for computing block boundaries without scanning empty shells.
+* Keep the existing band parameters for small subtrees, or reprove
+  their cost. Verify every intermediate integer fits a RAM word.
+* A faster priority queue would help only after retuning the width
+  and block count as well. The current balance uses both constraints.
