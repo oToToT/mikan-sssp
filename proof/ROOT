@@ -377,6 +377,15 @@ session Mikan_Deep_LLVM in deep_llvm = Mikan_LLVM +
     Deep_Seek_Loop
     Deep_Seek_W
     Deep_Locate_W
+    Deep_Retry_W
+    Deep_Judge_W
+    Deep_Turn_W
+    Deep_Driver_W
+    Deep_Launch_W
+    Deep_Launch_Bill
+    Deep_Loop_W
+    Deep_Loop_Total
+    Deep_Loop_Fit
     Deep_Fallback_W
     Deep_Region_W
     Deep_Front_W
