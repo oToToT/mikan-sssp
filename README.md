@@ -33,8 +33,8 @@ a negative cycle as a witness.
 its word-RAM proof. [Isabelle](proof/README.md#batched-split) proves
 correctness from the original edge list and bounds the total work charged
 to all scaling rounds. For the batched split, the timed LLVM proofs
-include [one search from a set of seeds](proof/batch_llvm/Batch_Probe_W.thy)
-given the prepared graph rows. The full timed LLVM result covers the band solver.
+include [both search directions and all budget retries](proof/batch_llvm/Batch_Loop_W.thy)
+for a set of seeds on prepared rows. The full timed LLVM result covers the band solver.
 
 ## How the algorithm saves work
 
@@ -247,6 +247,7 @@ applies `correct_shortest_paths fits_signed_64_bits` to the labels they encode.
 | [`batch_all_scale_bills`](proof/batch/Batch_Scales.thy), [`batch_input_correction_charges`](proof/batch_ram/Batch_Input_Bill.thy) | algorithm | The total batched charge in terms of the compact graph and the original input. |
 | [`seed_pair.paired_charge`](proof/batch_ram/Batch_Doubling.thy) | search budgets | Both directions and all retries cost at most 16 times the removed mass in budget units on a light cut. |
 | [`batch_probe.wprobe_llvm`](proof/batch_llvm/Batch_Probe_W.thy) | timed LLVM | One seeded direction on the augmented graph, including the queue and block decision. |
+| [`batch_pair.wbatch_loop_llvm`](proof/batch_llvm/Batch_Loop_W.thy) | timed LLVM | Retry both directions until a light direction wins or both are heavy. Return the decision and the successful budget. |
 | `deep_public_correct` | algorithm | The deep solver answers exactly on valid input, and its answer satisfies the contract. |
 | `deep_all_scale_bills`, `deep_input_correction_charges` | algorithm | The charges of the visited scaling rounds, in terms of the compact graph and of the input. |
 | [`band_public_correct`](proof/band/Band_Public.thy), [`band_all_scale_bills`](proof/band/Band_Cost.thy) | algorithm | The same two statements for the band solver `band_public`, with the charge of Theorem 1.2. |

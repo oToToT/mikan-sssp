@@ -76,6 +76,9 @@ row. The reader gives its record zero mass. [Batch_CSR](batch_ram/Batch_CSR.thy)
 reserves two extra vertices. One is the new source. The other is
 unreachable and owns the unused suffix of the source row, so previous
 entries in that suffix cannot affect a new search.
+[`seed_rows.wseed_install_llvm`](batch_llvm/Batch_Install_W.thy) updates
+one direction in place for $j$ seeds in at most $j+7$ copies of
+`Kseed_install`.
 The [threshold theorem](batch_ram/Batch_Rank.thy)
 shows that a budget $b$ for the original vertices suffices exactly when
 the full chosen block has end mass at most $b$.
@@ -88,6 +91,15 @@ In [Batch_Doubling](batch_ram/Batch_Doubling.thy),
 `seed_pair.paired_charge` bounds the sum of both directions' budgets,
 including failed attempts, by 16 times the removed mass for a light cut
 and 8 times the current mass in all cases.
+
+[`batch_pair.wbatch_loop_llvm`](batch_llvm/Batch_Loop_W.thy) implements
+that decision loop. Let $q$ be the least common budget at which the
+comparison succeeds and let $p=179+15k+7h_c$. The final budget lies
+between $q$ and $2q$. The instruction bound for both directions and
+all retries is $8q(4p+7)+1$ copies of `Kbatch_loop`. The proof uses $q$
+to bound the work. The loop tests a retry bit and never computes $q$.
+It frees both traces after each trial. Constructing the cut from a
+fresh trace is a separate step.
 
 The total correction charge is analytical. The timed proof still has
 to connect these operations to the batched control flow, recursive
