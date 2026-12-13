@@ -1,6 +1,6 @@
 section \<open>Paying for the end of the accepted block\<close>
 theory Batch_Blocks
-  imports "Mikan_Deep.Deep_Wide"
+  imports "Mikan_Band.Band_Bill"
 begin
 
 text \<open>Charge a completed search to the core even if the accepted

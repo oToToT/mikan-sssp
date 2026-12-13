@@ -1076,4 +1076,51 @@ theorem band_shape_correct:
 
 end
 
+context band_divider
+begin
+
+lemma seeded_kids:
+  assumes P: "P \<subseteq> V" and P_ne: "P \<noteq> {}" and inv: "call_inv E c P d"
+    and nests: "oc \<subseteq> opad" "ic \<subseteq> ipad" and subs: "opad \<subseteq> P" "ipad \<subseteq> P"
+    and big_o: "(G.vol P + 7) div 8 \<le> G.vol oc"
+    and big_i: "(G.vol P + 7) div 8 \<le> G.vol ic"
+    and thin: "G.vol opad - G.vol oc \<le> G.vol P div (384*L)" "G.vol ipad - G.vol ic \<le> G.vol P div (384*L)"
+    and mid: "call_inv E c (opad \<inter> ipad) (d div 2)"
+    and ref: "padded_refinement E c ht P [opad-ic,opad \<inter> ipad,P-oc]"
+  shows "kids_ok P [(opad-ic,d),(opad \<inter> ipad,d div 2),(P-oc,d)]"
+proof -
+  let ?A = "opad - ic" and ?B = "opad \<inter> ipad" and ?C = "P - oc"
+  have diffs: "G.vol (P-oc)=G.vol P-G.vol oc" "G.vol (P-ic)=G.vol P-G.vol ic"
+    by (rule G.vol_diff, use nests subs in blast, rule P, rule G.vol_diff, use nests subs in blast, rule P)
+  have side1: "G.vol ?A\<le>G.vol (P-ic)" by (rule G.vol_mono) (use P subs in auto)
+  have compl: "8*(x-z)\<le>7*x" if "x\<le>8*z" for x z :: nat using that by arith
+  have bo: "G.vol P\<le>8*G.vol oc" "G.vol P\<le>8*G.vol ic" using big_o big_i by presburger+
+  have small_o: "8*(G.vol P-G.vol oc)\<le>7*G.vol P" by (rule compl[OF bo(1)])
+  have small_i: "8*(G.vol P-G.vol ic)\<le>7*G.vol P" by (rule compl[OF bo(2)])
+  have side: "8*G.vol ?A\<le>7*G.vol P" "8*G.vol ?C\<le>7*G.vol P"
+    using side1[unfolded diffs(2)] small_i small_o by (simp only: diffs; linarith)+
+  let ?kids = "[Call ?A d [], Call ?B (d div 2) [], Call ?C d []]"
+  have hv: "G.heavy_split P d ?kids"
+    unfolding G.heavy_split_def
+    apply (rule exI[of _ oc], rule exI[of _ opad], rule exI[of _ ic], rule exI[of _ ipad],
+      rule exI[of _ "Call ?A d []"], rule exI[of _ "Call ?B (d div 2) []"], rule exI[of _ "Call ?C d []"])
+    using nests subs big_o big_i thin by (simp add: G.h_def)
+  have subpieces: "?A\<subseteq>V" "?B\<subseteq>V" "?C\<subseteq>V" using P subs by blast+
+  have dv: "2 \<le> d" "d \<le> 4*card V" using diam by simp_all
+  have leaf: "G.wf (Call X j [])" if "X\<subseteq>V" "1\<le>j" "j\<le>4*card V" for X j
+    by (rule G.wf.intros) (use that in auto)
+  have child: "\<forall>k\<in>set ?kids. G.wf k" using subpieces dv by (auto intro!: leaf)
+  have wf: "G.wf (Call P d ?kids)" by (rule G.wf.intros) (use P dv hv child P_ne in auto)
+  have price: "Phi L (G.vol ?A) d + Phi L (G.vol ?B) (d div 2) + Phi L (G.vol ?C) d \<le> Phi L (G.vol P) d"
+    using G.children_phi[OF wf] by (simp add: G.phi_def add.assoc)
+  \<comment> \<open>Children.\<close>
+  have cover: "G.vol P \<le> G.vol ?A + G.vol ?B + G.vol ?C" using padded_mass[OF ref P] by simp
+  have ordinary: "call_inv E c X d" if "X \<subseteq> P" for X
+    by (rule call_inv_mono[OF inv that G.finite_sub[OF P] order_refl])
+  show ?thesis using subs side mid ordinary[of ?A] ordinary[of ?C] dv cover price
+    by (auto simp: Diff_subset_conv)
+qed
+
+end
+
 end

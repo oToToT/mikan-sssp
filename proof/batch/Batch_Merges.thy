@@ -1,7 +1,157 @@
-section \<open>Combining the two pairs of merges\<close>
+section \<open>The persistent path of cuts\<close>
 theory Batch_Merges
-  imports Batch_Seed_Bill
+  imports Batch_Decision "Mikan_Deep.Deep_Wide_Accounting" "Mikan_Deep.Deep_Recursion"
 begin
+
+fun cut_path where
+  "cut_path ok A [] R = (A = R)"
+| "cut_path ok A (z#zs) R = (ok A z \<and> cut_path ok (after_wide_cut A (Some z)) zs R)"
+
+lemma cut_path_append:
+  "cut_path ok A xs B \<Longrightarrow> cut_path ok B ys R \<Longrightarrow> cut_path ok A (xs@ys) R"
+  by (induction xs arbitrary: A) auto
+
+abbreviation "read_cut \<equiv> \<lambda>z P. Some z"
+abbreviation "path_plan cs A d \<equiv> carve_deep read_cut cs A d"
+abbreviation "path_pads cs A \<equiv> wide_pads read_cut cs A"
+
+lemma cut_path_result:
+  assumes path: "cut_path ok A cs R"
+  shows "R \<subseteq> A" "wide_remainder (\<lambda>z P. after_wide_cut P (Some z)) cs A = R"
+    "(R,d) \<in> set (deep_children A (path_plan cs A d))"
+proof -
+  have rest: "wide_remainder (\<lambda>z P. after_wide_cut P (Some z)) cs A = R"
+    using path by (induction cs arbitrary: A) auto
+  show "R \<subseteq> A" unfolding rest[symmetric]
+    by (rule carved_remainder_sub[where select=read_cut])
+  show "wide_remainder (\<lambda>z P. after_wide_cut P (Some z)) cs A = R" by (rule rest)
+  show "(R,d) \<in> set (deep_children A (path_plan cs A d))"
+    using wide_remainder_leaf[where select=read_cut and P=A and cs=cs and d=d] unfolding rest .
+qed
+
+lemma cut_path_plan:
+  assumes path: "cut_path ok A cs R"
+    and step: "\<And>P z. ok P z \<Longrightarrow> cut_law E c P w z"
+  shows "deep_plan_ok E c (Suc w) A (path_plan cs A d)"
+  using path
+proof (induction cs arbitrary: A)
+  case Nil then show ?case by simp
+next
+  case (Cons z zs)
+  obtain h r out p where z: "z = (h,r,out,p)" by (cases z) auto
+  have ok: "ok A z" and tail: "cut_path ok (after_wide_cut A (Some z)) zs R" using Cons.prems by auto
+  show ?case using step[OF ok] Cons.IH[OF tail] by (cases out) (simp_all add: z)
+qed
+
+lemma remove_batch_path:
+  fixes search :: "'v set \<Rightarrow> 'v set \<Rightarrow> 'v wide_cut option"
+  assumes run: "remove_batch vol search zs A = (R,cs,h)"
+    and pick: "\<And>Z P. Z \<in> set zs \<Longrightarrow> P \<subseteq> A \<Longrightarrow> vol Z < 2 * vol (Z \<inter> P) \<Longrightarrow>
+      (case search (Z \<inter> P) P of None \<Rightarrow> heavy P (Z \<inter> P) | Some z \<Rightarrow> ok P z)"
+  shows "cut_path ok A cs R \<and> (\<forall>T. h = Some T \<longrightarrow> heavy R T)"
+  using run pick
+proof (induction zs arbitrary: A cs)
+  case Nil then show ?case by simp
+next
+  case (Cons Z zs)
+  show ?case
+  proof (cases "2 * vol (Z \<inter> A) \<le> vol Z")
+    case True
+    have tail: "remove_batch vol search zs A = (R,cs,h)"
+      using Cons.prems(1) True by (simp add: Let_def)
+    show ?thesis by (rule Cons.IH[OF tail]) (use Cons.prems(2) in auto)
+  next
+    case False
+    have picked: "case search (Z \<inter> A) A of None \<Rightarrow> heavy A (Z \<inter> A) | Some z \<Rightarrow> ok A z"
+      by (rule Cons.prems(2)[OF _ subset_refl]) (use False in auto)
+    show ?thesis
+    proof (cases "search (Z \<inter> A) A")
+      case None then show ?thesis using picked Cons.prems(1) False by (auto simp: Let_def)
+    next
+      case (Some z)
+      let ?B = "after_wide_cut A (Some z)"
+      obtain ds where cs: "cs = z#ds" and tail: "remove_batch vol search zs ?B = (R,ds,h)"
+        using Some Cons.prems(1) False by (auto simp: Let_def split: prod.splits)
+      have "cut_path ok ?B ds R \<and> (\<forall>T. h = Some T \<longrightarrow> heavy R T)"
+      proof (rule Cons.IH[OF tail])
+        fix Y P assume Y: "Y \<in> set zs" "P \<subseteq> ?B" "vol Y < 2 * vol (Y \<inter> P)"
+        show "case search (Y \<inter> P) P of None \<Rightarrow> heavy P (Y \<inter> P) | Some z \<Rightarrow> ok P z"
+          by (rule Cons.prems(2)[OF _ subset_trans[OF Y(2) after_wide_sub] Y(3)]) (use Y in simp)
+      qed
+      then show ?thesis using cs picked Some by simp
+    qed
+  qed
+qed
+
+lemma trace_path:
+  assumes A: "A \<subseteq> X" and endstep: "step (last (batch_trace step k A)) = None"
+    and next_step: "\<And>P Q. P \<subseteq> X \<Longrightarrow> step P = Some Q \<Longrightarrow> cut_path ok P (cuts P) Q"
+    and final_step: "\<And>P. P \<subseteq> X \<Longrightarrow> step P = None \<Longrightarrow>
+      cut_path ok P (cuts P) (rest P) \<and> finish P"
+  shows "cut_path ok A (concat (map cuts (batch_trace step k A))) (rest (last (batch_trace step k A)))
+    \<and> finish (last (batch_trace step k A))"
+  using A endstep
+proof (induction k arbitrary: A)
+  case 0
+  have "step A = None" using "0.prems" by simp
+  then show ?case using final_step[OF "0.prems"(1)] by simp
+next
+  case (Suc k)
+  show ?case
+  proof (cases "step A")
+    case None then show ?thesis using final_step[OF Suc.prems(1) None] by simp
+  next
+    case (Some Q)
+    have path: "cut_path ok A (cuts A) Q" by (rule next_step[OF Suc.prems(1) Some])
+    have Q: "Q \<subseteq> X" by (rule subset_trans[OF cut_path_result(1)[OF path] Suc.prems(1)])
+    have ne: "batch_trace step k Q \<noteq> []" by (cases k) auto
+    have endQ: "step (last (batch_trace step k Q)) = None" using Suc.prems(2) Some ne by simp
+    show ?thesis using Suc.IH[OF Q endQ] by (simp add: Some ne; blast intro: cut_path_append[OF path])
+  qed
+qed
+
+lemma path_requests:
+  assumes "cut_path ok A cs R"
+  shows "set (deep_children A (path_plan cs A d)) =
+    insert (R,d) ((\<lambda>K. (K,d)) ` set (path_pads cs A))"
+  using assms
+proof (induction cs arbitrary: A)
+  case Nil then show ?case by simp
+next
+  case (Cons z cs)
+  have tail: "cut_path ok (after_wide_cut A (Some z)) cs R" using Cons.prems by simp
+  obtain h r out p where z: "z = (h,r,out,p)" by (cases z) auto
+  show ?case using Cons.IH[OF tail] by (cases out) (auto simp: z)
+qed
+
+context band_csr
+begin
+
+definition heavy_seed where
+  "heavy_seed X P T \<longleftrightarrow> T \<subseteq> P \<and> (\<exists>u. directed_balls.compact_at (walk_radius E c X) D u T)
+    \<and> (\<forall>out. G.vol X < 4 * G.vol (seeded_balls.ball E c P T out D))"
+
+abbreviation "batch_v A \<equiv> real (G.vol A)"
+abbreviation "batch_phi A \<equiv> Phi (real L) (batch_v A) (real d)"
+abbreviation "batch_density X \<equiv> density (real L) (batch_v X) (real d)"
+abbreviation "pad_credit X K \<equiv> size_diameter_credit (batch_v X) (real d) (batch_v K) (real d)"
+
+end
+
+subsection \<open>Combining the two pairs of merges\<close>
+
+lemma merge_work_from_round_limits:
+  fixes work inner outer N G P X M :: real
+  assumes raw: "work \<le> inner*(2*P+X) + outer*(2*M+P)"
+    and caps: "inner \<le> 513*N*G" "outer \<le> 513*N"
+    and nonneg: "0 \<le> P" "0 \<le> X" "0 \<le> M"
+  shows "work \<le> 513*(N*(2*M+P)+N*G*(2*P+X))"
+proof -
+  have "work \<le> (513*N*G)*(2*P+X) + (513*N)*(2*M+P)"
+    by (rule order_trans[OF raw], intro add_mono mult_right_mono caps) (use nonneg in simp_all)
+  also have "\<dots> = 513*(N*(2*M+P)+N*G*(2*P+X))" by algebra
+  finally show ?thesis .
+qed
 
 definition merge_units where
   "merge_units G N M P Z = N*(2*M+P)+N*G*(2*P+Z::real)"
@@ -26,149 +176,40 @@ proof -
     by (rule merge_work_from_round_limits[OF _ i o' pos])
 qed
 
-lemma combine_merge_units:
-  fixes A B g n h j m r y x p z :: real
-  assumes wide: "B \<le> 513 * merge_units g j m p z"
-    and other: "A \<le> 513 * merge_units g n r y x + 513 * merge_units g h m p z"
-    and nn: "0 \<le> h" "0 \<le> j" "0 \<le> m"
-  shows "A+B \<le> 513 * batch_merge_units n (j+h) g m r y x p z"
-proof -
-  have "A+B \<le> 513 * merge_units g n r y x + 513 * merge_units g h m p z + 513 * merge_units g j m p z"
-    by (rule add_mono[OF other wide])
-  also have "\<dots> \<le> 513 * batch_merge_units n (j+h) g m r y x p z"
-    using mult_nonneg_nonneg[OF nn(1,3)] mult_nonneg_nonneg[OF nn(2,3)]
-    by (simp only: merge_units_def batch_merge_units_def algebra_simps; linarith)
-  finally show ?thesis .
-qed
-
 context band_csr
 begin
 
-abbreviation "batch_credit X e \<equiv> node_credit (G.vol X) d G.vol (batch_requests X e)"
-abbreviation "inner_credit X e \<equiv> node_credit (G.vol X) d G.vol (inner_requests X e)"
-abbreviation "batch_merges X e \<equiv> merge_bill G.vol (batch_inner X e) + merge_bill G.vol (batch_wide X e)"
+abbreviation "set_ball P T out \<equiv> seeded_balls.ball E c P T out"
+abbreviation "set_height P T out \<equiv> seeded_balls.height E c P T out D"
+abbreviation "set_level out \<equiv> seeded_balls.level out"
 
-lemma credit_parts:
-  assumes X: "X \<subseteq> V" and inv: "call_inv E c X d" and M: "0 < G.vol X"
-    and e: "2 \<le> (2::nat)^e" and scale: "16*D \<le> d"
-  shows "batch_credit X e = inner_credit X e + wide_credit X e"
-    "0 \<le> inner_credit X e" "0 \<le> wide_credit X e"
+lemma lawful_covers:
+  assumes P: "P \<subseteq> V" and dom: "node_domain nd = P" and law: "band_lawful E c d nd"
+  shows "G.vol P \<le> (\<Sum>(K,k)\<leftarrow>node_kids nd. G.vol K)"
 proof -
-  show "batch_credit X e = inner_credit X e + wide_credit X e" by (rule batch_request_sum[OF assms])
-  note inner = batch_inner_post(3)[OF assms]
-  have nn: "0 \<le> size_diameter_credit (batch_v X) (real d) (batch_v K) (real k)"
-    if mem: "(K,k) \<in> set (inner_requests X e)" for K k
-  proof -
-    have data: "K \<subseteq> X" "1 \<le> k" "k \<le> d" using bspec[OF inner mem] by simp_all
-    have "real 0 * batch_v K \<le> size_diameter_credit (batch_v X) (real d) (batch_v K) (real k)"
-      by (rule stage_credit[where j=0]) (use G.vol_mono[OF data(1) X] data in auto)
-    then show ?thesis by simp
-  qed
-  show "0 \<le> inner_credit X e"
-    by (rule sum_list_nonneg) (auto split: prod.splits intro: nn)
-  note path = batch_output(1)[OF X inv M e]
-  have sub: "K \<subseteq> X" if "K \<in> set (batch_pads X e)" for K
-    using bspec[OF conjunct1[OF path_payments[OF X M subset_refl path]] that] by blast
-  show "0 \<le> wide_credit X e"
-    by (rule sum_list_nonneg) (auto intro: B.credit_nonneg[OF sub X])
+  have ref: "\<exists>t. padded_refinement E c t P (map fst (node_kids nd))"
+    using dom law by (cases nd) (auto simp: band_lawful_def)
+  then obtain t where pad: "padded_refinement E c t P (map fst (node_kids nd))" by blast
+  show ?thesis using divider.padded_mass[OF pad P] by (simp only: map_map comp_def case_prod_unfold)
 qed
 
-end
-
-
-context band_csr
-begin
-
-abbreviation "accepted_mass X e \<equiv> (if batch_end X e = None then batch_v (batch_rest X e) else 0)"
-
-lemma accepted_price:
-  assumes X: "X \<subseteq> V" and inv: "call_inv E c X d" and M: "0 < G.vol X"
-    and e: "2 \<le> (2::nat)^e" and scale: "16*D \<le> d" and cap: "2^e \<le> L"
-  shows "real ((2::nat)^e) * accepted_mass X e \<le> 4*batch_credit X e + batch_v X"
+lemma seed_overlap:
+  assumes P: "P \<subseteq> V" and out: "outercore \<subseteq> A" "A \<subseteq> P" and ins: "I \<subseteq> B" "B \<subseteq> P"
+  shows "G.vol (A-I) + G.vol (A \<inter> B) + G.vol (P-outercore)
+    \<le> G.vol P + (G.vol A - G.vol outercore) + (G.vol B - G.vol I)"
 proof -
-  let ?R = "batch_rest X e"
-  note cr = credit_parts[OF X inv M e scale]
-  show ?thesis
-  proof (cases "batch_end X e")
-    case None
-    have a: "accepts X e ?R" using batch_output(2)[OF X inv M e] unfolding None option.case .
-    have eq: "inner_requests X e = batch_kids X (2^e) ?R"
-      by (simp only: batch_inner_def None option.case residual_band_node_def deep_band_node_def band_node.sel)
-    have le: "inner_credit X e \<le> batch_credit X e" unfolding cr(1) using cr(3) by simp
-    show ?thesis unfolding if_P[OF None]
-      by (rule order_trans[OF tolerate_frontier[OF X inv batch_wide_plan(2)[OF X inv M e] cap a]
-          add_right_mono[OF mult_left_mono[OF le[unfolded eq]]]]) simp
-  next
-    case (Some T)
-    show ?thesis using cr(2,3) by (simp add: Some cr(1))
-  qed
-qed
-
-end
-
-
-context band_csr
-begin
-
-theorem batch_merges_bill:
-  fixes C :: real and e :: nat
-  assumes X: "X \<subseteq> V" and inv: "call_inv E c X d" and M: "0 < G.vol X"
-    and e: "2 \<le> (2::nat)^e" and scale: "16*D \<le> d" and b: "6 \<le> b"
-  defines "C \<equiv> batch_credit X e"
-  shows "real (batch_merges X e) \<le>
-    513 * batch_merge_units (real B.bN) (real (batch_count e + B.bH)) (real B.bG)
-      (batch_v X) (accepted_mass X e) (real B.bG*C/(4*real L)) (C/(9*real L))
-      (real B.bG*C/(6*real L)) (C/(12*real L))"
-proof -
-  let ?R = "batch_rest X e"
-  let ?G = "real B.bG" and ?J = "batch_count e" and ?N = "B.bN" and ?H = "B.bH"
-  let ?Y = "?G*C/(4*real L)" and ?Z = "C/(9*real L)"
-  let ?P = "?G*C/(6*real L)" and ?Q = "C/(12*real L)"
-  let ?r = "merge_units ?G (real ?N) (accepted_mass X e) ?Y ?Z"
-  let ?h = "merge_units ?G (real ?H) (batch_v X) ?P ?Q"
-  note cp = credit_parts[OF X inv M e scale]
-  have ci: "inner_credit X e \<le> C" and cw: "wide_credit X e \<le> C" and pos: "0 \<le> C"
-    unfolding C_def cp(1) using cp(2,3) by linarith+
-  have nn: "0 \<le> ?Y" "0 \<le> ?Z" "0 \<le> ?P" "0 \<le> ?Q" using pos by simp_all
-  have j: "0 < ?J" by (simp add: capped_count_def)
-  have lim: "inner_limit (batch_wide X e) = 128*(4*B.bG*?J)" "outer_limit (batch_wide X e) = 512*?J"
-    by (simp_all add: batch_wide_def deep_band_node_def)
-  have wide: "real (merge_bill G.vol (batch_wide X e)) \<le> 513 * merge_units ?G (real ?J) (batch_v X) ?P ?Q"
-    by (rule priced_merge[OF j B.params_pos(1) batch_wide_bill[OF X inv M e, unfolded lim] nn(3,4)])
-       (simp, rule divide_right_mono[OF mult_left_mono[OF cw]], simp_all,
-        rule divide_right_mono[OF cw], simp)
-  have RX: "?R \<subseteq> X" by (rule batch_wide_plan(2)[OF X inv M e])
-  have bill: "real (merge_bill G.vol (batch_inner X e)) \<le> 513*?r + 513*?h"
-  proof (cases "batch_end X e")
-    case None
-    let ?node = "residual_band_node X (2^e) ?R"
-    have ri: "call_inv E c ?R d" by (rule call_inv_mono[OF inv RX G.finite_sub[OF X] order_refl])
-    have h: "B.bH \<le> B.bN" by (rule B.residual_grid_order[OF b])
-    have hs: "B.hS \<le> B.bS" unfolding B.hS_def B.bS_def by (rule mult_le_mono2[OF h])
-    have lim: "inner_limit ?node = 128*(4*B.bG*?N)" "outer_limit ?node = 512*?N"
-      by (simp_all only: residual_band_node_def deep_band_node_def band_node.sel max_absorb1[OF h]
-          max_absorb1[OF hs, unfolded B.bS_def] B.bS_def)
-    have nd: "batch_inner X e = ?node" by (simp add: batch_inner_def None)
-    have price: "real (merge_bill G.vol ?node) \<le> 513*?r"
-      unfolding if_P[OF None]
-      by (rule priced_merge[OF B.params_pos(2,1) residual_band_bill[where depth_bits="2^e", OF X RX ri,
-          unfolded lim] nn(1,2)]) (simp, rule divide_right_mono[OF mult_left_mono[OF ci[unfolded nd]]], simp_all,
-          rule divide_right_mono[OF ci[unfolded nd]], simp)
-    have "0 \<le> 513*?h" unfolding merge_units_def by (intro mult_nonneg_nonneg add_nonneg_nonneg nn; simp)
-    then show ?thesis unfolding nd using price by linarith
-  next
-    case (Some T)
-    have heavy: "heavy_seed X ?R T" using batch_output(2)[OF X inv M e] unfolding Some option.case .
-    have le: "batch_v ?R \<le> batch_v X" using G.vol_mono[OF RX X] by simp
-    have mass: "batch_v X \<le> 8*C" unfolding C_def
-      by (rule B.kids_credit[OF X batch_kids_ok[OF X inv M e scale]])
-    have price: "real (merge_bill G.vol (seed_node ?R T)) \<le> 513*?h"
-      by (rule priced_merge[OF B.params_pos(4,1) seed_node_bill[OF X RX heavy order_trans[OF le mass]]
-          nn(3,4) _ order_refl order_refl le]) simp
-    have "0 \<le> 513*?r" unfolding merge_units_def by (intro mult_nonneg_nonneg add_nonneg_nonneg nn; simp add: Some)
-    then show ?thesis using price by (simp only: batch_inner_def Some option.case; linarith)
-  qed
-  show ?thesis unfolding of_nat_add by (rule combine_merge_units[OF wide bill]) simp_all
+  have AV: "A \<subseteq> V" and BV: "B \<subseteq> V" using P out ins by blast+
+  have save: "G.vol (A-I) + G.vol (A \<inter> B) =
+    G.vol ((A-I) \<union> (A \<inter> B)) + G.vol ((A-I) \<inter> (A \<inter> B))"
+    unfolding G.vol_def by (rule sum.union_inter[symmetric])
+      (use G.finite_sub[OF AV] in auto)
+  have first: "G.vol ((A-I) \<union> (A \<inter> B)) \<le> G.vol A"
+    by (rule G.vol_mono[OF _ AV]) auto
+  have second: "G.vol ((A-I) \<inter> (A \<inter> B)) \<le> G.vol (B-I)"
+    by (rule G.vol_mono) (use BV in auto)
+  have tail: "G.vol (P-outercore) = G.vol P-G.vol outercore" by (rule G.vol_diff[OF subset_trans[OF out] P])
+  have diff: "G.vol (B-I) = G.vol B-G.vol I" by (rule G.vol_diff[OF ins(1) BV])
+  show ?thesis using save first second tail diff G.vol_mono[OF subset_trans[OF out] P] by arith
 qed
 
 end

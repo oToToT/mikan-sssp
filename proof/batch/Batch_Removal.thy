@@ -1,7 +1,115 @@
-section \<open>Wide cuts on a shrinking remainder\<close>
+section \<open>Exact mass and the stopping rule\<close>
 theory Batch_Removal
-  imports Batch_Frontier Batch_Blocks "Mikan_Deep.Deep_Search_Accounting"
+  imports "Mikan_Deep.Deep_Local_Cuts" Batch_Blocks
 begin
+
+text \<open>We use both traversals of the computed plan in the same order.
+  A member of the output is an exact set. The test uses its own padded
+  leaf, even when two padded leaves happen to be equal.\<close>
+
+fun batch_targets :: "('v set \<Rightarrow> nat) \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow>
+    'v set list \<Rightarrow> ('v set \<times> nat) list \<Rightarrow> 'v set list" where
+  "batch_targets vol M t (Z#zs) ((Q,e)#ks) =
+    (let tail = batch_targets vol M t zs ks in
+     if M < 2^t * vol Q \<and> vol Q < 2 * vol Z then Z#tail else tail)"
+| "batch_targets vol M t _ _ = []"
+
+definition tolerate :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> bool" where
+  "tolerate M t A C \<longleftrightarrow> 2*C \<le> A \<or> t*C \<le> M"
+
+lemma exact_partition_mass:
+  fixes m :: "'a \<Rightarrow> nat"
+  assumes "finite A"
+  shows "sum_list (map (sum m) (leaves (deep_exact A plan))) = sum m A"
+  using assms
+proof (induction plan arbitrary: A)
+  case (Deep_Leaf d) then show ?case by simp
+next
+  case (Deep_Cut h r out p lo hi)
+  let ?B = "{v\<in>A. h v \<le> r}" and ?C = "{v\<in>A. r < h v}"
+  have fin: "finite ?B" "finite ?C" using Deep_Cut.prems by auto
+  have disj: "?B \<inter> ?C = {}" and eq: "?B \<union> ?C = A" by auto
+  show ?case by (simp only: deep_exact.simps leaves.simps map_append sum_list_append
+      Deep_Cut.IH(1)[OF fin(1)] Deep_Cut.IH(2)[OF fin(2)] sum.union_disjoint[OF fin disj, symmetric] eq)
+qed
+
+lemma exact_intersect:
+  "map (\<lambda>Z. Z \<inter> R) (leaves (deep_exact A plan)) = leaves (deep_exact (A \<inter> R) plan)"
+proof (induction plan arbitrary: A)
+  case (Deep_Cut h r out p lo hi)
+  have eq: "{v\<in>A. P v} \<inter> R = {v\<in>A \<inter> R. P v}" for P by auto
+  show ?case by (simp add: Deep_Cut.IH eq)
+qed simp
+
+lemma batch_subset_mass:
+  fixes w :: "'a set \<Rightarrow> nat"
+  shows "sum_list (map w (batch_targets vol M t zs ks)) \<le> sum_list (map w zs)"
+  by (induction vol M t zs ks rule: batch_targets.induct) (auto simp: Let_def)
+
+lemma batch_target_origin:
+  assumes z: "Z \<in> set (batch_targets vol M t zs ks)"
+    and align: "list_all2 (\<subseteq>) zs (map fst ks)"
+  shows "\<exists>Q e. (Q,e) \<in> set ks \<and> Z \<subseteq> Q \<and> M < 2^t * vol Q \<and> vol Q < 2 * vol Z"
+  using z align
+  by (induction vol M t zs ks rule: batch_targets.induct) (auto simp: Let_def split: if_splits)
+
+lemma batch_complement:
+  fixes vol :: "nat set \<Rightarrow> nat"
+  assumes align: "list_all2 (\<subseteq>) zs (map fst ks)"
+    and ok: "\<And>Q e. (Q,e) \<in> set ks \<Longrightarrow> vol Q \<le> M \<and> 1 \<le> e \<and> e \<le> d \<and>
+      (\<forall>Z\<subseteq>Q. vol Z \<le> vol Q)"
+  shows "real t * (real (sum_list (map vol zs)) -
+            real (sum_list (map vol (batch_targets vol M t zs ks)))) \<le>
+     node_credit M d vol ks +
+       real t * (real (sum_list (map (vol \<circ> fst) ks)) - real (sum_list (map vol zs)))"
+  using align ok
+proof (induction ks arbitrary: zs)
+  case Nil then show ?case by simp
+next
+  case (Cons y ks)
+  obtain Q e where y: "y = (Q,e)" by (cases y)
+  obtain Z rs where zs: "zs = Z#rs" and Z: "Z \<subseteq> Q"
+    and align: "list_all2 (\<subseteq>) rs (map fst ks)" using Cons.prems(1) by (cases zs) (auto simp: y)
+  have pre: "vol Q \<le> M" "1 \<le> e" "e \<le> d" "vol Z \<le> vol Q"
+    using Cons.prems(2)[of Q e] Z by (auto simp: y)
+  have y0: "real (vol Q) = 0 \<or> 1 \<le> real (vol Q)" by (cases "vol Q") simp_all
+  let ?cr = "size_diameter_credit (real M) (real d) (real (vol Q)) (real e)"
+  have pay: "real j * real (vol Q) \<le> ?cr" if "2^j * vol Q \<le> M" for j
+  proof (rule stage_credit[OF y0])
+    show "2^j * real (vol Q) \<le> real M" using of_nat_mono[OF that, where 'a=real] by simp
+  qed (use pre in simp_all)
+  have nn: "0 \<le> ?cr" using pay[of 0] pre(1) by simp
+  have sub: "real t * real (vol Z) \<le> real t * real (vol Q)"
+    by (rule mult_left_mono) (use pre(4) in simp_all)
+  have rest: "real t * (real (sum_list (map vol rs)) -
+        real (sum_list (map vol (batch_targets vol M t rs ks)))) \<le>
+      node_credit M d vol ks + real t *
+        (real (sum_list (map (vol \<circ> fst) ks)) - real (sum_list (map vol rs)))"
+    by (rule Cons.IH[OF align]) (use Cons.prems(2) in auto)
+  show ?case
+  proof (cases "2^t * vol Q \<le> M")
+    case True
+    then show ?thesis using rest sub pay[OF True]
+      by (simp add: y zs comp_def Let_def right_diff_distrib distrib_left split: if_splits; linarith)
+  next
+    case False
+    show ?thesis
+    proof (cases "vol Q < 2 * vol Z")
+      case True
+      then show ?thesis using False rest sub nn
+        by (simp add: y zs comp_def Let_def right_diff_distrib distrib_left mult.left_commute[of "real t" 2] split: if_splits; linarith)
+    next
+      case False
+      then have "real t * (2 * real (vol Z)) \<le> real t * real (vol Q)"
+        using of_nat_mono[OF not_less[THEN iffD1, OF False], where 'a=real]
+        by (intro mult_left_mono) simp_all
+      then show ?thesis using False rest nn
+        by (simp add: y zs comp_def Let_def right_diff_distrib distrib_left mult.left_commute[of "real t" 2] split: if_splits; linarith)
+    qed
+  qed
+qed
+
+subsection \<open>Wide cuts on a shrinking remainder\<close>
 
 text \<open>A successful search gives a cut of the current remainder. A
   search returning None asks for a heavy ending on that same remainder.
@@ -95,37 +203,6 @@ qed
 
 end
 
-
-context band_csr
-begin
-
-theorem abort_shrinks:
-  assumes X: "X \<subseteq> V" and inv: "call_inv E c X d" and A: "A \<subseteq> X"
-    and abort: "\<not> tolerate (G.vol X) t (G.vol A) (sum_list (map G.vol (targets X t A)))"
-    and run: "remove_batch G.vol search (targets X t A) A = (R,cs,None)"
-    and cut: "\<And>Z P z. Z \<in> set (targets X t A) \<Longrightarrow> P \<subseteq> A \<Longrightarrow>
-      G.vol Z < 2 * G.vol (Z \<inter> P) \<Longrightarrow> search (Z \<inter> P) P = Some z \<Longrightarrow>
-      after_wide_cut P (Some z) \<inter> Z = {}"
-  shows "4*G.vol R < 3*G.vol A" "G.vol X < t * G.vol A"
-proof -
-  have sub: "Z \<subseteq> A" if "Z \<in> set (targets X t A)" for Z
-    using target_compact[OF X inv A that] by blast
-  have AV: "A \<subseteq> V" using A X by blast
-  let ?C = "sum_list (map G.vol (targets X t A))"
-  have C: "?C \<le> G.vol A" using targets_mass[OF AV, where R=UNIV and X=X and t=t] by simp
-  have "?C \<le> 2 * G.vol (A \<inter> (A-R))"
-    by (rule order_trans[OF G.batch_removed[OF run AV cut sub] mult_le_mono2[OF targets_mass[OF AV]]])
-  moreover have "G.vol (A \<inter> (A-R)) = G.vol A - G.vol R"
-    unfolding G.vol_def Int_absorb1[OF Diff_subset]
-    by (rule sum_diff_nat[OF finite_subset[OF remove_batch_sub[OF run] G.finite_sub[OF AV]]
-      remove_batch_sub[OF run]])
-  moreover have "G.vol A < 2 * ?C" "G.vol X < t * ?C" using abort unfolding tolerate_def by auto
-  ultimately show "4*G.vol R < 3*G.vol A" "G.vol X < t * G.vol A"
-    using mult_le_mono2[OF C, of t] by arith+
-qed
-
-end
-
 context directed_balls
 begin
 
@@ -143,7 +220,6 @@ proof -
 qed
 
 end
-
 
 subsection \<open>Bounding all the divisions, including the discarded ones\<close>
 
@@ -191,82 +267,5 @@ proof -
   have "(2*3^3::nat)^e \<le> (4^3)^e" by (intro power_mono) simp_all
   then show ?thesis unfolding power_mult power_mult_distrib by (rule mult_le_mono1)
 qed
-
-
-context band_csr
-begin
-
-definition next_division where
-  "next_division X t search A =
-    (let zs = targets X t A in
-     if tolerate (G.vol X) t (G.vol A) (sum_list (map G.vol zs)) then None
-     else (case remove_batch G.vol search zs A of
-        (R,cs,h) \<Rightarrow> if h = None then Some R else None))"
-
-abbreviation "division_trace X e search \<equiv>
-  batch_trace (next_division X (2^e) search) (3*e) X"
-
-theorem division_trace_bound:
-  fixes e :: nat
-  assumes X: "X \<subseteq> V" and inv: "call_inv E c X d"
-    and cut: "\<And>S P z. S \<subseteq> P \<Longrightarrow> P \<subseteq> X \<Longrightarrow> search S P = Some z \<Longrightarrow>
-      after_wide_cut P (Some z) \<inter> S = {}"
-  defines "As \<equiv> division_trace X e search"
-  shows "next_division X (2^e) search (last As) = None"
-    "length As \<le> Suc (3*e)" "sum_list (map G.vol As) \<le> 4 * G.vol X"
-    "\<And>P. P \<in> set As \<Longrightarrow> P \<subseteq> X"
-proof -
-  have step: "R \<subseteq> A \<and> 4*G.vol R < 3*G.vol A \<and> G.vol X < 2^e * G.vol A"
-    if A: "A \<subseteq> X" and nextA: "next_division X (2^e) search A = Some R" for A R
-  proof -
-    let ?zs = "targets X (2^e) A"
-    obtain cs where run: "remove_batch G.vol search ?zs A = (R,cs,None)"
-      and abort: "\<not> tolerate (G.vol X) (2^e) (G.vol A) (sum_list (map G.vol ?zs))"
-      using nextA by (auto simp: next_division_def Let_def split: if_splits prod.splits)
-    have hit: "after_wide_cut P (Some z) \<inter> Z = {}"
-      if "Z \<in> set ?zs" "P \<subseteq> A" "G.vol Z < 2 * G.vol (Z \<inter> P)"
-        "search (Z \<inter> P) P = Some z" for Z P z
-      using cut[OF Int_lower2 subset_trans[OF that(2) A] that(4)] after_wide_sub[of P "Some z"] by blast
-    show ?thesis using abort_shrinks[OF X inv A abort run hit] remove_batch_sub[OF run] by blast
-  qed
-  note all = batch_trace_bound[OF subset_refl step batch_trace_fuel]
-  show "next_division X (2^e) search (last As) = None"
-    "length As \<le> Suc (3*e)" "sum_list (map G.vol As) \<le> 4 * G.vol X"
-    "\<And>P. P \<in> set As \<Longrightarrow> P \<subseteq> X" using all unfolding As_def by blast+
-qed
-
-end
-
-
-context band_csr
-begin
-
-definition division_searches where
-  "division_searches X t A =
-    expanded_work (\<lambda>P. band_allowance P (sorted_list_of_set P) P P) (residual_tree X t A)"
-
-theorem all_division_searches:
-  fixes e :: nat
-  assumes X: "X \<subseteq> V" and inv: "call_inv E c X d"
-    and cut: "\<And>S P z. S \<subseteq> P \<Longrightarrow> P \<subseteq> X \<Longrightarrow> search S P = Some z \<Longrightarrow>
-      after_wide_cut P (Some z) \<inter> S = {}"
-  shows "real (sum_list (map (division_searches X (2^e)) (division_trace X e search)))
-    \<le> 4 * real (26*Suc B.bG+8) * real (8*2^e) * (143/128) * real (G.vol X)"
-proof -
-  let ?As = "division_trace X e search"
-  let ?K = "real (26*Suc B.bG+8) * real (8*2^e) * (143/128)"
-  note trace = division_trace_bound[where e=e and search=search, OF X inv cut]
-  have "real (sum_list (map (division_searches X (2^e)) ?As)) \<le>
-      sum_list (map (\<lambda>A. ?K * real (G.vol A)) ?As)"
-    unfolding real_sum_list division_searches_def
-    by (rule sum_list_mono) (rule budgeted_residual_allowance[OF X inv trace(4)]; assumption)
-  also have "\<dots> = ?K * real (sum_list (map G.vol ?As))"
-    by (simp only: real_sum_list sum_list_const_mult)
-  also have "\<dots> \<le> ?K * real (4 * G.vol X)"
-    by (rule mult_left_mono[OF of_nat_mono[OF trace(3)]]; (assumption | simp))
-  finally show ?thesis by (simp only: of_nat_mult of_nat_numeral mult_ac)
-qed
-
-end
 
 end

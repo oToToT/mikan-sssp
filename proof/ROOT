@@ -68,9 +68,7 @@ session Mikan_Deep in deep = Mikan_Band +
     Deep_Scale_Bill
 
 session Mikan_Batch in batch = Mikan_Deep +
-  description "Capped ball growth and batched removal of compact leaves."
-  options [browser_info = false]
-  sessions Mikan_Math Mikan_Staged Mikan_Adaptive Mikan_Band
+  description "Seeded balls, removal traces and the charge for a cut."
   theories Batch_Merges
 
 session Mikan_Batch_LLVM in batch_llvm = Mikan_Batch_Gridwords +
