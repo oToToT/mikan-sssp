@@ -791,3 +791,10 @@ session Mikan_Batch_Vqword in batch_vqword = Mikan_Batch_Vops +
     Veb_Queue_W
     Veb_Cost_W
     Veb_Drain_W
+
+session Mikan_Batch_Vqsetup in batch_vqsetup = Mikan_Batch_Vqinit +
+  description "Queue parameters for the compact instance."
+  options [browser_info = false]
+  theories
+    Veb_Parameters
+    Veb_Setup_W
