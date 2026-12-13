@@ -470,3 +470,15 @@ session Mikan_Cycle_Attempt in cycle_attempt = Mikan_Cycle_Probe +
 session Mikan_Cycle_Loop in cycle_loop = Mikan_Cycle_Attempt +
   description "Two correction attempts per bit in a timed LLVM loop."
   theories Cycle_Loop_W
+
+session Mikan_Cycle_Search in cycle_search = Mikan_Cycle_Loop +
+  description "Iterative search for a back edge in the critical rows."
+  theories Cycle_Search
+
+session Mikan_Cycle_Step in cycle_step = Mikan_Cycle_Search +
+  description "Timed search steps on a dynamic stack and two scratch arrays."
+  theories Cycle_Step_W
+
+session Mikan_Cycle_Find in cycle_find = Mikan_Cycle_Step +
+  description "Linear time for an array of cycle edge indices."
+  theories Cycle_Find_W
