@@ -504,3 +504,7 @@ session Mikan_Cycle_Output in cycle_output = Mikan_Cycle_Rows +
 session Mikan_Cycle_Entry in cycle_entry = Mikan_Cycle_Output +
   description "A public SSSP function with a sized cycle witness."
   theories Cycle_Entry
+
+session Mikan_Cycle_Rate in cycle_rate = Mikan_Cycle_Entry +
+  description "Recovering a certificate within the SSSP time bound."
+  theories Cycle_Words
