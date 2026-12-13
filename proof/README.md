@@ -13,7 +13,7 @@ proof of Theorem 1.1. The session below checks the following parts of
 the argument. It depends on the existing deep solver.
 
 ```sh
-proof/build.sh Mikan_Batch
+proof/build.sh Mikan_Batch_RAM Mikan_Batch_LLVM
 ```
 
 * [Batch_Frontier](batch/Batch_Frontier.thy) pairs exact leaves with
@@ -43,8 +43,24 @@ proof/build.sh Mikan_Batch
   reduction to reachable vertices. The public `deep_public` solver
   still uses individual restarts.
 
-The total charge for the batched solver and its refinement to a
-counted RAM and LLVM remain open.
+[Batch_Merges](batch/Batch_Merges.thy) and
+[Batch_Node](batch/Batch_Node.thy) establish the local price on the
+computed plans. [Batch_Tree](batch/Batch_Tree.thy) collapses the band
+fallback at each small region into one leaf. [Batch_Correction](batch/Batch_Correction.thy)
+accounts for dropping empty children and clipping each child's diameter.
+[Batch_Scales](batch/Batch_Scales.thy) sums over the actual scaling rounds.
+The theorem `batch_input_correction_charges` in
+[Batch_Input_Bill](batch_ram/Batch_Input_Bill.thy) gives the bound in terms
+of the original graph, including graphs with parallel arcs.
+
+The counted setup in [Batch_Setup](batch_ram/Batch_Setup.thy) computes
+$e=\lfloor(2b-\mathrm{bits}(b-1))/2\rfloor$ when $b\ge6$ and proves
+$2^{2\tau}\le V$ before shifting. With the bit-length table available,
+[`wbatch_setup_llvm`](batch_llvm/Batch_Setup_W.thy) allows 108 LLVM
+credits for the 12 RAM steps when batching is enabled and 18 for the
+two steps otherwise. The bound on the total correction charge is
+analytical. Transferring the entire solver to a counted RAM and timed
+LLVM remains open.
 
 ## Public Band solver refinement
 
@@ -709,7 +725,9 @@ fit. The standalone C++ computation of the proposal has a separate cost.
 | `adaptive/` | `Mikan_Adaptive` | The computed staged plan, recursive budgets and adaptive accounting. |
 | `band/` | `Mikan_Band` | The wide-block search, its matching mass-profile obstruction, the band-cover merge, the tree bound from local incidence charges, the budgets of the band searches, the bill of one correction, and the executable band solver with its public correctness theorem. Sections 6 and 7 of the [paper](../paper/paper.pdf) give the full word-RAM argument for this algorithm, Mikan. |
 | `deep/` | `Mikan_Deep` | Sections 8 and 9 give the deep split of Theorem 1.3. Section 11 explains the proofs of the computed corrections on CSR rows, the band fallback, public correctness and the total correction charge. |
-| `batch/` | `Mikan_Batch` | Public HOL correctness, geometric progress, division costs and the conditional scale bound for Section 10. |
+| `batch/` | `Mikan_Batch` | Public HOL correctness and charges over all visited scales for Section 10. |
+| `batch_ram/` | `Mikan_Batch_RAM` | Batched charges in the original input size and counted setup. |
+| `batch_llvm/` | `Mikan_Batch_LLVM` | Timed machine-word refinement of batched setup. |
 | `deep_ram/` | `Mikan_Deep_RAM` | Input-size charge bound, setup, region tests, decisions at restart centers, heavy endings, wide-cut scans and fallback proofs. |
 | `deep_llvm/` | `Mikan_Deep_LLVM` | LLVM instruction credits for these operations and the public fallback case. |
 | `ram/` | `Mikan_RAM` | Step-counted programs on a unit-cost RAM: the radix queue, the band solver, scaling, Dijkstra and the front end, composed into `rpublic` with its step bound and a bound on every value it stores. |

@@ -105,9 +105,9 @@ and count the vertices assigned to such pieces, excluding extra copies
 from overlap. Either the other pieces pay for the merge or a single
 batch of cuts removes more than a quarter of the remaining mass.
 
-In Isabelle/HOL we prove correctness from the input edge list and
-bound the cost of repeated divisions. For the earlier algorithm that
-restarts at each large piece, we also bound the total correction charges. For the single-level
+For this algorithm and its predecessor with individual restarts,
+we prove correctness from the input edge list and bound the total
+correction charges in Isabelle/HOL. For the single-level
 algorithm we also prove an instruction bound in Isabelle-LLVM with Time.
 \end{abstract}
 
@@ -261,10 +261,8 @@ falls to $O(L^{7/8}/\sqrt{\log L})$.
 
 \paragraph{Formal results.}
 For both multilevel algorithms, Isabelle/HOL~\cite{NipkowPW02}
-checks correctness from the input edge list. For the batched split
-we formalize the stopping rule, conservation and the cost of repeated
-divisions. For the deep split we bound the sum of the correction
-charges over the scales actually visited. The word-RAM implementation of these
+checks correctness from the input edge list and bounds the sum of
+the correction charges over the scales actually visited. The word-RAM implementation of these
 charges is analyzed in this paper. For the band split we additionally
 bound the steps and stored values of a RAM program and transfer its cost
 to Isabelle-LLVM with Time~\cite{HaslbeckL22}. A third, single-merge
@@ -2726,9 +2724,9 @@ The formal development separates three questions. Does the algorithm
 return the required answer? How much work does its recursive decomposition
 generate? How many elementary operations implement that work?
 \Cref{tab:scope} summarizes the scope of the theorems. This distinction
-matters for the deep split, for which the second question has a
-machine-checked answer and the third is addressed by the word-RAM
-analysis in \cref{sec:deepcost}.
+matters for both multilevel splits. Isabelle checks the first two
+claims. The word-RAM analyses in \cref{sec:deepcost,sec:batch} address
+the third.
 
 \paragraph{The batched split.}
 The session \isa{Mikan\_Batch} reuses the division from
@@ -2752,8 +2750,26 @@ loses a constant fraction of the mass or halves the diameter parameter.
 This gives progress even for a compact leaf that contains almost the
 entire graph. The theorem \isa{batch\_public\_correct} carries correctness
 through scaling and the reduction to reachable vertices.
-The theorem \isa{batch\_scale\_price} bounds the cost of a tree satisfying
-the local charge hypotheses by $O(Vx^{15}/\sqrt b)$.
+
+To count the work of a split, let $D_{\rm div}$ be the sum of the
+search allowances over all its division trees. The charge in
+\isa{batch\_work} adds $2x^4(D_{\rm div}+32M)$ to the merge charges of
+the two computed plans. The term in $M$ allows for the wide searches
+and preliminary passes. The theorem \isa{batch\_work\_bound} gives
+$5\,441\,680\,L\Psi/(b\tau)$ as an upper bound. At a small call the
+accounting contracts the entire band subtree to a leaf.
+In \isa{batch\_all\_scale\_bills} the sum of these charges over the
+scales actually visited, including a possible failing scale, is at most
+\[
+   \bigl(\lg(n'W)+3-\lg g\bigr)
+   \,6(5\,441\,680+16\cdot2^{25})\, V x^{15}/\sqrt b ,
+\]
+where $W=\max(1,W_-)$ and $g$ is the modulus of \cref{app:residue}.
+The charge is zero if scaling is skipped.
+The theorem \isa{batch\_input\_correction\_charges} expresses the
+bound in the original input size. It uses
+$(x^{15}/\sqrt b)^2=x^{22}(L/b)$ so that both factors can be bounded
+from above even if few vertices are reachable.
 
 \begin{table}[ht]
 \centering\small
@@ -2762,8 +2778,8 @@ the local charge hypotheses by $O(Vx^{15}/\sqrt b)$.
 Algorithm & Public specification & Cost proved in Isabelle\\
 \midrule
 Batched split & Unbounded integers, \isa{batch\_public} &
-Repeated divisions and retained cuts. A scale bound conditional on the
-local charge hypotheses.\\[3pt]
+Charges over the visited scales, including discarded divisions,
+retained cuts and the band fallback.\\[3pt]
 Deep split & Unbounded integers, \isa{deep\_public} &
 Charges for the correction trees over the visited scales,
 including restarts and the band fallback.\\[3pt]

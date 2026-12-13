@@ -31,8 +31,8 @@ a negative cycle as a witness.
 
 [Section 10](paper/paper.pdf#page=30) gives the batched algorithm and
 its word-RAM proof. [Isabelle](proof/README.md#batched-split) proves
-correctness from the original edge list and bounds the cost of repeated
-divisions. The full timed LLVM result covers the band solver.
+correctness from the original edge list and bounds the total work charged
+to all scaling rounds. The full timed LLVM result covers the band solver.
 
 ## How the algorithm saves work
 
@@ -73,7 +73,7 @@ far the proof follows the code.
 
 | Solver | Object of the theorem | Proved |
 |---|---|---|
-| **Batched split** · Theorem 1.1 | The HOL function [`batch_public`](proof/batch/Batch_Public.thy), on unbounded integers | Correctness on every input, conservation across recursive calls, repeated division costs and a [conditional scaling-round bound](proof/batch/Batch_Charges.thy). |
+| **Batched split** · Theorem 1.1 | The HOL function [`batch_public`](proof/batch/Batch_Public.thy), on unbounded integers | Correctness on every input and a [bound on the correction charges](proof/batch_ram/Batch_Input_Bill.thy) of $O((m+1)\log^{15/8} n\log(nW)/\sqrt{\log\log n})$. |
 | **Deep split** · Theorem 1.3 | The HOL function `deep_public`, on unbounded integers | Correctness on every input. A bound of $O((m+1)(\log n/\log\log n)^2\log(nW))$ on the work charged to its scaling rounds. |
 | **Band split** · Theorem 1.2 | The step-counted program `rpublic` and the generated LLVM function `mikan_verified`, on unbounded integers | Correctness on every input, the number of unit-cost RAM steps, the size of every stored number, and the LLVM instructions executed. |
 | **Baseline** · one merge per split | The generated LLVM functions `mikan_sparse` and `mikan_dense`, which the C++ library runs | Correctness on every 64-bit input, and the LLVM instructions executed. |
@@ -114,6 +114,25 @@ The unbounded solvers use `correct_unbounded_shortest_paths`, in which every
 distance fits and `Overflow` never applies. The 64-bit entries use
 `fits_signed_64_bits`. On a valid graph at most one answer satisfies the
 contract (`correct_shortest_paths_unique`).
+
+### Batched split
+
+[Batch_Public](proof/batch/Batch_Public.thy) proves that `batch_public`
+returns an answer exactly on valid inputs and that every answer satisfies
+the contract above. [Batch_Scales](proof/batch/Batch_Scales.thy) bounds
+the sum of correction charges over the scaling rounds actually visited,
+including a possible last round that detects a negative cycle.
+
+For a compact graph of volume $V$, take $b$ as in Section 6 of the
+paper and $x=2^b$. The charge per scale is at most
+$6(5\,441\,680+16\cdot2^{25})Vx^{15}/\sqrt b$. This includes discarded
+divisions and the band solver on small calls. The input-size bound
+uses $x^{30}/b=x^{22}(L/b)$, with $L=x^8$. Both factors on the right
+are nondecreasing in $V$. This matters when most vertices are unreachable.
+
+[Section 11](paper/paper.pdf#page=35) explains how the charge is defined.
+The [proof guide](proof/README.md#batched-split) tracks which operations
+have been refined to machine words.
 
 ### Deep split
 
@@ -222,6 +241,8 @@ applies `correct_shortest_paths fits_signed_64_bits` to the labels they encode.
 |---|---|---|
 | `correct_shortest_paths_unique` | contract | On a valid graph, at most one answer satisfies the contract. |
 | [`contract_matches_library`](proof/graph_library/Library_Agreement.thy) | contract | For a source with an outgoing arc, the contract's negative cycles, reachable vertices and distances are those of the [Isabelle Graph Library](https://github.com/mabdula/Isabelle-Graph-Library)'s Bellman–Ford. |
+| [`batch_public_correct`](proof/batch/Batch_Public.thy) | algorithm | The batched solver satisfies the public contract. |
+| [`batch_all_scale_bills`](proof/batch/Batch_Scales.thy), [`batch_input_correction_charges`](proof/batch_ram/Batch_Input_Bill.thy) | algorithm | The total batched charge in terms of the compact graph and the original input. |
 | `deep_public_correct` | algorithm | The deep solver answers exactly on valid input, and its answer satisfies the contract. |
 | `deep_all_scale_bills`, `deep_input_correction_charges` | algorithm | The charges of the visited scaling rounds, in terms of the compact graph and of the input. |
 | [`band_public_correct`](proof/band/Band_Public.thy), [`band_all_scale_bills`](proof/band/Band_Cost.thy) | algorithm | The same two statements for the band solver `band_public`, with the charge of Theorem 1.2. |
