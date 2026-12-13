@@ -807,6 +807,13 @@ session Mikan_Batch_Vqsetup in batch_vqsetup = Mikan_Batch_Vqinit +
     Veb_Parameters
     Veb_Setup_W
 
+session Mikan_Batch_Vtrace in batch_vtrace = Mikan_Batch_Gridwords +
+  description "Trace guarantees for an arbitrary queue tie order."
+  options [browser_info = false]
+  sessions Mikan_Batch_Vsearch Mikan_Batch_Capped Mikan_Batch_RAM Mikan_Batch_Gridreader
+  theories
+    Veb_Trace
+
 session Mikan_Batch_Vball in batch_vball = Mikan_Batch_Vqword +
   description "Ball search with a concrete word queue."
   options [browser_info = false]
