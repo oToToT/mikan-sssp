@@ -1,6 +1,6 @@
 section \<open>Thin cuts using the same shells on both grids\<close>
 theory Thin_Grid
-  imports Capped_Geometry
+  imports Nested_Thin
 begin
 
 context band_csr
@@ -29,7 +29,13 @@ locale thin_grid = band_csr V mass L N st to eid cst E c D d arrange b
   fixes width blocks :: nat
   assumes wp: "0 < width" and hp: "0 < blocks"
     and grid_size: "width * blocks = 384*L"
+    and grain: "0<subwidth width blocks"
+    and divide: "width=subwidth width blocks \<or> width=4*subwidth width blocks*(width div (4*subwidth width blocks))"
 begin
+
+sublocale Run: peel_widths width blocks by (rule peel_widths.intro[OF wp hp grain divide])
+
+abbreviation "narrow_peel \<equiv> D*Run.g div B.hS"
 
 abbreviation "peel \<equiv> D div (4*blocks)"
 
@@ -47,48 +53,17 @@ lemma peel_rounds: "2*d \<le> Suc (512*blocks) * Suc peel"
   using round_cap[where k="4*blocks", OF _ D_lower] hp by simp
 
 definition thin_pick :: "nat \<Rightarrow> (nat \<Rightarrow> nat) \<Rightarrow> nat" where
-  "thin_pick T s = (case List.find (\<lambda>k. s (4*width*Suc k) - s (4*width*k) \<le> T div blocks) [0..<blocks] of None \<Rightarrow> 0
-     | Some k \<Rightarrow> (case List.find (\<lambda>j. s (Suc j) - s j \<le> T div blocks div (2*width)) [4*width*k+width..<4*width*k+3*width] of
-         None \<Rightarrow> 0 | Some j \<Rightarrow> j))"
+  "thin_pick T s = fine_pick s width blocks T"
 
 lemma thin_pick_found:
   fixes s :: "nat \<Rightarrow> nat"
   assumes top: "s B.hS \<le> T" and mono: "\<And>j. s j \<le> s (Suc j)"
   shows "\<exists>k<blocks. 4*width*k+width \<le> thin_pick T s \<and> thin_pick T s < 4*width*k+3*width \<and>
-    s (Suc (thin_pick T s)) - s (thin_pick T s)
-      \<le> T div blocks div (2*width) \<and>
-    s (4*width*Suc k) - s (4*width*k) \<le> T div blocks"
-proof -
-  have up: "s a \<le> s b" if "a \<le> b" for a b using lift_Suc_mono_le[of s, OF mono that] .
-  have bh: "T < blocks * Suc (T div blocks)" by (rule lt_mult_suc_div[OF hp])
-  let ?f = "\<lambda>k. s (4*width*k)"
-  have fmono: "?f k \<le> ?f (Suc k)" for k by (rule up) simp
-  have "?f blocks - ?f 0 \<le> T" using top by (simp add: length mult.assoc)
-  then have "\<exists>k<blocks. ?f (Suc k) - ?f k \<le> T div blocks" using small_step[of ?f blocks "T div blocks", OF fmono] bh by simp
-  then obtain k where fk: "List.find (\<lambda>k. s (4*width*Suc k) - s (4*width*k) \<le> T div blocks) [0..<blocks] = Some k"
-    by (cases "List.find (\<lambda>k. s (4*width*Suc k) - s (4*width*k) \<le> T div blocks) [0..<blocks]") (auto simp: find_None_iff)
-  have k: "k < blocks" "s (4*width*Suc k) - s (4*width*k) \<le> T div blocks" using fk by (auto dest: find_Some_iff[THEN iffD1])
-  let ?g = "\<lambda>j. s (4*width*k+width+j)"
-  have gmono: "?g j \<le> ?g (Suc j)" for j by (rule up) simp
-  have "?g (2*width) - ?g 0 \<le> s (4*width*Suc k) - s (4*width*k)"
-  proof -
-    have "s (4*width*k) \<le> ?g 0" "?g (2*width) \<le> s (4*width*Suc k)" by (rule up; simp)+
-    then show ?thesis by simp
-  qed
-  moreover have "T div blocks < 2*width * Suc (T div blocks div (2*width))" by (rule lt_mult_suc_div) (use wp in simp)
-  ultimately have "\<exists>j<2*width. ?g (Suc j) - ?g j \<le> T div blocks div (2*width)"
-    using small_step[of ?g "2*width" "T div blocks div (2*width)", OF gmono] k(2) by simp
-  then obtain j where j: "j < 2*width" "s (Suc (4*width*k+width+j)) - s (4*width*k+width+j) \<le> T div blocks div (2*width)" by auto
-  have "\<exists>i\<in>set [4*width*k+width..<4*width*k+3*width]. s (Suc i) - s i \<le> T div blocks div (2*width)"
-    using j by (intro bexI[of _ "4*width*k+width+j"]) auto
-  then obtain i where fi: "List.find (\<lambda>i. s (Suc i) - s i \<le> T div blocks div (2*width)) [4*width*k+width..<4*width*k+3*width] = Some i"
-    by (cases "List.find (\<lambda>i. s (Suc i) - s i \<le> T div blocks div (2*width)) [4*width*k+width..<4*width*k+3*width]")
-      (auto simp: find_None_iff)
-  have i: "i \<in> set [4*width*k+width..<4*width*k+3*width]" "s (Suc i) - s i \<le> T div blocks div (2*width)"
-    using fi by (auto dest: find_Some_iff[THEN iffD1])
-  have pick: "thin_pick T s = i" by (simp only: thin_pick_def fk fi option.case)
-  show ?thesis using k i unfolding pick by auto
-qed
+    s (Suc (thin_pick T s)) - s (thin_pick T s) \<le> T div blocks div width \<and>
+    s (4*width*Suc k) - s (4*width*k) \<le> T div blocks \<and>
+    (\<exists>j. 4*Run.g*j+Run.g \<le> thin_pick T s \<and> thin_pick T s < 4*Run.g*j+Run.g+2*Run.g \<and>
+       4*Run.g*Suc j \<le> 4*width*Suc k \<and> s (4*Run.g*Suc j)-s (4*Run.g*j) \<le> T div blocks div Run.runs)"
+  unfolding thin_pick_def by (rule Run.fine_pick_found[OF top[unfolded length] mono])
 
 definition thin_index where
   "thin_index P T out = thin_pick (G.vol P) (\<lambda>i. G.vol (set_ball P T out (B.hvrad i)))"
@@ -108,6 +83,7 @@ lemma direction_post:
     "(G.vol P + 7) div 8 \<le> G.vol (inner_ball P T out)"
     "G.vol (outer_ball P T out)-G.vol (inner_ball P T out) \<le> G.vol P div (384*L)"
     "G.vol (band peel (set_height P T out) (threshold_at P T out) P) \<le> G.vol P div blocks"
+    "G.vol (band narrow_peel (set_height P T out) (threshold_at P T out) P) \<le> G.vol P div blocks div Run.runs"
 proof -
   interpret S: seeded_balls E c P T out D .
   let ?i = "thin_index P T out"
@@ -115,9 +91,11 @@ proof -
   have mono: "?s j \<le> ?s (Suc j)" for j
     by (rule G.vol_mono[OF S.ball_mono[OF B.hvrad_mono]]) (use S.ball_sub PV in auto)
   have top: "?s B.hS \<le> G.vol P" by (rule G.vol_mono[OF S.ball_sub PV])
-  obtain k where k: "k < blocks" "4*width*k+width \<le> ?i" "?i < 4*width*k+3*width"
-    "?s (Suc ?i) - ?s ?i \<le> G.vol P div blocks div (2*width)"
+  obtain k j where k: "k < blocks" "4*width*k+width \<le> ?i" "?i < 4*width*k+3*width"
+    "?s (Suc ?i) - ?s ?i \<le> G.vol P div blocks div width"
     "?s (4*width*Suc k)-?s (4*width*k) \<le> G.vol P div blocks"
+    "4*Run.g*j+Run.g \<le> ?i" "?i < 4*Run.g*j+Run.g+2*Run.g" "4*Run.g*Suc j \<le> 4*width*Suc k"
+    "?s (4*Run.g*Suc j)-?s (4*Run.g*j) \<le> G.vol P div blocks div Run.runs"
     using thin_pick_found[where s="?s", OF top mono] unfolding thin_index_def by blast
   have lim: "4*width*Suc k \<le> B.hS" unfolding length by (rule mult_le_mono2) (use k in simp)
   show step: "inner_rad P T out + D div B.hS \<le> outer_rad P T out" by (rule B.hvrad_step)
@@ -129,9 +107,8 @@ proof -
     by (rule G.vol_mono[OF S.ball_mono[OF B.hvrad_low] subset_trans[OF S.ball_sub PV]])
   then show "(G.vol P + 7) div 8 \<le> G.vol (inner_ball P T out)"
     using cap by (simp flip: less_Suc_eq_le add: div_less_iff_less_mult; arith)
-  have "G.vol P div blocks div (2*width) = G.vol P div (blocks*(2*width))" by (simp add: div_mult2_eq)
-  also have "\<dots> \<le> G.vol P div (384*L)" by (rule div_le_mono2) (use B.params_pos grid_size[unfolded mult.commute[of width blocks]] in simp_all)
-  finally show "G.vol (outer_ball P T out)-G.vol (inner_ball P T out) \<le> G.vol P div (384*L)" using k(4) by arith
+  show "G.vol (outer_ball P T out)-G.vol (inner_ball P T out) \<le> G.vol P div (384*L)"
+    using k(4) by (simp only: grid_size[symmetric] mult.commute[of width blocks] div_mult2_eq)
   have lo: "B.hvrad (4*width*k)+peel \<le> B.hvrad ?i"
     by (rule order_trans[OF peel_step B.hvrad_mono[OF k(2)]])
   have hi: "B.hvrad ?i+peel \<le> B.hvrad (4*width*Suc k)"
@@ -141,6 +118,15 @@ proof -
   note vol = S.restricted_band_volume[OF G.finite_sub[OF PV] v subset_refl lo hi B.hvrad_le[OF lim]]
   show "G.vol (band peel (set_height P T out) (threshold_at P T out) P) \<le> G.vol P div blocks"
     by (rule order_trans[OF vol[unfolded abs] k(5)])
+  have ns: "B.hvrad i+narrow_peel \<le> B.hvrad (i+Run.g)" for i
+    unfolding B.hvrad_def using div_sum_le[of "D*(B.hS+i)" B.hS "D*Run.g"] by (simp add: algebra_simps)
+  have nlo: "B.hvrad (4*Run.g*j)+narrow_peel \<le> B.hvrad ?i"
+    by (rule order_trans[OF ns B.hvrad_mono[OF k(6)]])
+  have nhi: "B.hvrad ?i+narrow_peel \<le> B.hvrad (4*Run.g*Suc j)"
+    by (rule order_trans[OF ns B.hvrad_mono]) (use k(7) in simp)
+  note nv = S.restricted_band_volume[OF G.finite_sub[OF PV] v subset_refl nlo nhi B.hvrad_le[OF order_trans[OF k(8) lim]]]
+  show "G.vol (band narrow_peel (set_height P T out) (threshold_at P T out) P) \<le> G.vol P div blocks div Run.runs"
+    by (rule order_trans[OF nv[unfolded abs] k(9)])
 qed
 
 definition thin_plan where
@@ -220,11 +206,11 @@ begin
 
 sublocale Inner: thin_grid V mass L N st to eid cst E c D d arrange b Gr.G0 Gr.H0
   by (rule thin_grid.intro[OF band_csr_axioms], rule thin_grid_axioms.intro)
-    (use Gr.balances in \<open>simp_all add: L_band\<close>)
+    (use Gr.balances in \<open>simp_all add: L_band Gr.thin_local\<close>)
 
-sublocale Wide: thin_grid V mass L N st to eid cst E c D d arrange b Gr.G1 Gr.H1
+sublocale Wide: thin_grid V mass L N st to eid cst E c D d arrange b Gr.Go Gr.He
   by (rule thin_grid.intro[OF band_csr_axioms], rule thin_grid_axioms.intro)
-    (use Gr.balances in \<open>simp_all add: L_band\<close>)
+    (use Gr.nested_widths(4) Gr.wide_partition(1) in \<open>simp_all add: L_band Gr.thin_seed mult.left_commute[of _ 384] mult.assoc mult.commute[of Gr.Go Gr.Gi]\<close>)
 
 end
 subsection \<open>Charging the heavy ending with either peel width\<close>

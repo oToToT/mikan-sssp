@@ -66,8 +66,45 @@ definition grid_inner where
       None \<Rightarrow> cap_node X (2^e) (grid_rest X e)
     | Some T \<Rightarrow> Wide.thin_node (grid_rest X e) T)"
 
+abbreviation "grid_narrow_rounds \<equiv> 512*(Gr.G0*Gr.He)"
+
+definition grid_residual_layers where
+  "grid_residual_layers X e = (case grid_end X e of
+      None \<Rightarrow> []
+    | Some T \<Rightarrow> [middle_layer (grid_inner X e) (Wide.thin_plan (grid_rest X e) T)
+        Wide.narrow_peel grid_narrow_rounds])"
+
+lemma narrow_ratio: "Wide.narrow_peel = D div (4*(Gr.G0*Gr.He))"
+proof -
+  have "B.hS = (4*(Gr.G0*Gr.He))*Gr.Gi"
+    by (simp only: Wide.length Gr.nested_widths(3) mult_ac)
+  then show ?thesis by (simp only: Gr.thin_seed \<open>B.hS = (4*(Gr.G0*Gr.He))*Gr.Gi\<close>; simp)
+qed
+
+lemma grid_residual_lawful:
+  assumes X: "X \<subseteq> V" and inv: "call_inv E c X d" and M: "0 < G.vol X"
+    and e: "2 \<le> (2::nat)^e"
+  shows "layers_ok E c d (node_kids (grid_inner X e))
+    (band_union (node_outer (grid_inner X e))) (grid_residual_layers X e)"
+proof (cases "grid_end X e")
+  case None
+  then show ?thesis by (simp add: grid_residual_layers_def)
+next
+  case (Some T)
+  have RX: "grid_rest X e \<subseteq> X" by (rule grid_wide_plan(2)[OF X inv M e])
+  have heavy: "heavy_seed X (grid_rest X e) T"
+    using grid_output(2)[OF X inv M e] unfolding Some option.case .
+  note plan = Wide.thin_plan_children(1)[OF subset_trans[OF RX X] grid_heavy[OF X RX heavy]]
+  have n: "0 < 4*(Gr.G0*Gr.He)" by simp
+  have lim: "2*d \<le> Suc grid_narrow_rounds * Suc Wide.narrow_peel"
+    using round_cap[OF n B.D_lower] by (simp only: narrow_ratio; simp)
+  show ?thesis unfolding grid_residual_layers_def Some option.case grid_inner_def
+      middle_layer_def Wide.thin_node_def deep_band_node_def band_node.sel
+    by (rule deep_layer_lawful[OF plan layer_pieces_sub lim]) simp
+qed
+
 definition grid_shape where
-  "grid_shape X e = Deep_Frontier (grid_inner X e) (grid_wide X e) [grid_middle X e]"
+  "grid_shape X e = Deep_Frontier (grid_inner X e) (grid_residual_layers X e) (grid_wide X e) [grid_middle X e]"
 
 abbreviation "grid_child X K k \<equiv>
    K \<subseteq> X \<and> 1 \<le> k \<and> k \<le> d \<and> call_inv E c K k \<and>
@@ -192,7 +229,7 @@ proof (rule conjI)
   have dom: "node_domain (grid_wide X e) = X" by (simp add: grid_wide_def deep_band_node_def)
   show "deep_shape_ok E c X d (grid_shape X e)"
     using grid_inner_post(1,2)[OF X inv M e] grid_wide_plan(2)[OF X inv M e]
-      grid_wide_lawful[OF X inv M e] grid_middle_lawful[OF X inv M e] dom by (simp add: grid_shape_def)
+      grid_wide_lawful[OF X inv M e] grid_middle_lawful[OF X inv M e] grid_residual_lawful[OF X inv M e] dom by (simp add: grid_shape_def)
   have each: "call_inv E c K k \<and> K \<subseteq> X \<and> 1 \<le> k \<and> G.vol K+k < G.vol X+d"
     if h: "(K,k) \<in> set (deep_requests (grid_shape X e))" for K k
   proof -
