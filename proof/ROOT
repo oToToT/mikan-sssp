@@ -503,3 +503,5 @@ session Mikan_Batch_Layout in batch_layout = Mikan_Batch_Pass +
     Batch_Node_W
     Batch_Remaining_W
     Batch_Outcome_W
+    Batch_Resolve_W
+    Batch_Transition_W
