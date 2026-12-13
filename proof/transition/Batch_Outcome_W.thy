@@ -1,23 +1,23 @@
 section \<open>Choosing between the heavy node and another division\<close>
 theory Batch_Outcome_W
-  imports Batch_Remaining_W
+  imports Thin_Pair_W
 begin
 
-type_synonym woutcome = "bool \<times> wsized_node \<times> nat list \<times> nat list"
-abbreviation "woutcome_assn TY \<equiv> bool1_assn \<times>\<^sub>a wsized_node_assn TY \<times>\<^sub>a wbcv TY \<times>\<^sub>a wbcv TY"
+type_synonym woutcome = "bool \<times> wresidual \<times> nat list \<times> nat list"
+abbreviation "woutcome_assn TY \<equiv> bool1_assn \<times>\<^sub>a wresidual_assn TY \<times>\<^sub>a wbcv TY \<times>\<^sub>a wbcv TY"
 
 definition woutcome :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> grid_config \<Rightarrow>
   nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> wstop \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> (woutcome,ecost) nrest" where
   "woutcome TY mass D d hg Ps np T s pa qa = (case s of (heavy,pts,qts) \<Rightarrow>
     MIf heavy (doN {
-      ASSERT (5 < max_snat LENGTH('l));
-      (nd,pa,qa) \<leftarrow> wthin_end TY mass D d hg Ps np T pts qts pa qa;
-      RETURN (False,(3,5,nd),pa,qa) })
+      (pair,pa,qa) \<leftarrow> wthin_pair TY mass D d hg Ps np T pts qts pa qa;
+      RETURN (False,pair,pa,qa) })
     (doN {
       wforget pts;
       wforget qts;
       nd \<leftarrow> wenode TY;
-      RETURN (True,(0,0,nd),pa,qa) }))"
+      extra \<leftarrow> wenode TY;
+      RETURN (True,((0,0,nd),(0,0,extra)),pa,qa) }))"
 
 sepref_register "woutcome TYPE('l::len2)"
 
@@ -31,33 +31,18 @@ sepref_def woutcome_impl is "uncurry9 (PR_CONST (woutcome TYPE('l::len2)))"
   apply (annot_snat_const "TYPE('l)")
   by sepref_solver
 
-abbreviation "Koutcome \<equiv> Kthin + Kshape0"
-lemma wfR2_Koutcome: "wfR2 Koutcome" by (simp add: wfR2_Kthin wfR2_Kshape0 wfR2_Khs)
-
-abbreviation "vacant_node \<equiv> (([],1,0,[],0,0) :: wnode)"
+abbreviation "Koutcome \<equiv> 3 *m Kpair"
+lemma wfR2_Koutcome: "wfR2 Koutcome" by (rule wfR2_costmult[OF wfR2_Kpair])
+lemma outcome_ops: "Kshape0 \<le> Koutcome" by (rule le_nK[OF acost_le_add_left]) simp
 
 context nested_word_ram
 begin
 
-abbreviation "wide_heavy_grid \<equiv> grid_words D Gr.G1 Gr.H1"
-
-lemma sized_seed:
-  assumes ok: "Wide.thin_result Ps U S pa qa (nd,p,q)"
-    and scratch: "zeroed pa" "zeroed qa"
-  shows "sized_node Ps (Wide.thin_node U S) (3,5,nd)" "zeroed p" "zeroed q"
-proof -
-  have hh: "wnode_full nd" "nabs (wnab Ps nd) = Wide.thin_node U S" "nsorted (wnab Ps nd)"
-    using ok unfolding Wide.thin_result_at_def Wide.thin_at_end hab_def prod.case fst_conv by blast+
-  show "sized_node Ps (Wide.thin_node U S) (3,5,nd)" unfolding sized_node_def prod.case
-    by (intro conjI hh; simp add: Wide.thin_node_def Wide.thin_plan_def deep_band_node_def)
-  show "zeroed p" "zeroed q" using ok scratch unfolding Wide.thin_result_at_def by simp_all
-qed
-
 definition outcome_ok where
   "outcome_ok Ps U opt x \<longleftrightarrow> (case x of (retry,nd,pa,qa) \<Rightarrow>
      zeroed pa \<and> zeroed qa \<and> (case opt of
-       None \<Rightarrow> retry \<and> nd = (0,0,vacant_node)
-     | Some S \<Rightarrow> \<not> retry \<and> sized_layout Ps (Wide.thin_node U S) nd))"
+       None \<Rightarrow> retry \<and> nd = no_residual
+     | Some S \<Rightarrow> \<not> retry \<and> residual_layout Ps U opt (Wide.thin_node U S) nd))"
 
 abbreviation "outcome_at Ty Ps U \<equiv> woutcome Ty mass D d wide_heavy_grid Ps (length Ps) (G.vol U)"
 
@@ -69,38 +54,38 @@ theorem outcome_bound:
   shows "outcome_at TYPE('l) Ps U s pa qa \<le>
     SPECT (emb (outcome_ok Ps U opt) (lift_acost ((316 * G.vol U + 280 + 1) *m Koutcome)))"
 proof -
-  have cmp: "cost ''if'' 1 \<le> Koutcome" by (rule acost_le_add_left_trans[OF Kshape0_parts(13)])
+  have cmp: "cost ''if'' 1 \<le> Koutcome" by (rule acost_le_trans_nat[OF Kshape0_parts(13) outcome_ops])
   show ?thesis
   proof (cases opt)
     case None
     have s: "s = (False,[],[])" using stop by (simp add: None stop_ok_def)
-    note empty = wenode_spec[where 'l='l, OF acost_le_add_left_trans[where y=Kthin, OF Kshape0_parts(8)]]
+    note empty = wenode_spec[where 'l='l, OF acost_le_trans_nat[OF Kshape0_parts(8) outcome_ops]]
     show ?thesis unfolding woutcome_def s prod.case
       apply (rule mif_K[OF _ _ cmp], simp)
       unfolding wforget_ret nres_bind_left_identity
-      apply (rule spec_moreK[where a=2])
+      apply (rule spec_moreK[where a="2+2"])
+      apply (rule spec_bindK[OF empty], hypsubst)
       apply (rule spec_bindK[OF empty, where b=0, unfolded add_0_right])
       apply (rule spec_retK)
       by (simp_all add: outcome_ok_def None scratch)
   next
     case (Some S)
     obtain pts qts where s: "s = (True,pts,qts)" using stop by (cases s) (auto simp: stop_ok_def Some)
-    have fit5: "5 < max_snat LENGTH('l)" using shape_cube_fit(2)[OF word(1)] by arith
     have tr: "thin_trace U S True (map hrec pts)" "thin_trace U S False (map hrec qts)"
       using stop unfolding s stop_ok_def Some by simp_all
-    note hit = wthin_wide_spec[OF subset_trans[OF U X] Ps grid_heavy[OF X U big[OF Some]] tr mass_len scratch bounds(1) word(1)]
+    note hit = thin_pair_bound[OF subset_trans[OF U X] Ps grid_heavy[OF X U big[OF Some]] tr scratch]
+    have time: "(3*(316 * G.vol U + 280)) *m Kpair = (316 * G.vol U + 280) *m Koutcome"
+      by (simp only: costmult_assoc mult.commute)
     show ?thesis unfolding woutcome_def s prod.case
       apply (rule mif_K[OF _ _ cmp])
-      apply (rule spec_assertK[OF fit5])
-      apply (rule spec_bindK[OF spec_weaken[OF hit costmult_mono_right[OF acost_le_add_right_trans[OF acost_le_refl]]],
-          where b=0, unfolded add_0_right])
-      subgoal for z
-        apply (cases z)
-        apply (simp only: prod.case)
-        apply (rule spec_retK)
-        subgoal premises hh for nd p q
-          by (simp only: outcome_ok_def prod.case Some option.case simp_thms sized_seed[OF hh(2) scratch])
-        done
+      apply (rule spec_bindK[OF hit[unfolded time], where b=0, unfolded add_0_right])
+      subgoal premises h for z
+      proof -
+        obtain pair p q where z: "z=(pair,p,q)" by (cases z)
+        show ?thesis unfolding z prod.case
+          apply (rule spec_retK)
+          using h scratch unfolding z outcome_ok_def thin_pair_ok_def Some prod.case option.case by auto
+      qed
       by simp
   qed
 qed

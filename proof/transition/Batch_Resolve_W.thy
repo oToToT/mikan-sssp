@@ -13,7 +13,8 @@ definition wresolve :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> nat
     case s of (heavy,pts,qts) \<Rightarrow> MIf ok (doN {
       wforget pts;
       wforget qts;
-      RETURN ((np,Ps),False,x,pa,qa) })
+      empty \<leftarrow> wenode TY;
+      RETURN ((np,Ps),False,(x,0,0,empty),pa,qa) })
     (doN {
       wdispose_sized TY x;
       (nu,Us) \<leftarrow> wsurvivors TY Ps np ua;
@@ -30,7 +31,9 @@ sepref_def wresolve_impl is "uncurry11 (PR_CONST (wresolve TYPE('l::len2)))"
     *\<^sub>a bool1_assn\<^sup>k *\<^sub>a (wsized_node_assn TYPE('l))\<^sup>d *\<^sub>a (wstop_assn TYPE('l))\<^sup>d
     *\<^sub>a (wbcv TYPE('l))\<^sup>d *\<^sub>a (wbcv TYPE('l))\<^sup>d
     \<rightarrow>\<^sub>a wresolved_assn TYPE('l)"
-  unfolding PR_CONST_def wresolve_def by sepref_solver
+  unfolding PR_CONST_def wresolve_def
+  apply (annot_snat_const "TYPE('l)")
+  by sepref_solver
 
 
 definition Kresolve :: "(char list,nat) acost" where "Kresolve = Kouter_drop + Ksurvivors + Koutcome"
@@ -55,8 +58,8 @@ definition pass_node where
 definition resolved_ok where
   "resolved_ok X A y \<longleftrightarrow> (case y of (vs,retry,x,pa,qa) \<Rightarrow>
     vs = remaining_array (pass_rest X A) \<and> zeroed pa \<and> zeroed qa \<and>
-    (if retry then continuation X A = Some (pass_rest X A) \<and> x = (0,0,vacant_node)
-     else continuation X A = None \<and> sized_layout (snd vs) (pass_node X A) x))"
+    (if retry then continuation X A = Some (pass_rest X A) \<and> x = no_residual
+     else continuation X A = None \<and> residual_layout (snd vs) (pass_rest X A) (pass_end X A) (pass_node X A) x))"
 
 lemma continuation_eq:
   "continuation X A = (if accepted X A \<or> pass_end X A \<noteq> None then None
@@ -66,12 +69,12 @@ lemma continuation_eq:
 lemma acceptance:
   assumes ok: "accepted X A" and nd: "at_frontier Ps X A x"
     and ps: "sorted_wrt (<) Ps" "set Ps = A" and scratch: "zeroed pa" "zeroed qa"
-  shows "resolved_ok X A ((length Ps,Ps),False,x,pa,qa)"
+  shows "resolved_ok X A ((length Ps,Ps),False,(x,no_layout),pa,qa)"
 proof -
   have eq: "sorted_list_of_set A = Ps" "length Ps = card A"
     using sorted_set_list[OF ps(1)] ps(2) by auto
   show ?thesis using scratch nd
-    by (simp add: resolved_ok_def continuation_eq pass_node_def grid_round_def ok eq)
+    by (simp add: resolved_ok_def continuation_eq pass_node_def grid_round_def ok eq residual_layout_def extra_layout_def)
 qed
 
 lemma rejection:
@@ -111,7 +114,7 @@ proof -
   note end0 = outcome_bound[OF X subset_trans[OF U A] big us stop scratch]
   note last = spec_weaken[OF end0[unfolded length_sorted_list_of_set] costmult_mono_right[OF resolve_parts(3)]]
   have cmp: "cost ''if'' 1 \<le> Kresolve"
-    by (rule acost_le_trans_nat[OF acost_le_add_left_trans[OF Kshape0_parts(13)] resolve_parts(3)])
+    by (rule acost_le_trans_nat[OF acost_le_trans_nat[OF Kshape0_parts(13) outcome_ops] resolve_parts(3)])
   have le: "(12*G.vol A+4 + (2*G.vol A+3 + ((316 * G.vol ?U+280+1)+0)))+1 \<le> resolve_limit A"
     using G.vol_mono[OF U AV] by arith
   obtain heavy pts qts where s: "s = (heavy,pts,qts)" by (cases s) auto
@@ -120,8 +123,13 @@ proof -
     apply (rule mif_K[OF _ _ cmp])
     subgoal premises ok
     proof -
+      note empty = wenode_spec[where 'l='l, OF acost_le_trans_nat[OF
+        acost_le_trans_nat[OF Kshape0_parts(8) outcome_ops] resolve_parts(3)]]
       show ?thesis unfolding prod.case wforget_ret nres_bind_left_identity
-        by (rule spec_retK, rule acceptance[OF ok nd ps scratch])
+        apply (rule spec_moreK[where a="2+0"])
+         apply (rule spec_bindK[OF empty], hypsubst)
+         apply (rule spec_retK, rule acceptance[OF ok nd ps scratch])
+        by arith
     qed
     subgoal premises no
       apply (rule spec_bindK[OF clean])
