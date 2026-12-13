@@ -30,9 +30,7 @@ session Mikan_Staged in staged = Mikan_Shared +
   "
   options [browser_info = false]
   sessions Mikan_Math
-  theories
-    Completed_Work
-    Radix_Work
+  theories Completed_Work
 
 session Mikan_Residue in residue = Mikan_Math +
   description "Streamed dyadic certificates, concrete shortened corrections and signed heap recovery from public edge lists."
@@ -52,14 +50,12 @@ session Mikan_Band in band = Mikan_Adaptive +
   description "Band splits, budgeted band searches, two-level merging, the bill of one scale and the public band SSSP solver."
   options [browser_info = false]
   sessions Mikan_Math Mikan_Staged
-  theories
-    Band_Cost
-    Band_Cursor
+  theories Band_Cost
 
 session Mikan_RAM in ram = Isabelle_LLVM_Time +
   description "Counted operations for searches, readers, collection and heavy cuts."
-  sessions Mikan_Band Mikan_Math Mikan_Staged "HOL-Data_Structures"
-  theories Heavy_RAM Audit Search_Mag
+  sessions Mikan_Band
+  theories Heavy_RAM Audit
 
 session Mikan_Word_Ops in ram_llvm = Mikan_RAM +
   description "Timed LLVM refinement of the counted operations."
