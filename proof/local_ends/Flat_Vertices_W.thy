@@ -1,6 +1,6 @@
 section \<open>Flat arrays for the next search\<close>
 theory Flat_Vertices_W
-  imports "Mikan_Local_Call.Local_Call_W"
+  imports Local_Tags
 begin
 
 type_synonym candidate_row = "nat list \<times> nat list \<times> nat"

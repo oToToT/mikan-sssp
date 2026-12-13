@@ -1,6 +1,6 @@
 section \<open>Storage and counters of a capped step\<close>
 theory Local_Words
-  imports Local_Tags
+  imports Flat_Vertices_W "Mikan_Batch_Grids.Capped_Charge"
 begin
 
 hide_const (open) Correctness.cost
@@ -17,11 +17,38 @@ definition sized_node where
     wnode_full nd \<and> nabs (wnab Ps nd) = node \<and> nsorted (wnab Ps nd) \<and>
     nk = length (node_kids node) \<and> no = length (node_outer node))"
 
+abbreviation "make_sized z ks os t bi w bo \<equiv>
+   (z+1,2*z+1,map Some (child_table ks),t,bi,map Some (core_table z os),w,bo)"
+
+lemma sized_from_tables:
+  fixes Ps :: "nat list"
+  assumes ps: "sorted_wrt (<) Ps" "set Ps=P"
+    and K: "deep_children P plan = ks" and O: "pieces w (deep_exact P plan) = os"
+    and len: "length ks=z+1" "length os=2*z+1"
+  shows "sized_node Ps (deep_band_node P plan t w bi bo) (make_sized z ks os t bi w bo)"
+proof -
+  let ?ka = "map Some (child_table ks)" and ?oa = "map Some (core_table z os)"
+  let ?nd = "(?ka,t,bi,?oa,w,bo)"
+  have fin: "finite P" by (simp add: ps(2)[symmetric])
+  note k = flat_children_exact[OF child_finite[OF fin, of plan, unfolded K]]
+  note o = flat_outer_exact[OF len(2) pieces_finite[OF fin, of w plan, unfolded O]]
+  have eq: "nabs (wnab Ps ?nd) = deep_band_node P plan t w bi bo"
+    using k o by (simp add: nabs_def wnab_def deep_band_node_def flat_outer_def flat_child_def
+      number_cores_exact[symmetric] ps(2) K O map_map comp_def case_prod_unfold)
+  have ord: "nsorted (wnab Ps ?nd)"
+    using ps(1) sorted_core_table[of z os] by (auto simp: nsorted_def wnab_def strict_sorted_iff)
+  have full: "wnode_full ?nd" by (auto simp: wnode_full_def)
+  have l: "length (tagged_pieces w (deep_exact P plan))=2*z+1"
+    using arg_cong[OF o, of length] by (simp only: O[symmetric] number_cores_exact length_map core_length; simp add: O len)
+  show ?thesis by (simp only: sized_node_def prod.case full eq ord simp_thms,
+      simp only: deep_band_node_def band_node.sel K len l simp_thms)
+qed
+
 definition Kpiece :: "(char list,nat) acost" where
-  "Kpiece = Kshape0 + (Kvheavy + Kvcollect)"
+  "Kpiece = Kshape0 + (Kvheavy + (Kvcollect + Kflat_row))"
 lemma wfR2_Kpiece: "wfR2 Kpiece"
-  unfolding Kpiece_def by (intro wfR2_add[OF wfR2_Kshape0] wfR2_add[OF wfR2_Kvheavy wfR2_Kvcollect])
-lemma Kpiece_parts: "Kshape0 \<le> Kpiece" "Kvheavy \<le> Kpiece" "Kvcollect \<le> Kpiece"
+  unfolding Kpiece_def by (intro wfR2_add wfR2_Kshape0 wfR2_Kvheavy wfR2_Kvcollect wfR2_Kflat_row)
+lemma Kpiece_parts: "Kshape0 \<le> Kpiece" "Kvheavy \<le> Kpiece" "Kvcollect \<le> Kpiece" "Kflat_row \<le> Kpiece"
   unfolding Kpiece_def by (fast intro: acost_le_refl acost_le_add_left_trans acost_le_add_right_trans)+
 lemmas Kpiece_ops = Kshape0_parts[THEN acost_le_trans_nat, OF Kpiece_parts(1)]
 abbreviation "piece_cost P n \<equiv> SPECT (emb P (lift_acost (n *m Kpiece)))"
@@ -83,7 +110,7 @@ definition scratch_ok where
     blank u \<and> blank w \<and> zeroed p \<and> zeroed q \<and>
     (\<exists>bs. bk=map Some bs \<and> emptied N bs) \<and> vq_local m t Y)"
 
-abbreviation "single_al P \<equiv> cap_allowance P (sorted_list_of_set P) P P"
+abbreviation "single_al P \<equiv> cap_allowance P (sorted_list_of_set P) P"
 
 lemma piece_fit:
   assumes P: "P \<subseteq> V" and Ps: "sorted_wrt (<) Ps" "set Ps=P"
@@ -92,7 +119,7 @@ lemma piece_fit:
     "128 < max_snat LENGTH('l)" "512 < max_snat LENGTH('l)"
     "128 * cap_shells < max_snat LENGTH('l)" "512 * Gr.N0 < max_snat LENGTH('l)"
     "D div cap_shells + 1 < max_snat LENGTH('l)" "G.vol P < max_snat LENGTH('l)"
-    "single_al P < max_snat LENGTH('l)"
+    "single_al P < max_snat LENGTH('l)" "6*length Ps+9 < max_snat LENGTH('l)"
 proof -
   let ?M = "max_snat LENGTH('l)"
   have f: "distinct Ps" using Ps(1) by (simp add: strict_sorted_iff)
@@ -104,8 +131,16 @@ proof -
   have big: "512 \<le> H" using S(3)[unfolded heavy_grid_length] pos by arith
   have H: "128 * H < ?M" by (rule C(2)) (use big in arith)+
   show "length Ps < ?M" "length Ps + length Ps + 1 < ?M" "6*length Ps+5 < ?M" "128 < ?M" "512 < ?M"
-    "D div cap_shells + 1 < ?M" "G.vol P < ?M" "single_al P < ?M"
-    using H C(1) S len big div_le_dividend[of D cap_shells] cap_total[OF P] by arith+
+    "D div cap_shells + 1 < ?M" "G.vol P < ?M" "6*length Ps+9 < ?M"
+    using H C(1) S len big div_le_dividend[of D cap_shells] by arith+
+  have small: "length (sorted_list_of_set P) \<le> H+8"
+    using len S(1) sorted_set_list[OF Ps(1)] Ps(2) by simp
+  have b: "(H+8) * (H+8) * 8 < ?M"
+    by (rule le_less_trans[OF mult_le_mono2 word(1)]) simp
+  have work: "length (sorted_list_of_set P) * G.vol P \<le> (H+8)*(H+8)"
+    by (rule mult_le_mono[OF small]) (use S in arith)
+  show "single_al P < ?M" using cap_sweep_time[OF P subset_refl, where ss="sorted_list_of_set P"]
+      b work S(1) unfolding mult.left_commute[of _ 6 "G.vol P"] distrib_left distrib_right by linarith
   have shell: "cap_shells \<le> H" using grid(1) by (simp add: algebra_simps)
   show fit: "128 * cap_shells < ?M" using H shell by arith
   have "4*Gr.N0 \<le> cap_shells" by (rule mult_le_mono1) simp
@@ -123,6 +158,23 @@ proof -
   have sm: "blk_sb + for_it_cost \<le> 2 *m Kpiece" by (rule le_nK[OF Kpiece_ops(17)]) simp
   have exit: "for_exit_cost \<le> 1 *m Kpiece" by (simp only: costmult_one Kpiece_ops)
   show ?thesis by (rule wsum_simr[OF refl f(3) v f(11)[folded sum] sm exit, unfolded simr_def tick_simps sum])
+qed
+
+lemma local_sized:
+  assumes P: "P\<subseteq>V" and ps: "sorted_wrt (<) Ps" "set Ps=P"
+    and rows: "map chain_item (map cutab us) = chain_rows (cap_collection P)"
+  defines "R \<equiv> chain_tail (cap_collection P)" and "q \<equiv> cap_center P"
+    and "ls \<equiv> side_rows True us" and "rs \<equiv> side_rows False us"
+  shows "sized_node Ps (single_node P) (make_sized (length us + mid_z q)
+      (chain_children d ls (mid_k R q) rs) (chain_pieces ls (mid_o R q) rs)
+      cap_skin (128*cap_shells) cap_peel (512*Gr.N0))"
+proof -
+  note h = chain_tables[OF P subset_refl collection_valid[OF P] rows, folded R_def q_def ls_def rs_def]
+  interpret H: chain_sizes ls rs "mid_k R q" "mid_o R q" "mid_z q"
+    by (unfold_locales; rule middle_counts)
+  have count: "length ls + length rs = length us" unfolding ls_def rs_def by (rule side_lengths)
+  show ?thesis unfolding single_node_def cap_plan_def
+    by (rule sized_from_tables[OF ps conjunct1[OF h] conjunct2[OF h] H.count_sizes(1,2)[unfolded count]])
 qed
 
 end

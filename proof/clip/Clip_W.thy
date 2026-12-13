@@ -1,6 +1,6 @@
 section \<open>Intersecting the local rows with an inherited exact set\<close>
 theory Clip_W
-  imports Flat_Vertices_W
+  imports "Mikan_Local_Call.Local_Call_W"
 begin
 
 text \<open>Both inputs are growable vertex arrays. Their logical lengths

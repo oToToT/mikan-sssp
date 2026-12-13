@@ -166,6 +166,7 @@ session Mikan_Chain_Pack in chain_pack = Mikan_Local_Arrays +
 
 session Mikan_Local_Ends in local_ends = Mikan_Chain_Pack +
   description "Size and source annotations of the local split."
+  sessions Mikan_Batch_Grids
   theories Local_Center_W Local_Light_W
 
 session Mikan_Local_Call in local_call = Mikan_Local_Ends +
