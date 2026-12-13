@@ -201,3 +201,11 @@ session Mikan_Transition in transition = Mikan_Removal +
 session Mikan_Driver in driver = Mikan_Transition +
   description "The loop over all remainders, with the recursive division in the loop body."
   theories Driver_Rate
+
+session Mikan_Wide_Order in wide_order = Mikan_Driver +
+  description "Ordering the saved wide cuts for both levels of the merge."
+  theories Split_Buffer_W
+
+session Mikan_Wide_Build in wide_build = Mikan_Wide_Order +
+  description "Constructing and charging the two wide layouts."
+  theories Assemble_W
