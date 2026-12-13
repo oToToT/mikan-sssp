@@ -1,8 +1,62 @@
 # Measurements
 
-All times are medians on arm64 macOS with Apple Clang 21. Section 10 and
-Appendix F of the [paper](../paper/paper.pdf) discuss them. Every benchmark checks its answers
-outside the timed region.
+## Two-grid split
+
+Section 10 of the [paper](../paper/paper.pdf) uses the
+[raw measurements](results/paper-splits.csv) from commit `2373e3d76339`.
+These are medians of five dense solves after a warmup on Apple M5, arm64
+macOS, Apple Clang 21. Each input was built once. Each solve began with
+a fresh copy of the edge list. The timer includes building the adjacency
+index, and excludes checking the result against the LLVM baseline.
+
+| Input | Aligned | Exact | Local | LLVM baseline | Aligned with probes |
+|---|---:|---:|---:|---:|---:|
+| Acyclic | 91.0 | 91.0 | 91.0 | 44.3 | 65.9 |
+| Spoked chain | 79.2 | 81.6 | 33.8 | 27.0 | 81.4 |
+| Feasible prices | 286.4 | 299.3 | 541.0 | 548.3 | 6.24 |
+| Negative cycle | 21.7 | 21.6 | 19.9 | 20.1 | 31.4 |
+| Large spoked chain | 1660.7 | 1766.8 | 759.3 | 610.8 | 1801.4 |
+| Residues | 5.81 | 5.80 | 5.85 | 29.3 | 1.22 |
+| Residues, odd loop | 83.7 | 83.8 | 35.1 | 28.8 | 1.18 |
+
+Times are in milliseconds. The first three columns disable all three
+preliminary distance tests to isolate the split in the same C++ solver.
+Aligned and exact use two grids. Local and the checked-in LLVM baseline
+use one merge per split. The last two columns retain their own early exits.
+On these inputs no aligned division was discarded and no wide cut was
+made. The largest outer merge took four rounds. The
+[test suite](../tests/mikan_test.cpp) uses smaller constants to exercise
+branches that these measurements miss.
+
+### Reproducing the paper tables
+
+Run `python3 paper/measurements.py --check` to compare the committed tables
+with the CSV. The [harness](../tests/benchmark_practical.cpp) also times
+four Bellman–Ford variants and optionally the
+[SEA 2025 implementation](https://github.com/PaoloLRinaldi/negative_weight_SSSP).
+To repeat the full comparison with Clang, use the following commands from
+the repository root. A separate build keeps the test-only ascent checks
+enabled in your usual test tree.
+
+```sh
+git submodule update --init proof/third_party/isabelle_llvm_time
+git clone https://github.com/PaoloLRinaldi/negative_weight_SSSP tools/sea2025
+git -C tools/sea2025 checkout 27baa3002ec275fbda68a26d6c90ac51d2e0aee9
+cmake -S . -B build-times -DCMAKE_BUILD_TYPE=Release -DMIKAN_VERIFIED=ON \
+    -DCMAKE_CXX_FLAGS=-UMIKAN_TESTING -DMIKAN_CASSIS_DIR="$PWD/tools/sea2025"
+cmake --build build-times --target benchmark_practical
+build-times/benchmark_practical --paper --limit 2 > build-times/times.csv
+python3 paper/measurements.py build-times/times.csv
+```
+
+The two-second cutoff applies to the four Bellman–Ford variants. In the
+recorded run five warmups timed out. The table generator expects the seven
+[inputs](../tests/benchmark_inputs.hpp), all ten solvers and a warmup plus
+five trials for every pair that completed its warmup. For a quick check
+without the external solver, omit `MIKAN_CASSIS_DIR` and use
+`--paper --quick --only spoked` to inspect the CSV directly.
+
+The remaining sections describe earlier versions and their own protocols.
 
 ## Band constructor
 
