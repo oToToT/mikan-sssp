@@ -131,6 +131,10 @@ session Mikan_Graph_Library in graph_library = Mikan_Batch_Signed +
   sessions Graph_Algorithms_Dev
   theories Grid_Library
 
+session Mikan_Merge_RAM in merge_ram = Mikan_Word_Ops +
+  description "Bucket closure, batched restrictions and the regional trial on word-sized data."
+  theories Exec_Mag
+
 session Mikan_Local_Layout in local_layout = Mikan_Batch_Vcollect +
   description "Stable selection and assembly of the local cuts."
   theories Local_Output_W
