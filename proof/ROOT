@@ -577,3 +577,4 @@ session Mikan_Batch_Build in batch_build = Mikan_Batch_Output +
   theories
     Start_Walk_W
     Build_Division_W
+    Run_Divisions_W
