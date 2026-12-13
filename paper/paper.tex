@@ -82,9 +82,9 @@
 \newcommand{\Overflow}{\proc{Overflow}}
 \newcommand{\Dist}{\proc{Distances}}
 
-\hypersetup{pdftitle={Mikan: Deterministic Negative-Weight Shortest Paths in O(n + m log\string^(15/8) n log(nW) / sqrt(log log n)) Time},pdfauthor={Tommy Chiang}}
+\hypersetup{pdftitle={Mikan: Deterministic Negative-Weight Shortest Paths in O(n + m log\string^(3/2) n log log n log(nW)) Time},pdfauthor={Tommy Chiang}}
 \title{Mikan: Deterministic Negative-Weight Shortest Paths\\[.2em]
-in $O\bigl(n+m\log^{15/8} n\log(nW)/\sqrt{\log\log n}\bigr)$ Time}
+in $O\bigl(n+m\log^{3/2} n\log\log n\log(nW)\bigr)$ Time}
 \author{Tommy Chiang}
 \date{December 13, 2026}
 
@@ -96,7 +96,7 @@ We give a deterministic word-RAM algorithm for single-source shortest
 paths in directed graphs with integer edge weights at least $-W$.
 On a graph with $n$ vertices and $m$ edges, it computes all distances
 or reports a reachable negative cycle in
-$O\bigl(n+m\log^{15/8} n\log(nW)/\sqrt{\log\log n}\bigr)$ time.
+$O\bigl(n+m\log^{3/2} n\log\log n\log(nW)\bigr)$ time.
 
 The algorithm divides a graph into overlapping pieces and merges the
 recursive solutions from several levels of cuts at once. A large piece
@@ -105,10 +105,15 @@ and count the vertices assigned to such pieces, excluding extra copies
 from overlap. Either the other pieces pay for the merge or a single
 batch of cuts removes more than a quarter of the remaining mass.
 
-For this algorithm and its predecessor with individual restarts,
-we prove correctness from the input edge list and bound the total
-correction charges in Isabelle/HOL. For the single-level
-algorithm we also prove an instruction bound in Isabelle-LLVM with Time.
+We limit the mass explored beyond each cut and choose separate peel
+widths for the division and for the cuts made between divisions. This
+lets us combine $\Theta(\sqrt{\log V})$ levels at a time, where $V$ is
+the mass of the reachable graph after compaction.
+
+For intermediate algorithms with a common width, Isabelle/HOL checks
+correctness from the input edge list and bounds the correction charges.
+For the single-level algorithm we also prove an instruction bound in
+Isabelle-LLVM with Time.
 \end{abstract}
 
 \begingroup
@@ -140,13 +145,13 @@ approach, obtaining $O((m+n\log\log n)\log^2 n\log(nW))$ time.
 We give the following bound.
 
 \begin{theorem}[Main result]
-\label{thm:batch}
+\label{thm:fast}
 There is a deterministic word-RAM algorithm that, given a directed multigraph
 with $n$ vertices, $m$ edges, integer weights at least $-W$ and a source $s$,
 computes all distances from $s$, marking unreachable vertices, or reports
 that $s$ reaches a negative cycle. Its worst-case running time is
 \[
-  O\left(n+m\frac{\lg^{15/8}(2+n)}{\sqrt{\lg\lg(4+n)}}\lg(2+nW)\right).
+  O\left(n+m\lg^{3/2}(2+n)\lg\lg(4+n)\lg(2+nW)\right).
 \]
 \end{theorem}
 
@@ -158,14 +163,14 @@ has absolute value at most $W_{\max}$, words of
 $\Theta(\log(n+m+W_{\max}+2))$ bits with a sufficiently
 large constant suffice. We allow parallel edges and self-loops.
 
-We call the algorithm \emph{Mikan}. Two intermediate versions isolate
-the effects of the merge and the restart rule. The first is also the
-subroutine for small calls in the other two versions.
+We call the algorithm \emph{Mikan}. Three intermediate versions isolate
+the effects of the merge and the restart rule. The first also handles
+small calls in all subsequent versions.
 
 \begin{theorem}[Band split]
 \label{thm:band}
 With a single level of cuts per recursive call, Mikan solves the problem
-of \cref{thm:batch} in deterministic time
+of \cref{thm:fast} in deterministic time
 \[
  O\left(n+(m+1)\frac{\log^2 n}{\log\log n}\log(nW)\right).
 \]
@@ -174,18 +179,26 @@ of \cref{thm:batch} in deterministic time
 \begin{theorem}[Deep split with individual restarts]
 \label{thm:deep}
 With several levels of cuts per recursive call and a restart at each
-oversized middle piece, Mikan solves the problem of \cref{thm:batch}
+oversized middle piece, Mikan solves the problem of \cref{thm:fast}
 in deterministic time
 \[
  O\left(n+(m+1)\left(\frac{\log n}{\log\log n}\right)^2\log(nW)\right).
 \]
 \end{theorem}
 
-For $m\ge n\log\log n$, the bound in \cref{thm:batch} saves a factor of
-$\log^{1/8} n\sqrt{\log\log n}$ over Duong's expression. For $m=\Theta(n)$
-the factor is $\log^{1/8} n(\log\log n)^{3/2}$. These comparisons are
-between upper bounds. Both multilevel algorithms use the band solver
-throughout the benchmark range of \cref{sec:implementation}.
+\begin{theorem}[Batched split with a common width]
+\label{thm:batch}
+With one width in shells for all peels and a single restart for a batch of
+large middle pieces, the running time for the problem of \cref{thm:fast} is
+\[
+   O\left(n+m\frac{\log^{15/8} n}{\sqrt{\log\log n}}\log(nW)\right).
+\]
+\end{theorem}
+
+For $m\ge n\log\log n$, \cref{thm:fast} saves a factor of
+$\sqrt{\log n}/\log\log n$ over Duong's expression.
+For $m=\Theta(n)$ the factor is $\sqrt{\log n}$.
+These comparisons are between upper bounds.
 
 \begin{table}[!hb]
 \centering\small
@@ -198,7 +211,8 @@ Li~\cite{Li26} & $(m+n\log\log n)\log^3 n$ & deterministic\\
 Duong~\cite{Duong26} & $(m+n\log\log n)\log^2 n$ & deterministic\\
 Band split (\cref{thm:band}) & $m\log^2 n/\log\log n$ & deterministic\\
 Deep split (\cref{thm:deep}) & $m(\log n/\log\log n)^2$ & deterministic\\
-Batched split (\cref{thm:batch}) & $m\log^{15/8} n/\sqrt{\log\log n}$ & deterministic\\
+Common width (\cref{thm:batch}) & $m\log^{15/8} n/\sqrt{\log\log n}$ & deterministic\\
+Separate widths (\cref{thm:fast}) & $m\log^{3/2} n\log\log n$ & deterministic\\
 \bottomrule
 \end{tabular}
 \caption{Selected bounds for integer weights, for $m\ge n$, omitting
@@ -225,7 +239,7 @@ counting vertices and edge incidences, and $L=\Theta(\log V)$.
 A child of mass $y$ in a piece of mass $M$ earns $y\lg(M/y)$ units of
 credit. A second term rewards decreases in the diameter parameter.
 Following Duong, we show that the total credit in a scaling round is
-$O(VL)$. We reduce the cost per unit of credit in three steps.
+$O(VL)$. We reduce the cost per unit of credit in four steps.
 
 \paragraph{Use different covers for recursion and merging.}
 The recursion duplicates only a thin layer, the \emph{skin}, at each
@@ -259,8 +273,18 @@ batch. The sum of the masses we divide is now $O(M)$, so we can take
 $\tau=\Theta(L^{1/8}/\sqrt{\log L})$. The cost per unit of credit
 falls to $O(L^{7/8}/\sqrt{\log L})$.
 
+\paragraph{Choose the two widths independently.}
+A light cut may remove few vertices even though the search has visited
+many. We reject the block if its mass more than doubles. This pays for
+the search from the removed mass and increases the local block budget
+to $O(L)$. We can afford that many blocks inside a division, where
+small leaves earn $\tau$ credits per unit mass. Between divisions we
+use wider peels and only $O(\sqrt L\log L)$ blocks. With an integer
+queue taking $O(\log L)$ time per record, we can set
+$\tau=\sqrt L/4$. One unit of credit now pays for $O(\sqrt L\log L)$ work.
+
 \paragraph{Formal results.}
-For both multilevel algorithms, Isabelle/HOL~\cite{NipkowPW02}
+For the deep and common-width batched splits, Isabelle/HOL~\cite{NipkowPW02}
 checks correctness from the input edge list and bounds the sum of
 the correction charges over the scales actually visited. The word-RAM implementation of these
 charges is analyzed in this paper. For the band split we additionally
@@ -275,6 +299,7 @@ The proof starts in \cref{sec:prelim,sec:framework,sec:accounting}.
 \Cref{sec:band,sec:bandcost} prove \cref{thm:band}, and
 \cref{sec:deep,sec:deepcost} prove \cref{thm:deep}.
 \Cref{sec:batch} changes the restart rule and proves \cref{thm:batch}.
+\Cref{sec:fast} proves \cref{thm:fast} by changing the searches and the grids.
 \Cref{app:found} describes how the construction developed.
 \Cref{app:formal} gives the specifications and a guide to the formal proofs.
 
@@ -731,6 +756,15 @@ how much mass all such pieces own together. If the answer is small,
 we can afford to scan them with the other leaves. If it is large,
 they provide many starting vertices for cuts that shrink the next
 attempt. This is what lets $\tau$ grow faster than $\log L$.
+
+\paragraph{How far should a search look?}
+Suppose the ball at the start of a block has mass ten. If its mass
+at the end is a thousand, a cut near the start might remove only ten
+units after we paid to explore a thousand. We skip that block.
+Now the next block starts with a thousand units already in the ball.
+Each such skip more than doubles the mass. In \cref{sec:fast} we
+show how to allow time for these skips on the long grid used inside
+a division, while keeping the grid for the final merge short.
 
 \section{Preliminaries}
 \label{sec:prelim}
@@ -2726,6 +2760,269 @@ $O(m\log^{15/8} n/\sqrt{\log\log n})$. The $O(\log(nW))$ scales,
 linear preprocessing and final Dijkstra search give the result.
 \end{proof}
 
+\section{Capping local growth and separating the widths}
+\label{sec:fast}
+
+The two pairs of merges in \cref{alg:batch} have different jobs.
+Inside a division the final leaves usually earn many credits. In
+contrast, a wide cut may remove a quarter of the graph in one step
+and earn only a constant number of credits per unit mass. This
+difference determines how many rounds we can afford on each grid.
+There is no walk for which we need to add a crossing of a local cut
+to a crossing of a wide cut in the \emph{same} round bound. We can
+choose the widths independently.
+
+We keep the stopping rule, the seed sets and the four merges of
+\cref{sec:batch}. We change how far a search may go beyond the
+core it removes, the grids on which it looks for a cut, and the
+implementation of its priority queue.
+
+\subsection{A search paid for by the core}
+
+For clarity write $G$ for the number of shells on either side of
+a cut and $T$ for the reference mass in the deficit. In a local
+split $T$ is the mass of the node being divided. In a wide search
+$T=M$, the original mass of the call. In \emph{both} searches,
+test for heaviness first, using $8z\ge T$ locally and $4z>T$ on the
+wide grid. If the side is light, accept a block of start mass $p$
+and end mass $z$ precisely when
+\begin{equation}
+\label{eq:capped}
+   z-p\le \min\left\{p,\,
+    \left\lfloor\frac{pG}{12L}\left\lfloor\lg(T/z)\right\rfloor
+                      \right\rfloor\right\}.
+\end{equation}
+Choose the first middle shell satisfying \eqref{eq:bandcut}, with
+$G$ in place of $\gamma$. This shell exists by the averaging argument
+of \cref{sec:band}. The cap may reject blocks that the original local
+test accepted.
+
+\begin{lemma}[Capped search]
+\label[lemma]{lem:fastsearch}
+If the initial ball has mass at least $T/2^{2^j}$, a decision takes
+at most $2^j+j\lfloor12L/G\rfloor$ blocks.
+When a light cut removes a core of mass $q$, the searches in both
+directions together process $O(q)$ records, including interrupted trials.
+\end{lemma}
+\begin{proof}
+In \cref{lem:batchwide} the only use of the seed set in the phase
+count was to give the initial mass. Starting instead at deficit
+at most $2^j$, use $h=2^{j-1},\dots,2,1$, successively halving.
+The cap rejects a block only on a more than doubling or a failure
+of the original growth test. Thus $h+\lfloor12L/G\rfloor$
+rejections still suffice for a phase. The sum is at most
+$2^j-1+j\lfloor12L/G\rfloor$. At mass $T/2$ either heavy test
+succeeds. This also covers $j=0$.
+
+A light cut satisfies $q\ge p$, so completing its entire block
+requires settling mass $z\le2p\le2q$. Try the two directions at
+a common budget, starting with the mass of the seeds and doubling
+up to the available mass. A local center is a single seed.
+Only use a layer once it is complete. If the budget runs out on
+a vertex at distance $d$, the layers strictly below $d$ are complete,
+even if some other vertices at $d$ are already settled. The direction
+giving the chosen cut could certify it at any budget at least $z$.
+Hence the first successful common budget is at most $2z$, and the
+sum of all budgets, including a possible repeat to recover the
+cut, is $O(q)$. Each trial inserts one record per seed and at most
+one per scanned edge. Reading the next vertex can interrupt the trial
+before scanning its edges. Stale records were paid for at insertion.
+
+A rejected block strictly increases the mass. In an accepted block
+the peel test holds throughout the middle half, so a failed shell
+test also crosses a record. The monotone cursors of \cref{lem:bandcharge}
+therefore take linear time in the number of records plus one, even
+when many grid radii coincide. When both directions are heavy, the
+budgets and the two additional complete searches for thin cuts cost
+$O(\mu)$ records for a domain of mass $\mu$. The same cursor argument
+applies to the thin cuts since every failure there also gains mass.
+\end{proof}
+
+\subsection{Two grids}
+
+Keep $b,L$ from \cref{sec:bandparams}. For every $b\ge1$ put
+\begin{equation}
+\label{eq:fastdepth}
+   x=2^b,\qquad L=x^8,\qquad e=4b-2,\qquad
+   \tau=2^e=x^4/4 .
+\end{equation}
+Thus $\tau\ge4$. Use the original band solver on any subtree
+whose root has mass below $2^{2\tau}$. Above this cutoff, after
+the trial passes, use \cref{alg:batch} with $D=\lfloor\Delta/32\rfloor$
+and the following parameters. Subscripts $0$ and $1$ refer to
+local and wide cuts.
+\[
+\begin{array}{c|cc}
+ & \text{local} & \text{wide}\\ \hline
+\text{peel width in shells} & G_0=x^2 & G_1=x^4\\
+\text{heavy blocks} & H_0=384x^6 & H_1=384x^4\\
+\text{light blocks}
+ & N_0=\max\{H_0,L+8b\lfloor12L/G_0\rfloor\}
+ & J_1=2\tau+(e+1)\lfloor12L/G_1\rfloor
+\end{array}
+\]
+In particular $N_0=O(L)$ since $b\le x^2$, and
+$J_1+H_1=O(b\sqrt L)$. The two key inequalities are
+\begin{equation}
+\label{eq:fastbalance}
+     \tau G_0^2=L/4,\qquad G_1^2=L .
+\end{equation}
+
+Within a division, take $4G_0N_0$ shells on $[0,D]$ for a light
+search and $4G_0H_0$ on $[D,2D]$ for a thin heavy cut. Use the
+common peel thickness $\lfloor D/(4N_0)\rfloor$ for both, trimming
+the heavy peels if necessary. For a wide cut take $4G_1J_1$ shells
+on $[0,D]$, with thickness $\lfloor D/(4J_1)\rfloor$. If the wide
+search ends heavy, use $4G_1H_1$ shells on $[D,2D]$ and thickness
+$\lfloor D/(4H_1)\rfloor$ for its separate pair of merges on the
+remainder. In each interval of $k$ shells the $i$th radius is the
+left endpoint plus $\lfloor Di/k\rfloor$.
+
+For a local search the first ball contains the center and $T\le2^L$,
+so \cref{lem:fastsearch} applies with $j=8b$. For a wide search the
+surviving seeds have mass above $M/2^{\tau+2}\ge M/2^{2\tau}$,
+so take $j=e+1$. In either heavy construction $G_i H_i=384L$.
+The two skins and peels therefore satisfy the bounds of \cref{sec:band}
+on their own grid. Cap and grid changes preserve all the hypotheses
+used in \cref{lem:batchshrink,lem:batchend,lem:batchtolerate}.
+In particular, the diameter argument for two different seeds uses
+only the endpoints $D$ and $2D$. The local credit calculation of
+\cref{lem:deepDX} uses $G_0$ throughout the division, and its
+wide calculation uses $G_1$ throughout the path of wide cuts.
+
+\subsection{One integer queue for all searches}
+\label{sec:fastqueue}
+
+The keys used in ball searches are integers in $[0,2D]$ and
+$2D\le n'$, where $n'$ is the number of compact vertices.
+We can therefore index a list of records by the key itself.
+Keep the set of nonempty indices in a van Emde Boas
+queue~\cite{vEBKZ77}. We give the details for the two operations
+we need, including the cost of stopping a search early.
+
+\begin{lemma}[Queue cost]
+\label[lemma]{lem:fastqueue}
+After $O(n')$ initialization, the time for a sequence of ball
+searches is $O(b)$ per inserted record, including all deletions
+and drains, in addition to the time spent scanning the graph.
+\end{lemma}
+\begin{proof}
+Take $w=\bits(n')$ bits for a key. A node for $w\ge2$ bits has a
+minimum field, a summary and an array of clusters. Write
+$\ell=\lfloor w/2\rfloor$ and $h=w-\ell$. The minimum is stored
+only in the field. For each other key, its high $h$ bits select the
+cluster that stores its low $\ell$ bits. The summary contains
+exactly the indices of nonempty clusters. Use a sentinel for an
+empty minimum. At one bit two flags suffice.
+
+Insert an index only when its list changes from empty to nonempty.
+In an empty node set the minimum and stop. Otherwise keep the
+smaller of the old minimum and the inserted key in the field.
+Insert the larger key in its cluster. If the cluster was empty,
+this takes constant time and we insert its index in the summary.
+Otherwise the summary stays unchanged. To delete the minimum, empty
+the node if the summary is empty. Otherwise promote the minimum of
+the first occupied cluster, prefixing its index. Delete this minimum
+from the cluster. Only if the cluster becomes empty do we delete
+its index from the summary. In this case the cluster contained
+just one key, so its deletion took constant time. Each operation
+thus makes at most one nonconstant recursive call, on at most
+$\lceil w/2\rceil$ bits. This costs $O(1+\lg w)=O(b)$.
+
+For an explicit layout reserve $s(w)=3\cdot2^w-4$ words per node,
+including its descendants. With $u=2^h$ and $v=2^\ell$, the minimum,
+summary and clusters require
+\[
+   1+(3u-4)+u(3v-4)=3uv-u-3\le s(w).
+\]
+The base case has two words. All offsets are computed by shifts
+and arithmetic on words. Initialize this array and the list heads
+once. Each insertion of a record pushes it onto its key's list.
+An extraction takes one record at the minimum and deletes the key
+only on emptying its list. To drain an interrupted search, repeat
+extraction until empty. Each record is removed once, and the empty
+queue is ready for the next search. The record array can be reused
+as well, since one trial inserts at most $n'+m'$ records.
+\end{proof}
+
+\subsection{Putting the costs together}
+
+\begin{lemma}[Cost with separate widths]
+\label[lemma]{lem:fastprice}
+A splitting call above the cutoff costs $O(b\sqrt L\,\Psi)$
+outside its recursive calls.
+\end{lemma}
+\begin{proof}
+\emph{Construction.}
+In a single local split the cores on each side are disjoint.
+There is at most one center heavy in both directions. By
+\cref{lem:fastsearch,lem:fastqueue}, a node of mass $\mu$ costs
+$O(b\mu)$ to split. Each division starting at mass $a$ has
+$O(\tau)$ levels, each of total mass at most $143a/128$ by
+conservation. By \cref{lem:batchshrink} the sum of starting masses
+is at most $4M$. The wide cores are disjoint across all attempts
+and there is at most one heavy ending. The lists, intersections
+with the current remainder, and preliminary passes cost as in
+\cref{lem:batchcost}. Construction therefore takes
+$O(b\tau M+bM)=O(b\sqrt L\,\Psi)$ since $M\le8\Psi$.
+
+\emph{Residual merges.}
+In an accepted division the common shell and peel crossing costs
+are at least $1+\lfloor D/(4G_0N_0)\rfloor$ and
+$1+\lfloor D/(4N_0)\rfloor$, respectively. The two round bounds
+are thus $512G_0N_0$ and $512N_0$. By \cref{lem:batchtolerate},
+$a\le12\Psi/\tau$. The residual peels have mass at most
+$G_0\Psi/(4L)$ and the excess at most $\Psi/(9L)$. Including
+preparation, the merges cost
+\[
+  O\left(N_0\Psi\left(\frac1\tau+\frac{G_0^2}L\right)\right)
+       =O(\sqrt L\,\Psi).
+\]
+This is the only use of the first balance in \eqref{eq:fastbalance}.
+
+\emph{Wide merges.}
+Here the round bounds are $512G_1J_1$ and $512J_1$. The corresponding
+peel and excess bounds are $G_1\Psi/(6L)$ and $\Psi/(12L)$.
+We pay for a main merge on all of $S$, so the cost is
+\[
+   O\left(J_1\left(M+\frac{G_1^2}L\Psi\right)\right)
+       =O(b\sqrt L\,\Psi).
+\]
+If the wide search ends heavy, the residual merges are replaced
+by two merges with round bounds $512G_1H_1$ and $512H_1$.
+On the remaining mass $\mu$ the peels have mass at most $2\mu/H_1$
+and the excess is at most $2\mu/(384L)$. Their total cost is
+$O((H_1+G_1)\mu)=O(\sqrt L\,\Psi)$. This proves the claim in both
+endings.
+\end{proof}
+
+\begin{proof}[Proof of \cref{thm:fast}]
+The proof of \cref{lem:batchend} applies on the grids above.
+By \cref{thm:never}, scaling and distance recovery give the required
+answer. The round limits and construction bounds apply also to a
+failing correction. Summing \cref{lem:fastprice} over the
+$O(VL)$ credits in a correction gives $O(VL^{3/2}b)$ time. Calls
+that finish in the trial passes cost $O(V)$ together.
+For a maximal band subtree of mass $u<2^{2\tau}$, capping gives
+$F=O(u\tau)$ at entry. As in the proof of \cref{thm:batch} the
+whole subtree costs $O(u\tau L/b)$. The roots of these subtrees
+have total mass $O(V)$, so they fit the same bound.
+
+The powers and grid parameters in \eqref{eq:fastdepth} can be
+computed once from bit lengths. Test the cutoff by comparing
+$\bits(M)$ with $2\tau$, and use a shift for the leaf threshold.
+Products in \eqref{eq:capped} and in the radii are polynomial in
+$V+2$. The queue uses no operation on more than a word and requires
+no primitive for finding a set bit. These bounds and the scaling
+arithmetic fit the word size of \cref{sec:intro}.
+
+If $m=0$ we need only write the answer. Otherwise $V=O(m)$,
+$L=O(\log n)$ and $b=O(\log\log n)$ after compaction.
+The $O(\log(nW))$ corrections, linear initialization, and final
+$O((m'+1)\log n)$ distance recovery give
+$O(n+m\log^{3/2}n\log\log n\log(nW))$ time.
+\end{proof}
+
 \section{Formal verification}
 \label{sec:verification}
 
@@ -2733,11 +3030,13 @@ The formal development separates three questions. Does the algorithm
 return the required answer? How much work does its recursive decomposition
 generate? How many elementary operations implement that work?
 \Cref{tab:scope} summarizes the scope of the theorems. This distinction
-matters for both multilevel splits. Isabelle checks the first two
-claims. The word-RAM analyses in \cref{sec:deepcost,sec:batch} address
-the third.
+matters for the multilevel splits. For \cref{thm:deep,thm:batch}
+Isabelle checks the first two claims. The word-RAM analyses in
+\cref{sec:deepcost,sec:batch} address the third. The proof of
+\cref{thm:fast} in \cref{sec:fast} is mathematical. The statements
+about \isa{batch\_public} below use the common width and the radix queue.
 
-\paragraph{The batched split.}
+\paragraph{The common-width batched split.}
 The session \isa{Mikan\_Batch} reuses the division from
 \isa{Mikan\_Deep}. It pairs the padded and exact traversals of the
 same cut tree. The theorem \isa{tolerate\_frontier} charges the exact
@@ -2787,7 +3086,7 @@ from above even if few vertices are reachable.
 \toprule
 Algorithm & Public specification & Cost proved in Isabelle\\
 \midrule
-Batched split & Unbounded integers, \isa{batch\_public} &
+Common width & Unbounded integers, \isa{batch\_public} &
 Charges over the visited scales, including the band fallback.
 LLVM credits for constructing both nodes and executing their
 merges given timed child calls.\\[3pt]
@@ -3571,10 +3870,9 @@ RAM program.
 \section{Open questions}
 \label{sec:conclusion}
 
-The batch rule removes the factor $2^\tau$ from the cost of constructing
-a split. Now \eqref{eq:batchdepth} pays for the searches at the
-$O(\tau)$ levels of a single division. How far can one reduce their
-cost while keeping the two merge bounds? The staircase in
+In \cref{sec:fast} the searches at the $O(\tau)$ levels of a division
+and the wide merges both cost $O(\sqrt L\log L)$ per unit of credit.
+Can we reduce both costs together? The staircase in
 \cref{prop:staircase} concerns the original block test on arbitrary
 monotone profiles.
 
@@ -3668,6 +3966,15 @@ merge supplies the right count. A piece with many duplicate vertices
 can be paid for from the excess. The other large pieces either fit in
 the merge budget or account for enough distinct mass to justify a new
 division. This led to \cref{alg:batch}.
+
+\paragraph{Revisiting the searches.}
+The estimate in \cref{lem:batchwide} pays for a whole search from
+its core. We asked what it would cost to impose the same growth
+limit inside the division. The price was a longer local grid.
+Writing the two peel bills separately then showed that the condition
+$\tau\gamma^2\le L$ arose only on the local grid. This left room
+to widen the peels between divisions, where a shorter grid matters
+most. The calculation in \cref{sec:fast} uses this freedom.
 
 \section{Formal statements}
 \label[appendix]{app:formal}
