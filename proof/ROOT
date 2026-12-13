@@ -752,3 +752,10 @@ session Mikan_Batch_Vops in batch_vops = Mikan_Batch_Vword +
     Veb_Put_W
     Veb_Del_W
     Veb_Operations_W
+
+session Mikan_Batch_Vqueue in batch_vqueue = Mikan_Batch_Veb +
+  description "Queues with several entries per key."
+  options [browser_info = false]
+  theories
+    Veb_Buckets
+    Veb_Queue
