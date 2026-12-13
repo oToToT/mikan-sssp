@@ -3,8 +3,8 @@ theory Merge_Model
 begin
 
 text \<open>
-  \<open>merge\<close> of \<open>src/mikan.cpp\<close>. Vertices of the piece are indexed by
-  their position in \<open>vs\<close>. Child \<open>j\<close> (a non-empty piece of the cover, in order) contributes a
+  The merge indexes vertices by their position in \<open>vs\<close>.
+  Child \<open>j\<close> (a non-empty piece of the cover, in order) contributes a
   copy of each of its vertices, with offset \<open>shift j + y\<close> for its label \<open>y\<close>. An edge \<open>u \<rightarrow> w\<close> of
   the piece links each copy of \<open>u\<close> to the copy of \<open>w\<close> of the largest colour not above its own.
   Each round closes the labels over these arcs with the bucket pass of \<open>Dial_Model\<close>, then

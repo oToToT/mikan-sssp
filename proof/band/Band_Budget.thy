@@ -31,8 +31,8 @@ proof -
 qed
 
 text \<open>
-  The band trial of a center reads its two directed searches under doubling budgets, as the
-  staged divider does. A search with budget \<open>b\<close> stops inside a distance layer, and every
+  Each trial doubles the budget for its two directed searches until it can decide.
+  When a search stops inside a distance layer, every
   smaller radius is complete. The block test has decided once the block end of its choice lies
   below the stopping layer. Its choice and its sets then agree with the complete search. A
   retry is needed only while the budget is below the mass of the ball at the block end, which
@@ -185,7 +185,7 @@ fun band_early :: "'v band_side \<Rightarrow> 'v band_side \<Rightarrow> 'v band
 | "band_early Side_More (Side_Light A B N) = Some (Band_Cut False A B N)"
 | "band_early _ _ = None"
 
-text \<open>The charging of the staged \<open>center_doubling\<close>, for answers that also carry a band.\<close>
+text \<open>The final budget pays for both directions and all earlier attempts.\<close>
 
 locale band_doubling =
   fixes T :: nat and g :: "bool\<Rightarrow>nat\<Rightarrow>'v band_side" and vol :: "'v set\<Rightarrow>nat"

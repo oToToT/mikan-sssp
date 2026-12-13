@@ -3,10 +3,10 @@ theory Dijkstra_Model
 begin
 
 text \<open>
-  The final pass of \<open>src/mikan.cpp\<close>. After the scaling loop every
+  After the scaling loop every
   reduced length \<open>sc e + 2 + pr u - pr v\<close> is non-negative, and Dijkstra from vertex 0 under
-  these lengths gives exact distances. The heap keeps stale entries: an improved vertex is
-  pushed again, and a popped entry whose key differs from the label is skipped.
+  these lengths gives exact distances. The final pass pushes an improved vertex
+  again and skips popped entries whose keys differ from their labels.
 
   A vertex is \<^emph>\<open>settled\<close> when it is reached and the heap holds no entry with its label.
   Settled vertices keep their labels, and their out-edges are relaxed. Each vertex settles

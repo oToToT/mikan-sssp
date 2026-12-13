@@ -5,12 +5,9 @@ begin
 declare enat_0 [simp]
 
 text \<open>
-  Why \<open>potential\<close> in \<open>src/mikan.cpp\<close> never throws \<open>NegativeCycle\<close> when no reachable
-  cycle is negative.
-
-  Every potential that the recursion returns is feasible on its piece, because both
-  \<open>potential\<close> and \<open>merge\<close> return only after a Bellman--Ford pass that changes nothing.
-  So a reachable negative cycle forces a throw, and the converse is the content here.
+  A Bellman--Ford pass that changes nothing certifies that the potential is feasible
+  on its piece. Here we bound the number of merge rounds needed to reach such a
+  potential under the restriction on closed walks.
 
   Fix one scale and its capped costs \<open>c \<ge> -2\<close>. Without a negative cycle, every closed
   walk \<open>C\<close> has \<open>c(C) \<ge> |C|\<close>, because each edge carries \<open>+2\<close> after rounding (\<open>restricted\<close>).

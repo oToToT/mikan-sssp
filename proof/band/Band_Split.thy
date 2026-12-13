@@ -4,10 +4,9 @@ theory Band_Split
 begin
 
 text \<open>
-  The split is the companion local split with one change: a cut must pass the block test of
-  \<open>Band_Search\<close>. A search runs once per center and direction and returns the settled
-  distance records up to radius \<open>2D\<close>. Every ball, its mass and the band around a cut are
-  prefixes of that list.
+  A cut must pass the block test of \<open>Band_Search\<close>. The search in each direction
+  returns settled distance records up to radius \<open>2D\<close>. Prefixes of the trace
+  determine the balls, their masses and the band around a cut.
 
   For the outer merge each cut needs a height that rises along every edge by at most its
   positive cost. The clipped search distance has this property. A core is the part of the
@@ -475,11 +474,9 @@ end
 
 subsection \<open>Collecting cores and bands\<close>
 
-text \<open>The collector of the companion split keeps only the pads. This one keeps every core
-  and band as well. Its pads agree with the companion collector, so the padded refinement and
-  the potential bound carry over. Its cores and bands form a tree of cuts in the order the
-  outer merge uses: on the outward side core, band, core, band, \<dots>, remainder; on the inward
-  side the same in reverse.\<close>
+text \<open>The collector keeps each core, pad and band. The outer merge alternates
+  cores and bands, ending with the remainder on the outward side. It uses
+  the reverse order on the inward side.\<close>
 
 datatype 'v band_cover = Band_Center 'v | Band_Side bool "('v set \<times> 'v set \<times> 'v set) list" "'v set"
 

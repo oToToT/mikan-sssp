@@ -3,10 +3,9 @@ theory Heap_Model
 begin
 
 text \<open>
-  A binary min-heap on a list, ordered by the key \<open>fst\<close>. It replaces the
-  \<open>std::priority_queue\<close> of \<open>src/mikan.cpp\<close> in the ball searches and the
-  final Dijkstra. Both only need some element of least key, so ties are
-  broken arbitrarily. Position \<open>i\<close> has parent \<open>(i - 1) div 2\<close>.
+  The ball searches and final Dijkstra pass use a binary min-heap ordered
+  by \<open>fst\<close>. Either may break ties arbitrarily. Position \<open>i\<close> has parent
+  \<open>(i - 1) div 2\<close>.
 \<close>
 
 type_synonym helem = "int \<times> nat"

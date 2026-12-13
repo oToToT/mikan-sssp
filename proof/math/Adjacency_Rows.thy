@@ -4,8 +4,8 @@ theory Adjacency_Rows
 begin
 
 text \<open>
-  A graph in compressed sparse rows: the edges of vertex \<open>u\<close> are \<open>[st ! u, st ! (u + 1))\<close>,
-  with heads \<open>to\<close> and weights \<open>w\<close>. This is the compacted graph of \<open>src/mikan.cpp\<close>, whose out-edges of a vertex are consecutive edge ids.
+  The outgoing edges of \<open>u\<close> occupy the interval \<open>[st ! u, st ! (u + 1))\<close>
+  in the arrays of heads \<open>to\<close> and weights \<open>w\<close>.
 \<close>
 
 definition csr :: "nat \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> int list \<Rightarrow> bool" where

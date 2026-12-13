@@ -3,10 +3,10 @@ theory Dial_Model
 begin
 
 text \<open>
-  The bucket closure of \<open>merge\<close> (\<open>src/mikan.cpp\<close>): a multi-source
-  shortest-path pass on a graph with non-negative arc lengths. Every node starts in the
-  bucket of its initial key; buckets are scanned in increasing key order, each as a stack,
-  and a popped node whose key has moved on is skipped. Keys only fall, never below the level
+  Each merge uses a multi-source shortest-path pass with non-negative arc lengths.
+  Every node starts in the bucket of its initial key. The pass scans buckets in
+  increasing key order, treating each as a stack and skipping stale entries.
+  Keys only fall, never below the level
   being scanned, so at the end every node is processed and every arc is relaxed.
 \<close>
 

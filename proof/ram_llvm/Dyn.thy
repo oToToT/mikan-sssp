@@ -539,7 +539,7 @@ qed
 
 end
 
-text \<open>A triple gives a refinement of the specification it proves (as in \<open>Entry\<close>).\<close>
+text \<open>A timed Hoare triple gives a refinement of its specification.\<close>
 
 lemma hnr_of_htriple:
   assumes ht: "llvm_htriple ($T ** \<Gamma>) c (\<lambda>r. (EXS x. \<up>(P x) ** R x r) ** \<Gamma>')"

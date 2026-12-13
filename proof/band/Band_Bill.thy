@@ -4,14 +4,10 @@ theory Band_Bill
 begin
 
 text \<open>
-  Every merge round scans its pieces once, so a merge costs its round limit plus one times
-  the mass of its pieces (a vertex's mass exceeds its degree). A search pays \<open>\<surd>L+1\<close> per
-  unit of mass it settles: the digit levels of the radix queue, as in the staged bill, and
-  one read of its trace for the block tests. Each center pays one more unit, and a trial at
-  most seventeen scans of its region. This theory bounds that bill for each node of the
-  budgeted band shape and then for all calls of one correction. The thin bands of the block
-  test pay for the inner merge. Every child is an eighth lighter or halves the diameter, so
-  the credit of the children pays for the mass of the parent. Word costs stay outside.
+  A merge round scans each piece once. The block test keeps the bands thin
+  enough to pay for the inner merge. Every child loses at least an eighth
+  of the mass or halves the diameter, so the children's credit pays for
+  the parent. The resulting bound covers the whole fallback subtree.
 \<close>
 
 text \<open>A merge with round limit \<open>k\<close> runs at most \<open>k+1\<close> rounds, and each round scans every piece.\<close>
@@ -887,9 +883,9 @@ qed
 context word_rows
 begin
 
-text \<open>The calls of \<open>band_solve c\<close>, by the recursion of \<open>band_regions\<close>: a call builds a node only
-  when its trial asks for more, it has more than sixteen vertices and \<open>d \<ge> 2\<close>, and then it calls
-  every child. Empty children return at once and are left out.\<close>
+text \<open>The call tree follows \<open>band_regions\<close>. A trial that asks for more leads to
+  a split only for regions with over sixteen vertices and \<open>d \<ge> 2\<close>.
+  Empty children return at once and are omitted.\<close>
 
 fun band_calls :: "(nat\<Rightarrow>nat\<Rightarrow>int) \<Rightarrow> nat \<Rightarrow> nat set \<Rightarrow> nat \<Rightarrow> nat call" where
   "band_calls c 0 X inc = Call X (min inc (4*card X)) []"

@@ -3,15 +3,13 @@ theory Ball_Model
 begin
 
 text \<open>
-  The ball search of \<open>src/mikan.cpp\<close>: Dijkstra from a centre \<open>c\<close> over
-  one side of the graph, restricted to admissible vertices \<open>ok\<close> (in the region and not
-  banned), with lengths \<open>max 0 cost\<close>, ignoring labels above \<open>cap\<close>. It stops before settling a
+  The ball search runs Dijkstra from \<open>c\<close> in one direction on admissible vertices
+  \<open>ok\<close>, using lengths \<open>max 0 cost\<close> and ignoring labels above \<open>cap\<close>. It stops before settling a
   vertex whose mass exceeds the remaining budget and records that key as \<open>incomplete_at\<close>.
 
-  A vertex is reached when its \<open>seen\<close> mark equals the epoch \<open>t\<close>, as in the C++. Settled vertices
-  are the points, in the order they settle. The facts the shells need: the points are sorted,
-  their keys are exact distances, and every admissible vertex within the cap and below the
-  stopping key is a point.
+  A vertex is reached when its \<open>seen\<close> mark equals the epoch \<open>t\<close>. The settled points
+  appear in order of exact distance. They include every admissible vertex within
+  the cap and below the stopping key.
 \<close>
 
 type_synonym bstate = "int list \<times> nat list \<times> helem list \<times> helem list \<times> nat \<times> int option"
