@@ -84,9 +84,7 @@ session Mikan_Word_Ops in ram_llvm = Mikan_RAM +
     Each operation returns the same value within a fixed cost per counted step.
   "
   options [browser_info = false]
-  theories
-    Finish_W
-    Shape_W
+  theories Shape_W
 
 session Mikan_Deep in deep = Mikan_Band +
   description "Wide restart cuts, residual division and cost of the deep split."
