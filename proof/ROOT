@@ -628,3 +628,11 @@ session Mikan_Batch_Accounting in batch_accounting = Mikan_Batch_Join +
   theories
     Join_Mass
     Join_Overhead
+
+session Mikan_Batch_Clock in batch_clock = Mikan_Batch_Accounting +
+  description "A single clock for the batched call tree and the band fallback."
+  options [browser_info = false]
+  theories
+    Batch_Clock
+    Clock_Total
+    Clock_Split
