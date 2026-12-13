@@ -4,122 +4,82 @@
 
 [Paper (PDF)](paper/paper.pdf) · [What is proved](#what-is-proved) · [Isabelle proofs](proof/README.md) · [C++17 quick start](#quick-start) · [Measurements](docs/performance.md)
 
-Mikan computes the distance from a source to every vertex of a directed
-graph, marking unreachable vertices. If the source can reach a negative
-cycle, Mikan reports its existence without returning a cycle witness.
-Parallel edges and self-loops are allowed.
+Mikan computes distances from a source in a directed multigraph, marking
+unreachable vertices. If a negative cycle is reachable, the algorithm can
+return a simple one of minimum mean. Parallel arcs and self-loops are allowed.
 
 ## Main result
 
-**Theorem 1.1** of the [paper](paper/paper.pdf#page=4) gives the following
-deterministic worst-case running time on a word RAM.
+The deterministic worst-case time on a word RAM is
 
 $$
-O\!\left(n + m\,\log^{3/2} n\,\log(nW)\right).
+O\!\left(n + \frac{m\,\log^{3/2}n\,\log(nW)}{\sqrt{\log\log n}}\right).
 $$
 
-Here $n$ is the number of vertices, $m$ is the number of edges, and every
-edge weight is at least $-W$, with $W \ge 1$. Only negative weights enter
-$W$. We take logarithms to be at least one. The word size also accounts
-for the largest absolute input weight.
+Here $n$ counts vertices, $m$ counts input edges, and $W$ is the maximum
+of one and the magnitudes of the **negative** weights. Logarithms are
+base two and clamped below by one. The word size accounts for addresses
+and both signs of the input weights.
 
-This saves a factor of $\sqrt{\log n}$ over
-[Duong's bound](https://arxiv.org/abs/2609.05590v2) when $m \ge n\log\log n$.
-For $m = \Theta(n)$ the factor is $\sqrt{\log n}\,\log\log n$. These
-comparisons concern worst-case upper bounds. Duong's algorithm also returns
-a negative cycle as a witness.
-
-[Section 8](paper/paper.pdf#page=50) proves the bound (Theorem 8.6). Its
-last step, [aligned labels](paper/paper.pdf#page=40) in every search
-(Section 6.3), is available as
-`reference::aligned_shortest_paths`. With exact distances in every search
-the bound has one more factor of $\sqrt{\log\log n}$. That
-algorithm is `reference::shortest_paths` in the [C++ reference](src/mikan.cpp).
-Isabelle checks correctness and charges of Mikan, with the residue test
-added; [Section 9](paper/paper.pdf#page=54) of the paper states exactly
-what is checked.
-[The proof guide](proof/README.md) maps the arguments to the checked
-theorems.
+For $m\ge n\log\log n$ this saves a factor of $\sqrt{\log n\,\log\log n}$
+over [Duong's deterministic upper bound](https://arxiv.org/abs/2609.05590).
+For $m=\Theta(n)$ the factor is $\sqrt{\log n}\,(\log\log n)^{3/2}$.
+These are comparisons of worst-case bounds. The
+[measurements](docs/performance.md) show how much the relative times
+change with the graph and the preliminary tests.
 
 ## How the algorithm saves work
 
-The algorithm splits a graph into overlapping pieces, solves each piece
-recursively, then merges the answers. Overlap costs work because the same
-vertex can occur in several recursive calls. It also helps the merge
-because a path can travel farther before it must switch pieces.
+One scaling step recursively prices overlapping pieces and merges the
+answers. A wider overlap reduces the number of merge rounds but increases
+the work of the recursion. Mikan uses different widths for those jobs.
 
-1. **Use two widths.** The *band split* duplicates only a thin layer,
-   the **skin**, across a cut in the recursion. A separate merge solves
-   a wider **peel** around the cut using the answers already computed.
-   This lets the algorithm spend many rounds on a small set of vertices
-   and few rounds on the whole graph. This alone gives the intermediate
-   bound $O(n + (m+1)\log^2 n\log(nW)/\log\log n)$.
-2. **Share merges across levels.** The *deep split* makes several levels
-   of cuts with a common peel width. It can then merge directly from the
-   leaves. The round bound depends on the width and is independent of
-   the depth of the cut tree. Sharing a pair of merges across levels
-   saves the second factor of $\log\log n$, even after accounting for
-   the work of restarted divisions.
-3. **Batch the restarts.** Keep large middle pieces as leaves and finish
-   the division. Count each vertex only in the leaf that owns it. If
-   the large leaves own little mass, the other leaves can pay for the
-   merge. Otherwise, grow balls from sets of vertices in the current
-   remainder. Each completed batch removes more than a quarter of its
-   mass. The total mass divided in one call is at most four times the
-   starting mass.
-4. **Limit search growth and separate the grids.** Reject a block if
-   its ball more than doubles in mass. The removed core now pays for both
-   directions of a search. Inside a division the algorithm can afford a
-   longer grid because the leaves earn many credits. Between divisions,
-   wider peels allow a shorter grid. Together with a reusable
-   [van Emde Boas queue](src/ball_veb_queue.hpp), this lets a division
-   aim for $\sqrt L/4$ bits of progress at once, with $L$ of order
-   $\log V$ for compact graph volume $V$.
-5. **Give a cut between divisions two peels.** A wider peel shortens the
-   grid between divisions, but the merge that prices a peel needs one
-   round per shell. A narrow peel inside the wide one takes that merge.
-   A second merge prices the wide peels from the narrow ones, and a third
-   runs on all vertices. A slightly shallower division then balances
-   the costs at $\sqrt{L\log L}$ per unit of credit.
-6. **Let long edges arrive at round times.** A search needs labels
-   that rise along an edge by at most its length and stay within a
-   factor two of the distance. Rounding the arrival over an edge
-   of length $w$ down to a multiple of a power of two near $w/2$ keeps
-   both properties. Every waiting key is then less than four times its
-   lowest set bit ahead of the current one, and a
-   [queue with one word of low bits](src/ball_aligned_queue.hpp)
-   costs constant time per edge. The division returns to depth
-   $\sqrt L/4$ and every cost is $O(\sqrt L)$ per unit of credit.
+1. **Separate the skin from the peel.** Recursive calls overlap only on
+   the thin *skin* at a cut. A merge on a wider *peel* around the cut
+   gives the next merge a larger crossing cost. The algorithm spends
+   many rounds on little mass and few rounds on all vertices.
+2. **Share the merges.** A division makes several levels of cuts that
+   share one chain of merges. Its round bound is independent of the
+   number of levels. Both directions of a local search use the same
+   remainder. The retained padding pays for exploration beyond a core.
+3. **Batch restarts.** A division can get stuck on pieces of small
+   diameter. If these pieces own little mass, keep them. Otherwise
+   grow balls from entire pieces and cut away more than a quarter of
+   the remaining mass, or finish with two heavy searches. Wide cuts
+   and heavy endings use a narrower peel inside the outer one.
+4. **Round arrivals in the searches.** A cut needs labels that rise by
+   at most the edge length and cover at least half the true distance.
+   Rounding arrivals down to a multiple of a power of two preserves
+   both properties and permits a [constant-time queue](src/ball_aligned_queue.hpp).
+   The final shortest distances are exact.
 
-[Section 2 of the paper](paper/paper.pdf#page=7) starts with a four-vertex
-example and illustrates the merges. [Section 3](paper/paper.pdf#page=11)
-gives an illustrated overview of the new ideas. [Appendix A](paper/paper.pdf#page=71)
-traces how the algorithm developed, including why we doubled the original merge
-limit when proving correctness.
+Write $L=\Theta(\log V)$ for compact graph volume $V$ and
+$b=\Theta(\log L)$. The search cost per unit of progress at depth
+$\tau$ is $O(\tau)$ and the whole-region merge costs $O(L/(b\tau))$.
+They balance at $\tau=\Theta(\sqrt{L/b})$. Each unit of mass pays for
+$O(L)$ bits of progress per scale. Sections 4–8 of the
+[paper](paper/paper.pdf) give the accounting and cycle reconstruction.
 
 ## What is proved
 
-The formal results cover Mikan, including both peels of a wide cut, the
-balanced depth and the third merge. [Section 9](paper/paper.pdf#page=54) of
-the paper states what is checked and what remains.
+[Isabelle-LLVM with Time](proof/README.md) checks the complete aligned
+solver from the input edge array to the output arrays. The
+[public theorem](proof/cycle_rate/Cycle_Words.thy) includes validity
+checks, distances and a reachable negative cycle of minimum mean.
+The [instruction bound](proof/cycle_rate/Cycle_Rate.thy) uses the same
+growth rate as the paper, with $m$ replaced in the logarithmic term by
+$\min(m,n^2)$ and an additional linear scan of the input. The proof
+also bounds the word width and cumulative address allowance.
+[Graph Library agreement](proof/graph_library/Grid_Library.thy)
+compares the underlying SSSP answers with Bellman–Ford.
 
-[`grid_public_correct`](proof/batch_signed/Grid_Public.thy) proves correctness
-for signed edge lists with unbounded integer weights.
-[`grid_public_graph_correct`](proof/graph_library/Grid_Library.thy) checks the
-answers against the Isabelle Graph Library's negative cycles and Bellman–Ford
-distances. Isabelle/HOL also
-[bounds the total correction charges](proof/batch_total/Grid_Input.thy)
-by $O(m\log^{3/2}n\log(nW))$, including failed attempts,
-fallback calls and merges. [Section 8](paper/paper.pdf#page=52) of the paper
-accounts for implementing these charges on a word RAM.
+Section 9 of the paper explains the word-RAM layout and the limits of
+the formal result. Code export, compilation and the handwritten C++
+library are outside the checked proof.
 
-Isabelle-LLVM with Time covers [individual operations](proof/README.md#word-operations-and-isabelle-llvm-with-time),
-including grid selection and budgeted search with an integer queue.
-An end-to-end timed refinement of the two-grid solver remains open.
-The handwritten C++ implementation is tested separately.
-
-Run `proof/setup.sh` once, then `proof/build.sh` to check all the proofs.
-See the [build instructions](proof/README.md#build) for individual sessions.
+Run `proof/setup.sh` once, then `proof/build.sh` for incremental builds
+or `proof/replay.py` to check every project theory from source with
+cached external libraries. See the [proof guide](proof/README.md#build).
 
 ## Quick start
 
@@ -167,7 +127,21 @@ int main() {
 - `shortest_paths_sparse` returns only reachable vertices, sorted by ID.
   Its storage is independent of the declared vertex count.
 - On a reachable negative cycle, both return
-  `SsspStatus::reachable_negative_cycle` with no labels.
+  `SsspStatus::reachable_negative_cycle` with no labels. The witness
+  depends on the entry point.
+
+| Entry point | Search | Negative result |
+|---|---|---|
+| [Formal program](proof/cycle_entry/Cycle_Entry.thy) `wcycle_entry_impl` | Aligned | Minimum-mean simple cycle of original triples |
+| `mikan::reference::aligned_shortest_paths` | Aligned | Simple path and simple negative cycle of original edge IDs |
+| `mikan::reference::shortest_paths` | Exact | Same witness contract as the aligned reference |
+| `mikan::shortest_paths` with `MIKAN_VERIFIED=ON` | Earlier LLVM baseline | Detection only |
+
+For either C++ reference entry, the source path in `result.witness.path`
+ends at the start of `result.witness.cycle`. The two lists may meet only
+there. On success both lists are empty. The sparse variants have the
+same guarantees. The exact search variant incurs an additional
+$\sqrt{\log\log n}$ factor in the paper's logarithmic term.
 
 | Condition | Exception |
 |---|---|
@@ -194,24 +168,13 @@ int main() {
 
 The C++ reference uses the separate grids at mass 256 and above, with
 $\tau=4$ for every graph that fits in the current implementation. Smaller
-calls are split by a division of depth one. The [tests](src/mikan.cpp) exercise both ways
+calls are split by a division of depth one. The [tests](tests/mikan_test.cpp) exercise both ways
 a batch can end and check the resulting distances and cycle decisions
 against Bellman–Ford. Coarser grids exercise positive peel widths.
 
-The following measurements predate the switch to batched restarts.
-They give median times for one sparse call on arm64
-macOS with Apple Clang 21. The first two rows use the same graph. Its
-edge order determines whether the initial scans can certify all distances.
-
-| Graph | Vertices | Edges | Library LLVM baseline | Earlier C++ reference |
-|---|---:|---:|---:|---:|
-| DAG, edges grouped by tail in topological order | 50,000 | 200,000 | 0.544 ms | 1.262 ms |
-| Same DAG, original edge order | 50,000 | 200,000 | 43.126 ms | 64.199 ms |
-| Random graph with feasible prices | 20,000 | 100,000 | 542.627 ms | 5.627 ms |
-| Chain with expensive edges from the source | 262,144 | 786,429 | 604.837 ms | 855.567 ms |
-
-The measured C++ reference included a bounded FIFO scan. The
-[full comparison](docs/performance.md#band-constructor) also isolates the
-choice of split. On the four inputs that reached scaling, the band split
-took 6–40% longer than the baseline in C++. None of the timed runs used
-the deep split.
+The [paper measurements](docs/performance.md#two-grid-split) compare
+three splits with the preliminary distance tests disabled. For example,
+the aligned split took 286 ms on the graph with feasible prices and
+the older local split took 541 ms. On the large spoked chain the
+respective times were 1661 ms and 759 ms. None of the measured inputs
+triggered a wide cut.
