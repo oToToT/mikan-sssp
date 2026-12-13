@@ -157,6 +157,83 @@ lemma wgrid_setup_public:
   by (rule separate_grids.wgrid_setup_spec[OF separate_grids.intro[OF band_levels_bound(2)] table
       fit(1)[unfolded band_levels_def] fit(2)])
 
+definition wsumb :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> (nat, ecost) nrest" where
+  "wsumb TY mass Ps i a = doN {
+     v \<leftarrow> mop_array_nth Ps i;
+     m \<leftarrow> mop_array_nth mass v;
+     ASSERT (a + m < max_snat LENGTH('l));
+     SPECc2 ''add'' (+) a m }"
+
+definition wsum :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> (nat, ecost) nrest" where
+  "wsum TY mass Ps np = wfor TY 0 np (wsumb TY mass Ps) 0"
+
+sepref_register "wsumb TYPE('l::len2)" "wsum TYPE('l::len2)"
+
+sepref_def wsumb_impl is "uncurry3 (PR_CONST (wsumb TYPE('l::len2)))"
+  :: "(array_assn (snat_assn' TYPE('l::len2)))\<^sup>k *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
+      *\<^sub>a (snat_assn' TYPE('l))\<^sup>k \<rightarrow>\<^sub>a snat_assn' TYPE('l)"
+  unfolding PR_CONST_def wsumb_def
+  by sepref
+
+sepref_def wsum_impl is "uncurry2 (PR_CONST (wsum TYPE('l::len2)))"
+  :: "(array_assn (snat_assn' TYPE('l::len2)))\<^sup>k *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
+      \<rightarrow>\<^sub>a snat_assn' TYPE('l)"
+  unfolding PR_CONST_def wsum_def wfor_def
+  apply (annot_snat_const "TYPE('l)")
+  by sepref
+
+definition blk_sb :: "(char list, nat) acost" where
+  "blk_sb = mop_array_nth_cost + mop_array_nth_cost + cost ''add'' 1"
+
+lemma wfR2_blk_sb: "wfR2 blk_sb" unfolding blk_sb_def by simp
+
+lemma wsumb_spec:
+  assumes i: "i < length Ps" and v: "Ps ! i < length mass" and f: "a + mass ! (Ps ! i) < max_snat LENGTH('l::len2)"
+  shows "wsumb TYPE('l) mass Ps i a \<le> SPECT (emb (\<lambda>r. r = a + mass ! (Ps ! i)) (lift_acost blk_sb))"
+  unfolding wsumb_def SPECc2_def mop_array_nth_def mop_list_get_def
+  apply (rule gwp_specifies_I)
+  apply (refine_vcg \<open>-\<close>)
+  apply ((rule emb_leI, (auto; fail), (unfold blk_sb_def lift_acost_propagate lift_acost_cost)?, sc_solve,
+      (simp add: sym_cost_simps lift_acost_zero)?) | (use i v f in simp; fail))+
+  done
+
+lemma sum_take_le: "sum_list (map (g :: 'a \<Rightarrow> nat) (take n xs)) \<le> sum_list (map g xs)"
+proof -
+  have "sum_list (map g xs) = sum_list (map g (take n xs)) + sum_list (map g (drop n xs))"
+    by (metis append_take_drop_id map_append sum_list_append)
+  then show ?thesis by simp
+qed
+
+lemma wsum_simr:
+  assumes np: "np = length Ps" "np < max_snat LENGTH('l::len2)" and V: "\<forall>v\<in>set Ps. v < length mass"
+    and S: "sum_list (map ((!) mass) Ps) < max_snat LENGTH('l)"
+    and K: "blk_sb + for_it_cost \<le> 2 *m K" "for_exit_cost \<le> 1 *m K"
+  shows "simr (=) K (step (2 * length Ps + 1) (sum_list (map ((!) mass) Ps))) (wsum TYPE('l) mass Ps np)"
+proof -
+  let ?f = "\<lambda>x a. a + mass ! x"
+  have e: "simr (=) K (step (2 * length Ps + 1) (sum_list (map ((!) mass) Ps))) (wsum TYPE('l) mass Ps np)
+      \<longleftrightarrow> simr (=) K (tfoldl 2 ?f Ps 0) (wsum TYPE('l) mass Ps np)"
+    by (rule simr_cong) (simp_all add: tfoldl_parts fold_add)
+  have T: "simr (\<lambda>t s. t = s \<and> True) K (tfoldl 2 ?f Ps 0) (wfor TYPE('l) 0 (length Ps) (wsumb TYPE('l) mass Ps) 0)"
+  proof (rule tfoldl_simr[where R = "(=)" and P = "\<lambda>_ _. True"])
+    show "length Ps < max_snat LENGTH('l)" using np by simp
+    show "(0::nat) = 0" "True" by simp_all
+    show "wfR2 blk_sb" by (rule wfR2_blk_sb)
+    show "blk_sb + for_it_cost \<le> 2 *m K" "for_exit_cost \<le> 1 *m K" by (rule K(1), rule K(2))
+  next
+    fix i t assume i: "i < length Ps" and t: "t = fold ?f (take i Ps) 0"
+    have ts: "t = sum_list (map ((!) mass) (take i Ps))" using t by (simp add: fold_add)
+    have sl: "t + mass ! (Ps ! i) = sum_list (map ((!) mass) (take (Suc i) Ps))"
+      using i ts by (simp add: take_Suc_conv_app_nth)
+    have f: "t + mass ! (Ps ! i) < max_snat LENGTH('l)"
+      using sl sum_take_le[of "(!) mass" "Suc i" Ps] S by linarith
+    have v: "Ps ! i < length mass" using V i by simp
+    show "wsumb TYPE('l) mass Ps i t \<le> SPECT (emb (\<lambda>t'. t' = ?f (Ps ! i) (fold ?f (take i Ps) 0) \<and> True) (lift_acost blk_sb))"
+      using wsumb_spec[OF i v f] t by simp
+  qed
+  show ?thesis unfolding e unfolding wsum_def np(1) by (rule simr_rel[OF T]) simp
+qed
+
 text \<open>The scan visits each vertex once. Its sum is returned for
   use as the mass of the next division. The positivity test
   handles the global disable case, including the empty region.\<close>

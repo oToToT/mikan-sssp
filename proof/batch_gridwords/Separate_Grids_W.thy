@@ -1,6 +1,6 @@
 section \<open>Computing the two grids on machine words\<close>
 theory Separate_Grids_W
-  imports "Mikan_Word_Ops.Shape_W" "Mikan_Batch_Grids.Separate_Grids"
+  imports "Mikan_Word_Ops.Word_Operations" "Mikan_Batch_Grids.Separate_Grids"
 begin
 
 hide_const (open) Correctness.cost

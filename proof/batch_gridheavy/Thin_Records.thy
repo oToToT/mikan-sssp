@@ -1,6 +1,6 @@
 section \<open>Recovering the thin node from two full searches\<close>
 theory Thin_Records
-  imports "Mikan_Batch_Grids.Thin_Grid" "Mikan_Batch_Gridreader.Capped_Reader_W"
+  imports Heavy_W "Mikan_Batch_Grids.Thin_Grid" "Mikan_Batch_Gridreader.Capped_Reader_W"
 begin
 
 hide_const (open) Correctness.cost

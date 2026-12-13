@@ -3,6 +3,12 @@ theory Batch_Slices_W
   imports Batch_Trace
 begin
 
+definition blk_bf :: "(char list, nat) acost" where
+  "blk_bf = mop_array_nth_cost + mop_array_nth_cost + cost ''if'' 1 + dpush_acost"
+
+lemma wfR2_blk_bf: "wfR2 blk_bf"
+  unfolding blk_bf_def dpush_acost_def Kdyn_def for_it_cost_def for_exit_cost_def by (simp add: wfR2_costmult)
+
 abbreviation wlive where
   "wlive a pts \<equiv> filter (\<lambda>p. a ! snd p) pts"
 

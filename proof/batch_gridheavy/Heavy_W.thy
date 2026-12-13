@@ -1,64 +1,7 @@
-section \<open>The heavy node in LLVM\<close>
+section \<open>Constructing a heavy node at a given grid width\<close>
 theory Heavy_W
-  imports Trial_W Mikan_RAM.Heavy_Mag
+  imports "Mikan_Word_Ops.Word_Operations"
 begin
-
-text \<open>The heavy node of one call, \<open>rheavy\<close> of \<open>Heavy_RAM\<close>, refined to LLVM at every word
-  size \<open>'l\<close>. The piece and the lists the node builds are growable arrays of words; the node's
-  children and outer pieces go into ownership arrays (\<open>wnode_assn\<close>). The machine runs each
-  pick as passes over groups of radii, so \<open>gpick\<close> and \<open>ghsets\<close> restate \<open>rpick\<close> and
-  \<open>rhsets\<close> in that shape, with the same values and no more steps (\<open>rpick_gpick\<close>,
-  \<open>rhsets_ghsets\<close>); the machine follows them bind for bind (\<open>wpick_simr\<close>,
-  \<open>whsets_simr\<close>). The two ball searches go through \<open>wsearch_simr\<close> of \<open>Search_W\<close>. The
-  whole node simulates \<open>rheavy\<close> at the cost vector \<open>Kh\<close> (\<open>wheavy_simr\<close>), so with
-  \<open>rheavy_spec\<close> it stays within \<open>HC * (vol P + 1)\<close> times \<open>Kh\<close> (\<open>wheavy_bound\<close>). The
-  word-size premises are those of \<open>Trial_W\<close>, with the node's counted steps in their place.\<close>
-
-subsection \<open>Passes over the piece\<close>
-
-definition wsumb :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> (nat, ecost) nrest" where
-  "wsumb TY mass Ps i a = doN {
-     v \<leftarrow> mop_array_nth Ps i;
-     m \<leftarrow> mop_array_nth mass v;
-     ASSERT (a + m < max_snat LENGTH('l));
-     SPECc2 ''add'' (+) a m }"
-
-definition wsum :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> (nat, ecost) nrest" where
-  "wsum TY mass Ps np = wfor TY 0 np (wsumb TY mass Ps) 0"
-
-definition wmkb :: "nat list \<Rightarrow> bool \<Rightarrow> nat \<Rightarrow> bool list \<Rightarrow> (bool list, ecost) nrest" where
-  "wmkb Ps x i a = doN { v \<leftarrow> mop_array_nth Ps i; mop_array_upd a v x }"
-
-definition wmark :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> bool \<Rightarrow> bool list \<Rightarrow> (bool list, ecost) nrest" where
-  "wmark TY Ps np x a = wfor TY 0 np (wmkb Ps x) a"
-
-sepref_register "wsumb TYPE('l::len2)" "wsum TYPE('l::len2)" wmkb "wmark TYPE('l::len2)"
-
-sepref_def wsumb_impl is "uncurry3 (PR_CONST (wsumb TYPE('l::len2)))"
-  :: "(array_assn (snat_assn' TYPE('l::len2)))\<^sup>k *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
-      *\<^sub>a (snat_assn' TYPE('l))\<^sup>k \<rightarrow>\<^sub>a snat_assn' TYPE('l)"
-  unfolding PR_CONST_def wsumb_def
-  by sepref
-
-sepref_def wsum_impl is "uncurry2 (PR_CONST (wsum TYPE('l::len2)))"
-  :: "(array_assn (snat_assn' TYPE('l::len2)))\<^sup>k *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
-      \<rightarrow>\<^sub>a snat_assn' TYPE('l)"
-  unfolding PR_CONST_def wsum_def wfor_def
-  apply (annot_snat_const "TYPE('l)")
-  by sepref
-
-sepref_def wmkb_impl is "uncurry3 wmkb"
-  :: "(array_assn (snat_assn' TYPE('l::len2)))\<^sup>k *\<^sub>a bool1_assn\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
-      *\<^sub>a (array_assn bool1_assn)\<^sup>d \<rightarrow>\<^sub>a array_assn bool1_assn"
-  unfolding wmkb_def
-  by sepref
-
-sepref_def wmark_impl is "uncurry3 (PR_CONST (wmark TYPE('l::len2)))"
-  :: "(array_assn (snat_assn' TYPE('l::len2)))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a bool1_assn\<^sup>k
-      *\<^sub>a (array_assn bool1_assn)\<^sup>d \<rightarrow>\<^sub>a array_assn bool1_assn"
-  unfolding PR_CONST_def wmark_def wfor_def
-  apply (annot_snat_const "TYPE('l)")
-  by sepref
 
 subsection \<open>Positions of the records\<close>
 
@@ -397,7 +340,7 @@ sepref_def wsel_impl is "uncurry2 wsel"
   apply (annot_snat_const "TYPE('l)")
   by sepref
 
-sepref_register mop_oarray_new
+sepref_register mop_oarray_new mop_oarray_upd
 
 subsection \<open>Nodes\<close>
 
@@ -491,69 +434,6 @@ sepref_def whsets_impl is "uncurry12 (PR_CONST (whsets TYPE('l::len2)))"
   apply (annot_snat_const "TYPE('l)")
   by sepref_solver
 
-subsection \<open>The heavy node\<close>
-
-definition wcd :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> (int, ecost) nrest" where
-  "wcd TY D = doN { ASSERT (2 < max_snat LENGTH('l) \<and> 2 * D < max_snat LENGTH('l)); d2 \<leftarrow> SPECc2 ''mul'' (*) 2 D; wint d2 }"
-
-definition wsuc :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> (nat, ecost) nrest" where
-  "wsuc TY t = doN { ASSERT (t + 1 < max_snat LENGTH('l)); SPECc2 ''add'' (+) t 1 }"
-
-definition wunmk :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> (nat \<times> nat) list \<Rightarrow> (nat \<times> nat) list \<Rightarrow> bool list
-    \<Rightarrow> (bool list, ecost) nrest" where
-  "wunmk TY Ps np pts qts ua = doN { wforget pts; wforget qts; wmark TY Ps np False ua }"
-
-sepref_register "wcd TYPE('l::len2)" "wsuc TYPE('l::len2)" "wunmk TYPE('l::len2)"
-
-sepref_def wcd_impl is "PR_CONST (wcd TYPE('l::len2))" :: "(snat_assn' TYPE('l::len2))\<^sup>k \<rightarrow>\<^sub>a sint_assn' TYPE('l)"
-  unfolding PR_CONST_def wcd_def
-  apply (annot_snat_const "TYPE('l)")
-  by sepref
-
-sepref_def wsuc_impl is "PR_CONST (wsuc TYPE('l::len2))" :: "(snat_assn' TYPE('l::len2))\<^sup>k \<rightarrow>\<^sub>a snat_assn' TYPE('l)"
-  unfolding PR_CONST_def wsuc_def
-  apply (annot_snat_const "TYPE('l)")
-  by sepref
-
-sepref_def wunmk_impl is "uncurry4 (PR_CONST (wunmk TYPE('l::len2)))"
-  :: "(array_assn (snat_assn' TYPE('l::len2)))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (bkt_assn TYPE('l))\<^sup>d
-      *\<^sub>a (bkt_assn TYPE('l))\<^sup>d *\<^sub>a (array_assn bool1_assn)\<^sup>d \<rightarrow>\<^sub>a array_assn bool1_assn"
-  unfolding PR_CONST_def wunmk_def
-  by sepref
-
-definition wheavy :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat list
-    \<Rightarrow> nat list \<Rightarrow> int list \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat
-    \<Rightarrow> bool list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> wws \<Rightarrow> (wnode \<times> bool list \<times> nat list \<times> nat list \<times> wws, ecost) nrest" where
-  "wheavy TY r lt sa1 ta1 ea1 sa2 ta2 ea2 cst mass D d g h hs Ps np s ua pa qa ws = (case ws of (lab, seen, qm, t) \<Rightarrow> doN {
-     T \<leftarrow> wsum TY mass Ps np;
-     ua \<leftarrow> wmark TY Ps np True ua;
-     cd \<leftarrow> wcd TY D;
-     (lab, seen, qm, pts, f1, n1) \<leftarrow> wsearch TY r lt sa1 ta1 ea1 cst ua mass cd t s T lab seen qm;
-     t1 \<leftarrow> wsuc TY t;
-     (lab, seen, qm, qts, f2, n2) \<leftarrow> wsearch TY r lt sa2 ta2 ea2 cst ua mass cd t1 s T lab seen qm;
-     (nd, pa, qa) \<leftarrow> whsets TY mass D d g h hs Ps np T pts qts pa qa;
-     ua \<leftarrow> wunmk TY Ps np pts qts ua;
-     t2 \<leftarrow> wsuc TY t1;
-     RETURN (nd, ua, pa, qa, (lab, seen, qm, t2)) })"
-
-sepref_register "wheavy TYPE('l::len2)"
-
-abbreviation "uncurry21 f \<equiv> uncurry (uncurry20 f)"
-
-sepref_def wheavy_impl is "uncurry21 (PR_CONST (wheavy TYPE('l::len2)))"
-  :: "(snat_assn' TYPE('l::len2))\<^sup>k *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>k
-      *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>k *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>k *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>k
-      *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>k *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>k *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>k
-      *\<^sub>a (array_assn (sint_assn' TYPE('l)))\<^sup>k *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>k
-      *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
-      *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
-      *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (array_assn bool1_assn)\<^sup>d *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>d
-      *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>d *\<^sub>a (wws_assn TYPE('l))\<^sup>d
-      \<rightarrow>\<^sub>a wnode_assn TYPE('l) \<times>\<^sub>a array_assn bool1_assn \<times>\<^sub>a array_assn (snat_assn' TYPE('l))
-        \<times>\<^sub>a array_assn (snat_assn' TYPE('l)) \<times>\<^sub>a wws_assn TYPE('l)"
-  unfolding PR_CONST_def wheavy_def
-  by sepref_solver
-
 subsection \<open>A branch after a call\<close>
 
 text \<open>A machine test whose branches simulate counted programs of at least one step each: the
@@ -574,101 +454,6 @@ proof -
   have C: "cost ''if'' 1 + ttime ?p *m K \<le> ttime ?p *m (K + cost ''if'' 1)"
     using pay_branch[OF P, of K] by (simp add: add.commute)
   show ?thesis unfolding simr_def by (rule spec_weaken[OF M C])
-qed
-
-subsection \<open>Passes over the piece\<close>
-
-definition blk_sb :: "(char list, nat) acost" where
-  "blk_sb = mop_array_nth_cost + mop_array_nth_cost + cost ''add'' 1"
-
-lemma wfR2_blk_sb: "wfR2 blk_sb" unfolding blk_sb_def by simp
-
-lemma wsumb_spec:
-  assumes i: "i < length Ps" and v: "Ps ! i < length mass" and f: "a + mass ! (Ps ! i) < max_snat LENGTH('l::len2)"
-  shows "wsumb TYPE('l) mass Ps i a \<le> SPECT (emb (\<lambda>r. r = a + mass ! (Ps ! i)) (lift_acost blk_sb))"
-  unfolding wsumb_def SPECc2_def mop_array_nth_def mop_list_get_def
-  apply (rule gwp_specifies_I)
-  apply (refine_vcg \<open>-\<close>)
-  apply ((rule emb_leI, (auto; fail), (unfold blk_sb_def lift_acost_propagate lift_acost_cost)?, sc_solve,
-      (simp add: sym_cost_simps lift_acost_zero)?) | (use i v f in simp; fail))+
-  done
-
-lemma sum_take_le: "sum_list (map (g :: 'a \<Rightarrow> nat) (take n xs)) \<le> sum_list (map g xs)"
-proof -
-  have "sum_list (map g xs) = sum_list (map g (take n xs)) + sum_list (map g (drop n xs))"
-    by (metis append_take_drop_id map_append sum_list_append)
-  then show ?thesis by simp
-qed
-
-lemma wsum_simr:
-  assumes np: "np = length Ps" "np < max_snat LENGTH('l::len2)" and V: "\<forall>v\<in>set Ps. v < length mass"
-    and S: "sum_list (map ((!) mass) Ps) < max_snat LENGTH('l)"
-    and K: "blk_sb + for_it_cost \<le> 2 *m K" "for_exit_cost \<le> 1 *m K"
-  shows "simr (=) K (step (2 * length Ps + 1) (sum_list (map ((!) mass) Ps))) (wsum TYPE('l) mass Ps np)"
-proof -
-  let ?f = "\<lambda>x a. a + mass ! x"
-  have e: "simr (=) K (step (2 * length Ps + 1) (sum_list (map ((!) mass) Ps))) (wsum TYPE('l) mass Ps np)
-      \<longleftrightarrow> simr (=) K (tfoldl 2 ?f Ps 0) (wsum TYPE('l) mass Ps np)"
-    by (rule simr_cong) (simp_all add: tfoldl_parts fold_add)
-  have T: "simr (\<lambda>t s. t = s \<and> True) K (tfoldl 2 ?f Ps 0) (wfor TYPE('l) 0 (length Ps) (wsumb TYPE('l) mass Ps) 0)"
-  proof (rule tfoldl_simr[where R = "(=)" and P = "\<lambda>_ _. True"])
-    show "length Ps < max_snat LENGTH('l)" using np by simp
-    show "(0::nat) = 0" "True" by simp_all
-    show "wfR2 blk_sb" by (rule wfR2_blk_sb)
-    show "blk_sb + for_it_cost \<le> 2 *m K" "for_exit_cost \<le> 1 *m K" by (rule K(1), rule K(2))
-  next
-    fix i t assume i: "i < length Ps" and t: "t = fold ?f (take i Ps) 0"
-    have ts: "t = sum_list (map ((!) mass) (take i Ps))" using t by (simp add: fold_add)
-    have sl: "t + mass ! (Ps ! i) = sum_list (map ((!) mass) (take (Suc i) Ps))"
-      using i ts by (simp add: take_Suc_conv_app_nth)
-    have f: "t + mass ! (Ps ! i) < max_snat LENGTH('l)"
-      using sl sum_take_le[of "(!) mass" "Suc i" Ps] S by linarith
-    have v: "Ps ! i < length mass" using V i by simp
-    show "wsumb TYPE('l) mass Ps i t \<le> SPECT (emb (\<lambda>t'. t' = ?f (Ps ! i) (fold ?f (take i Ps) 0) \<and> True) (lift_acost blk_sb))"
-      using wsumb_spec[OF i v f] t by simp
-  qed
-  show ?thesis unfolding e unfolding wsum_def np(1) by (rule simr_rel[OF T]) simp
-qed
-
-definition blk_mk :: "(char list, nat) acost" where "blk_mk = mop_array_nth_cost + mop_array_upd_cost"
-
-lemma wfR2_blk_mk: "wfR2 blk_mk" unfolding blk_mk_def by simp
-
-lemma wmkb_spec:
-  assumes i: "i < length Ps" and v: "Ps ! i < length a"
-  shows "wmkb Ps x i a \<le> SPECT (emb (\<lambda>r. r = a[Ps ! i := x]) (lift_acost blk_mk))"
-  unfolding wmkb_def mop_array_nth_def mop_list_get_def mop_array_upd_def mop_list_set_def
-  apply (rule gwp_specifies_I)
-  apply (refine_vcg \<open>-\<close>)
-  apply ((rule emb_leI, (auto; fail), (unfold blk_mk_def lift_acost_propagate lift_acost_cost)?, sc_solve,
-      (simp add: sym_cost_simps lift_acost_zero)?) | (use i v in simp; fail))+
-  done
-
-lemma fold_set_len: "length (fold (\<lambda>v a. a[v := x]) xs ua) = length ua"
-  by (induction xs arbitrary: ua) simp_all
-
-lemma wmark_simr:
-  assumes np: "np = length Ps" "np < max_snat LENGTH('l::len2)" and V: "\<forall>v\<in>set Ps. v < length ua"
-    and K: "blk_mk + for_it_cost \<le> 3 *m K" "for_exit_cost \<le> 1 *m K"
-  shows "simr (=) K (step (3 * length Ps + 1) (fold (\<lambda>v a. a[v := x]) Ps ua)) (wmark TYPE('l) Ps np x ua)"
-proof -
-  let ?f = "\<lambda>v a. a[v := x]"
-  have e: "simr (=) K (step (3 * length Ps + 1) (fold ?f Ps ua)) (wmark TYPE('l) Ps np x ua)
-      \<longleftrightarrow> simr (=) K (tfoldl 3 ?f Ps ua) (wmark TYPE('l) Ps np x ua)"
-    by (rule simr_cong) (simp_all add: tfoldl_parts)
-  have T: "simr (\<lambda>t s. t = s \<and> True) K (tfoldl 3 ?f Ps ua) (wfor TYPE('l) 0 (length Ps) (wmkb Ps x) ua)"
-  proof (rule tfoldl_simr[where R = "(=)" and P = "\<lambda>_ _. True"])
-    show "length Ps < max_snat LENGTH('l)" using np by simp
-    show "ua = ua" "True" by simp_all
-    show "wfR2 blk_mk" by (rule wfR2_blk_mk)
-    show "blk_mk + for_it_cost \<le> 3 *m K" "for_exit_cost \<le> 1 *m K" by (rule K(1), rule K(2))
-  next
-    fix i t assume i: "i < length Ps" and t: "t = fold ?f (take i Ps) ua"
-    have v: "Ps ! i < length t" using V i t fold_set_len[of x "take i Ps" ua] by simp
-    show "wmkb Ps x i t \<le> SPECT (emb (\<lambda>t'. t' = ?f (Ps ! i) (fold ?f (take i Ps) ua) \<and> True) (lift_acost blk_mk))"
-      using wmkb_spec[OF i v, of x] t by simp
-  qed
-  show ?thesis unfolding e unfolding wmark_def np(1) by (rule simr_rel[OF T]) simp
 qed
 
 subsection \<open>Positions\<close>
@@ -1152,9 +937,6 @@ lemma mif_ret_spec: "MIf f (RETURNT a) (RETURNT b) \<le> SPECT (emb (\<lambda>r.
       (simp add: sym_cost_simps lift_acost_zero)?) | (simp; fail))+
   done
 
-lemma case_if_some: "(case (if f then Some k else None) of None \<Rightarrow> x | Some k' \<Rightarrow> y k') = (if f then y k else x)"
-  by simp
-
 lemma ret_cont:
   assumes "cost ''if'' 1 \<le> K"
   shows "simr (=) K (step 1 (case snd (snd (snd (gab z))) of None \<Rightarrow> 0 | Some j \<Rightarrow> j))
@@ -1275,14 +1057,6 @@ proof -
     apply (rule pick_cont[OF inner E])
     by simp_all
 
-qed
-
-lemma simr_slower:
-  assumes S: "simr R K p q" and v: "tval p' = tval p" and t: "ttime p \<le> ttime p'"
-  shows "simr R K p' q"
-proof -
-  have "q \<le> SPECT (emb (\<lambda>r. R r (tval p')) (lift_acost (ttime p *m K)))" using S v by (simp add: simr_def)
-  then show ?thesis unfolding simr_def by (rule spec_weaken) (rule costmult_mono_left[OF t])
 qed
 
 subsection \<open>The pieces of the node\<close>
@@ -1489,21 +1263,24 @@ proof -
   finally show ?thesis by (simp add: hvr_def)
 qed
 
-lemma wnode_simr:
+definition wnode_full :: "wnode \<Rightarrow> bool" where
+  "wnode_full nd \<longleftrightarrow> (case nd of (ks,t,bi,os,w,bo) \<Rightarrow> None \<notin> set ks \<and> None \<notin> set os)"
+
+lemma wnode_full_simr:
   assumes A: "512 < max_snat LENGTH('l::len2)" "128 * hs < max_snat LENGTH('l)" "512 * h < max_snat LENGTH('l)"
     "D div hs + 1 < max_snat LENGTH('l)" and K: "blk_nd \<le> K"
-  shows "simr (\<lambda>nd rn. rn = wnab Ps nd) K (step 1 (RNode Ps [(k1, d), (k2, d div 2), (k3, d)] (Suc (D div hs)) (128 * hs)
+  shows "simr (\<lambda>nd rn. rn = wnab Ps nd \<and> wnode_full nd) K (step 1 (RNode Ps [(k1, d), (k2, d div 2), (k3, d)] (Suc (D div hs)) (128 * hs)
         [(Some 0, o1), (None, o2), (Some 1, o3), (None, o4), (Some 2, k3)] hw (512 * h)))
       (wnode TYPE('l) D d h hs hw k1 k2 k3 o1 o2 o3 o4 k3)"
 proof (rule simr_step)
   show "wnode TYPE('l) D d h hs hw k1 k2 k3 o1 o2 o3 o4 k3 \<le> SPECT (emb (\<lambda>r. RNode Ps [(k1, d), (k2, d div 2), (k3, d)]
-      (Suc (D div hs)) (128 * hs) [(Some 0, o1), (None, o2), (Some 1, o3), (None, o4), (Some 2, k3)] hw (512 * h) = wnab Ps r)
+      (Suc (D div hs)) (128 * hs) [(Some 0, o1), (None, o2), (Some 1, o3), (None, o4), (Some 2, k3)] hw (512 * h) = wnab Ps r \<and> wnode_full r)
       (lift_acost blk_nd))"
-    by (rule emb_pred_mono[OF wnode_spec[OF A]]) (simp add: wnab_def tagab_def)
+    by (rule emb_pred_mono[OF wnode_spec[OF A]]) (simp add: wnab_def tagab_def wnode_full_def)
   show "blk_nd \<le> 1 *m K" using K by simp
 qed
 
-lemma whsets_simr:
+lemma whsets_full_simr:
   fixes K :: "(char list, nat) acost"
   assumes P: "ps = map hrec pts" "qs = map hrec qts"
     and V: "\<forall>x\<in>set pts. snd x < length mass" "\<forall>x\<in>set qts. snd x < length mass"
@@ -1517,7 +1294,7 @@ lemma whsets_simr:
       "blk_k1 \<le> K" "cost ''if'' 1 \<le> K" "blk_pw + for_it_cost \<le> K" "blk_pc + for_it_cost \<le> K" "for_exit_cost \<le> K"
       "blk_rd \<le> K" "blk_sl \<le> K" "blk_fb + for_it_cost \<le> K" "cost'_narray_new 0 + for_exit_cost \<le> K" "blk_nd \<le> K"
     and wfK: "wfR2 K"
-  shows "simr (\<lambda>r v. v = hab Ps r) (K + cost ''if'' 1) (ghsets mass Ps D d g h hs T ps qs pa qa)
+  shows "simr (\<lambda>r v. v = hab Ps r \<and> wnode_full (fst r)) (K + cost ''if'' 1) (ghsets mass Ps D d g h hs T ps qs pa qa)
     (whsets TYPE('l) mass D d g h hs Ps np T pts qts pa qa)"
 proof -
   let ?K = "K + cost ''if'' 1"
@@ -1580,7 +1357,7 @@ proof -
     have "D div hs \<le> D" by simp
     then show ?thesis using DD F(1) F4 by linarith
   qed
-  note ND = wnode_simr[OF F(3,5,6) Dh K(15)]
+  note ND = wnode_full_simr[OF F(3,5,6) Dh K(15)]
   note GL = gpick_lt[OF g1 h1 hs]
   show ?thesis
     unfolding ghsets_def whsets_def
@@ -1641,269 +1418,5 @@ lemma wfR2_Khs: "wfR2 Khs"
     blk_k1_def blk_pw_def blk_pc_def blk_rd_def blk_sl_def blk_fb_def blk_hp_def blk_nd_def dpush_acost_def Kdyn_def
     for_it_cost_def for_exit_cost_def
   by (simp add: wfR2_costmult)
-
-definition Kh :: "(char list, nat) acost" where
-  "Kh = Ks + ((Khs + cost ''if'' 1) + ((blk_sb + for_it_cost) + ((blk_mk + for_it_cost) + (for_exit_cost
-     + (cost ''mul'' 1 + cost ''add'' 1)))))"
-
-lemma Kh_parts: "Ks \<le> Kh" "Khs + cost ''if'' 1 \<le> Kh" "blk_sb + for_it_cost \<le> Kh" "blk_mk + for_it_cost \<le> Kh"
-  "for_exit_cost \<le> Kh" "cost ''mul'' 1 \<le> Kh" "cost ''add'' 1 \<le> Kh"
-  unfolding Kh_def by kh_le+
-
-lemma simr_bind_eq:
-  assumes S: "simr (=) K p q" and C: "simr S' K (f (tval p)) (g (tval p))"
-  shows "simr S' K (tbind p f) (bindT q g)"
-proof (rule simr_bind[OF S])
-  fix y assume "y = tval p"
-  then show "simr S' K (f (tval p)) (g y)" using C by simp
-qed
-
-lemma simr_bind_rel6:
-  assumes S: "simr R K p q" and v: "tval p = (la, se, qq, ps, inc)"
-    and Rd: "\<And>a b c d e f. R (a, b, c, d, e, f) (la, se, qq, ps, inc) \<Longrightarrow> a = la \<and> b = se \<and> Q c d e f"
-    and C: "\<And>c d e f. Q c d e f \<Longrightarrow> simr S' K (f' (la, se, qq, ps, inc)) (g (la, se, c, d, e, f))"
-  shows "simr S' K (tbind p f') (bindT q g)"
-proof (rule simr_bind[OF S])
-  fix y assume y: "R y (tval p)"
-  obtain a b c d e f where yy: "y = (a, b, c, d, e, f)" by (rule split6)
-  have r: "a = la \<and> b = se \<and> Q c d e f" using Rd[of a b c d e f] y v yy by simp
-  have "simr S' K (f' (la, se, qq, ps, inc)) (g (la, se, c, d, e, f))" using C r by blast
-  then show "simr S' K (f' (tval p)) (g y)" unfolding v yy using r by simp
-qed
-
-lemma wunmk_eq: "wunmk TYPE('l::len2) Ps np pts qts ua = wmark TYPE('l) Ps np False ua"
-  unfolding wunmk_def wforget_ret by simp
-
-lemma wsuc_simr:
-  assumes "t + 1 < max_snat LENGTH('l::len2)" "cost ''add'' 1 \<le> K"
-  shows "simr (=) K (step 1 (Suc t)) (wsuc TYPE('l) t)"
-proof (rule simr_step[where R = "(=)"])
-  show "wsuc TYPE('l) t \<le> SPECT (emb (\<lambda>r. r = Suc t) (lift_acost (cost ''add'' 1)))"
-    unfolding wsuc_def SPECc2_def
-    apply (rule gwp_specifies_I)
-    apply (refine_vcg \<open>-\<close>)
-    using assms(1) by (auto simp: lift_acost_cost one_enat_def intro!: emb_leI)
-  show "cost ''add'' 1 \<le> 1 *m K" using assms(2) by simp
-qed
-
-lemma wcd_simr:
-  assumes "2 < max_snat LENGTH('l::len2)" "2 * D < max_snat LENGTH('l)" "cost ''mul'' 1 \<le> K"
-  shows "simr (=) K (step 1 (int (2 * D))) (wcd TYPE('l) D)"
-proof (rule simr_step[where R = "(=)"])
-  show "wcd TYPE('l) D \<le> SPECT (emb (\<lambda>r. r = int (2 * D)) (lift_acost (cost ''mul'' 1)))"
-    unfolding wcd_def wint_def SPECc2_def
-    apply (rule gwp_specifies_I)
-    apply (refine_vcg \<open>-\<close>)
-    using assms(1,2) by (auto simp: lift_acost_cost one_enat_def intro!: emb_leI)
-  show "cost ''mul'' 1 \<le> 1 *m K" using assms(3) by simp
-qed
-
-lemma cube_fit:
-  assumes fit: "(B + 8) * (B + 8) * (B + 8) < max_snat LENGTH('l::len2)"
-  shows "B + 8 < max_snat LENGTH('l)" "\<And>x y. x \<le> B \<Longrightarrow> y \<le> B \<Longrightarrow> x * y < max_snat LENGTH('l)"
-    "2 * B + 4 < max_snat LENGTH('l)"
-proof -
-  have b1: "1 \<le> B + 8" by simp
-  have "(B + 8) * 1 * 1 \<le> (B + 8) * (B + 8) * (B + 8)" by (intro mult_le_mono b1 order_refl)
-  then have "B + 8 \<le> (B + 8) * (B + 8) * (B + 8)" by simp
-  then show B8: "B + 8 < max_snat LENGTH('l)" using fit by (rule le_less_trans)
-  show "x * y < max_snat LENGTH('l)" if "x \<le> B" "y \<le> B" for x y
-  proof -
-    have "x * y \<le> (B + 8) * (B + 8)" using that by (intro mult_le_mono) simp_all
-    also have "(B + 8) * (B + 8) * 1 \<le> (B + 8) * (B + 8) * (B + 8)" by (intro mult_le_mono order_refl b1)
-    then have "(B + 8) * (B + 8) \<le> (B + 8) * (B + 8) * (B + 8)" by simp
-    finally show ?thesis using fit by (rule le_less_trans)
-  qed
-  have "8 * 8 \<le> (B + 8) * (B + 8)" by (intro mult_le_mono) simp_all
-  then have "(B + 8) * 2 \<le> (B + 8) * ((B + 8) * (B + 8))" by (intro mult_le_mono2) simp
-  then show "2 * B + 4 < max_snat LENGTH('l)" using fit by (simp add: mult.assoc)
-qed
-
-context band_ram
-begin
-
-lemma rpick_gpick: "tval (rpick T ps) = tval (gpick mass ps D B.bG B.bH B.hS T)"
-  "ttime (rpick T ps) = 3 + ttime (gpick mass ps D B.bG B.bH B.hS T)"
-  unfolding rpick_flat gpick_def by (simp_all add: band_flat gab_def split: option.split)
-
-lemma nat0_or: "((x::nat) = 0 \<or> 0 < x) = True" "(0 < x \<or> (x::nat) = 0) = True" by auto
-
-lemma rhsets_ghsets:
-  "tval (rhsets Ps T ps qs pa qa) = tval (ghsets mass Ps D d B.bG B.bH B.hS T ps qs pa qa)"
-  "ttime (ghsets mass Ps D d B.bG B.bH B.hS T ps qs pa qa) \<le> ttime (rhsets Ps T ps qs pa qa)"
-  unfolding rhsets_flat ghsets_def by (simp_all add: rpick_gpick band_flat hpred_def inpos_def nat0_or)
-
-
-definition hvrel :: "nat \<Rightarrow> nat list \<Rightarrow> wnode \<times> bool list \<times> nat list \<times> nat list \<times> wws
-    \<Rightarrow> rnode \<times> bool list \<times> nat list \<times> nat list \<times> wstate \<Rightarrow> bool" where
-  "hvrel K Ps x y \<longleftrightarrow> (case x of (nd, ua', pa', qa', wsm) \<Rightarrow> case y of (rn, ua, pa, qa, ws) \<Rightarrow>
-     rn = wnab Ps nd \<and> ua' = ua \<and> pa' = pa \<and> qa' = qa \<and> wsr K wsm ws)"
-
-theorem wheavy_simr:
-  fixes ws :: wstate and wsm :: wws
-  assumes P: "P \<subseteq> V" and s: "s \<in> P" and Ps: "sorted_wrt (<) Ps" "set Ps = P"
-    and ua: "cleared ua" and pa: "zeroed pa" and qa: "zeroed qa" and ws: "ws_ok ws" and R0: "wsr RK.K wsm ws"
-    and C: "bconst B" and tB: "ep ws + ttime (rheavy Ps s ua pa qa ws) \<le> B"
-    and fit: "(B + 8) * (B + 8) * (B + 8) < max_snat LENGTH('l::len2)" "2 ^ r < max_snat LENGTH('l)"
-    and ml: "length mass = N" and np: "np = length Ps"
-  shows "simr (hvrel RK.K Ps) Kh (rheavy Ps s ua pa qa ws)
-    (wheavy TYPE('l) r ltb (st True) (to True) (eid True) (st False) (to False) (eid False) cst mass D d B.bG B.bH B.hS
-      Ps np s ua pa qa wsm)"
-proof -
-  obtain lab seen q t where e: "ws = (lab, seen, q, t)" by (cases ws)
-  obtain qm where em: "wsm = (lab, seen, qm, t)" and bq: "brel (Suc RK.K) qm (snd q)"
-    using R0 by (cases wsm) (auto simp: e wsr_def)
-  have w0: "length lab = N" "length seen = N" "\<forall>v<N. seen ! v < t" "RK.rq_inv q" "RK.recs (fst (snd q)) = {#}"
-    "fst q = 0" using ws e by (simp_all add: ws_ok_def)
-  note F = bconst_facts[OF C] and BMg = band_mags[OF C] and CF = cube_fit[OF fit(1)]
-  have BM: "B < max_snat LENGTH('l)" using CF(1) by linarith
-  have PN: "P \<subseteq> {..<N}" using P region by blast
-  have dis: "distinct Ps" using Ps(1) by (simp add: strict_sorted_iff)
-  have lP: "length Ps \<le> N"
-  proof -
-    have "length Ps = card P" using distinct_card[OF dis] Ps(2) by simp
-    also have "\<dots> \<le> card {..<N}" by (rule card_mono[OF finite_lessThan PN])
-    finally show ?thesis by simp
-  qed
-  have PsN: "set Ps \<subseteq> {..<N}" using PN Ps(2) by simp
-  have TT: "sum_list (map ((!) mass) Ps) = G.vol P"
-    using sum_list_distinct_conv_sum_set[OF dis] Ps(2) by (simp add: G.vol_def)
-  let ?T = "G.vol P"
-  have TV: "?T \<le> Tm" using G.vol_mono[OF P subset_refl] Tm by linarith
-  have TB: "?T \<le> B" using TV F(13) by linarith
-  have npB: "np \<le> B" using np lP F(3) by linarith
-  have npm: "np < max_snat LENGTH('l)" "np + np + 1 < max_snat LENGTH('l)" using npB CF(3) by linarith+
-  have u0: "length ua = N" "\<forall>v<N. \<not> ua ! v" using ua by (simp_all add: cleared_def)
-  have pq: "length pa = N" "length qa = N" using pa qa by (simp_all add: zeroed_def)
-  let ?ua1 = "fold (\<lambda>v a. a[v := True]) Ps ua"
-  note M1 = fold_mark[OF u0(1) PsN, of True]
-  have m1: "marked ?ua1 = P" using M1 u0(2) PN Ps(2) by (auto simp: marked_def)
-  have l1: "length ?ua1 = N" using M1 by simp
-  have t2: "2 \<le> ttime (rheavy Ps s ua pa qa ws)" unfolding rheavy_def e prod.case tick_simps by linarith
-  have tB2: "Suc (Suc t) \<le> B" using tB t2 e by simp
-  have okU: "(\<lambda>v. v < N \<and> ?ua1 ! v) = (\<lambda>v. v \<in> P)" using m1 by (auto simp: marked_def)
-  interpret S1: search_ram N "st True" "to True" "eid True" cst "\<lambda>v. v < N \<and> ?ua1 ! v" mass s "int (2*D)" t r k w ltb
-    unfolding okU by (rule ram_search[OF P s])
-  have SC1: "S1.sconst B" using C tB2 unfolding S1.sconst_def bconst_def nat_int by simp
-  have ok1: "\<forall>u<N. (u < N \<and> ?ua1 ! u) \<longleftrightarrow> ?ua1 ! u" by simp
-  note S1W = S1.wsearch_simr[OF w0(1,2,3) w0(4,5,6) bq TB l1 ok1 ml SC1 CF(3) fit(2)]
-  obtain la1 se1 q1 ps1 inc1 where r1: "tval (S1.rsearch ?T lab seen q) = (la1, se1, q1, ps1, inc1)"
-    by (cases "tval (S1.rsearch ?T lab seen q)") auto
-  have rs1: "tval (search_ram.rsearch (st True) (to True) (eid True) cst (\<lambda>v. v < N \<and> ?ua1 ! v) mass s (int (2*D)) t r ltb
-      ?T lab seen q) = (la1, se1, q1, ps1, inc1)" using r1 by simp
-  note A = side_search[OF P subset_refl s m1 refl w0, of True ?T]
-  have A1: "length la1 = N" "length se1 = N" "\<forall>v<N. se1 ! v \<le> t" "RK.rq_inv q1" "RK.recs (fst (snd q1)) = {#}"
-    "fst q1 = 0" "length ps1 \<le> ?T" "set (map snd ps1) \<subseteq> P" "vol_pts mass ps1 \<le> ?T"
-    using A(2-7) A(10) A(12) A(13) unfolding rs1 by simp_all
-  have m1': "\<forall>v<N. se1 ! v < Suc t" using A1(3) by (simp add: le_imp_less_Suc)
-  interpret S2: search_ram N "st False" "to False" "eid False" cst "\<lambda>v. v < N \<and> ?ua1 ! v" mass s "int (2*D)" "Suc t"
-    r k w ltb
-    unfolding okU by (rule ram_search[OF P s])
-  have SC2: "S2.sconst B" using C tB2 unfolding S2.sconst_def bconst_def nat_int by simp
-  note S2W = S2.wsearch_simr[OF A1(1,2) m1' A1(4,5,6) _ TB l1 ok1 ml SC2 CF(3) fit(2)]
-  obtain la2 se2 q2 ps2 inc2 where r2: "tval (S2.rsearch ?T la1 se1 q1) = (la2, se2, q2, ps2, inc2)"
-    by (cases "tval (S2.rsearch ?T la1 se1 q1)") auto
-  have rs2: "tval (search_ram.rsearch (st False) (to False) (eid False) cst (\<lambda>v. v < N \<and> ?ua1 ! v) mass s (int (2*D))
-      (Suc t) r ltb ?T la1 se1 q1) = (la2, se2, q2, ps2, inc2)" using r2 by simp
-  note A2 = side_search[OF P subset_refl s m1 refl A1(1,2) m1' A1(4,5,6), of False ?T]
-  have B2: "length ps2 \<le> ?T" "set (map snd ps2) \<subseteq> P" "vol_pts mass ps2 \<le> ?T"
-    using A2(10) A2(12) A2(13) unfolding rs2 by simp_all
-  have g1: "1 \<le> B.bG" "1 \<le> B.bH" using B.params_pos by simp_all
-  have hs: "B.hS = 4 * B.bG * B.bH" by (simp add: B.hS_def)
-  have hsB: "B.hS + B.hS \<le> B" "D \<le> B" using F(1,6) by linarith+
-  have HF: "D * (B.hS + B.hS) < max_snat LENGTH('l)" "B.hS + B.hS < max_snat LENGTH('l)" "512 < max_snat LENGTH('l)"
-    "4 * B.bG < max_snat LENGTH('l)" "128 * B.hS < max_snat LENGTH('l)" "512 * B.bH < max_snat LENGTH('l)"
-  proof -
-    show "D * (B.hS + B.hS) < max_snat LENGTH('l)" by (rule CF(2)[OF hsB(2) hsB(1)])
-    have "4 * B.bG * 1 \<le> 4 * B.bG * B.bH" using g1 by (intro mult_le_mono2) simp
-    then have "4 * B.bG \<le> B.hS" using hs by simp
-    then show "4 * B.bG < max_snat LENGTH('l)" "B.hS + B.hS < max_snat LENGTH('l)" using hsB BM by linarith+
-    have "512 * 1 \<le> 512 * B.bH" using g1 by (intro mult_le_mono2) simp
-    then show "512 < max_snat LENGTH('l)" using F(8) BM by linarith
-    show "128 * B.hS < max_snat LENGTH('l)" "512 * B.bH < max_snat LENGTH('l)" using F(6,8) BM by linarith+
-  qed
-  have VP: "\<forall>v\<in>set Ps. v < length pa \<and> v < length qa" using PsN pq by auto
-  have HS: "simr (\<lambda>r v. v = hab Ps r) Kh (rhsets Ps ?T (map hrec p1) (map hrec p2) pa qa)
-      (whsets TYPE('l) mass D d B.bG B.bH B.hS Ps np ?T p1 p2 pa qa)"
-    if p1: "ps1 = map hrec p1" and p2: "ps2 = map hrec p2" for p1 p2
-  proof -
-    have sn: "\<forall>x\<in>set p1. snd x < N" "\<forall>x\<in>set p2. snd x < N"
-    proof -
-      have "snd x \<in> set (map snd ps1)" if "x \<in> set p1" for x using that p1 by (force simp: hrec_def)
-      then show "\<forall>x\<in>set p1. snd x < N" using A1(8) PN by blast
-      have "snd x \<in> set (map snd ps2)" if "x \<in> set p2" for x using that p2 by (force simp: hrec_def)
-      then show "\<forall>x\<in>set p2. snd x < N" using B2(2) PN by blast
-    qed
-    have V: "\<forall>x\<in>set p1. snd x < length mass" "\<forall>x\<in>set p2. snd x < length mass"
-      "\<forall>x\<in>set p1. snd x < length pa" "\<forall>x\<in>set p2. snd x < length qa" using sn ml pq by simp_all
-    have Bs: "length (map hrec p1) \<le> B" "vol_pts mass (map hrec p1) \<le> B" "length (map hrec p2) \<le> B"
-      "vol_pts mass (map hrec p2) \<le> B" using A1(7,9) B2(1,3) TB unfolding p1 p2 by linarith+
-    note W = whsets_simr[OF refl refl V(1,2) Bs BM HF hs g1 V(3,4) np npm(2) VP Khs_parts wfR2_Khs]
-    show ?thesis by (rule simr_mono[OF simr_slower[OF W rhsets_ghsets(1) rhsets_ghsets(2)] Kh_parts(2)])
-  qed
-  have Kn: "blk_sb + for_it_cost \<le> 2 *m Kh" "blk_mk + for_it_cost \<le> 3 *m Kh" "for_exit_cost \<le> 1 *m Kh"
-    using le_nK[OF Kh_parts(3), of 2] le_nK[OF Kh_parts(4), of 3] Kh_parts(5) by simp_all
-  have Vm: "\<forall>v\<in>set Ps. v < length mass" "\<forall>v\<in>set Ps. v < length ua" "\<forall>v\<in>set Ps. v < length ?ua1"
-    using PsN ml u0(1) l1 by auto
-  have SS: "sum_list (map ((!) mass) Ps) < max_snat LENGTH('l)" using TT TB BM by linarith
-  note SM = wsum_simr[OF np npm(1) Vm(1) SS Kn(1,3)]
-  note MK = wmark_simr[OF np npm(1) Vm(2) Kn(2,3), of True]
-  have UN: "simr (=) Kh (step (3 * length Ps + 1) (fold (\<lambda>v a. a[v := False]) Ps ?ua1)) (wunmk TYPE('l) Ps np p1 p2 ?ua1)"
-    for p1 p2 unfolding wunmk_eq by (rule wmark_simr[OF np npm(1) Vm(3) Kn(2,3)])
-  have two: "2 < max_snat LENGTH('l)" "2 * D < max_snat LENGTH('l)" using F(1) CF(1) BM by linarith+
-  note CD = wcd_simr[OF two Kh_parts(6)]
-  have tt: "t + 1 < max_snat LENGTH('l)" "Suc t + 1 < max_snat LENGTH('l)" using tB2 BM by linarith+
-  note SU1 = wsuc_simr[OF tt(1) Kh_parts(7)] and SU2 = wsuc_simr[OF tt(2) Kh_parts(7)]
-  show ?thesis
-    unfolding rheavy_def wheavy_def e em prod.case
-    apply (rule simr_bind_eq[OF SM])
-    apply (simp only: tick_simps TT)
-    apply (rule simr_bind_eq[OF MK])
-    apply (simp only: tick_simps)
-    apply (rule simr_bind_eq[OF CD])
-    apply (simp only: tick_simps)
-    apply (rule simr_bind_rel6[OF simr_mono[OF S1W Kh_parts(1)] r1,
-          where Q = "\<lambda>c d e f. brel (Suc RK.K) c (snd q1) \<and> ps1 = map hrec d"])
-    subgoal by (simp add: S1.wsrel_def)
-    apply (elim conjE)
-    apply (simp only: fst_conv snd_conv prod.case)
-    apply (rule simr_bind_eq[OF SU1])
-    apply (simp only: tick_simps)
-    apply (rule simr_bind_rel6[OF simr_mono[OF S2W Kh_parts(1)] r2,
-          where Q = "\<lambda>c d e f. brel (Suc RK.K) c (snd q2) \<and> ps2 = map hrec d"])
-    apply assumption
-    subgoal by (simp add: S2.wsrel_def)
-    apply (elim conjE)
-    apply (simp only: fst_conv snd_conv prod.case)
-    apply (rule simr_bind[OF HS], assumption, assumption)
-    apply (simp only: split_paired_all hab_def prod.case)
-    apply (simp only: fst_conv snd_conv prod.case)
-    apply (rule simr_bind_eq[OF UN])
-    apply (simp only: tick_simps)
-    apply (rule simr_bind_eq[OF SU2])
-    apply (simp only: tick_simps)
-    apply (rule simr_ret)
-    by (simp add: hvrel_def wsr_def)
-qed
-
-corollary wheavy_bound:
-  fixes ws :: wstate and wsm :: wws
-  assumes P: "P \<subseteq> V" and s: "s \<in> P" and Ps: "sorted_wrt (<) Ps" "set Ps = P"
-    and ua: "cleared ua" and pa: "zeroed pa" and qa: "zeroed qa" and ws: "ws_ok ws" and R0: "wsr RK.K wsm ws"
-    and C: "bconst B" and tB: "ep ws + ttime (rheavy Ps s ua pa qa ws) \<le> B"
-    and fit: "(B + 8) * (B + 8) * (B + 8) < max_snat LENGTH('l::len2)" "2 ^ r < max_snat LENGTH('l)"
-    and ml: "length mass = N" and np: "np = length Ps"
-  shows "wheavy TYPE('l) r ltb (st True) (to True) (eid True) (st False) (to False) (eid False) cst mass D d B.bG B.bH B.hS
-      Ps np s ua pa qa wsm \<le> SPECT (emb (\<lambda>y. hvrel RK.K Ps y (tval (rheavy Ps s ua pa qa ws)))
-        (lift_acost ((HC * (G.vol P + 1)) *m Kh)))"
-proof -
-  have T: "ttime (rheavy Ps s ua pa qa ws) \<le> HC * (G.vol P + 1)" using rheavy_spec(7)[OF P s Ps ua pa qa ws] .
-  have "wheavy TYPE('l) r ltb (st True) (to True) (eid True) (st False) (to False) (eid False) cst mass D d B.bG B.bH B.hS
-      Ps np s ua pa qa wsm \<le> SPECT (emb (\<lambda>y. hvrel RK.K Ps y (tval (rheavy Ps s ua pa qa ws)))
-        (lift_acost (ttime (rheavy Ps s ua pa qa ws) *m Kh)))"
-    using wheavy_simr[OF P s Ps ua pa qa ws R0 C tB fit ml np] unfolding simr_def .
-  then show ?thesis by (rule spec_weaken[OF _ costmult_mono_left[OF T]])
-qed
-end
 
 end
