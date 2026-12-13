@@ -481,3 +481,9 @@ session Mikan_Batch_Division in batch_division = Mikan_Batch_LLVM +
     Batch_Advance_W
     Batch_Process_W
     Batch_Remove_W
+
+session Mikan_Batch_Pass in batch_pass = Mikan_Batch_Division +
+  description "Timed refinement of the batched removal pass."
+  options [browser_info = false]
+  theories
+    Batch_Pass_W
