@@ -1,6 +1,6 @@
 section \<open>Deciding one budgeted trial from the two reader outputs\<close>
 theory Veb_Decision_W
-  imports "Mikan_Word_Ops.Trial_W" "Mikan_Batch_Capped.Capped_Local"
+  imports "Mikan_Word_Ops.Trial_W" "Mikan_Batch_Grids.Capped_Local"
 begin
 
 text \<open>The two traces are separately owned arrays. The original word operation

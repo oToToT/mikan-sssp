@@ -1,6 +1,6 @@
 section \<open>The two-grid solver on signed edge lists\<close>
 theory Grid_Public
-  imports "Mikan_Batch_Shape.Grid_Work"
+  imports "Mikan_Batch_Grids.Grid_Work"
 begin
 
 context word_rows
@@ -93,7 +93,6 @@ proof -
 qed
 
 end
-
 
 definition grid_correct where
   "grid_correct c =

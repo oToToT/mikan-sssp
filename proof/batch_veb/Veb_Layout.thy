@@ -1,6 +1,6 @@
 section \<open>Addressing the van Emde Boas set\<close>
 theory Veb_Layout
-  imports "Mikan_Batch_Grids.Grid_Scale"
+  imports "Mikan_Batch_Grids.Separate_Grids"
 begin
 
 text \<open>A key uses w bits. The root stores only its minimum. The next

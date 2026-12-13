@@ -1,6 +1,6 @@
 section \<open>Capping growth in a single-center search\<close>
 theory Capped_Local
-  imports "Mikan_Batch_Grids.Grid_Scale" "Mikan_Batch_RAM.Batch_Reader"
+  imports Separate_Grids "Mikan_Batch_RAM.Batch_Reader"
 begin
 
 abbreviation "local_pick L T G s n \<equiv> capped_pick L T G s (\<lambda>q. (T+7) div 8 \<le> q) n"

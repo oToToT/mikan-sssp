@@ -37,7 +37,7 @@ under `tools/home`. The defaults are `MIKAN_ISABELLE_JOBS=2` and
   contract with Bellman–Ford. The separate build script uses Isabelle2025-2.
 * [`grid_correction_bill`](batch_total/Grid_Correction.thy) bounds one
   correction tree, including the band fallback, discarded attempts and
-  merges on the [two grids](batch_shape/Grid_Work.thy).
+  merges on the [two grids](batch_grids/Grid_Work.thy).
 * [`grid_input_correction_charges`](batch_total/Grid_Input.thy) sums over the
   scales actually visited.
 

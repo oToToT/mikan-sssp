@@ -150,60 +150,18 @@ session Mikan_Batch_LLVM in batch_llvm = Mikan_Deep_LLVM +
   theories
     Batch_Rows_W
 
-session Mikan_Batch_Grids in batch_grids = Mikan_Batch +
-  description "Local and wide capped searches with independent peel widths."
-  options [browser_info = false]
-  theories
-    Grid_Scale
+session Mikan_Batch_Grids in batch_grids = Mikan_Batch_RAM +
+  description "Two widths, local and seeded searches, discarded attempts and merge bounds."
+  sessions Mikan_Batch
+  theories Grid_Work
 
-session Mikan_Batch_Capped in batch_capped = Mikan_Batch_RAM +
-  description "Capped local searches on the residual grid."
-  options [browser_info = false]
-  sessions Mikan_Batch_Grids
-  theories
-    Capped_Budget
-
-session Mikan_Batch_Thin in batch_thin = Mikan_Batch_Capped +
-  description "A common heavy shell grid for the local and wide plans."
-  options [browser_info = false]
-  theories
-    Thin_Price
-
-session Mikan_Batch_Plan in batch_plan = Mikan_Batch_Thin +
-  description "The plan of a local split inside a batched division."
-  options [browser_info = false]
-  theories
-    Capped_Division
-
-session Mikan_Batch_Charge in batch_charge = Mikan_Batch_Plan +
-  description "Accounting for all capped cuts on the way to the frontier."
-  options [browser_info = false]
-  theories
-    Flat_Charge
-
-session Mikan_Batch_Retry in batch_retry = Mikan_Batch_Charge +
-  description "Geometric retries and both possible endings on the separate grids."
-  options [browser_info = false]
-  theories
-    Grid_Wide_Bill
-
-session Mikan_Batch_Shape in batch_shape = Mikan_Batch_Retry +
-  description "Combining the two plans and their recursive requests."
-  options [browser_info = false]
-  theories
-    Grid_Work
-
-session Mikan_Batch_Signed in batch_signed = Mikan_Batch_Shape +
-  description "The two-grid solver on unbounded signed inputs."
-  options [browser_info = false]
-  theories
-    Grid_Public
+session Mikan_Batch_Signed in batch_signed = Mikan_Batch_Grids +
+  description "Correctness on signed edge lists."
+  theories Grid_Public
 
 session Mikan_Batch_Total in batch_total = Mikan_Batch_Signed +
-  description "Charges for the computed two-grid recursion on all scaling rounds."
-  options [browser_info = false]
-  theories
-    Grid_Input
+  description "All correction charges in the original input parameters."
+  theories Grid_Input
 
 session Mikan_Batch_Veb in batch_veb = Mikan_Batch_Grids +
   description "The linear layout and set invariant of the ball queue."
@@ -261,7 +219,7 @@ session Mikan_Batch_Vqword in batch_vqword = Mikan_Batch_Vops +
 session Mikan_Batch_Gridreader in batch_gridreader = Mikan_Batch_Gridwords +
   description "Reading capped local cuts on words."
   options [browser_info = false]
-  sessions Mikan_Batch_Capped
+  sessions Mikan_Batch_Grids
   theories
     Capped_Reader_W
 
@@ -274,7 +232,7 @@ session Mikan_Batch_Vqsetup in batch_vqsetup = Mikan_Batch_Vqinit +
 session Mikan_Batch_Vtrace in batch_vtrace = Mikan_Batch_Gridwords +
   description "Trace guarantees for an arbitrary queue tie order."
   options [browser_info = false]
-  sessions Mikan_Batch_Vsearch Mikan_Batch_Capped Mikan_Batch_RAM Mikan_Batch_Gridreader
+  sessions Mikan_Batch_Vsearch Mikan_Batch_Grids Mikan_Batch_RAM Mikan_Batch_Gridreader
   theories
     Veb_Trace
 
@@ -295,14 +253,14 @@ session Mikan_Batch_Vseed in batch_vseed = Mikan_Batch_Vball +
 session Mikan_Batch_Vlocal in batch_vlocal = Mikan_Batch_Vball +
   description "Reusing a workspace for a local capped search."
   options [browser_info = false]
-  sessions Mikan_Batch_Vseed Mikan_Batch_Vqsetup Mikan_Batch_Vtrace Mikan_Batch_Gridreader Mikan_Batch_Capped
+  sessions Mikan_Batch_Vseed Mikan_Batch_Vqsetup Mikan_Batch_Vtrace Mikan_Batch_Gridreader Mikan_Batch_Grids
   theories
     Local_Grid_W
 
 session Mikan_Batch_Vdecision in batch_vdecision = Mikan_Batch_Gridwords +
   description "Choosing one capped side from two searches."
   options [browser_info = false]
-  sessions Mikan_Batch_Capped
+  sessions Mikan_Batch_Grids
   theories
     Veb_Decision_W
 
@@ -316,7 +274,7 @@ session Mikan_Batch_Vside in batch_vside = Mikan_Batch_Vlocal +
 session Mikan_Batch_Gridheavy in batch_gridheavy = Mikan_Batch_Gridreader +
   description "Heavy cuts from the retained full records."
   options [browser_info = false]
-  sessions Mikan_Batch_Thin Mikan_Batch_RAM
+  sessions Mikan_Batch_Grids Mikan_Batch_RAM
   theories
     Thin_Records_W
 

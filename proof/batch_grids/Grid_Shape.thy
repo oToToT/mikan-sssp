@@ -1,6 +1,6 @@
 section \<open>Joining the residual and wide plans\<close>
 theory Grid_Shape
-  imports "Mikan_Batch_Retry.Grid_Wide_Bill"
+  imports Grid_Output
 begin
 
 context grid_csr

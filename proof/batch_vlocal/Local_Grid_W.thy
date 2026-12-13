@@ -1,6 +1,6 @@
 section \<open>Machine bounds shared by the local trials\<close>
 theory Local_Grid_W
-  imports Veb_Local_W "Mikan_Batch_Capped.Capped_Budget"
+  imports Veb_Local_W "Mikan_Batch_Grids.Capped_Geometry"
 begin
 
 locale local_grid_ram = band_ram V mass L N st to eid cst E c D d arrange b r k w ltb btab Tm
