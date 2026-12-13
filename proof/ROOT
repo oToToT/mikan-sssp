@@ -650,3 +650,11 @@ session Mikan_Batch_Test in batch_test = Mikan_Batch_Fallback +
   theories
     Batch_Test
     Batch_Test_W
+
+session Mikan_Batch_Grids in batch_grids = Mikan_Batch +
+  description "Local and wide capped searches with independent peel widths."
+  options [browser_info = false]
+  theories
+    Separate_Grids
+    Grid_Price
+    Grid_Scale
