@@ -2733,7 +2733,7 @@ $\beta_i$, $\beta_{i+1}$ and $\beta_{i+\gin}$. Keep one cursor for each
 and test the $2\gamma$ middle indices of the accepted block in order.
 The cursors only move forwards, so this costs $O(\gamma)$ and constant
 time per record of the search. Mikan uses two peels only in searches from a seed set
-$T$ with $\gamma<8\vol(T)$ (\cref{sec:phases}), and every budget is
+$T$ with $\gamma<8\vol(T)$ (\cref{sec:wide}), and every budget is
 at least $\vol(T)$, so the scan is paid for by the budget.
 
 \begin{lemma}[Cost of a search]
@@ -3825,7 +3825,7 @@ The two half-mass tests give
 \]
 so the first ball has mass at least $M/2^{2\tau}$, and \cref{lem:phases}
 with $2^j=2\tau$ gives the count. A block that is not heavy ends at a
-mass of at most $M/4$. The seeds are at distance zero.
+mass of at most $M/4$. The seeds have label zero.
 \end{proof}
 
 \begin{figure}[!ht]
