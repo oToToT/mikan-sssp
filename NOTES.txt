@@ -31,3 +31,37 @@ Still to check
   their cost. Verify every intermediate integer fits a RAM word.
 * A faster priority queue would help only after retuning the width
   and block count as well. The current balance uses both constraints.
+
+Use separate peel widths in the two plans
+
+This is another unproved parameter choice. The residual main merge
+pays N times a mass bounded by O(Psi/tau). Its peel term costs
+O(N gamma_local^2 Psi/L), so tau gamma_local^2 <= L is useful here.
+The wide main merge already pays J times O(Psi), and its peel term
+only seems to need gamma_wide^2 <= L. The two plans have separate
+merge calls. Try giving them independent widths.
+
+For large L, write h = ceil(log_2 L). Try the following orders,
+rounding the depth down to a power of two.
+
+    tau         ~ sqrt(L)/h
+    gamma_local ~ L^(1/4)
+    gamma_wide  ~ sqrt(L)
+    N           ~ L
+    J           ~ tau + h L / gamma_wide = O(h sqrt(L))
+    H_wide      ~ 384 L / gamma_wide
+
+The local rule would still need the growth cap above. A search cost of
+O(h) per record would make tau h = O(sqrt(L)). The tentative dominant
+cost per unit of credit is then L/tau = O(h sqrt(L)), suggesting
+O(V L^(3/2) h) per scale. The present leftist heap bound is too large.
+
+One candidate is a van Emde Boas set for occupied bucket indices.
+Use a constant number of radix digits of roughly half the key width
+each. Initialize the set once and remove just the occupied indices
+during a drain. Check the summary recursion, space and clearing cost
+in the actual word model. In particular a recursive allocation must
+not be repeated per search. Also check that the two plans can use
+independent peel widths throughout the conservation and heavy-ending
+proofs, and that the fallback threshold still pays for small calls.
+None of this is used in the stated bound.
