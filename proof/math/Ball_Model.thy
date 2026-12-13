@@ -702,9 +702,6 @@ subsection \<open>The whole search\<close>
 definition bdone :: "bstate \<Rightarrow> bool" where
   "bdone s \<longleftrightarrow> (case s of (lab, seen, h, pts, bud, inc) \<Rightarrow> h = [] \<or> inc \<noteq> None)"
 
-definition brun :: "bstate \<Rightarrow> bstate option" where
-  "brun = while_option (\<lambda>s. \<not> bdone s) bstep"
-
 definition bmeasure :: "bstate \<Rightarrow> nat" where
   "bmeasure s = (case s of (lab, seen, h, pts, bud, inc) \<Rightarrow> length h + bud)"
 
@@ -752,40 +749,6 @@ proof -
   qed
 qed
 
-theorem brun_post:
-  assumes I: "binv b0 s0" and md: "\<And>v. v < N \<Longrightarrow> deg st v < mass ! v"
-  shows "\<exists>s'. brun s0 = Some s' \<and> ball_post b0 (fst (snd (snd (snd s')))) (snd (snd (snd (snd (snd s')))))"
-proof -
-  define P where "P = (\<lambda>s. binv b0 s \<or> (\<exists>K. snd (snd (snd (snd (snd s)))) = Some K
-                              \<and> ball_post b0 (fst (snd (snd (snd s)))) (Some K)))"
-  have live: "binv b0 s" if "P s" "\<not> bdone s" for s
-  proof -
-    obtain lab seen h pts bud inc where s: "s = (lab, seen, h, pts, bud, inc)" by (cases s)
-    show ?thesis using that by (auto simp: P_def s bdone_def)
-  qed
-  have step: "P (bstep s)" if "P s" "\<not> bdone s" for s
-    using bstep_live[OF live[OF that] that(2) md] by (simp add: P_def)
-  have dec: "bmeasure (bstep s) < bmeasure s" if "P s" "\<not> bdone s" for s
-    using bstep_live[OF live[OF that] that(2) md] by simp
-  have wf: "wf {(t, s). (P s \<and> \<not> bdone s) \<and> t = bstep s}"
-    by (rule wf_subset[OF wf_measure[of bmeasure]]) (auto intro: dec)
-  obtain s' where s': "brun s0 = Some s'"
-    using wf_while_option_Some[OF wf, of s0] step I by (auto simp: brun_def P_def)
-  have Ps': "P s' \<and> bdone s'"
-    using while_option_rule[of P "\<lambda>s. \<not> bdone s" bstep s0 s'] s' step I
-      while_option_stop[of "\<lambda>s. \<not> bdone s" bstep s0 s'] by (auto simp: brun_def P_def)
-  obtain lab seen h pts bud inc where e: "s' = (lab, seen, h, pts, bud, inc)" by (cases s')
-  have "ball_post b0 pts inc"
-  proof (cases "binv b0 s'")
-    case True
-    then have "inc = None" "h = []" using Ps' by (auto simp: e binv_def bdone_def)
-    then show ?thesis using bfinal True by (simp add: e)
-  next
-    case False then show ?thesis using Ps' by (auto simp: P_def e)
-  qed
-  then show ?thesis using s' e by simp
-qed
-
 text \<open>The search only marks vertices with its own epoch, so the marks stay below it.\<close>
 
 definition marks_le :: "bstate \<Rightarrow> bool" where
@@ -830,9 +793,6 @@ proof -
     then show ?thesis using False hk fo by (simp add: marks_le_def s bstep_def)
   qed
 qed
-
-lemma brun_marks: "brun s0 = Some s' \<Longrightarrow> marks_le s0 \<Longrightarrow> marks_le s'"
-  unfolding brun_def by (rule while_option_rule[where P = marks_le]) (auto intro: bstep_marks)
 
 text \<open>With a budget covering every admissible vertex, the search never stops early.\<close>
 
@@ -893,18 +853,6 @@ proof -
   next
     case False then show ?thesis using bstep_stale(1)[OF I' ne hk False] by (simp add: s inc)
   qed
-qed
-
-theorem brun_complete:
-  assumes I: "binv b0 s0" and md: "\<And>v. v < N \<Longrightarrow> deg st v < mass ! v"
-    and Q: "finite Q" "c \<in> Q" "\<And>u. u < N \<Longrightarrow> ok u \<Longrightarrow> u \<in> Q" "sum (\<lambda>v. mass ! v) Q \<le> b0"
-  shows "\<exists>s'. brun s0 = Some s' \<and> snd (snd (snd (snd (snd s')))) = None"
-proof -
-  obtain s' where s': "brun s0 = Some s'" using brun_post[OF I md] by blast
-  have "binv b0 s'"
-    using while_option_rule[of "binv b0" "\<lambda>s. \<not> bdone s" bstep s0 s'] s' I bstep_full[OF _ _ Q]
-    by (auto simp: brun_def)
-  then show ?thesis using s' by (auto simp: binv_def)
 qed
 
 end

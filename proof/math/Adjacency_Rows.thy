@@ -1,7 +1,69 @@
 section \<open>Compressed sparse rows\<close>
 theory Adjacency_Rows
-  imports Scan_Model
+  imports "Mikan_Spec.SSSP_Spec"
 begin
+
+text \<open>
+  A graph in compressed sparse rows: the edges of vertex \<open>u\<close> are \<open>[st ! u, st ! (u + 1))\<close>,
+  with heads \<open>to\<close> and weights \<open>w\<close>. This is the compacted graph of \<open>src/mikan.cpp\<close>, whose out-edges of a vertex are consecutive edge ids.
+\<close>
+
+definition csr :: "nat \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> int list \<Rightarrow> bool" where
+  "csr n st to w \<longleftrightarrow> length st = Suc n \<and> st ! 0 = 0 \<and> sorted st \<and> st ! n = length to
+     \<and> length w = length to \<and> (\<forall>e<length to. to ! e < n)"
+
+definition out_edges :: "nat list \<Rightarrow> nat \<Rightarrow> nat list" where
+  "out_edges st u = [st ! u..<st ! Suc u]"
+
+definition arcs :: "nat \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> int list \<Rightarrow> arc list" where
+  "arcs n st to w = concat (map (\<lambda>u. map (\<lambda>e. (u, to ! e, w ! e)) (out_edges st u)) [0..<n])"
+
+lemma in_arcs:
+  "(a, b, c) \<in> set (arcs n st to w) \<longleftrightarrow> (\<exists>e. a < n \<and> e \<in> set (out_edges st a) \<and> b = to ! e \<and> c = w ! e)"
+  unfolding arcs_def by auto
+
+lemma walk_snoc_arc: "is_arc_walk A u p v \<Longrightarrow> (v, x, c) \<in> set A \<Longrightarrow> is_arc_walk A u (p @ [(v, x, c)]) x"
+  by (induction p arbitrary: u) auto
+
+lemma weight_snoc: "walk_weight (p @ [(v, x, c)]) = walk_weight p + c"
+  by (simp add: walk_weight_def)
+
+definition deg :: "nat list \<Rightarrow> nat \<Rightarrow> nat" where
+  "deg st u = length (out_edges st u)"
+
+lemma out_edges_bound:
+  assumes "csr n st to w" "u < n" "e \<in> set (out_edges st u)"
+  shows "e < length to"
+proof -
+  have c: "sorted st" "length st = Suc n" "st ! n = length to"
+    using assms(1) unfolding csr_def by auto
+  have "st ! Suc u \<le> st ! n"
+    using assms(2) c by (intro sorted_nth_mono) auto
+  then show ?thesis
+    using assms(3) c(3) unfolding out_edges_def by auto
+qed
+
+lemma deg_sum_all:
+  assumes "csr n st to w"
+  shows "sum_list (map (deg st) [0..<n]) = length to"
+proof -
+  have "sum_list (map (deg st) [0..<k]) = st ! k" if "k \<le> n" for k
+    using that
+  proof (induction k)
+    case 0
+    then show ?case using assms unfolding csr_def by simp
+  next
+    case (Suc k)
+    have c: "sorted st" "length st = Suc n"
+      using assms unfolding csr_def by auto
+    have "st ! k \<le> st ! Suc k"
+      using Suc.prems c by (intro sorted_nth_mono) auto
+    then show ?case
+      using Suc by (simp add: deg_def out_edges_def)
+  qed
+  then show ?thesis
+    using assms unfolding csr_def by simp
+qed
 
 definition edge_row where
   "edge_row keys u = filter (\<lambda>i. keys ! i = u) [0..<length keys]"
@@ -11,10 +73,6 @@ definition edge_rows where
 
 definition offsets :: "'a list list \<Rightarrow> nat list" where
   "offsets rows = map (\<lambda>i. length (concat (take i rows))) [0..<Suc (length rows)]"
-
-definition packed_adjacency where
-  "packed_adjacency n keys values = (let rows=edge_rows n keys; ids=concat rows
-     in (offsets rows,ids,map ((!) values) ids))"
 
 lemma offset_nth:
   "i \<le> length rows \<Longrightarrow> offsets rows ! i = length (concat (take i rows))"

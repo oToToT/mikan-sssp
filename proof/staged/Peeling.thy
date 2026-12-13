@@ -45,7 +45,7 @@ proof -
     qed
     have exact: "?k div ?m = Suc t" by (rule nonzero_mult_div_cancel_right) simp
     have "2^(Suc t)*s 0 \<le> s ?k"
-      using shells.doubling[where k="?k" and m="?m" and s=s, OF _ step] by (simp only: exact; simp)
+      using shell_doubling[where k="?k" and m="?m" and s=s, OF _ step] by (simp only: exact; simp)
     then have "(2::nat)^(Suc t)*s 0 \<le> 2^t*s 0" using bound[of ?k] start(2) by linarith
     then show False using start(1) by simp
   qed

@@ -8,24 +8,18 @@ session Mikan_Spec in spec = HOL +
   theories
     SSSP_Spec
 
-session Mikan_Math in math = HOL +
-  description "
-    Correctness of the dense and sparse algorithms from the input edge list,
-    ball-search budgets and cost aggregation across all scaling rounds.
-  "
-  sessions
-    "HOL-Library"
-    Mikan_Spec
-  theories Ball_Budget Solver
+session Mikan_Math in math = Mikan_Spec +
+  description "Input compaction, graph algorithms, bounded trials and merge correctness."
+  sessions "HOL-Library"
+  theories Input_Graph Ball_Budget Potential_Model
+
+session Mikan_Residue in residue = Mikan_Math +
+  description "Scaling on unbounded integers and the final heap pass."
+  theories Adaptive_Heap Residue_Scan
 
 session Mikan_Staged in staged = Mikan_Residue +
   description "Budgeted searches, padded covers and the reconstruction potential."
   theories Reconstruction_Potential Budgeted_Trials
-
-session Mikan_Residue in residue = Mikan_Math +
-  description "Scaling on unbounded integers and the final heap pass."
-  sessions Mikan_Spec "HOL-Library"
-  theories Adaptive_Heap Residue_Scan
 
 session Mikan_Adaptive in adaptive = Mikan_Staged +
   description "Signed rows, label recovery and compaction for public inputs."
@@ -36,15 +30,6 @@ session Mikan_Band in band = Mikan_Adaptive +
   sessions "List-Index"
   theories Band_Bill
 
-session Mikan_RAM in ram = Isabelle_LLVM_Time +
-  description "Counted operations for searches, readers, collection and heavy cuts."
-  sessions Mikan_Band
-  theories Heavy_RAM Audit
-
-session Mikan_Word_Ops in ram_llvm = Mikan_RAM +
-  description "Timed LLVM refinement of the counted operations."
-  theories Trial_W
-
 session Mikan_Deep in deep = Mikan_Band +
   description "Cut plans, flat divisions, recursive execution and merge charges."
   theories Deep_Recursion Deep_Local_Cuts Deep_Merge_Accounting
@@ -52,10 +37,6 @@ session Mikan_Deep in deep = Mikan_Band +
 session Mikan_Batch in batch = Mikan_Deep +
   description "Seeded balls, removal traces and the charge for a cut."
   theories Batch_Merges
-
-session Mikan_Batch_LLVM in batch_llvm = Mikan_Batch_Gridwords +
-  description "Rows for a temporary source, trace filtering and the two-direction test."
-  theories Batch_Rows_W Batch_Slices_W
 
 session Mikan_Batch_Grids in batch_grids = Mikan_Batch +
   description "Two widths, local and seeded searches, discarded attempts and merge bounds."
@@ -69,23 +50,36 @@ session Mikan_Batch_Total in batch_total = Mikan_Batch_Signed +
   description "All correction charges in the original input parameters."
   theories Grid_Input
 
-session Mikan_Batch_Veb in batch_veb = Mikan_Batch_Grids +
-  description "A van Emde Boas set and a bounded multiset priority queue."
-  theories Veb_Queue
+session Mikan_RAM in ram = Isabelle_LLVM_Time +
+  description "Counted operations for searches, readers, collection and heavy cuts."
+  sessions Mikan_Band
+  theories Heavy_RAM Audit
 
-session Mikan_Batch_Vops in batch_vops = Mikan_Batch_Gridreader +
-  description "Timed LLVM insertion and deletion of an integer key."
-  sessions Mikan_Batch_Veb
-  theories Veb_Operations_W
+session Mikan_Word_Ops in ram_llvm = Mikan_RAM +
+  description "Timed LLVM refinement of the counted operations."
+  theories Trial_W
 
 session Mikan_Batch_Gridwords in batch_gridwords = Mikan_Word_Ops +
   description "Computing the two grids, the graph threshold and the region test."
   sessions Mikan_Batch_Grids
   theories Grid_Gate_W
 
+session Mikan_Batch_Veb in batch_veb = Mikan_Batch_Grids +
+  description "A van Emde Boas set and a bounded multiset priority queue."
+  theories Veb_Queue
+
+session Mikan_Batch_LLVM in batch_llvm = Mikan_Batch_Gridwords +
+  description "Rows for a temporary source, trace filtering and the two-direction test."
+  theories Batch_Rows_W Batch_Slices_W
+
 session Mikan_Batch_Gridreader in batch_gridreader = Mikan_Batch_LLVM +
   description "Reading a block from either grid up to a search cutoff."
   theories Capped_Reader_W
+
+session Mikan_Batch_Vops in batch_vops = Mikan_Batch_Gridreader +
+  description "Timed LLVM insertion and deletion of an integer key."
+  sessions Mikan_Batch_Veb
+  theories Veb_Operations_W
 
 session Mikan_Batch_Vqsetup in batch_vqsetup = Mikan_Batch_Vops +
   description "Address bounds, allocation, initialization and release of the queue."
@@ -103,10 +97,6 @@ session Mikan_Batch_Vside in batch_vside = Mikan_Batch_Vseed +
   description "From two local searches to a capped trial."
   theories Veb_Pair_W
 
-session Mikan_Batch_Gridheavy in batch_gridheavy = Mikan_Batch_Gridreader +
-  description "Constructing a heavy node from two full searches on either grid."
-  theories Thin_Records_W
-
 session Mikan_Batch_Vtrial in batch_vtrial = Mikan_Batch_Vside +
   description "Budget doubling for a single centre."
   theories Local_Cost_W
@@ -122,3 +112,7 @@ session Mikan_Batch_Vdouble in batch_vdouble = Mikan_Batch_Vseed +
 session Mikan_Batch_Vview in batch_vview = Mikan_Batch_Vdouble +
   description "Filtering the retained records of a multi-source search."
   theories Veb_Slices_W
+
+session Mikan_Batch_Gridheavy in batch_gridheavy = Mikan_Batch_Gridreader +
+  description "Constructing a heavy node from two full searches on either grid."
+  theories Thin_Records_W

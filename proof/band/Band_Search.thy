@@ -130,7 +130,7 @@ proof (rule ccontr)
   qed
   have exact: "K div ?m = Suc t" unfolding K_def by (rule nonzero_mult_div_cancel_right) simp
   have "2^(K div ?m) * ?c 0 \<le> ?c K"
-    by (rule shells.doubling[where k = K and m = "?m" and s = ?c, OF _ step]) simp_all
+    by (rule shell_doubling[where k = K and m = "?m" and s = ?c, OF _ step]) simp_all
   then have "2 * (2^t * s 0) \<le> s (4*G*K)" unfolding exact by simp
   moreover have "s (4*G*K) \<le> M" by (rule bound)
   ultimately have "2 * (2^t * s 0) \<le> 2^t * s 0" using start(2) by linarith
@@ -318,7 +318,7 @@ proof (rule ccontr)
   qed
   have exact: "(h*?m) div ?m = h" by (rule nonzero_mult_div_cancel_right) simp
   have grow: "2^h * ?c j \<le> ?c (j + h*?m)"
-    using shells.doubling[where m = "?m" and k = "h*?m" and s = "\<lambda>i. ?c (j + i)", OF _ step]
+    using shell_doubling[where m = "?m" and k = "h*?m" and s = "\<lambda>i. ?c (j + i)", OF _ step]
     by (simp only: exact add_0_right; simp)
   have "?c (j + h*?m) \<le> ?c (j + n)" by (rule cmono) (use length in simp)
   then have "?c j * 2^h \<le> ?c (j + n)" using grow by (simp add: mult.commute)

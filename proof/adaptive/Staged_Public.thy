@@ -1,6 +1,6 @@
 section \<open>Compaction on signed edge lists\<close>
 theory Staged_Public
-  imports "Mikan_Math.Solver" Staged_SSSP
+  imports "Mikan_Math.Input_Graph" Staged_SSSP
 begin
 
 text \<open>DFS uses only endpoints. Its existing termination proof can therefore

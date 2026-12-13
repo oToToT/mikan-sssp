@@ -66,7 +66,7 @@ proof (rule ccontr)
   qed
   have exact: "(h*?m) div ?m = h" by (rule nonzero_mult_div_cancel_right) simp
   have grow: "2^h * ?c j \<le> ?c (j + h*?m)"
-    using shells.doubling[where m = "?m" and k = "h*?m" and s = "\<lambda>i. ?c (j + i)", OF _ step]
+    using shell_doubling[where m = "?m" and k = "h*?m" and s = "\<lambda>i. ?c (j + i)", OF _ step]
     by (simp only: exact add_0_right; simp)
   have "?c (j + h*?m) \<le> ?c (j + n)" by (rule cmono) (use length in simp)
   then have "?c j * 2^h \<le> ?c (j + n)" using grow by (simp add: mult.commute)

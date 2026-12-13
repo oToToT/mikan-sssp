@@ -1,30 +1,105 @@
-section \<open>Charging an interrupted ball search to its distance layer\<close>
+section \<open>Completed distance layers and growth of a ball\<close>
 theory Ball_Budget
-  imports Split_Model
+  imports Ball_Model Recursion_Cost
 begin
 
-context shells
-begin
+definition vol_pts :: "nat list \<Rightarrow> helem list \<Rightarrow> nat" where
+  "vol_pts mass ps = sum_list (map (\<lambda>(k, x). mass ! x) ps)"
 
-lemma unfinished_before_light:
-  assumes "lsearch i = Unfinished" "i \<le> j" "j \<le> S" "light_at j"
-  shows "inc_le inc (rad j)"
-  using assms
-proof (induction i rule: lsearch.induct)
-  case (1 i)
-  show ?case
-  proof (cases "inc_le inc (rad i)")
-    case True then show ?thesis using rad_mono[OF "1.prems"(2)] by (auto simp: inc_le_def)
-  next
-    case False
-    have step: "lsearch (Suc i) = Unfinished" "\<not> light_at i" "sz i < (T+7) div 8" "i \<le> S"
-      using "1.prems" False lsearch.simps[of i] by (auto split: if_splits)
-    then have "Suc i \<le> j" using "1.prems" by (cases "i=j") auto
-    then show ?thesis using 1 False step by auto
-  qed
+definition upto :: "int \<Rightarrow> helem list \<Rightarrow> helem list" where
+  "upto r ps = takeWhile (\<lambda>(k, x). k \<le> r) ps"
+
+lemma sorted_upto:
+  "sorted (map fst ps) \<Longrightarrow> set (upto r ps) = {p \<in> set ps. fst p \<le> r}"
+proof (induction ps)
+  case Nil then show ?case by (simp add: upto_def)
+next
+  case (Cons p ps)
+  obtain k v where p: "p = (k,v)" by (cases p)
+  show ?case using Cons by (cases "k \<le> r") (auto simp: upto_def p)
 qed
 
-end
+definition inc_le :: "int option \<Rightarrow> int \<Rightarrow> bool" where
+  "inc_le inc r \<longleftrightarrow> (\<exists>K. inc = Some K \<and> K \<le> r)"
+
+lemma upto_mono: "r \<le> r' \<Longrightarrow> \<exists>zs. upto r' ps = upto r ps @ zs"
+proof (induction ps)
+  case Nil then show ?case by (simp add: upto_def)
+next
+  case (Cons p ps) then show ?case by (cases p) (auto simp: upto_def)
+qed
+
+lemma vol_pts_append [simp]: "vol_pts mass (xs @ ys) = vol_pts mass xs + vol_pts mass ys"
+  by (simp add: vol_pts_def)
+
+lemma vol_upto_mono: "r \<le> r' \<Longrightarrow> vol_pts mass (upto r ps) \<le> vol_pts mass (upto r' ps)"
+  using upto_mono[of r r' ps] by auto
+
+lemma vol_upto_le: "vol_pts mass (upto r ps) \<le> vol_pts mass ps"
+proof -
+  have "ps = upto r ps @ dropWhile (\<lambda>(k, x). k \<le> r) ps" by (simp add: upto_def)
+  then have "vol_pts mass ps = vol_pts mass (upto r ps) + vol_pts mass (dropWhile (\<lambda>(k, x). k \<le> r) ps)"
+    by (metis vol_pts_append)
+  then show ?thesis by simp
+qed
+
+lemma shell_doubling:
+  fixes s :: "nat \<Rightarrow> nat" and m :: nat
+  assumes m: "0 < m" and step: "\<And>i. i < k \<Longrightarrow> s i + (s i + m - 1) div m \<le> s (Suc i)"
+  shows "2 ^ (k div m) * s 0 \<le> s k"
+proof -
+  have mono: "s i \<le> s j" if "i \<le> j" "j \<le> k" for i j
+    using that
+  proof (induction j)
+    case 0 then show ?case by simp
+  next
+    case (Suc j)
+    then show ?case
+    proof (cases "i = Suc j")
+      case False
+      then have "s i \<le> s j" using Suc by simp
+      moreover have "s j \<le> s (Suc j)" using step[of j] Suc.prems by simp
+      ultimately show ?thesis by simp
+    qed simp
+  qed
+  have dbl: "2 * s a \<le> s (a + m)" if "a + m \<le> k" for a
+  proof -
+    have "s a + l * ((s a + m - 1) div m) \<le> s (a + l)" if "l \<le> m" for l
+      using that
+    proof (induction l)
+      case 0 then show ?case by simp
+    next
+      case (Suc l)
+      have "s a \<le> s (a + l)" using mono[of a "a + l"] Suc.prems \<open>a + m \<le> k\<close> by simp
+      then have "(s a + m - 1) div m \<le> (s (a + l) + m - 1) div m" by (intro div_le_mono) simp
+      moreover have "s (a + l) + (s (a + l) + m - 1) div m \<le> s (Suc (a + l))"
+        using step[of "a + l"] Suc.prems \<open>a + m \<le> k\<close> by simp
+      ultimately show ?case using Suc by simp
+    qed
+    then have "s a + m * ((s a + m - 1) div m) \<le> s (a + m)" by simp
+    moreover have "s a \<le> m * ((s a + m - 1) div m)"
+    proof -
+      have "s a + m - 1 < m * ((s a + m - 1) div m) + m"
+        using m by (metis add.commute div_mult_mod_eq mod_less_divisor mult.commute nat_add_left_cancel_less)
+      then show ?thesis using m by linarith
+    qed
+    ultimately show ?thesis by simp
+  qed
+  have "2 ^ q * s 0 \<le> s (q * m)" if "q * m \<le> k" for q
+    using that
+  proof (induction q)
+    case 0 then show ?case by simp
+  next
+    case (Suc q)
+    have "2 ^ q * s 0 \<le> s (q * m)" using Suc by simp
+    moreover have "2 * s (q * m) \<le> s (q * m + m)" using dbl[of "q * m"] Suc.prems by (simp add: add.commute)
+    ultimately show ?case by (simp add: add.commute)
+  qed
+  moreover have "k div m * m \<le> k" by simp
+  ultimately have "2 ^ (k div m) * s 0 \<le> s (k div m * m)" by blast
+  also have "\<dots> \<le> s k" using mono[of "k div m * m" k] by simp
+  finally show ?thesis .
+qed
 
 context bsearch
 begin
@@ -66,37 +141,6 @@ proof -
   then show ?thesis using F(16) stop fresh weight by (simp add: layer_volume_def; linarith)
 qed
 
-lemma brun_layer:
-  assumes I: "binv b s0" and run: "brun s0 = Some (lab',seen',h',pts',bud',Some k)"
-  shows "b < layer_volume k"
-proof -
-  define P where "P s \<longleftrightarrow> binv b s \<or> (\<exists>r. snd (snd (snd (snd (snd s)))) = Some r \<and> b < layer_volume r)" for s
-  have step: "P (bstep s)" if "P s" "\<not> bdone s" for s
-  proof -
-    obtain lab seen h pts bud inc where s: "s = (lab,seen,h,pts,bud,inc)" by (cases s)
-    have inc: "inc = None" and ne: "h \<noteq> []" using that(2) by (auto simp: s bdone_def)
-    have J: "binv b (lab,seen,h,pts,bud,None)" using that(1) by (simp add: P_def s inc)
-    obtain a v where hk: "h ! 0 = (a,v)" by (cases "h ! 0")
-    show ?thesis
-    proof (cases "a = lab ! v")
-      case False then show ?thesis using bstep_stale(1)[OF J ne hk] by (simp add: P_def s inc)
-    next
-      case True
-      show ?thesis
-      proof (cases "bud < mass ! v")
-        case True with stopped_layer[OF J ne hk \<open>a = lab ! v\<close> True]
-          bstep_stop(1)[OF J ne hk \<open>a = lab ! v\<close> True] show ?thesis by (simp add: P_def s inc)
-      next
-        case False then show ?thesis using bstep_settle(1)[OF J ne hk True] by (simp add: P_def s inc)
-      qed
-    qed
-  qed
-  have "P (lab',seen',h',pts',bud',Some k)" using run[unfolded brun_def]
-    while_option_rule[where P=P] I step by (metis P_def)
-  then show ?thesis by (simp add: P_def binv_def)
-qed
-
-
 lemma complete_layer_volume:
   assumes post: "ball_post b ps inc" and r: "0 \<le> r" "r \<le> cap" "\<not> inc_le inc r"
   shows "vol_pts mass (upto r ps) = layer_volume r"
@@ -137,92 +181,6 @@ proof -
     by (induction xs) (auto simp: vol_pts_def)
   then show ?thesis using sum_list_distinct_conv_sum_set[OF distinct, of "(!) mass"] image
     unfolding layer_volume_def by metis
-qed
-
-text \<open>All attempts at one center and side use the same distance function.
-  A retry that ended unfinished spent less budget than the mass of the eventual pad.\<close>
-
-theorem unfinished_budget_lt_pad:
-  assumes prev: "binv b start" "brun start = Some (lab,seen,h,ps,bud,inc)"
-    and old: "ball_post b ps inc" and new: "ball_post b' qs inc'"
-    and scans: "shells.lsearch mass ps inc d S L T 0 = Unfinished"
-       "shells.lsearch mass qs inc' d S L T 0 = Light cn pn"
-    and cap: "int (d div 64) \<le> cap" and S: "0 < S"
-  shows "b < vol_pts mass (take pn qs)"
-proof -
-  interpret P: shells mass ps inc d S L T .
-  interpret Q: shells mass qs inc' d S L T .
-  obtain j where j: "j \<le> S" "Q.light_at j" "\<not> inc_le inc' (Q.rad j)" "pn = Q.cnt j"
-    using Q.lsearch_light[OF scans(2)] by auto
-  have r: "0 \<le> Q.rad j" "Q.rad j \<le> cap"
-  proof -
-    have "d*j div (64*S) \<le> d*S div (64*S)" using j(1) by (intro div_le_mono) simp
-    then show "Q.rad j \<le> cap" using cap S by (simp add: Q.rad_def fraction_eq)
-    show "0 \<le> Q.rad j" by (simp add: Q.rad_def)
-  qed
-  have cut: "inc_le inc (Q.rad j)"
-  proof (rule ccontr)
-    assume ok: "\<not> inc_le inc (Q.rad j)"
-    have same: "P.sz i = Q.sz i" if ij: "i \<le> j" for i
-    proof -
-      have mono: "Q.rad i \<le> Q.rad j" by (rule Q.rad_mono[OF ij])
-      have ri: "0 \<le> Q.rad i" "Q.rad i \<le> cap" using mono r(2) by (simp_all add: Q.rad_def)
-      have ok': "\<not> inc_le inc (Q.rad i)" "\<not> inc_le inc' (Q.rad i)" using mono ok j by (auto simp: inc_le_def)
-      show ?thesis unfolding P.sz_def Q.sz_def
-        using complete_layer_volume[OF old ri ok'(1)] complete_layer_volume[OF new ri ok'(2)] by simp
-    qed
-    have "P.light_at j" using j(2) same[of j] same[of "j-1"] by (simp add: P.light_at_def Q.light_at_def)
-    then show False using P.unfinished_before_light[OF scans(1) _ j(1)] ok by simp
-  qed
-  obtain k where k: "inc = Some k" "k \<le> Q.rad j" using cut by (auto simp: inc_le_def)
-  have less: "b < layer_volume k" by (rule brun_layer[OF prev(1) prev(2)[unfolded k(1)]])
-  have "layer_volume k \<le> layer_volume (Q.rad j)"
-  proof (unfold layer_volume_def, rule sum_mono2)
-    show "finite {v. v < N \<and> \<delta> v \<le> enat (nat (Q.rad j))}" by (rule finite_subset[of _ "{..<N}"]) auto
-    have "enat (nat k) \<le> enat (nat (Q.rad j))" using k(2) by simp
-    then show "{v. v < N \<and> \<delta> v \<le> enat (nat k)} \<subseteq> {v. v < N \<and> \<delta> v \<le> enat (nat (Q.rad j))}"
-      by (intro subsetI, simp only: mem_Collect_eq) (meson order_trans)
-  qed simp
-  moreover have "vol_pts mass (upto (Q.rad j) qs) = layer_volume (Q.rad j)" by (rule complete_layer_volume[OF new r j(3)])
-  moreover have "take pn qs = upto (Q.rad j) qs" unfolding j(4) Q.cnt_def upto_def by (rule takeWhile_eq_take[symmetric])
-  ultimately show ?thesis using less by (metis less_le_trans)
-qed
-
-end
-
-context split_call
-begin
-
-corollary sh_light_retry_budget:
-  assumes m: "marks_ok m" "marks_ok z" and c: "c < N"
-    and old: "sh_light s banned b c m = (Unfinished,ps,m')"
-    and new: "sh_light s banned b' c z = (Light cn pn,qs,z')"
-  shows "b < vol_pts mass (take pn qs)"
-proof -
-  let ?ok = "\<lambda>u. u \<in> P \<and> u \<notin> banned"
-  let ?cap = "int (d div 64)"
-  obtain inc where bl: "ball s ?ok ?cap b c m = (m',ps,inc)"
-    and sc: "shells.lsearch mass ps inc d S L T 0 = Unfinished"
-    using old by (cases "ball s ?ok ?cap b c m") (simp add: sh_light_def)
-  obtain inc' where bl': "ball s ?ok ?cap b' c z = (z',qs,inc')"
-    and sc': "shells.lsearch mass qs inc' d S L T 0 = Light cn pn"
-    using new by (cases "ball s ?ok ?cap b' c z") (simp add: sh_light_def)
-  have cap: "0 \<le> ?cap" by simp
-  obtain ls seen e where m0: "m = (ls,seen,e)" by (cases m)
-  obtain marks t where epoch: "renew seen e = (marks,t)" by (cases "renew seen e")
-  interpret B: bsearch N "sst s" "sto s" "seid s" cst ?ok mass c ?cap t
-    by unfold_locales (use side_csr c cap in auto)
-  let ?start = "(ls[c := 0], marks[c := t], [(0::int,c)], []::helem list, b, None::int option)"
-  have fr: "length marks = N" "\<forall>v<N. marks ! v < t"
-    using renew_fresh[of ls seen e] m(1) epoch by (simp_all add: m0)
-  have init: "B.binv b ?start" by (rule B.binit) (use fr m(1) in \<open>auto simp: m0 marks_ok_def\<close>)
-  obtain state where ran: "B.brun ?start = Some state" using B.brun_post[OF init side_deg] by blast
-  obtain l' a' h' ps' u' i' where fields: "state = (l',a',h',ps',u',i')" by (cases state)
-  note run = ran[unfolded fields]
-  have output_eq: "ps' = ps" "i' = inc" using bl run epoch unfolding ball_def m0 by auto
-  show ?thesis
-    by (rule B.unfinished_budget_lt_pad[OF init run[unfolded output_eq] ball_call(2)[OF m(1) c cap bl]
-      ball_call(2)[OF m(2) c cap bl'] sc sc']) (use S L in auto)
 qed
 
 end

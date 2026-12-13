@@ -1,5 +1,5 @@
 theory Dijkstra_Model
-  imports Scan_Model Heap_Model
+  imports Adjacency_Rows Heap_Model "HOL-Library.While_Combinator"
 begin
 
 text \<open>
@@ -24,19 +24,9 @@ lemma in_rarcs:
      \<longleftrightarrow> (\<exists>e. a < n \<and> e \<in> set (out_edges st a) \<and> b = to ! e \<and> c = red to sc pr a e)"
   unfolding rarcs_def by auto
 
-definition dpre :: "nat \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> int list \<Rightarrow> int list \<Rightarrow> bool" where
-  "dpre n st to sc pr \<longleftrightarrow> csr n st to sc \<and> 0 < n \<and> n < 2 ^ 62 \<and> Suc (length to) < 2 ^ 62 \<and> length pr = n
-     \<and> (\<forall>e < length to. \<bar>sc ! e\<bar> \<le> 2 ^ 128) \<and> (\<forall>v < n. \<bar>pr ! v\<bar> \<le> 2 ^ 250)
-     \<and> (\<forall>u < n. \<forall>e \<in> set (out_edges st u). 0 \<le> red to sc pr u e)"
-
-text \<open>Heap correctness needs only CSR shape, a source and nonnegative reduced
-  lengths. The additional hypotheses in dpre are for finite machine arithmetic.\<close>
 definition nonnegative_csr where
   "nonnegative_csr n st to sc pr \<longleftrightarrow> csr n st to sc \<and> 0<n \<and> length pr=n \<and>
      (\<forall>u<n. \<forall>e\<in>set(out_edges st u). 0\<le>red to sc pr u e)"
-
-lemma dpre_nonnegative: "dpre n st to sc pr \<Longrightarrow> nonnegative_csr n st to sc pr"
-  by (simp add: dpre_def nonnegative_csr_def)
 
 lemma dpre_head_unbounded:
   assumes "nonnegative_csr n st to sc pr" "u < n" "e \<in> set (out_edges st u)"
@@ -639,22 +629,52 @@ proof -
     using n fin w0 ns[unfolded dstate0_def] by (auto simp: heap_ok_def)
 qed
 
-subsection \<open>Bounds for 256-bit arithmetic and for the heap\<close>
+lemma dstate0_unsettled: "0 < n \<Longrightarrow> x < n \<Longrightarrow> \<not> settled (dstate0 n) x"
+  by (cases "x = 0") (simp_all add: settled_def dstate0_def nth_list_update)
 
-text \<open>Every reachable vertex has a walk of fewer than \<open>n\<close> arcs: cut out the part between two
-  visits of one vertex. Along it the prices telescope, which bounds the popped keys.\<close>
+lemma usum_init_unbounded: "nonnegative_csr n st to sc pr \<Longrightarrow> usum n st (dstate0 n) = length to"
+proof -
+  assume pre: "nonnegative_csr n st to sc pr"
+  then have n: "0 < n" and c: "csr n st to sc" by (simp_all add: nonnegative_csr_def)
+  have "{x. x < n \<and> \<not> settled (dstate0 n) x} = {..<n}" using dstate0_unsettled[OF n] by auto
+  then have "usum n st (dstate0 n) = sum (deg st) {..<n}" by (simp add: usum_def)
+  also have "\<dots> = sum_list (map (deg st) [0..<n])"
+    using sum_set_upt_conv_sum_list_nat[of "deg st" 0 n] by (simp add: atLeast0LessThan)
+  also have "\<dots> = length to" by (rule deg_sum_all[OF c])
+  finally show ?thesis .
+qed
 
-lemmas dpre_head = dpre_head_unbounded[OF dpre_nonnegative]
-lemmas dpre_red = dpre_red_unbounded[OF dpre_nonnegative]
-lemmas rarcs_props = rarcs_props_unbounded[OF dpre_nonnegative]
-lemmas walk_nonneg = walk_nonneg_unbounded[OF dpre_nonnegative]
-lemmas relax_sinv = relax_sinv_unbounded[OF dpre_nonnegative]
-lemmas fold_relax_sinv = fold_relax_sinv_unbounded[OF dpre_nonnegative]
-lemmas dstep_correct = dstep_correct_unbounded[OF dpre_nonnegative]
-lemmas walk_settled = walk_settled_unbounded[OF dpre_nonnegative]
-lemmas settle_min = settle_min_unbounded[OF dpre_nonnegative]
-lemmas dijkstra_final = dijkstra_final_unbounded[OF dpre_nonnegative]
-lemmas dinv_init = dinv_init_unbounded[OF dpre_nonnegative]
+definition drun where
+  "drun n st to sc pr = while_option (\<lambda>s. snd (snd s) \<noteq> []) (dstep st to sc pr) (dstate0 n)"
+
+lemma drun_final_unbounded:
+  assumes pre: "nonnegative_csr n st to sc pr"
+  obtains lab fin where "drun n st to sc pr = Some (lab, fin, [])"
+    "dinv n st to sc pr (lab, fin, [])"
+proof -
+  let ?I = "dinv n st to sc pr"
+  let ?g = "\<lambda>s::dstate. snd (snd s) \<noteq> []"
+  let ?f = "dstep st to sc pr"
+  let ?m = "\<lambda>s::dstate. length (snd (snd s)) + Dijkstra_Model.usum n st s"
+  have step: "?I (?f s) \<and> ?m (?f s) < ?m s" if "?I s" "?g s" for s
+  proof -
+    obtain lab fin h where s: "s = (lab, fin, h)" by (cases s)
+    have I: "?I (lab, fin, h)" and h: "h \<noteq> []" using that by (simp_all add: s)
+    note d = dstep_correct_unbounded[OF pre I h]
+    have "?m (?f (lab,fin,h)) < length h + Dijkstra_Model.usum n st (lab,fin,h)" using d(2,3) by linarith
+    then show ?thesis using d(1) by (simp add: s)
+  qed
+  have wf: "wf {(t,s). (?I s \<and> ?g s) \<and> t = ?f s}"
+    by (rule wf_subset[OF wf_measure[of ?m]]) (auto dest: step)
+  note init = dinv_init_unbounded[OF pre]
+  obtain s where run: "while_option ?g ?f (dstate0 n) = Some s"
+    using wf_while_option_Some[OF wf, of "dstate0 n"] init step by blast
+  have I: "?I s" using while_option_rule[of ?I ?g ?f] run init step by blast
+  have h: "snd (snd s) = []" using while_option_stop[OF run] by simp
+  show thesis using that run I h by (cases s) (auto simp: drun_def)
+qed
+
+subsection \<open>Short walks and negative cycles\<close>
 
 definition vtx :: "nat \<Rightarrow> arc list \<Rightarrow> nat list" where
   "vtx x p = x # map (\<lambda>(a, b, c). b) p"
@@ -703,122 +723,6 @@ next
   then show ?case using Cons.prems(2) by (auto simp: vtx_def q)
 qed
 
-lemma short_walk:
-  assumes "is_arc_walk A x p y" "x < n" "\<forall>(a, b, c) \<in> set A. b < n"
-  shows "\<exists>q. is_arc_walk A x q y \<and> length q < n"
-  using assms(1)
-proof (induction "length p" arbitrary: p rule: less_induct)
-  case less
-  show ?case
-  proof (cases "length p < n")
-    case True then show ?thesis using less.prems by blast
-  next
-    case False
-    have sub: "set (vtx x p) \<subseteq> {..<n}" by (rule vtx_bound[OF less.prems assms(2,3)])
-    have "card (set (vtx x p)) \<le> n" using card_mono[OF _ sub] by simp
-    then have "\<not> distinct (vtx x p)" using False distinct_card[of "vtx x p"] by auto
-    then obtain i j where ij: "i < length (vtx x p)" "j < length (vtx x p)" "i \<noteq> j"
-      "vtx x p ! i = vtx x p ! j" unfolding distinct_conv_nth by blast
-    define i' where "i' = min i j"
-    define j' where "j' = max i j"
-    have ij': "i' < j'" "j' \<le> length p" "vtx x p ! i' = vtx x p ! j'"
-      using ij by (auto simp: i'_def j'_def min_def max_def)
-    have s1: "is_arc_walk A x (take i' p) (vtx x p ! j')" using walk_split[OF less.prems, of i'] ij' by simp
-    have s2: "is_arc_walk A (vtx x p ! j') (drop j' p) y" using walk_split[OF less.prems, of j'] ij' by simp
-    have w: "is_arc_walk A x (take i' p @ drop j' p) y" by (rule walk_append[OF s1 s2])
-    have "length (take i' p @ drop j' p) < length p" using ij' by simp
-    then show ?thesis using less.hyps w by blast
-  qed
-qed
-
-lemma red_bound:
-  assumes pre: "dpre n st to sc pr" and u: "u < n" and e: "e \<in> set (out_edges st u)"
-  shows "0 \<le> red to sc pr u e" "red to sc pr u e \<le> 2 ^ 128 + 2 + 2 ^ 251"
-proof -
-  have e': "e < length to" "to ! e < n" using dpre_head[OF pre u e] by auto
-  have b: "\<bar>sc ! e\<bar> \<le> 2 ^ 128" "\<bar>pr ! u\<bar> \<le> 2 ^ 250" "\<bar>pr ! (to ! e)\<bar> \<le> 2 ^ 250"
-    using pre e' u unfolding dpre_def by auto
-  show "0 \<le> red to sc pr u e" by (rule dpre_red[OF pre u e])
-  have p2: "(2::int) ^ 251 = 2 ^ 250 + 2 ^ 250" by simp
-  show "red to sc pr u e \<le> 2 ^ 128 + 2 + 2 ^ 251" using b p2 unfolding red_def abs_le_iff by linarith
-qed
-
-lemma walk_red_weight:
-  assumes pre: "dpre n st to sc pr"
-  shows "is_arc_walk (rarcs n st to sc pr) x p y \<Longrightarrow> walk_weight p \<le> int (length p) * (2 ^ 128 + 2) + pr ! x - pr ! y"
-proof (induction p arbitrary: x)
-  case Nil then show ?case by (simp add: walk_weight_def)
-next
-  case (Cons q p)
-  obtain a b c where q: "q = (a, b, c)" by (cases q)
-  have w: "(a, b, c) \<in> set (rarcs n st to sc pr)" "a = x" "is_arc_walk (rarcs n st to sc pr) b p y"
-    using Cons.prems unfolding q by auto
-  then obtain e where e: "a < n" "e \<in> set (out_edges st a)" "b = to ! e" "c = red to sc pr a e"
-    by (auto simp: in_rarcs)
-  have "e < length to" using dpre_head[OF pre e(1,2)] by simp
-  then have "sc ! e \<le> 2 ^ 128" using pre unfolding dpre_def by fastforce
-  then have "c \<le> 2 ^ 128 + 2 + pr ! x - pr ! b" using e w(2) by (simp add: red_def)
-  moreover have "walk_weight p \<le> int (length p) * (2 ^ 128 + 2) + pr ! b - pr ! y" by (rule Cons.IH[OF w(3)])
-  ultimately show ?case by (simp add: q weight_Cons algebra_simps)
-qed
-
-text \<open>The key popped by a settling step lies in \<open>[0, (n - 1) (2^128 + 2) + 2^251]\<close>.\<close>
-
-lemma settle_key_bound:
-  assumes pre: "dpre n st to sc pr" and I: "dinv n st to sc pr (lab, fin, h)" and ne: "h \<noteq> []"
-    and hk: "h ! 0 = (k, u)" and ku: "k = lab ! u"
-  shows "0 \<le> k" "k \<le> int (n - 1) * (2 ^ 128 + 2) + 2 ^ 251"
-proof -
-  note F = dinv_facts[OF I]
-  have mem: "(k, u) \<in> set h" using ne hk nth_mem[of 0 h] by auto
-  then have u: "u < n" "fin ! u" using F(4) by auto
-  obtain p where p: "is_arc_walk (rarcs n st to sc pr) 0 p u" "walk_weight p = k" using F(5) u ku by auto
-  show "0 \<le> k" using walk_nonneg[OF pre p(1)] p(2) by simp
-  have n: "0 < n" using pre by (simp add: dpre_def)
-  have heads: "\<forall>(a, b, c) \<in> set (rarcs n st to sc pr). b < n" using rarcs_props[OF pre] by auto
-  obtain q where q: "is_arc_walk (rarcs n st to sc pr) 0 q u" "length q < n" using short_walk[OF p(1) n heads] by blast
-  have "k \<le> walk_weight q" by (rule settle_min[OF pre I ne hk ku q(1)])
-  also have "\<dots> \<le> int (length q) * (2 ^ 128 + 2) + pr ! 0 - pr ! u" by (rule walk_red_weight[OF pre q(1)])
-  also have "\<dots> \<le> int (n - 1) * (2 ^ 128 + 2) + 2 ^ 251"
-  proof -
-    have "int (length q) * (2 ^ 128 + 2) \<le> int (n - 1) * (2 ^ 128 + 2)"
-      using q(2) by (intro mult_right_mono) simp_all
-    moreover have "\<bar>pr ! 0\<bar> \<le> 2 ^ 250" "\<bar>pr ! u\<bar> \<le> 2 ^ 250" using pre n u unfolding dpre_def by auto
-    moreover have "(2::int) ^ 251 = 2 ^ 250 + 2 ^ 250" by simp
-    ultimately show ?thesis unfolding abs_le_iff by linarith
-  qed
-  finally show "k \<le> int (n - 1) * (2 ^ 128 + 2) + 2 ^ 251" .
-qed
-
-lemma dstate0_unsettled: "0 < n \<Longrightarrow> x < n \<Longrightarrow> \<not> settled (dstate0 n) x"
-  by (cases "x = 0") (simp_all add: settled_def dstate0_def nth_list_update)
-
-lemma usum_init_unbounded: "nonnegative_csr n st to sc pr \<Longrightarrow> usum n st (dstate0 n) = length to"
-proof -
-  assume pre: "nonnegative_csr n st to sc pr"
-  then have n: "0 < n" and c: "csr n st to sc" by (simp_all add: nonnegative_csr_def)
-  have "{x. x < n \<and> \<not> settled (dstate0 n) x} = {..<n}" using dstate0_unsettled[OF n] by auto
-  then have "usum n st (dstate0 n) = sum (deg st) {..<n}" by (simp add: usum_def)
-  also have "\<dots> = sum_list (map (deg st) [0..<n])"
-    using sum_set_upt_conv_sum_list_nat[of "deg st" 0 n] by (simp add: atLeast0LessThan)
-  also have "\<dots> = length to" by (rule deg_sum_all[OF c])
-  finally show ?thesis .
-qed
-
-lemmas usum_init = usum_init_unbounded[OF dpre_nonnegative]
-
-lemma usum_ge: "u < n \<Longrightarrow> \<not> settled s u \<Longrightarrow> deg st u \<le> usum n st s"
-  unfolding usum_def by (rule member_le_sum) auto
-
-subsection \<open>Back to the input weights\<close>
-
-text \<open>
-  The pass runs on \<open>sc e = w e \<cdot> 2^s\<close> with \<open>2n < 2^s\<close>. Prices telescope, so
-  a walk of \<open>k\<close> arcs weighs \<open>2^s \<cdot> w + 2k\<close> plus the price difference of its ends. A walk can
-  be shortened below \<open>n\<close> arcs without getting heavier when no reachable cycle is negative,
-  and then \<open>2k < 2^s\<close>: rounding down recovers the distance under \<open>w\<close>.
-\<close>
-
 lemma weight_append [simp]: "walk_weight (p @ q) = walk_weight p + walk_weight q"
   by (simp add: walk_weight_def)
 
@@ -828,9 +732,6 @@ proof (induction p arbitrary: x)
 next
   case (Cons r p) then show ?case by (cases r) auto
 qed
-
-lemma walk_reach: "is_arc_walk A x p y \<Longrightarrow> reachable A s x \<Longrightarrow> reachable A s y"
-  unfolding reachable_def using walk_append by blast
 
 text \<open>Cut out a closed piece \<open>p[i..j)\<close>; it is a closed walk from a vertex reachable from \<open>x\<close>.\<close>
 
@@ -946,155 +847,5 @@ proof (induction "length c" arbitrary: x c rule: less_induct)
     qed
   qed
 qed
-
-locale shifted =
-  fixes n :: nat and st to :: "nat list" and sc pr w :: "int list" and s :: nat
-  assumes pre: "dpre n st to sc pr"
-    and sc: "\<And>e. e < length to \<Longrightarrow> sc ! e = w ! e * 2 ^ s"
-    and s: "2 * n < 2 ^ s"
-begin
-
-abbreviation "A \<equiv> rarcs n st to sc pr"
-abbreviation "W \<equiv> arcs n st to w"
-
-lemma s_int: "2 * int n < 2 ^ s"
-proof -
-  have "int (2 * n) < int (2 ^ s)" using s by (simp only: of_nat_less_iff)
-  then show ?thesis by simp
-qed
-
-lemma W_heads: "(a, b, c) \<in> set W \<Longrightarrow> a < n \<and> b < n"
-  using dpre_head[OF pre] by (auto simp: in_arcs)
-
-lemma W_walk_end: "is_arc_walk W x p y \<Longrightarrow> x < n \<Longrightarrow> y < n"
-proof (induction p arbitrary: x)
-  case Nil then show ?case by simp
-next
-  case (Cons q p)
-  obtain a b c where q: "q = (a, b, c)" by (cases q)
-  then show ?case using Cons W_heads[of a b c] by auto
-qed
-
-lemma to_A:
-  "is_arc_walk W x p y \<Longrightarrow> \<exists>q. is_arc_walk A x q y \<and> length q = length p
-     \<and> walk_weight q = 2 ^ s * walk_weight p + 2 * int (length p) + pr ! x - pr ! y"
-proof (induction p arbitrary: x)
-  case Nil then show ?case by (intro exI[of _ "[]"]) (simp add: walk_weight_def)
-next
-  case (Cons r p)
-  obtain a b c where r: "r = (a, b, c)" by (cases r)
-  have w: "(a, b, c) \<in> set W" "a = x" "is_arc_walk W b p y" using Cons.prems unfolding r by auto
-  then obtain e where e: "a < n" "e \<in> set (out_edges st a)" "b = to ! e" "c = w ! e"
-    by (auto simp: in_arcs)
-  have el: "e < length to" using dpre_head[OF pre e(1,2)] by simp
-  obtain q where q: "is_arc_walk A b q y" "length q = length p"
-    "walk_weight q = 2 ^ s * walk_weight p + 2 * int (length p) + pr ! b - pr ! y"
-    using Cons.IH[OF w(3)] by blast
-  have "(a, b, red to sc pr a e) \<in> set A" using e by (auto simp: in_rarcs)
-  moreover have "red to sc pr a e = 2 ^ s * c + 2 + pr ! a - pr ! b"
-    using sc[OF el] e by (simp add: red_def)
-  ultimately show ?case using q w(2)
-    by (intro exI[of _ "(a, b, red to sc pr a e) # q"]) (simp add: r weight_Cons algebra_simps)
-qed
-
-lemma to_W:
-  "is_arc_walk A x q y \<Longrightarrow> \<exists>p. is_arc_walk W x p y \<and> length p = length q
-     \<and> walk_weight q = 2 ^ s * walk_weight p + 2 * int (length p) + pr ! x - pr ! y"
-proof (induction q arbitrary: x)
-  case Nil then show ?case by (intro exI[of _ "[]"]) (simp add: walk_weight_def)
-next
-  case (Cons r q)
-  obtain a b c where r: "r = (a, b, c)" by (cases r)
-  have w: "(a, b, c) \<in> set A" "a = x" "is_arc_walk A b q y" using Cons.prems unfolding r by auto
-  then obtain e where e: "a < n" "e \<in> set (out_edges st a)" "b = to ! e" "c = red to sc pr a e"
-    by (auto simp: in_rarcs)
-  have el: "e < length to" using dpre_head[OF pre e(1,2)] by simp
-  obtain p where p: "is_arc_walk W b p y" "length p = length q"
-    "walk_weight q = 2 ^ s * walk_weight p + 2 * int (length p) + pr ! b - pr ! y"
-    using Cons.IH[OF w(3)] by blast
-  have "(a, b, w ! e) \<in> set W" using e by (auto simp: in_arcs)
-  moreover have "c = 2 ^ s * (w ! e) + 2 + pr ! a - pr ! b"
-    using sc[OF el] e by (simp add: red_def)
-  ultimately show ?case using p w(2)
-    by (intro exI[of _ "(a, b, w ! e) # p"]) (simp add: r weight_Cons algebra_simps)
-qed
-
-theorem no_negative_cycle: "\<not> reachable_negative_cycle W 0"
-proof
-  assume "reachable_negative_cycle W 0"
-  then obtain v c where v: "reachable W 0 v" "is_arc_walk W v c v" "walk_weight c < 0"
-    unfolding reachable_negative_cycle_def by blast
-  have n: "0 < n" using pre by (simp add: dpre_def)
-  have vn: "v < n" using v(1) W_walk_end n by (auto simp: reachable_def)
-  have heads: "\<forall>(a, b, c) \<in> set W. b < n" using W_heads by auto
-  obtain y c' where c': "is_arc_walk W y c' y" "length c' \<le> n" "walk_weight c' < 0"
-    using short_negative_cycle[OF v(2) vn heads v(3)] by blast
-  obtain q where q: "is_arc_walk A y q y" "walk_weight q = 2 ^ s * walk_weight c' + 2 * int (length c')"
-    using to_A[OF c'(1)] by auto
-  have "2 ^ s * walk_weight c' \<le> 2 ^ s * (-1)" using c'(3) by (intro mult_left_mono) simp_all
-  moreover have "2 * int (length c') < 2 ^ s" using c'(2) s_int by linarith
-  ultimately have "walk_weight q < 0" using q(2) by simp
-  then show False using walk_nonneg[OF pre q(1)] by simp
-qed
-
-theorem reach_iff: "reachable A 0 v \<longleftrightarrow> reachable W 0 v"
-  unfolding reachable_def using to_A to_W by blast
-
-lemma div_shift: "0 \<le> b \<Longrightarrow> b < 2 ^ s \<Longrightarrow> (2 ^ s * a + b) div 2 ^ s = (a :: int)"
-proof -
-  assume b: "0 \<le> b" "b < 2 ^ s"
-  have "(b + a * 2 ^ s) div 2 ^ s = a + b div 2 ^ s" by (rule div_mult_self1) simp
-  moreover have "b div 2 ^ s = 0" using b by (rule div_pos_pos_trivial)
-  ultimately show ?thesis by (simp add: algebra_simps)
-qed
-
-lemma shift_le: "0 \<le> b \<Longrightarrow> b < 2 ^ s \<Longrightarrow> 2 ^ s * c \<le> 2 ^ s * a + b \<Longrightarrow> (c :: int) \<le> a"
-proof (rule ccontr)
-  assume b: "0 \<le> b" "b < 2 ^ s" and le: "2 ^ s * c \<le> 2 ^ s * a + b" and "\<not> c \<le> a"
-  then have "a + 1 \<le> c" by simp
-  then have "2 ^ s * (a + 1) \<le> 2 ^ s * c" by (intro mult_left_mono) simp_all
-  then show False using le b by (simp add: algebra_simps)
-qed
-
-theorem distance:
-  assumes D: "is_shortest_distance A 0 v D"
-  shows "is_shortest_distance W 0 v ((D + pr ! v - pr ! 0) div 2 ^ s)"
-proof -
-  have n: "0 < n" using pre by (simp add: dpre_def)
-  have hA: "\<forall>(a, b, c) \<in> set A. b < n" using rarcs_props[OF pre] by auto
-  have hW: "\<forall>(a, b, c) \<in> set W. b < n" using W_heads by auto
-  obtain q0 where q0: "is_arc_walk A 0 q0 v" "walk_weight q0 = D" using D unfolding is_shortest_distance_def by blast
-  have nnA: "\<forall>z q. reachable A 0 z \<longrightarrow> is_arc_walk A z q z \<longrightarrow> 0 \<le> walk_weight q"
-    using walk_nonneg[OF pre] by blast
-  obtain q where q: "is_arc_walk A 0 q v" "length q < n" "walk_weight q \<le> D"
-    using short_walk_le[OF q0(1) n hA nnA] q0(2) by blast
-  have "D \<le> walk_weight q" using D q(1) unfolding is_shortest_distance_def by blast
-  then have qD: "walk_weight q = D" using q(3) by simp
-  obtain p where p: "is_arc_walk W 0 p v" "length p = length q"
-    "walk_weight q = 2 ^ s * walk_weight p + 2 * int (length p) + pr ! 0 - pr ! v"
-    using to_W[OF q(1)] by blast
-  have b: "0 \<le> 2 * int (length p)" "2 * int (length p) < 2 ^ s" using p(2) q(2) s_int by linarith+
-  have val: "(D + pr ! v - pr ! 0) div 2 ^ s = walk_weight p"
-    using div_shift[OF b, of "walk_weight p"] p(3) qD by simp
-  have nnW: "\<forall>z c. reachable W 0 z \<longrightarrow> is_arc_walk W z c z \<longrightarrow> 0 \<le> walk_weight c"
-    using no_negative_cycle unfolding reachable_negative_cycle_def by force
-  have low: "walk_weight p \<le> walk_weight p'" if p': "is_arc_walk W 0 p' v" for p'
-  proof -
-    obtain p'' where p'': "is_arc_walk W 0 p'' v" "length p'' < n" "walk_weight p'' \<le> walk_weight p'"
-      using short_walk_le[OF p' n hW nnW] by blast
-    obtain q'' where q'': "is_arc_walk A 0 q'' v"
-      "walk_weight q'' = 2 ^ s * walk_weight p'' + 2 * int (length p'') + pr ! 0 - pr ! v"
-      using to_A[OF p''(1)] by blast
-    have "D \<le> walk_weight q''" using D q''(1) unfolding is_shortest_distance_def by blast
-    then have "2 ^ s * walk_weight p \<le> 2 ^ s * walk_weight p'' + 2 * int (length p'')"
-      using q''(2) p(3) qD b(1) by simp
-    moreover have "0 \<le> 2 * int (length p'')" "2 * int (length p'') < 2 ^ s" using p''(2) s_int by linarith+
-    ultimately have "walk_weight p \<le> walk_weight p''" using shift_le by blast
-    then show ?thesis using p''(3) by simp
-  qed
-  show ?thesis unfolding val is_shortest_distance_def using p(1) low by blast
-qed
-
-end
 
 end

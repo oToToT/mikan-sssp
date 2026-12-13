@@ -1,6 +1,6 @@
 section \<open>Correcting reduced costs at one scale\<close>
 theory Adaptive_Heap
-  imports Word_Scaling Residue_Scaling "Mikan_Math.Compact_Solver"
+  imports Word_Scaling Residue_Scaling
 begin
 
 locale compact_integer_graph =
