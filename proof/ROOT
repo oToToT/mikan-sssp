@@ -487,3 +487,4 @@ session Mikan_Batch_Pass in batch_pass = Mikan_Batch_Division +
   options [browser_info = false]
   theories
     Batch_Pass_W
+    Batch_Tolerate_W
