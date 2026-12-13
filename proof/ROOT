@@ -775,3 +775,12 @@ session Mikan_Batch_Vqinit in batch_vqinit = Mikan_Batch_Vword +
   theories
     Veb_Storage_W
     Veb_Init_W
+
+session Mikan_Batch_Vqword in batch_vqword = Mikan_Batch_Vops +
+  description "Timed word operations on the ball queue."
+  options [browser_info = false]
+  sessions Mikan_Batch_Vqinit
+  theories
+    Veb_Queue_W
+    Veb_Cost_W
+    Veb_Drain_W
