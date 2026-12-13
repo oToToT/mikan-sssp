@@ -373,3 +373,27 @@ session Mikan_Final_Conditions in final_conditions = Mikan_Final_Decode +
 session Mikan_Compact_Solver in compact_solver = Mikan_Final_Conditions +
   description "The complete signed solver on compact arrays."
   theories Compact_Solver_W
+
+session Mikan_Front_RAM in front_ram = Mikan_Compact_Solver +
+  description "Counted input validation, search, compaction and residue scanning."
+  theories Front_RAM
+
+session Mikan_Front_Arrays in front_arrays = Mikan_Front_RAM +
+  description "Growable stacks and adjacency arrays for the public input."
+  theories Front_Arrays_W
+
+session Mikan_Front_Edges in front_edges = Mikan_Front_Arrays +
+  description "Keeping one minimum weight per ordered pair in linear time."
+  theories Front_Edges_W
+
+session Mikan_Front_DFS in front_dfs = Mikan_Front_Edges +
+  description "A mark array and a stack for search in input order."
+  theories Front_DFS_W
+
+session Mikan_Front_Prepare in front_prepare = Mikan_Front_DFS +
+  description "The reachable component in discovery order."
+  theories Front_Prepare_W
+
+session Mikan_Front_Restore in front_restore = Mikan_Front_Prepare +
+  description "Returning distance labels to their original indices."
+  theories Front_Restore_W
