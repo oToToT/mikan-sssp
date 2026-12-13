@@ -5,6 +5,8 @@ begin
 
 hide_const (open) Correctness.cost
 
+sepref_register mop_oarray_upd
+
 text \<open>The state stores the next position in the list of centres, two masks with
   their volumes, the reusable search workspace and the cuts in chronological
   order. The final two fields use the result codes of Trial_W. Testing the

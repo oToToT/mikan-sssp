@@ -63,7 +63,7 @@ session Mikan_Band in band = Mikan_Adaptive +
 session Mikan_RAM in ram = Mikan_Band +
   description "Counted operations for searches, readers, collection and heavy cuts."
   sessions Mikan_Math Mikan_Staged "HOL-Data_Structures"
-  theories Shape_Mag Audit
+  theories Heavy_Mag Audit
 
 session Mikan_Word_Ops in ram_llvm = Mikan_RAM +
   description "

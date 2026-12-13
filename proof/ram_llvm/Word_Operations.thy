@@ -1,6 +1,6 @@
 section \<open>Machine words and growable arrays of vertex records\<close>
 theory Word_Operations
-  imports Collect_W "Mikan_RAM.Heavy_Mag"
+  imports Trial_W "Mikan_RAM.Heavy_Mag"
 begin
 
 subsection \<open>Epochs, distance limits and arithmetic bounds\<close>
