@@ -613,86 +613,89 @@ theorem budget_shape_correct:
 
 subsection \<open>The searches of one constructor\<close>
 
-text \<open>Count the allowance of every attempted center, including the cuts of the side that
-  loses. The cores of one side are disjoint, so their pads sum to at most \<open>25/24\<close> of the side.\<close>
+text \<open>Both grids try the same ordered centres and remove the core of
+  each successful cut on just one side. Charge each removed core once.
+  A heavy ending needs at most six parent volumes for the last search
+  and two more for the full records.\<close>
 
-fun band_allowance where
-  "band_allowance P cs U W =
-    (if 4*G.vol U\<le>3*G.vol P \<or> 4*G.vol W\<le>3*G.vol P then 0
+fun trial_allowance where
+  "trial_allowance P trial spent cs U W =
+    (if 4*G.vol U \<le> 3*G.vol P \<or> 4*G.vol W \<le> 3*G.vol P then 0
      else case cs of [] \<Rightarrow> 0 | s#ss \<Rightarrow>
-       if s\<notin>U\<inter>W then band_allowance P ss U W
-       else band_spent P U W s+(case budget_trial P U W s of Band_Heavy \<Rightarrow> 2*G.vol P
-        | Band_Cut out A B Z \<Rightarrow> (if out then band_allowance P ss (U-A) W else band_allowance P ss U (W-A))))"
+       if s \<notin> U \<inter> W then trial_allowance P trial spent ss U W
+       else spent U W s + (case trial U W s of Band_Heavy \<Rightarrow> 2*G.vol P
+         | Band_Cut out A B Z \<Rightarrow> (if out then trial_allowance P trial spent ss (U-A) W
+                                    else trial_allowance P trial spent ss U (W-A))))"
 
-declare band_allowance.simps[simp del]
+declare trial_allowance.simps[simp del]
+
+lemma trial_allowance_bound:
+  assumes P: "P \<subseteq> V" and U: "U \<subseteq> P" "W \<subseteq> P"
+    and stop: "\<And>U W s. U \<subseteq> P \<Longrightarrow> W \<subseteq> P \<Longrightarrow> s \<in> U \<inter> W \<Longrightarrow> spent U W s \<le> 6*G.vol P"
+    and cut: "\<And>U W s out A B Z. U \<subseteq> P \<Longrightarrow> W \<subseteq> P \<Longrightarrow> s \<in> U \<inter> W \<Longrightarrow>
+      trial U W s = Band_Cut out A B Z \<Longrightarrow>
+      A \<subseteq> (if out then U else W) \<and>
+      G.vol B - G.vol A \<le> fraction (G.vol A) (bits (G.vol P div G.vol A)-1) (24*L) \<and>
+      spent U W s \<le> 12*(k*G.vol B)"
+  shows "trial_allowance P trial spent cs U W \<le> 13*k*(G.vol U+G.vol W) + 8*G.vol P"
+  using U
+proof (induction cs arbitrary: U W)
+  case Nil then show ?case by (subst trial_allowance.simps) simp
+next
+  case (Cons s cs)
+  let ?bill = "trial_allowance P trial spent"
+  let ?K = "13*k"
+  note step = trial_allowance.simps[of P trial spent "s#cs" U W]
+  show ?case
+  proof (cases "s \<in> U \<inter> W")
+    case False then show ?thesis using step Cons.IH[OF Cons.prems] by simp
+  next
+    case s: True
+    show ?thesis
+    proof (cases "trial U W s")
+      case Band_Heavy
+      then show ?thesis using step s stop[OF Cons.prems s] by (simp; arith)
+    next
+      case hit: (Band_Cut out A B Z)
+      let ?side = "if out then U else W"
+      let ?left = "if out then U-A else U"
+      let ?right = "if out then W else W-A"
+      note a = cut[OF Cons.prems s hit]
+      have sub: "A \<subseteq> ?side" "?side \<subseteq> V" using a Cons.prems P by (auto split: if_splits)
+      have gain: "24*G.vol B \<le> 25*G.vol A" by (rule integer_light_pad[OF G.vol_le[OF P] G.L_pos]) (use a in blast)
+      have g: "12*G.vol B \<le> 13*G.vol A" using gain by arith
+      have "spent U W s \<le> k * (12*G.vol B)" using a by (simp add: mult_ac)
+      also have "\<dots> \<le> k * (13*G.vol A)" by (rule mult_le_mono2[OF g])
+      also have "\<dots> = ?K*G.vol A" by (simp only: mult_ac)
+      finally have paid: "spent U W s \<le> ?K*G.vol A" .
+      have bal: "G.vol (?side-A) + G.vol A = G.vol ?side"
+        using G.vol_diff[OF sub] G.vol_mono[OF sub] by arith
+      have eq: "G.vol U + G.vol W = G.vol A + (G.vol ?left + G.vol ?right)"
+        using bal by (cases out; simp; arith)
+      have rec: "?bill cs ?left ?right \<le> ?K*(G.vol ?left + G.vol ?right) + 8*G.vol P"
+        by (rule Cons.IH) (use Cons.prems in auto)
+      have "?bill (s#cs) U W \<le> spent U W s + ?bill cs ?left ?right"
+        using step s hit by (cases out) simp_all
+      also have "\<dots> \<le> ?K*G.vol A + (?K*(G.vol ?left + G.vol ?right) + 8*G.vol P)"
+        by (rule add_mono[OF paid rec])
+      also have "\<dots> = ?K*(G.vol U+G.vol W) + 8*G.vol P" by (subst eq) (simp add: distrib_left)
+      finally show ?thesis .
+    qed
+  qed
+qed
+
+definition band_allowance where
+  "band_allowance P = trial_allowance P (budget_trial P) (\<lambda>U W s. band_spent P U W s)"
 
 lemma band_allowance_bound:
   assumes P: "P\<subseteq>V" and U: "U\<subseteq>P" "W\<subseteq>P"
   shows "band_allowance P cs U W \<le> 13*Suc B.bG*(G.vol U+G.vol W)+8*G.vol P"
-  using U
-proof (induction cs arbitrary: U W)
-  case Nil then show ?case by (subst band_allowance.simps) simp
-next
-  case (Cons s cs)
-  define K where "K = 13*Suc B.bG"
-  show ?case unfolding K_def[symmetric]
-  proof (cases "4*G.vol U\<le>3*G.vol P \<or> 4*G.vol W\<le>3*G.vol P")
-    case True then show "band_allowance P (s#cs) U W \<le> K*(G.vol U+G.vol W)+8*G.vol P"
-      by (subst band_allowance.simps) simp
-  next
-    case cont: False
-    show "band_allowance P (s#cs) U W \<le> K*(G.vol U+G.vol W)+8*G.vol P"
-    proof (cases "s\<in>U\<inter>W")
-      case False
-      have "band_allowance P (s#cs) U W = band_allowance P cs U W"
-        by (subst band_allowance.simps) (simp only: if_not_P[OF cont] list.case if_P[OF False])
-      then show ?thesis using Cons.IH[OF Cons.prems] by (simp add: K_def)
-    next
-      case s: True
-      note spent = band_measured[OF P Cons.prems s]
-      show ?thesis
-      proof (cases "budget_trial P U W s")
-        case Band_Heavy
-        have "band_allowance P (s#cs) U W = band_spent P U W s + 2*G.vol P"
-          by (subst band_allowance.simps) (use cont s Band_Heavy in simp)
-        then show ?thesis using spent(1) by simp
-      next
-        case cut: (Band_Cut out A B Z)
-        note ok = budget_trial_ok[OF P]
-        note a = B.trial_ok_cases(2)[OF ok Cons.prems s cut]
-        let ?side = "if out then U else W"
-        have sub: "A\<subseteq>?side" "?side\<subseteq>V" using a Cons.prems P by (auto split: if_splits)
-        have gain: "24*G.vol B\<le>25*G.vol A" by (rule integer_light_pad[OF G.vol_le[OF P] G.L_pos]) (use a in blast)
-        have g12: "12*G.vol B \<le> 13*G.vol A" using gain by linarith
-        have "band_spent P U W s \<le> 12*(Suc B.bG*G.vol B)" by (rule spent(2)[OF cut])
-        also have "\<dots> = Suc B.bG*(12*G.vol B)" by (simp only: mult.left_commute)
-        also have "\<dots> \<le> Suc B.bG*(13*G.vol A)" by (rule mult_le_mono2[OF g12])
-        also have "\<dots> = K*G.vol A" unfolding K_def by (simp only: mult.assoc mult.left_commute)
-        finally have budget: "band_spent P U W s\<le>K*G.vol A" .
-        have diff: "G.vol (?side-A)=G.vol ?side-G.vol A" by (rule G.vol_diff[OF sub])
-        have le: "G.vol A\<le>G.vol ?side" by (rule G.vol_mono[OF sub])
-        have lt: "U-A\<subseteq>P" "W-A\<subseteq>P" using Cons.prems by auto
-        note lo = Cons.IH[OF lt(1) Cons.prems(2), folded K_def] and hi = Cons.IH[OF Cons.prems(1) lt(2), folded K_def]
-        have balance: "G.vol(?side-A)+G.vol A=G.vol ?side" using diff le by arith
-        have eq: "band_allowance P (s#cs) U W=band_spent P U W s+
-          (if out then band_allowance P cs (U-A) W else band_allowance P cs U (W-A))"
-          by (subst band_allowance.simps) (use cont s cut in simp)
-        show ?thesis
-        proof (cases out)
-          case True
-          have bal: "G.vol(U-A)+G.vol A=G.vol U" using balance by (simp only: True if_True)
-          have "K*(G.vol U+G.vol W) = K*G.vol A + K*(G.vol(U-A)+G.vol W)" unfolding bal[symmetric] by (simp only: distrib_left add_ac)
-          then show ?thesis using eq budget lo True by simp
-        next
-          case False
-          have bal: "G.vol(W-A)+G.vol A=G.vol W" using balance by (simp only: False if_False)
-          have "K*(G.vol U+G.vol W) = K*G.vol A + K*(G.vol U+G.vol(W-A))" unfolding bal[symmetric] by (simp only: distrib_left add_ac)
-          then show ?thesis using eq budget hi False by simp
-        qed
-      qed
-    qed
-  qed
-qed
+  unfolding band_allowance_def
+  apply (rule trial_allowance_bound[OF P U])
+   apply (rule band_measured(1)[OF P]; assumption)
+  subgoal premises cut
+    using band_measured(2)[OF P cut] B.trial_ok_cases(2)[OF budget_trial_ok[OF P] cut] by blast
+  done
 
 corollary constructor_allowance:
   "P\<subseteq>V \<Longrightarrow> band_allowance P (sorted_list_of_set P) P P \<le> (26*Suc B.bG+8)*G.vol P"

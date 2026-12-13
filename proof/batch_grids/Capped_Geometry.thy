@@ -272,78 +272,21 @@ next
   qed
 qed
 
-fun cap_allowance where
-  "cap_allowance P cs U W =
-    (if 4*G.vol U\<le>3*G.vol P \<or> 4*G.vol W\<le>3*G.vol P then 0
-     else case cs of [] \<Rightarrow> 0 | s#ss \<Rightarrow>
-       if s\<notin>U\<inter>W then cap_allowance P ss U W
-       else cap_spent P U W s+(case cap_budget_trial P U W s of Band_Heavy \<Rightarrow> 2*G.vol P
-        | Band_Cut out A B Z \<Rightarrow> (if out then cap_allowance P ss (U-A) W else cap_allowance P ss U (W-A))))"
-
-declare cap_allowance.simps[simp del]
+definition cap_allowance where
+  "cap_allowance P = trial_allowance P (cap_budget_trial P) (\<lambda>U W s. cap_spent P U W s)"
 
 lemma cap_allowance_bound:
   assumes P: "P\<subseteq>V" and U: "U\<subseteq>P" "W\<subseteq>P"
   shows "cap_allowance P cs U W \<le> 26*(G.vol U+G.vol W)+8*G.vol P"
-  using U
-proof (induction cs arbitrary: U W)
-  case Nil then show ?case by (subst cap_allowance.simps) simp
-next
-  case (Cons s cs)
-  define K where "K = (26::nat)"
-  show ?case unfolding K_def[symmetric]
-  proof (cases "4*G.vol U\<le>3*G.vol P \<or> 4*G.vol W\<le>3*G.vol P")
-    case True then show "cap_allowance P (s#cs) U W \<le> K*(G.vol U+G.vol W)+8*G.vol P"
-      by (subst cap_allowance.simps) simp
-  next
-    case cont: False
-    show "cap_allowance P (s#cs) U W \<le> K*(G.vol U+G.vol W)+8*G.vol P"
-    proof (cases "s\<in>U\<inter>W")
-      case False
-      have "cap_allowance P (s#cs) U W = cap_allowance P cs U W"
-        by (subst cap_allowance.simps) (simp only: if_not_P[OF cont] list.case if_P[OF False])
-      then show ?thesis using Cons.IH[OF Cons.prems] by (simp add: K_def)
-    next
-      case s: True
-      note spent = cap_measured[OF P Cons.prems s]
-      show ?thesis
-      proof (cases "cap_budget_trial P U W s")
-        case Band_Heavy
-        have "cap_allowance P (s#cs) U W = cap_spent P U W s + 2*G.vol P"
-          by (subst cap_allowance.simps) (use cont s Band_Heavy in simp)
-        then show ?thesis using spent(1) by simp
-      next
-        case cut: (Band_Cut out A B Z)
-        note ok = cap_budget_ok[OF P]
-        note a = cap_ok_cases(2)[OF ok Cons.prems s cut]
-        let ?side = "if out then U else W"
-        have sub: "A\<subseteq>?side" "?side\<subseteq>V" using a Cons.prems P by (auto split: if_splits)
-        have gain: "24*G.vol B\<le>25*G.vol A" by (rule integer_light_pad[OF G.vol_le[OF P] G.L_pos]) (use a in blast)
-        have budget: "cap_spent P U W s \<le> K*G.vol A"
-          using spent(2)[OF cut] gain unfolding K_def by arith
-        have diff: "G.vol (?side-A)=G.vol ?side-G.vol A" by (rule G.vol_diff[OF sub])
-        have le: "G.vol A\<le>G.vol ?side" by (rule G.vol_mono[OF sub])
-        have lt: "U-A\<subseteq>P" "W-A\<subseteq>P" using Cons.prems by auto
-        note lo = Cons.IH[OF lt(1) Cons.prems(2), folded K_def] and hi = Cons.IH[OF Cons.prems(1) lt(2), folded K_def]
-        have balance: "G.vol(?side-A)+G.vol A=G.vol ?side" using diff le by arith
-        have eq: "cap_allowance P (s#cs) U W=cap_spent P U W s+
-          (if out then cap_allowance P cs (U-A) W else cap_allowance P cs U (W-A))"
-          by (subst cap_allowance.simps) (use cont s cut in simp)
-        show ?thesis
-        proof (cases out)
-          case True
-          have bal: "G.vol(U-A)+G.vol A=G.vol U" using balance by (simp only: True if_True)
-          have "K*(G.vol U+G.vol W) = K*G.vol A + K*(G.vol(U-A)+G.vol W)" unfolding bal[symmetric] by (simp only: distrib_left add_ac)
-          then show ?thesis using eq budget lo True by simp
-        next
-          case False
-          have bal: "G.vol(W-A)+G.vol A=G.vol W" using balance by (simp only: False if_False)
-          have "K*(G.vol U+G.vol W) = K*G.vol A + K*(G.vol U+G.vol(W-A))" unfolding bal[symmetric] by (simp only: distrib_left add_ac)
-          then show ?thesis using eq budget hi False by simp
-        qed
-      qed
-    qed
-  qed
+proof -
+  have factor: "(26::nat) = 13*2" by simp
+  have scale: "24*m = 12*(2*m)" for m :: nat by (simp add: mult.assoc[symmetric])
+  show ?thesis unfolding cap_allowance_def factor
+    apply (rule trial_allowance_bound[OF P U])
+     apply (rule cap_measured(1)[OF P]; assumption)
+    subgoal premises cut
+      using cap_measured(2)[OF P cut, unfolded scale] cap_ok_cases(2)[OF cap_budget_ok[OF P] cut] by blast
+    done
 qed
 
 corollary cap_total:
