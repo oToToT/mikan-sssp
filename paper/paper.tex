@@ -1536,7 +1536,7 @@ integer with $2^{8b}\ge\bits(V)$, and put
 \begin{equation}
 \label{eq:Lb}
    L=2^{8b},\qquad\text{so that}\qquad
-   V<2^{L},\quad L<256\,\bits(V),\quad b=\tfrac18\lg L .
+   V<2^{L},\quad L\le256\,\bits(V),\quad b=\tfrac18\lg L .
 \end{equation}
 Thus $L=\Theta(\log V)$ counts how often a mass can double, and
 $b=\Theta(\log\log V)$. Making $L$ a power of two with an exponent
@@ -2064,12 +2064,13 @@ spent.
 
 \begin{lemma}[Credits are paid by the potential]
 \label[lemma]{lem:pricing}
-If the children conserve $\Phi$, with $\lg M\le L$ and $\lg\Delta\le3L$,
+If the children cover the parent and conserve $\Phi$, with
+$\lg M\le L$ and $\lg\Delta\le3L$,
 then
 \[
   \sum_i\Psi_i\;\le\;\tfrac{143}{128}\Bigl(F(M,\Delta)-\sum_iF(y_i,\Delta_i)\Bigr).
 \]
-If moreover the children cover the parent and each has at most $7/8$ of
+If moreover each child has at most $7/8$ of
 its mass or at most half its parameter, then $M\le8\sum_i\Psi_i$.
 \end{lemma}
 \begin{proof}
@@ -2466,25 +2467,24 @@ it. Fix also the number $\npeel\in\{1,2\}$ of peels wanted at the cut.
 The search tests its blocks in order. Take the block that starts at index
 $j$, with start mass $a=\beta_j$ and end mass $z=\beta_{j+4\gamma}$.
 \begin{itemize}
-\item If $z$ exceeds a constant fraction of $\mu$ (an eighth or a
-  quarter, as specified with the grid), the search stops and declares its
-  side \emph{heavy}.
+\item If $8z\ge\mu$ on a local grid, or $4z>\mu$ on the wide grid,
+  the search stops and declares its side \emph{heavy}.
 \item Otherwise the block is \emph{accepted} if
   \begin{equation}
   \label{eq:block}
-     z-a\;\le\;\min\Bigl\{\,a,\
-       \Bigl\lfloor\frac{a\,\gamma\,\delta(z)}{12\npeel L}\Bigr\rfloor\Bigr\}.
+     z-a\;\le\;\Bigl\lfloor\frac{a\,\gamma\,\delta(z)}{12\npeel L}\Bigr\rfloor
+     \qquad\text{and, on the wide grid only,}\qquad z\le 2a.
   \end{equation}
 \item Otherwise the block is \emph{rejected} and the search moves on.
 \end{itemize}
-The second bound in~\eqref{eq:block} says that the ball grows little
+The first bound in~\eqref{eq:block} says that the ball grows little
 across the block, by an amount that may be larger when the ball is small
 compared with $\mu$. This is the size-sensitive tradeoff of Li, Mowry and
 Rao~\cite{LiMR26} as applied to padding by Duong~\cite{Duong26}, with a
-whole block in place of a single shell. The first bound, the \emph{growth
-cap} $z\le2a$, has a different purpose. It makes sure that the search
-has not explored much more than the core it will remove
-(\cref{lem:searchcost}).
+whole block in place of a single shell. The wide grid retains a
+\emph{growth cap} $z\le2a$ so a search costs only the mass it removes.
+On the local grids we charge the excess to progress in mass. Omitting
+the cap there shortens the grid by a factor of order $\log L$.
 
 In an accepted block the \emph{cut} is the first index
 $i\in[j+\gamma,j+3\gamma)$ of the middle half with
@@ -2503,17 +2503,16 @@ satisfies~\eqref{eq:cut}. For every such index $i$,
 \[
    \beta_{i+\gamma}-\beta_{i-\gamma}\;\le\;\frac{\beta_i\,\delta(\beta_i)\,\gamma}{12\npeel L}
    \qquad\text{and}\qquad
-   z\le2\beta_i .
+   z\le \beta_i+\frac{\beta_i\,\delta(\beta_i)\,\gamma}{12\npeel L}.
 \]
-Without the growth cap in~\eqref{eq:block} all of this holds except the
-last inequality.
+On the wide grid we also have $z\le2\beta_i$.
 \end{lemma}
 \begin{proof}
 Write $I=z-a$ for the growth of the block. The window
 $(i-\gamma,i+\gamma]$ of a middle index lies inside the block, so it
 gains at most $I\le a\,\gamma\,\delta(z)/(12\npeel L)$. As $a\le\beta_i$
-and $\delta(z)\le\delta(\beta_i)$, this is the first claim, and
-$z\le2a\le2\beta_i$ is the cap. If $I=0$ every middle index
+and $\delta(z)\le\delta(\beta_i)$, this bounds both the window and
+$z-\beta_i$. On the wide grid $z\le2a\le2\beta_i$ by the cap. If $I=0$ every middle index
 satisfies~\eqref{eq:cut}. Otherwise $a\,\delta(z)>0$. The $2\gamma$ middle
 increments $\beta_{i+1}-\beta_i$ sum to at most $I$, so fewer than
 \[
@@ -2580,8 +2579,7 @@ blocks. This holds with or without the growth cap in~\eqref{eq:block}.
 \begin{proof}
 Run phases with $h=2^{j-1},2^{j-2},\dots,1$. Phase $h$ starts at a mass
 of at least $\mu/2^{2h}$ and lasts until the end mass of a block reaches
-$\mu/2^h$. During the phase the deficit of every end mass is at least
-$h$. A rejected block of start mass $a$ therefore more than doubles the
+$\mu/2^h$. Before the crossing block, every end mass has deficit at least $h$. A rejected block of start mass $a$ therefore more than doubles the
 mass, or adds more than $a\,h\gamma/(12\npeel L)$. So any
 $1+\lfloor12\npeel L/(h\gamma)\rfloor$ consecutive rejections at least
 double the mass: if none of them doubles it alone, each adds more than
@@ -2599,8 +2597,8 @@ source of the $\log\log n$ factor of the first version in
 \cref{tab:ladder}. With blocks the number of rounds of the last merge is
 the number of \emph{blocks}, and the lemma gives $O(L)$ blocks as soon
 as $\gamma\ge\log L$. Without the growth cap, a search from a small ball
-needs only $O(L/\log L)$ blocks (\cref{lem:smallgrid}); the searches of
-a division keep the cap and need $O(L)$, which their leaves pay for.
+needs only $O(L/\log L)$ blocks on either local grid
+(\cref{lem:smallgrid,sec:divide}).
 
 \subsection{What a cut provides, and what it costs}
 \label{sec:cutprovides}
@@ -2625,7 +2623,7 @@ For a cut of an out-search in the domain $R$:
 \begin{enumerate}
 \item The binary cover $(K,\ R\setminus K^\circ)$ of $R$ is $t$-padded for
   the crossing cost $t$ of~\eqref{eq:widths}.
-\item The label $d$, clipped at any fixed value, is a
+\item The label $d$, clipped to a finite ceiling above $r_i+\eta(\gamma)$, is a
   height on $R$ that satisfies~\eqref{eq:lipschitz}. With the threshold
   $\theta=r_i$, the low side is the core, and the peels of half-widths
   $\eta(\gamma)$ and $\eta(\gin)$ in the sense of \cref{sec:covers} are
@@ -2667,22 +2665,31 @@ radius $D$, length $D$, width $\gamma$ and $H$ blocks, where
 \label{eq:thin}
       \gamma H\ge384L .
 \end{equation}
-The $H$ disjoint blocks gain at most $\mu$ in total. Take the first
-block that gains at most $\mu/H$, and in its middle half the first shell
-that gains at most $\mu/(2\gamma H)$. Both exist by averaging.
+Use an inner width $g$ equal to $\gamma$ for one peel. For two
+peels take $4g\mid\gamma$. Choose the first block that gains at most
+$\mu/H$. When $g<\gamma$, partition its middle half into
+$r=\gamma/(2g)$ consecutive runs of $4g$ shells and choose the first
+run gaining at most $\mu/(Hr)$. When $g=\gamma$, put $r=1$ and take
+the entire block as the run. In the middle half of the chosen run,
+take the first shell gaining at most $\mu/(2gHr)$.
 
 \begin{lemma}[Thin cuts]
 \label[lemma]{lem:thin}
-A thin cut on a grid with~\eqref{eq:thin} has a skin of mass at most
-$\mu/(768L)$ and a peel of half-width $\eta(\gamma)$ and mass at most
-$\mu/H$. Parts~(1) and~(2) of \cref{lem:cutfits} hold for it.
+This rule finds a cut satisfying parts~(1) and~(2) of
+\cref{lem:cutfits}. Its skin has mass at most $\mu/(384L)$, and at most
+$\mu/(768L)$ for one peel. Its peels of half-widths $\eta(g)$ and
+$\eta(\gamma)$ have mass at most $\mu/(Hr)$ and $\mu/H$, respectively.
 \end{lemma}
 \begin{proof}
-The $2\gamma$ shells of the middle half gain at most $\mu/H$ together,
-so one of them gains at most $\mu/(2\gamma H)\le\mu/(768L)$. As in
-\cref{lem:cutfits}, the peel of half-width $\eta(\gamma)$ around a middle
-index lies inside the block, which gains at most $\mu/H$. Parts~(1)
-and~(2) of that lemma use only that the cut is a radius of the grid.
+The blocks gain at most $\mu$ together. The runs gain at most the
+growth of their block, and the $2g$ candidate shells gain at most
+the growth of their run. Averaging at each step proves existence,
+including when the integer allowance rounds down to zero.
+Now $2gr\ge\gamma$, with equality for two peels and a factor of two
+to spare for one. The middle index is at least $g$ shells from either
+end of the run and at least $\gamma$ shells from either end of the
+block. The containment argument of \cref{lem:cutfits} bounds both
+peels. Its padding and height arguments use only the radii.
 \end{proof}
 
 \paragraph{What a search costs.}
@@ -2707,9 +2714,9 @@ decide. Two details matter.
 \node[font=\footnotesize,above] at (2.9,-2.37) {$y^\circ$};
 \node[font=\footnotesize,anchor=west] at (8.1,-2.65) {first budget $\ge z$: the block is certified};
 \draw[->] (0,-3.3)--(9.2,-3.3) node[right,font=\footnotesize] {mass settled};
-\node[font=\footnotesize,anchor=west,align=left] at (0,-4.0) {The budgets form a geometric series, the last is below $2z$, and the cap gives $z\le2y^\circ$.\\ So all trials together settle $O(y^\circ)$ mass, where $y^\circ$ is the mass of the core removed.};
+\node[font=\footnotesize,anchor=west,align=left] at (0,-4.0) {The budgets sum to less than $4z$. The core pays for $y^\circ$.\\ On a local grid the progress of the pad pays for the excess $z-y^\circ$.};
 \end{tikzpicture}
-\caption{Paying for a search by the core it removes.}
+\caption{The two parts of the charge for a successful search.}
 \label{fig:budget}
 \end{figure}
 
@@ -2738,27 +2745,38 @@ at least $\vol(T)$, so the scan is paid for by the budget.
 
 \begin{lemma}[Cost of a search]
 \label[lemma]{lem:searchcost}
-With the growth cap, and with $\gamma<8\vol(T)$ if $\npeel=2$, when a
-light cut removes a core of mass $y^\circ$,
-the searches in both directions, including all interrupted trials and
-the choice of the cut index, settle mass $O(y^\circ)$ and perform
-$O(y^\circ)$ queue operations and tests. When both directions are heavy,
-the trials and the two thin cuts cost $O(\mu)$ for a domain of mass
-$\mu$.
+Suppose a light cut removes a core of mass $y^\circ$ at a block of
+end mass $z$. For $\npeel=2$ assume $\gamma\le8\vol(T)$. The searches
+in both directions, including all interrupted trials and the choice
+of the cut index, settle mass $O(z)$ and perform $O(z)$ queue
+operations and tests. On the wide grid $z\le2y^\circ$. On a local grid
+the pad of mass $y$ earns credit $\psi=y\lg(\mu/y)$ and
+\[
+   z-y^\circ\le \frac{\gamma}{6L}\,\psi .
+\]
+When both directions are heavy, the trials and the two thin cuts
+use $O(\vol(R))$ records and tests.
 \end{lemma}
 \begin{proof}
-A light cut has $y^\circ\ge a$, and completing its block requires
-settling mass $z\le2a\le2y^\circ$. The direction that gives the chosen
-cut can certify it at any budget of at least $z$, so the first successful
-common budget is below $2z$ and the budgets sum to $O(y^\circ)$,
+A completed layer through the end of the chosen block suffices to
+certify it. Thus the first successful common budget is below $2z$,
+and the budgets sum to $O(z)$,
 including one repeat of both searches at the successful budget to recover
 the cut. Each trial inserts one record per seed and at most one per
 scanned edge. Reading the next vertex can interrupt a trial before its
 edges are scanned, so a trial of budget $B$ handles $O(B)$ records. The
 tests are linear by the cursor argument above, with at most four tests
-per settled vertex and $O(\gamma)=O(\vol(T))$ more for $\npeel=2$. If both directions are
-heavy the budgets sum to $O(\mu)$, and the two thin cuts take two
-complete searches. Every failed test of a thin cut also gains mass.
+per settled vertex and $O(\gamma)=O(\vol(T))$ more for $\npeel=2$.
+
+By \cref{lem:cutfits} we have
+$y^\circ\le y\le25y^\circ/24$, and $y^\circ\le\mu/4$.
+Thus $\lg(\mu/y)\ge\delta(y^\circ)/2$ and
+$\psi\ge y^\circ\delta(y^\circ)/2$. Apply \cref{lem:goodcut} to
+$z-y^\circ$ to obtain the claimed charge. If both directions are
+heavy, the budgets sum to $O(\vol(R))$ and the two thin cuts use
+complete searches. At each of the three stages of a thin cut the
+failed intervals are disjoint and each crosses a record, so even
+when many radii coincide the scans are linear.
 \end{proof}
 
 When both directions find light cuts at the same budget, a local
@@ -2796,28 +2814,28 @@ together with lists of records, is in \cref{app:veb}.
 \subsection{A simple split, and a first algorithm}
 \label{sec:localsplit}
 
-The building block of a division is the split of one set $Q$ by balls
-around its own vertices. It is Duong's local
-decomposition~\cite[Lemma~4.9]{Duong26} with two changes: cuts are found
-by the block test, so that each comes with a peel, and the split reports
-its exact partition next to its padded cover. Write $\mu=\vol(Q)$. The
-split uses a light grid $(0,D,\gamma,N)$ and a thin grid $(D,D,\gamma,H)$
-with the same width. All its searches run with reference mass $\mu$ and
-declare a side heavy when $8z\ge\mu$.
+The building block of a division is a split of one set $Q$ by balls
+around its own vertices. It uses Duong's local
+decomposition~\cite[Lemma~4.9]{Duong26} with the block test, an exact
+partition alongside the padded cover, and a common remainder for
+both directions. Keeping every light cut is important. The search
+bound in \cref{lem:searchcost} spends credit earned by its pad.
 
-Each of the two \emph{sides}, out and in, keeps a remainder, initially
-$Q$. Take the vertices of $Q$ as centers in turn, skipping a center that
-has been removed on either side. Search from the center in both
-directions, each inside the remainder of its side, as in
-\cref{sec:searchcost}. The searches can be exact or aligned: the split
-uses only the four properties of labels of \cref{sec:cuts}. There are two outcomes (\cref{fig:split}).
+Write $\mu=\vol(Q)$ and start with $R=Q$. Use a light grid
+$(0,D,\gamma,N)$ and a thin grid $(D,D,\gamma,H)$ of the same width,
+each with one peel. Take the vertices of $Q$ as centers in order,
+skipping those outside $R$. At each center search both ways in
+$G[R]$ as in \cref{sec:searchcost}. Test the light grid without a
+growth cap, always measuring deficits against $\mu$ and declaring a
+direction heavy when $8z\ge\mu$. The labels may be exact or aligned.
+\Cref{fig:split} shows the two steps.
 
 \begin{figure}[!ht]
 \centering
 \begin{subfigure}[b]{.40\linewidth}\centering
 \begin{tikzpicture}[x=1cm,y=1cm]
 \draw[rounded corners=7pt] (-2.7,-2.05) rectangle (2.9,2.05);
-\node at (2.55,1.72) {$Q$};
+\node at (2.55,1.72) {$R$};
 \fill[peelout] (-0.6,0.2) circle (1.62);
 \fill[skinfill] (-0.6,0.2) circle (1.22);
 \fill[corefill] (-0.6,0.2) circle (1.05);
@@ -2838,7 +2856,7 @@ uses only the four properties of labels of \cref{sec:cuts}. There are two outcom
 \begin{subfigure}[b]{.56\linewidth}\centering
 \begin{tikzpicture}[x=1cm,y=1cm]
 \draw[rounded corners=7pt] (-3.55,-2.05) rectangle (3.55,2.05);
-\node at (3.2,1.72) {$Q$};
+\node at (3.2,1.72) {$R$};
 \begin{scope}
 \clip (-0.75,0) circle (1.75);
 \fill[Leaf!30] (0.75,0) circle (1.75);
@@ -2860,43 +2878,39 @@ uses only the four properties of labels of \cref{sec:cuts}. There are two outcom
 \caption{A center $x$ that is heavy on both sides.}
 \label{fig:heavy}
 \end{subfigure}
-\caption{The two outcomes of a local split. In \subref{fig:light} the
+\caption{The two steps of a local split in its current remainder $R$. In \subref{fig:light} the
 core is removed, the pad (core and skin) becomes a child, and the peel
 is kept for the merges. In \subref{fig:heavy} the out-ball has pad
 $\OutB$ and core $\OutB^\circ$ (dashed), and the in-ball has pad $\InB$
 and core $\InB^\circ$. The children are $\OutB\setminus\InB^\circ$, the
 shaded middle piece $\OutB\cap\InB$, which gets half the diameter
-parameter, and $Q\setminus\OutB^\circ$.}
+parameter, and $R\setminus\OutB^\circ$.}
 \label{fig:split}
 \end{figure}
 
-\emph{Light outcome.} If a direction accepts a block, its cut removes
-the core on that side, and the pad and the peel are recorded. A heavy
-direction alone does not matter as long as the other direction finds a
-cut. As soon as the cores removed on one side reach a quarter of $\mu$,
-the split ends. Its children are the pads of that side, in order, and
-the remainder of that side. Its \emph{exact parts} are the cores of that
-side and the remainder. They partition $Q$. For the out-side the order
-is: first core, second core, and so on, then the remainder. For the
-in-side it is reversed.
+\emph{Light step.} If a direction accepts a block, record the pad,
+the core and the peel, and remove the core from $R$. As soon as
+$4\vol(R)\le3\mu$, finish with $R$ as one last undivided piece.
 
-\emph{Heavy outcome.} If both directions are heavy at a center $x$, the
-split ends with two thin cuts around $x$ in all of $Q$
-(\cref{sec:thin}), an out-cut with pad $\OutB$ and core $\OutB^\circ$ and
-an in-cut with pad $\InB$ and core $\InB^\circ$. The children are
+\emph{Heavy ending.} If both directions are heavy at a center $x$,
+finish by taking two thin cuts around $x$ in $G[R]$
+(\cref{sec:thin}), with the allowances computed from $\vol(R)$.
+Write $\OutB,\OutB^\circ$ for the out-pad and its core and
+$\InB,\InB^\circ$ for the in-pad and its core. Replace $R$ by
 \[
-  \bigl(\OutB\setminus\InB^\circ,\ \ \OutB\cap\InB,\ \ Q\setminus\OutB^\circ\bigr),
+  \bigl(\OutB\setminus\InB^\circ,\ \ \OutB\cap\InB,\ \ R\setminus\OutB^\circ\bigr).
 \]
-and the middle child is \emph{marked}: it gets the parameter
-$\lfloor\Delta/2\rfloor$. The exact parts are
-$\OutB^\circ\setminus\InB^\circ$, $\OutB^\circ\cap\InB^\circ$ and
-$Q\setminus\OutB^\circ$. In this partition the in-cut divides only
-$\OutB^\circ$, so its peel is intersected with $\OutB^\circ$.
+Mark the middle child and give it parameter $\lfloor\Delta/2\rfloor$.
+The exact parts are $\OutB^\circ\setminus\InB^\circ$,
+$\OutB^\circ\cap\InB^\circ$ and $R\setminus\OutB^\circ$. Intersect the
+in-peel with $\OutB^\circ$, the part split by the in-cut in the
+exact partition.
 
-Until a side reaches a quarter of the mass, the cores removed on both
-sides together hold less than $\mu/2$, and every center that is tried is
-removed on some side or ends the split. So the split cannot run out of
-centers.
+\emph{Order.} Put the out-pads in removal order before the final
+piece or triple, and the in-pads in reverse removal order after it.
+Replacing each light pad by its core gives the corresponding exact
+parts. Every step either removes its own center or finishes the split,
+so the list of centers suffices. All light cores are disjoint.
 
 \paragraph{The simple algorithm.}
 The \emph{simple split} of a call $(S,\Delta)$ is one local split of $S$
@@ -2967,32 +2981,29 @@ $N'=\max\{N,H\}$.
 \end{enumerate}
 \end{lemma}
 \begin{proof}
-\emph{Light outcome.} Let the winning side be the out-side, with cuts
-$1,\dots,i$ made in the remainders $P_1=Q\supseteq P_2\supseteq\dots$. By
-\cref{lem:cutfits}, $(K_1,P_2)$ is a $t$-padded cover of $P_1$, then
-$(K_2,P_3)$ of $P_2$, and so on, which is a padded refinement with the
-pads in order followed by the remainder. The same cuts form a cut tree
-in the shape of a path, with the cores as low sides, and each height is
-defined on the remainder in which its ball was grown. A block that is
-not heavy ends below $\mu/8$, so every pad has mass below $\mu/8$, every
-skin is light by \cref{lem:cutfits}, and \cref{lem:phi}(1) gives
-conservation. The remainder has lost a quarter of the mass. For the
-in-side reverse all orders.
+Each light step replaces the current remainder by the pad and the
+new remainder, in that order for an out-cut and the opposite order
+for an in-cut. By \cref{lem:cutfits} every replacement is $t$-padded,
+since $N\le N'$. It also replaces the corresponding leaf in the
+cut tree by the core and the new remainder in the same order. The
+height is defined on the entire domain of this cut. Iterating gives
+the stated order, including any changes of direction. Every light
+pad has mass below $\mu/8$. By \cref{lem:phi}(1) the pads and $R$
+conserve $\Phi$. If the split stops here, $\vol(R)\le3\mu/4$.
 
-\emph{Heavy outcome.} Both balls of radius $D$ around the center hold
-at least $\mu/8$ inside the remainder of their side, hence also in $Q$.
-The thin cuts lie beyond radius $D$, so both cores hold at least $\mu/8$
-and the two outer children have mass at most $7\mu/8$. The out-cut gives
-the $t$-padded cover $(\OutB,\,Q\setminus\OutB^\circ)$ of $Q$, and the
-in-cut, restricted to $\OutB$, the cover
-$(\OutB\setminus\InB^\circ,\,\OutB\cap\InB)$ of its first piece. In the
-cut tree the out-cut is the root and the in-cut divides its low side
-$\OutB^\circ$. A vertex is duplicated only in a skin, and each skin has
-mass at most $\mu/(768L)$ by \cref{lem:thin}, so the children have total
-mass at most $\mu+\mu/(384L)$ and \cref{lem:phi}(2) applies. The middle
-piece lies in both pads, whose radii are at most $2D$, and~\PrS{} turns a
-label into a distance. The step from the remainders to $Q$ in the first
-sentence is~\PrD{}.
+At a heavy ending put $u=\vol(R)$. Both balls of radius $D$ inside
+$R$ have mass at least $\mu/8\ge u/8$. The thin cuts start at $D$,
+so both cores have at least this mass. Thus the two outer children
+have mass at most $7u/8$. The out-cut gives the $t$-padded cover
+$(\OutB,\,R\setminus\OutB^\circ)$ of $R$. The in-cut, restricted to
+$\OutB$, divides its first piece into
+$(\OutB\setminus\InB^\circ,\,\OutB\cap\InB)$. In the exact partition
+it divides $\OutB^\circ$. These refinements use $H\le N'$, so both
+kinds of cut also have the claimed peel width. The sum of the three
+masses is at most $u+u/(384L)$ by the one-peel case of
+\cref{lem:thin}. Apply \cref{lem:phi}(2) to $R$ and combine with
+the light steps. Finally the middle piece lies in both pads, whose
+radii are at most $2D$. Property~\PrS{} gives the distance bounds.
 \end{proof}
 
 \begin{lemma}[Cost of a simple split]
@@ -3002,32 +3013,32 @@ recursive calls, $O(\Nsm\Psi)$, where $\Psi$ is the credit of its
 children. A call that returns from its trial passes costs $O(\mu)$.
 \end{lemma}
 \begin{proof}
-Let the children have credit $\Psi$, the peels mass $Y$ and the skins
-mass $X$. In both outcomes $\mu\le8\Psi$, by \cref{lem:localsplit}(3)
-and \cref{lem:pricing}. Put $N'=\max\{\Nsm,\Hsm\}\le24\Nsm$ as in
-\cref{lem:localsplit}. In a light outcome $Y\le\gsm\Psi/(6L)$ and $X\le\Psi/(12L)$:
-a pad of mass $y$ has a core of mass $y^\circ\le\mu/4$ with
-$y\le\tfrac{25}{24}y^\circ$, so its credit is at least
-$y^\circ\delta(y^\circ)/2$, and \cref{lem:cutfits}(3) bounds its skin and
-its peel by $y^\circ\delta(y^\circ)$ times $1/(24L)$ and $\gsm/(12L)$. In
-a heavy outcome $Y\le2\mu/\Hsm$ and $X\le\mu/(384L)$ by
-\cref{lem:thin}. With $D=\lfloor\Delta/64\rfloor$ the limits of the
-two merges are at most $1024\gsm N'$ and $1024N'$ after a light outcome,
-and $O(L)$ and $O(\Hsm)$ after a heavy one. By~\eqref{eq:mergecost} the
-merges therefore cost
+Let $Y$ be the total peel mass and $X$ the total skin mass.
+We have $\mu\le8\Psi$ by \cref{lem:localsplit,lem:pricing}.
+A light pad earns at least $y^\circ\delta(y^\circ)/2$ by the proof
+of \cref{lem:searchcost}, so \cref{lem:cutfits}(3) bounds its skin
+and peel by its credit times $1/(12L)$ and $\gsm/(6L)$ respectively.
+At a heavy ending the three children together earn at least
+$\vol(R)/8$, even when measured against $R$ alone. Their two skins
+weigh at most $\vol(R)/(384L)$ and their two peels at most
+$2\vol(R)/\Hsm$, by \cref{lem:thin}. Since $\gsm\Hsm=384L$ the same
+two credit bounds pay for these as well. Therefore
+\[
+       X\le\Psi/(12L),\qquad Y\le\gsm\Psi/(6L).
+\]
+Put $N'=\max\{\Nsm,\Hsm\}\le24\Nsm$. With
+$D=\lfloor\Delta/64\rfloor$ the two merge limits are at most
+$1024\gsm N'$ and $1024N'$ by the widths in \cref{lem:localsplit}.
+By~\eqref{eq:mergecost} their total cost is
 \[
   O\bigl(\gsm N'(Y+X)\bigr)+O\bigl(N'(\mu+Y)\bigr)
    =O\Bigl(\frac{\gsm^2}{L}\Nsm\Psi+\Nsm\Psi\Bigr)=O(\Nsm\Psi)
 \]
-in the light case, by $\gsm^2\le256L$ (\cref{lem:smallgrid}), and
-$O((\gsm+\Hsm)\mu)=O(L^{3/4}\Psi)$ in the heavy case. The block test
-has no growth cap. An accepted block grows by a factor of at most
-$1+\gsm/12$, so a search that removes a core of mass $y^\circ$ settles
-mass $O(\gsm y^\circ)$, and all searches of the call cost
-$O(\qcost\gsm\mu)=O(bL^{1/4}\mu)$ with the queue of \cref{lem:queue}.
-Since $\Nsm\ge L/b\ge L^{7/8}$, the call costs $O(\Nsm\Psi)$. A call
-that returns from its trial passes makes at most $16$ passes over its
-region.
+by $\gsm^2\le256L$ (\cref{lem:smallgrid}). By \cref{lem:searchcost},
+disjointness of the light cores and the queue of \cref{lem:queue},
+the searches cost $O(b(\mu+\gsm\Psi/L))=O(\Nsm\Psi)$, since
+$b\le L^{1/8}$ and $\Nsm\ge L^{7/8}$. A call that returns from its
+trial passes makes at most $16$ passes over its region.
 \end{proof}
 
 \begin{theorem}[A first algorithm]
