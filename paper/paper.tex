@@ -5277,21 +5277,27 @@ inputs. \Cref{app:experiments} has the details.
 \subsection{Three programs}
 
 \begin{description}
-\item[The reference solver] is about 2{,}500 lines of C++17
-  (\path{src/mikan.cpp}). In its namespace \isa{reference}, the entry
-  point \isa{aligned\_shortest\_paths} runs Mikan with aligned labels
-  (\cref{sec:aligned}). Its queue, under 100 lines
-  (\path{src/ball_aligned_queue.hpp}), is that of
-  \cref{lem:alignedqueue}, which the formal solver uses as well. The entry point
-  \isa{shortest\_paths} uses exact searches and the queue of
-  \cref{sec:queue} everywhere. The tests exercise both. Neither has a
-  formal proof.
-  \todo{freeze the reference solver and list here how it differs from
-  \cref{alg:split}, if at all}
-\item[The formal solver] is the function \isa{grid\_public} in
-  Isabelle/HOL (\cref{sec:verification}). It is not executed. Parts of
-  it have been refined to LLVM programs with instruction bounds
-  (\cref{tab:timed}), which are not yet linked into the library.
+\item[The reference solver] is C++17 in \path{src/mikan.cpp} at commit
+  \texttt{46919d7b4ab6}. In namespace \isa{reference},
+  \isa{aligned\_shortest\_paths} uses aligned labels in all searches
+  and the 89-line queue in \path{src/ball_aligned_queue.hpp}
+  (\cref{lem:alignedqueue}). The entry point \isa{shortest\_paths}
+  uses exact searches and a van Emde Boas queue (\cref{cor:exact}).
+  The two versions share the local remainder, division, tolerance
+  test, wide cuts and nested heavy ending of \cref{alg:split}. Their
+  depth rules agree for $b=1$. The solver visits centers in the order
+  inherited from the region, starting with reverse DFS finish order.
+  It skips a wide merge when there were no wide cuts. The code uses
+  an ordered map for sparse vertex names and checked signed 128-bit
+  arithmetic for scaling, with signed 64-bit output. It can report a
+  range error. On a negative answer it returns original edge indices
+  for a path and a simple cycle (\cref{lem:failed-witness}). This
+  witness need not have minimum mean. The C++ code is tested separately.
+\item[The formal solver] has two complete timed entry points
+  (\cref{tab:timed}). Both use the aligned split. The second supplies
+  a minimum-mean witness (\cref{thm:cycle}). They are defined in the
+  semantics of Isabelle-LLVM and are separate from the checked-in
+  library binaries.
 \item[The library entry points] \isa{mikan::shortest\_paths} and
   \isa{mikan::shortest\_paths\_sparse}, when built with Clang, run LLVM
   code that Isabelle-LLVM generated from an earlier solver with one
@@ -5301,40 +5307,47 @@ inputs. \Cref{app:experiments} has the details.
   solver changed and is available at commit \isaold{f269c2e}.
 \end{description}
 
-Two shortcuts precede scaling in the C++ entry points. A bounded number
-of Bellman--Ford passes over the edges in input order, forward and
-backward, certifies the distances when a pass changes nothing. The
-reference entry also tries a first-in first-out label-correcting scan
-with a bounded number of steps. On many ordinary inputs one of the two
-succeeds, and Mikan proper is never started.
+The public reference entry tries up to three relaxation passes in
+input order, reverse order and input order again. It accepts a pass
+that makes no change. If the three passes finish without a certificate,
+a FIFO label-correcting scan may use up to $4m$ edge examinations. A
+third test, after compaction, tries one pass in reverse DFS finish
+order and checks feasibility. Each accepted label is attained by a
+walk, so feasibility certifies the distances. We turn off all three
+tests to measure scaling in isolation. The endpoint residue test of
+\cref{alg:solve} remains in place.
 
 \subsection{Which parts of the algorithm can an input reach?}
 \label{sec:regimes}
 
-The parameters of \cref{tab:params} depend on the input only through
-$b$, and $b=1$ whenever $\bits(V)\le256$, that is, for every graph that
-will ever be stored. \Cref{tab:regimes} gives the resulting numbers.
-The half-width of a peel is $\eta(\gamma)=\lfloor D\gamma/k\rfloor$ with
-$D\le\Delta/32$ and $\Delta\le4n'$, so on small regions the peels are
-empty and a merge on the peels has nothing to do.
+The grid counts in \cref{tab:params} depend only on $b$, and $b=1$
+whenever $\bits(V)\le256$. A peel of half-width zero is empty.
+For a half-width $\eta(\gamma)=\lfloor D\gamma/k\rfloor$ to be
+positive we need $D\gamma\ge k$, where $D=\lfloor\Delta/32\rfloor$
+and $\Delta\le4n'$. \Cref{tab:regimes} gives the necessary sizes.
+They concern the possibility of a positive width. The algorithm
+may never perform the corresponding cut.
 
 \begin{table}[!ht]
 \centering\small
 \renewcommand{\arraystretch}{1.2}
-\begin{tabular}{@{}lrrrl@{}}
+\begin{tabular}{@{}lrrrrr@{}}
 \toprule
-Grid & Peel width $\gamma$ & Blocks & Shells $k=4\gamma N$ & The peel is empty below\\
+Grid and peel & $\gamma$ & Blocks & Shells $k$ & Minimum $\Delta$ & Minimum $n'$\\
 \midrule
-Division & $\gdiv=4$ & $\Ndiv=24{,}576$ & 393{,}216 & $\Delta<3{,}145{,}728$, about 786{,}000 vertices\\
-Wide, outer peel & $\gout=32$ & $\Nwide=584$ & 74{,}752 & $\Delta<74{,}752$, about 18{,}700 vertices\\
-Wide, inner peel & $\gin=8$ & & & $\Delta<299{,}008$, about 74{,}800 vertices\\
-Simple (\cref{thm:simple}) & $\gsm=64$ & $\Nsm=721$ & 184{,}576 & $\Delta<184{,}576$, about 46{,}100 vertices\\
+Division, trimmed & 4 & 98{,}304 & 1{,}572{,}864 & 12{,}582{,}912 & 3{,}145{,}728\\
+Wide, outer & 32 & 584 & 74{,}752 & 74{,}752 & 18{,}688\\
+Wide, inner & 8 & 584 & 74{,}752 & 299{,}008 & 74{,}752\\
+Ending, outer & 32 & 3{,}072 & 393{,}216 & 393{,}216 & 98{,}304\\
+Ending, inner & 8 & 3{,}072 & 393{,}216 & 1{,}572{,}864 & 393{,}216\\
+Simple, light (\cref{thm:simple}) & 64 & 721 & 184{,}576 & 184{,}576 & 46{,}144\\
 \bottomrule
 \end{tabular}
-\caption{The parameters for $b=1$, where $L=256$, $\tau=4$ and a call
-is small below mass $2^{2\tau}=256$. The last column uses
-$\Delta\le4n'$. Small calls divide on the division grid, whose peel is
-always empty for them, since $\Delta\le4|S|<1024$.}
+\caption{Thresholds at $b=1$, $L=256$, $\tau=4$. A local thin cut
+uses $\Hdiv=24{,}576$ blocks, but the exact peel is trimmed to the
+division width determined by $\Ndiv=98{,}304$. Every small call has
+$\Delta\le4|S|<1024$, hence empty exact peels. The separate simple
+algorithm takes $D=\lfloor\Delta/64\rfloor$.}
 \label{tab:regimes}
 \end{table}
 
@@ -5344,13 +5357,13 @@ always empty for them, since $\Delta\le4|S|<1024$.}
 % axis: log10 of the number of vertices
 \draw[->] (2,0)--(9.6,0) node[right,font=\small] {vertices};
 \foreach \e in {2,...,9}{\draw (\e,0.08)--(\e,-0.08) node[below,font=\footnotesize] {$10^{\e}$};}
-\foreach \y/\x/\t in {0.5/4.27/{outer peel of a wide cut},1.2/9.4/{peel of a small call (division grid)},1.9/4.87/{inner peel of a wide cut},2.6/5.90/{peel inside a division}}{
+\foreach \y/\x/\t in {0.5/4.27/{outer peel of a wide cut},1.2/4.87/{inner peel of a wide cut},1.9/4.99/{outer peel at a heavy ending},2.6/5.59/{inner peel at a heavy ending},3.3/6.50/{trimmed peel inside a division}}{
   \draw[black!30,line width=5pt] (2,\y)--(\x,\y);
   \draw[peelin,line width=5pt] (\x,\y)--(9.4,\y);
   \node[font=\footnotesize,anchor=south west] at (6.2,\y+0.06) {\t};
 }
-\draw[densely dashed] (5.42,0)--(5.42,3.25);
-\node[font=\footnotesize,anchor=south] at (5.42,3.25) {largest input of \cref{tab:times}};
+\draw[densely dashed] (5.42,0)--(5.42,4.05);
+\node[font=\footnotesize,anchor=south] at (5.42,4.05) {largest input of \cref{tab:times}};
 \fill[black!30] (2.0,-1.0) rectangle (2.35,-0.84);
 \node[font=\footnotesize,anchor=west] at (2.4,-0.92) {the peel is always empty};
 \fill[peelin] (5.2,-1.0) rectangle (5.55,-0.84);
@@ -5361,10 +5374,10 @@ recursion the regions are smaller and the peels are empty again.}
 \label{fig:regimes}
 \end{figure}
 
-Two consequences follow. First, on inputs of ordinary size almost all
-calls work with empty peels, and every merge of Mikan then runs with
-the crossing cost of the skin alone. Second, the cases that matter for
-the bound have to be \emph{forced} in tests.
+On our largest input a wide cut could have two nonempty peels.
+The division merges can use only the crossing cost of a skin, since
+their trimmed peels are empty. To exercise the cases that matter
+for the bound we also test with coarser grids.
 
 \subsection{Tests}
 
