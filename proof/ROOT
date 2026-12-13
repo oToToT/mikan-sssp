@@ -874,3 +874,8 @@ session Mikan_Batch_Vcollect in batch_vcollect = Mikan_Batch_Vside +
 session Mikan_Batch_Vdouble in batch_vdouble = Mikan_Batch_Vseed +
   description "Doubling the budget of a seeded search."
   theories Veb_Recover_W
+
+session Mikan_Batch_Vview in batch_vview = Mikan_Batch_Vdouble +
+  description "Filtering the retained records of a multi-source search."
+  sessions Mikan_Batch_Gridheavy
+  theories Veb_Slices_W
