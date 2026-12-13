@@ -269,7 +269,7 @@ end
 end
 
 definition scale_units where
-  "scale_units v = (3*(48000000+7*2^25) * v * ((2::nat)^band_bits v)^12)"
+  "scale_units v = (3*(48000000+7*2^25) * v * (grid_rate (band_bits v) * band_levels v))"
 
 abbreviation "scale_time v \<equiv> clock_unit * scale_units v + clock_entry"
 
@@ -280,11 +280,13 @@ lemma scale_time_polynomial:
   "scale_time v \<le> (2::nat)^78 * (Suc v)^3"
 proof -
   let ?L = "band_levels v"
-  have a: "((2::nat)^band_bits v)^12 \<le> ?L^2"
-    unfolding band_levels_def power_mult[symmetric]
-    by (rule power_increasing) simp_all
+  have rate: "grid_rate (band_bits v) \<le> ?L"
+    unfolding band_levels_def grid_rate_def
+    by (rule order_trans[OF min.cobounded1], rule power_increasing) simp_all
+  have a: "grid_rate (band_bits v) * ?L \<le> ?L^2"
+    unfolding power2_eq_square by (rule mult_le_mono1[OF rate])
   have b: "?L \<le> 256 * Suc v" by (rule order_trans[OF band_levels_le], rule mult_le_mono2, simp add: bits_le)
-  have t: "v * ((2::nat)^band_bits v)^12 \<le> Suc v * (256 * Suc v)^2"
+  have t: "v * (grid_rate (band_bits v) * band_levels v) \<le> Suc v * (256 * Suc v)^2"
     by (intro mult_le_mono order_trans[OF a] power_mono[OF b]) auto
   have u: "Suc v * (256 * Suc v)^2 = 65536 * Suc v ^ 3"
     by (simp only: power_mult_distrib power3_eq_cube power2_eq_square mult_ac; simp add: mult_ac)
@@ -299,7 +301,7 @@ proof -
     show ?thesis by (rule order_trans[OF ub], unfold mult.assoc[symmetric] distrib_right[symmetric],
        rule mult_le_mono1, simp add: power_numeral_even power_numeral_odd)
   qed
-  show ?thesis unfolding scale_units_def mult.assoc by (rule calc[OF t[unfolded u] h])
+  show ?thesis unfolding scale_units_def mult.assoc by (rule calc[OF t[unfolded u mult.assoc] h])
 qed
 
 context word_rows

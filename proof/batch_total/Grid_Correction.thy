@@ -8,7 +8,7 @@ begin
 
 abbreviation "grid_tau \<equiv> ((2::nat)^nested_exponent bandb)"
 
-abbreviation "grid_factor \<equiv> ((2::nat)^bandb)^4"
+abbreviation "grid_factor \<equiv> grid_rate bandb"
 
 fun grid_calls where
   "grid_calls c 0 X incoming = Call X (min incoming (4*card X)) []"
@@ -240,7 +240,7 @@ theorem grid_tree_budget:
         node_credit (region_mass (piece s)) (dpar s) region_mass
           (deep_requests (grid_shape_at c (piece s) (dpar s)))"
   shows "Recursion_Cost.tsum work (grid_calls c (Suc (volume+4*N)) V (4*N)) \<le>
-    3*(U+T)*real volume*real ((2::nat)^bandb)^12"
+    3*(U+T)*real volume*real (grid_factor * bandL)"
 proof -
   interpret R: recursion V "(!) masses" bandL by (rule band_recursion)
   let ?tree = "grid_calls c (Suc (volume+4*N)) V (4*N)"
@@ -370,12 +370,12 @@ proof -
   qed
   have price: "3*(U*?g+T*?t)*?mass ?tree*?L^2/(1*?L) = 3*(U*?g+T*?t)*real volume*?L"
     using L1(2) by (simp add: grid_calls_top power2_eq_square mult.assoc del: grid_calls.simps)
-  have small: "?t \<le> ?g" using K.nested_depth(1) by (simp only: of_nat_le_iff; arith)
+  have small: "?t \<le> ?g" using K.rate_bounds(1) by (simp only: of_nat_le_iff; arith)
   have "3*(U*?g+T*?t)*real volume*?L \<le> 3*(U*?g+T*?g)*real volume*?L"
     by (intro mult_left_mono mult_right_mono add_mono pos small order_refl; simp del: of_nat_sum)
-  also have "\<dots> = 3*(U+T)*real volume*real ((2::nat)^bandb)^12"
+  also have "\<dots> = 3*(U+T)*real volume*real (grid_factor * bandL)"
   proof -
-    have eq: "real ((2::nat)^bandb)^12 = ?g * ?L" by (simp add: band_levels_def power_add[symmetric])
+    have eq: "real (grid_factor * bandL) = ?g * ?L" by simp
     show ?thesis unfolding eq by algebra
   qed
   finally show ?thesis using bound[unfolded price] by (rule order_trans[rotated])
@@ -383,7 +383,7 @@ qed
 
 theorem grid_correction_bill:
   shows "Recursion_Cost.tsum (grid_call_work c) (grid_calls c (Suc (volume+4*N)) V (4*N)) \<le>
-    3*((48000000::real)+7*2^25)*real volume*real ((2::nat)^bandb)^12"
+    3*((48000000::real)+7*2^25)*real volume*real (grid_factor * bandL)"
 proof (rule grid_tree_budget[where U="(48000000::real)" and T="7*2^25"])
   show "0 \<le> (48000000::real)" "0 \<le> (7*2^25::real)" by simp_all
 next
