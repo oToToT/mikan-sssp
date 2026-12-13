@@ -1,6 +1,6 @@
 section \<open>Sources of the pieces in the flat representation\<close>
 theory Local_Tags
-  imports "Mikan_Local_Plan.Local_Heavy_W" "Mikan_Local_Plan.Local_Side_W"
+  imports "Mikan_Local_Arrays.Deep_Scatter_W"
 begin
 
 text \<open>A cut tree with n cuts, regardless of its shape, has an

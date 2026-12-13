@@ -1,6 +1,6 @@
 section \<open>Creating an independent second view of a search trace\<close>
 theory Copy_Records_W
-  imports Deep_Wide_Lists_W
+  imports "Mikan_Driver.Driver_Rate"
 begin
 
 text \<open>The cursor search stores the records once. Immediately before

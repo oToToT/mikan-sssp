@@ -46,8 +46,6 @@ sepref_def wstore_cut_impl is "uncurry (PR_CONST (wstore_cut TYPE('l::len2)))"
   apply (annot_snat_const "TYPE('l)")
   by sepref
 
-abbreviation "cut_buffer n zs \<equiv> (length zs, map Some zs @ replicate (n-length zs) None)"
-
 lemma wstore_cut_spec:
   assumes free: "length zs < n" and fit: "n < max_snat LENGTH('l::len2)"
   shows "wstore_cut TYPE('l) z (cut_buffer n zs) \<le> SPECT

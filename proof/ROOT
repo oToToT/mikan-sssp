@@ -156,7 +156,11 @@ session Mikan_Local_Plan in local_plan = Mikan_Local_Basis +
   description "Constructing a local plan, including both endings."
   theories Local_Heavy_W Local_Side_W
 
-session Mikan_Local_Ends in local_ends = Mikan_Local_Plan +
+session Mikan_Local_Arrays in local_arrays = Mikan_Local_Plan +
+  description "Common storage, sorted cut lists and two-ended packing."
+  theories Deep_Scatter_W
+
+session Mikan_Local_Ends in local_ends = Mikan_Local_Arrays +
   description "Size and source annotations of the local split."
   theories Local_Center_W Local_Light_W
 

@@ -7,12 +7,6 @@ type_synonym candidate_row = "nat list \<times> nat list \<times> nat"
 type_synonym wrows = "(nat list \<times> nat) option list \<times> (nat \<times> nat list) option list"
 abbreviation "wrows_assn TY \<equiv> eoarray_assn (vs_assn TY \<times>\<^sub>a snat_assn' TY)
   \<times>\<^sub>a eoarray_assn (snat_assn' TY \<times>\<^sub>a vs_assn TY)"
-type_synonym wouter_array = "(nat \<times> nat list) option list"
-abbreviation "wouter_array_assn TY \<equiv> eoarray_assn (snat_assn' TY \<times>\<^sub>a vs_assn TY)"
-
-abbreviation "wbcw TY \<equiv> snat_assn' TY"
-abbreviation "wbcv TY \<equiv> wgs_nat TY"
-
 type_synonym wflat_vertices = "nat \<times> nat list"
 
 abbreviation "wflat_vertices_assn TY \<equiv> snat_assn' TY \<times>\<^sub>a array_assn (snat_assn' TY)"

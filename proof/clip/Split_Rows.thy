@@ -22,9 +22,6 @@ proof -
     using assms unfolding wnode_full_def prod.case by (blast intro: M)+
 qed
 
-lemma sorted_set_list: "sorted_wrt (<) Ps \<Longrightarrow> sorted_list_of_set (set Ps) = Ps"
-  by (simp add: sorted_list_of_set_sort_remdups strict_sorted_iff distinct_remdups_id sorted_sort_id)
-
 lemma layout_cases:
   assumes "sized_node Ps tree x"
   obtains ks t bi os v bo where "x = (length ks,length os,ks,t,bi,os,v,bo)"

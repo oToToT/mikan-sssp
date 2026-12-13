@@ -1,6 +1,6 @@
 section \<open>Gap and peel order in a path of cuts\<close>
 theory Wide_Order
-  imports "Mikan_Driver.Driver_Rate"
+  imports Cut_Tables
 begin
 
 text \<open>Outward cuts append to the left of the remaining interval,

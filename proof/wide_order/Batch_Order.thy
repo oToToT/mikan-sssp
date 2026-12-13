@@ -1,6 +1,6 @@
 section \<open>Recovering wide nodes from chronological cuts\<close>
 theory Batch_Order
-  imports Deep_Scatter_W
+  imports "Mikan_Driver.Driver_Rate"
 begin
 
 abbreviation "directed_cuts mid out ts \<equiv> map cutab (map (peel_of mid) (cuts_in out ts))"
