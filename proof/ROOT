@@ -552,3 +552,12 @@ session Mikan_Batch_Traverse in batch_traverse = Mikan_Batch_Splice +
     Splice_Loop_W
     Splice_Step
     Splice_Bill
+
+session Mikan_Batch_Walk in batch_walk = Mikan_Batch_Traverse +
+  description "The recursive division of the current remainder."
+  options [browser_info = false]
+  theories
+    Walk_W
+    Walk_Data
+    Walk_Dispatch
+    Walk_Call
