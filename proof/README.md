@@ -13,7 +13,7 @@ proof of Theorem 1.1. The session below checks the following parts of
 the argument. It depends on the existing deep solver.
 
 ```sh
-proof/build.sh Mikan_Batch_RAM Mikan_Batch_LLVM
+proof/build.sh Mikan_Batch_Pair
 ```
 
 * [Batch_Frontier](batch/Batch_Frontier.thy) pairs exact leaves with
@@ -177,20 +177,40 @@ releases both tables, filters the old domain by the new mask and either
 constructs the heavy node or requests another division. The bound is
 $(2s+473)R+321$ copies of `Ktransition`.
 
-[`wdriver_llvm`](batch_driver/Batch_Driver_Bill.thy) is conditional
-on a supplied LLVM refinement for residual division and its
-[`division_step` specification](batch_driver/Batch_Iteration_W.thy).
-Let $p(A)$ be the allowance for constructing the division on $A$.
-Starting with the prepared buffers, the loop costs at most
+### Building both merge nodes
+
+The [local split](batch_local/Local_Split_W.thy) searches the padded
+domain. Its [expansion](batch_splice/Expand_W.thy) clips each outer
+list to the inherited exact domain. The [traversal loop](batch_traverse/Splice_Bill.thy)
+passes even row $2i$ to child $i$ and appends each odd row directly.
+The recursive [LLVM theorem](batch_walk/Walk_Call.thy) keeps the two
+output cursors, search clock and input ownership in the invariant.
+
+For a remainder of mass $R$, we reserve $8R+1$ slots in each output
+array. [Trimming and numbering](batch_output/Finish_Walk_W.thy) move
+only row headers. An empty child still needs 16 credits. A nonempty
+split of mass $a$ has at most $4a$ children, so a reserve of $64a$
+covers their fixed costs. The [level bound](batch_walk/Walk_Bill.thy)
+sums the remaining costs using $\Phi$. Write
 
 $$
-\sum_{A\in\mathcal A} p(A) + 4(2s+473)M + 322(1+3e) + 1
+F=(4(53+15k+7h_c)+840)(26\gamma+36)+\gamma+195,\qquad
+q_{\rm div}=2(8\tau+1)F+78.
 $$
 
-copies of `Kdriver K`, where $K$ is the cost vector of the supplied
-routine and $\mathcal A$ is the actual sequence of remainders.
-The [loop invariant](batch_driver/Batch_Chain_W.thy) tracks two
-search clocks and the chronological list of cuts across restarts.
+[One complete division](batch_build/Build_Division_W.thy) costs at
+most $q_{\rm div}R+47$ credits. [`run_divisions_llvm`](batch_build/Run_Divisions_W.thy)
+instantiates the [driver](batch_driver/Batch_Driver_Bill.thy) with
+this routine. The actual remainders have total mass at most $4M$,
+and there are at most $1+3e$ of them. The loop therefore costs at most
+
+$$
+4(q_{\rm div}+2s+473)M + 369(1+3e) + 1
+$$
+
+copies of `Kdriver Kbuild_division`. The [loop invariant](batch_driver/Batch_Chain_W.thy)
+tracks two search clocks and the chronological list of cuts across
+restarts.
 
 [`wassemble_wide_llvm`](batch_wide/Batch_Wide_W.thy) takes the
 stored cuts, final mask, parent array and grid parameters. Each light
@@ -203,9 +223,15 @@ and [dispatch proof](batch_wide/Batch_Dispatch.thy) identify the wide
 node and show that skipping the middle child gives exactly the
 recursive requests in the specified order.
 
+[`make_pair_llvm`](batch_pair/Make_Pair_W.thy) joins the loop and
+wide-node assembly. Starting with a sorted domain, graph and grid
+data, and initialized workspaces, it adds $222M+48$ to the loop
+allowance in units of `Kmake_pair`. This includes copying the parent,
+allocating both buffers and clearing the active mask.
+
 The total correction charge is analytical. The timed proof still needs
-to construct the residual divisions and compose these routines with
-initialization, recursive solves, merges, scaling and the public entry.
+to compose the node construction with the surrounding initialization,
+recursive solves, merges, scaling and the public entry.
 
 ## Public Band solver refinement
 
@@ -872,12 +898,19 @@ fit. The standalone C++ computation of the proposal has a separate cost.
 | `deep/` | `Mikan_Deep` | Sections 8 and 9 give the deep split of Theorem 1.3. Section 11 explains the proofs of the computed corrections on CSR rows, the band fallback, public correctness and the total correction charge. |
 | `batch/` | `Mikan_Batch` | Public HOL correctness and charges over all visited scales for Section 10. |
 | `batch_ram/` | `Mikan_Batch_RAM` | Batched charges in the original input size and counted seeded searches. |
+| `batch_local/` | `Mikan_Batch_Local` | Local splits with the peel width of the residual merge. |
 | `batch_llvm/` | `Mikan_Batch_LLVM` | Timed setup, grid, block reader, paired seeded search and trace recovery. |
 | `batch_division/` | `Mikan_Batch_Division` | Live intersections, target visits, mask updates and cut storage. |
 | `batch_pass/` | `Mikan_Batch_Pass` | Table construction, tolerance rule, conditional removal loop and heavy ending. |
 | `batch_layout/` | `Mikan_Batch_Layout` | Pairing, cleanup and timed transition from a completed division. |
 | `batch_driver/` | `Mikan_Batch_Driver` | Iteration and combined cost given a timed division routine. |
 | `batch_wide/` | `Mikan_Batch_Wide` | Directional packing and the unique slot for the remainder. |
+| `batch_splice/` | `Mikan_Batch_Splice` | Split a padded piece and clip local rows to its exact subset. |
+| `batch_traverse/` | `Mikan_Batch_Traverse` | Traverse alternating children and separators. |
+| `batch_walk/` | `Mikan_Batch_Walk` | Recursive division and its cost by level. |
+| `batch_output/` | `Mikan_Batch_Output` | Trim and number the tables of a completed traversal. |
+| `batch_build/` | `Mikan_Batch_Build` | Timed residual division and the full loop over remainders. |
+| `batch_pair/` | `Mikan_Batch_Pair` | Construct both merge nodes and locate the inner solution. |
 | `deep_ram/` | `Mikan_Deep_RAM` | Input-size charge bound, setup, region tests, decisions at restart centers, heavy endings, wide-cut scans and fallback proofs. |
 | `deep_llvm/` | `Mikan_Deep_LLVM` | LLVM instruction credits for these operations and the public fallback case. |
 | `ram/` | `Mikan_RAM` | Step-counted programs on a unit-cost RAM: the radix queue, the band solver, scaling, Dijkstra and the front end, composed into `rpublic` with its step bound and a bound on every value it stores. |

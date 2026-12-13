@@ -32,13 +32,12 @@ a negative cycle as a witness.
 [Section 10](paper/paper.pdf#page=30) gives the batched algorithm and
 its word-RAM proof. [Isabelle](proof/README.md#batched-split) proves
 correctness from the original edge list and bounds the total work charged
-to all scaling rounds. The timed LLVM proof covers the
-[transition after each division](proof/batch_layout/Batch_Transition_W.thy)
-and the [construction of the wide merge node](proof/batch_wide/Batch_Wide_W.thy).
-The [loop theorem](proof/batch_driver/Batch_Driver_Bill.thy) assumes a
-timed routine for constructing each residual division. That routine
-and the full batched LLVM bound remain open. The band solver has an
-end-to-end LLVM instruction bound.
+to all scaling rounds. In Isabelle-LLVM with Time,
+[`make_pair_llvm`](proof/batch_pair/Make_Pair_W.thy) bounds the cost of
+building both merge nodes from the sorted domain, graph and grid data,
+and initialized workspaces. It covers all divisions and retries.
+The end-to-end LLVM bound for the batched solver remains open. The band
+solver has an end-to-end LLVM instruction bound.
 
 ## How the algorithm saves work
 
@@ -68,7 +67,7 @@ because a path can travel farther before it must switch pieces.
    starting mass.
 
 [Section 2 of the paper](paper/paper.pdf#page=4) starts with a four-vertex
-example and illustrates the merges. [Appendix A](paper/paper.pdf#page=49)
+example and illustrates the merges. [Appendix A](paper/paper.pdf#page=50)
 traces how the algorithm developed, including why we doubled the original merge
 limit when proving correctness.
 
@@ -258,7 +257,9 @@ applies `correct_shortest_paths fits_signed_64_bits` to the labels they encode.
 | [`band_ram.wstage_llvm`](proof/batch_pass/Batch_Stage_W.thy) | timed LLVM | Starting with the exact and padded lists, select targets, test tolerance, run the conditional removal loop and release the table. |
 | [`band_ram.wseed_end_llvm`](proof/batch_pass/Batch_Heavy_W.thy) | timed LLVM | Turn both traces of a heavy ending into three children and the five lists used by the merge. |
 | [`band_ram.wtransition_llvm`](proof/batch_layout/Batch_Transition_W.thy) | timed LLVM | Keep an accepted node or free it and produce the sorted remainder for a heavy ending or restart. |
-| [`band_ram.wdriver_llvm`](proof/batch_driver/Batch_Driver_Bill.thy) | conditional timed LLVM | Run successive divisions with an explicit hypothesis on the supplied division routine and its cost. |
+| [`band_ram.wwalk_llvm`](proof/batch_walk/Walk_Call.thy), [`walk_limit`](proof/batch_walk/Walk_Bill.thy) | timed LLVM | Traverse padded and exact children in order. Charge each level to the volume potential, including empty children. |
+| [`band_ram.build_division_llvm`](proof/batch_build/Build_Division_W.thy), [`run_divisions_llvm`](proof/batch_build/Run_Divisions_W.thy) | timed LLVM | Construct a full division and run the stopping tests and retries on the actual remainders. |
+| [`band_ram.make_pair_llvm`](proof/batch_pair/Make_Pair_W.thy) | timed LLVM | Construct the two merge nodes, the sorted remainder and its slot in the wide node. |
 | [`band_ram.wassemble_wide_llvm`](proof/batch_wide/Batch_Wide_W.thy), [`skip_wide_slot`](proof/batch_wide/Batch_Dispatch.thy) | timed LLVM and layout | Pack the saved cuts around the remainder and identify the slot for the inner solution. |
 | `deep_public_correct` | algorithm | The deep solver answers exactly on valid input, and its answer satisfies the contract. |
 | `deep_all_scale_bills`, `deep_input_correction_charges` | algorithm | The charges of the visited scaling rounds, in terms of the compact graph and of the input. |
@@ -286,7 +287,7 @@ applies `correct_shortest_paths fits_signed_64_bits` to the labels they encode.
 
 The handwritten C++ reference solver is tested and has no formal proof.
 [Section 11](paper/paper.pdf#page=35) explains the proof techniques, and
-[Appendix B](paper/paper.pdf#page=53) maps the paper's statements to these
+[Appendix B](paper/paper.pdf#page=54) maps the paper's statements to these
 theorems. The [proof guide](proof/README.md#what-you-have-to-trust) lists
 what you have to trust: the contract, Isabelle, the cost model and code
 generator of Isabelle-LLVM, Clang and the runtime.

@@ -2787,8 +2787,8 @@ from above even if few vertices are reachable.
 Algorithm & Public specification & Cost proved in Isabelle\\
 \midrule
 Batched split & Unbounded integers, \isa{batch\_public} &
-Charges over the visited scales, including discarded divisions,
-retained cuts and the band fallback.\\[3pt]
+Charges over the visited scales, including the band fallback.
+LLVM credits for constructing both merge nodes of a batched split.\\[3pt]
 Deep split & Unbounded integers, \isa{deep\_public} &
 Charges for the correction trees over the visited scales,
 including restarts and the band fallback.\\[3pt]
@@ -3103,19 +3103,49 @@ a bit requesting a new division. Theorem \isa{wtransition\_llvm}
 bounds this work, including the stopping rule and removal pass, by
 $(2s+473)R_0+321$ copies of a fixed cost vector.
 
-The loop theorem \isa{wdriver\_llvm} is conditional. Suppose a routine
-constructs the residual node on $A$ within $p(A)$ credits and
-preserves the workspace invariant. The loop starts with the sorted
-domain and prepared buffers. For the sequence $\mathcal A$ of
-remainders on which it invokes that routine, its bound is
+\paragraph{Building the division in depth-first order.}
+The traversal carries two sorted lists at each call. The padded list
+$P$ determines the search and the cut. The exact list $A\subseteq P$
+determines which vertices this call contributes to the outer merge.
+At a split the program intersects each new outer list with $A$.
+It passes even list $2i$ to child $i$ and writes each odd list
+directly to the output. At a leaf it writes both $P$ and $A$.
+Thus a vertex shared by two padded children can be searched twice
+without entering two exact leaves. The proof of \isa{wwalk\_llvm}
+tracks both output cursors and the unconsumed suffixes of both
+input arrays. The recursive calls append their answers in place.
+
+Let $R$ denote the mass at the start of this division. The two
+outputs have at most $4R+1$ and $8R+1$ rows, respectively. We
+allocate $8R+1$ slots for each and finally move just the occupied
+row headers into arrays of the required sizes. No vertex list is
+copied in this last step. We then number the even rows. This
+procedure builds the same merge node even for a division that the
+stopping test will discard.
+
+Here is the bound of \isa{build\_division\_llvm}. Put
 \[
-  \sum_{A\in\mathcal A}p(A)+4(2s+473)M+322(1+3e)+1
+  F=(4(53+15k+7h_c)+840)(26\gamma+36)+\gamma+195,\qquad
+  q=2(8\tau+1)F+78.
 \]
-in units of a common cost vector. The loop tests the retry bit.
-The proof uses the length and total mass of $\mathcal A$ to pay for
-the iterations. Its invariant identifies the cuts in both buffers
-with the cuts of the abstract algorithm, in order, across all
-restarts.
+One division costs at most $qR+47$ credits. In particular a call
+on an empty child still costs up to $16$ credits. At a nonempty
+split of mass $a$ there are at most $4a$ children, so reserving
+these credits costs at most $64a$ at the parent. The remaining
+cost is summed by level using the potential $\Phi$, whose sum
+over the children is bounded by the parent's potential. The
+initial potential is at most $143R/128$, and there are at most
+$8\tau+1$ levels including the root (\isa{walk\_limit}).
+
+The loop invariant records the cuts in both buffers, in order,
+across all restarts. Since the remainder masses sum to at most $4M$
+and there are at most $1+3e$ divisions, \isa{run\_divisions\_llvm}
+bounds the loop, including all transitions, by
+\[
+    4(q+2s+473)M + 369(1+3e)+1
+\]
+copies of a fixed instruction vector. The program tests only a
+retry bit. The bound on the number of divisions is used in the proof.
 
 \paragraph{Locating the remainder in the wide merge.}
 A light cut that removes mass $a$ leaves a trace of at most $16a$
@@ -3132,9 +3162,15 @@ requests for the wide node (\isa{skip\_wide\_slot}).
 Given the stored cuts, the final mask and the grid parameters,
 \isa{wassemble\_wide\_llvm} bounds assembly by $206M+38$ credits.
 
-The timed proof for the batched solver still requires a concrete
-implementation meeting the division hypothesis and a composition
-with the recursive solves, merges, scaling and public entry point.
+The theorem \isa{make\_pair\_llvm} combines these steps. Given the
+sorted parent, graph and grid data, initialized workspaces and
+sufficient word width, it returns both merge nodes, the sorted
+remainder and the index $\ell$. The allowance is the loop bound
+plus $222M+48$ credits in a common vector. This includes the initial
+copy of the parent, allocation of the cut buffers, assembly of the
+wide node and restoration of the mask. The public timed proof still
+requires the surrounding initialization, recursive solves, merge
+execution and scaling.
 
 \paragraph{The deep solver.}
 Setup from the bit-length table takes 25 RAM
