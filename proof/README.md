@@ -109,6 +109,31 @@ the decision loop, the bound is $12a(4p+7)+2$ copies of `Kbatch_loop`.
 [Batch_Instance](batch_ram/Batch_Instance.thy) derives the word bounds
 and proves that this charge uses the original graph's masses.
 
+The [target scan](batch_division/Batch_Intersect_W.thy) reads each exact
+set $Z$ once. It copies the members in the current remainder $U$ to a
+reusable array and sums the two masses. Its bound is $4\operatorname{vol}(Z)$
+copies of `Ktarget`. Summed over the targets of every division of the
+same region $X$, including skipped targets, these limits total at most
+$16\operatorname{vol}(X)$.
+
+[`band_ram.wvisit_llvm`](batch_division/Batch_Visit_W.thy) includes
+the scan. A tie or a minority costs three further credits. A strict
+majority costs $sa+39$ further credits, with $s=12(4p+7)+218$.
+The latter bound includes installing the two rows, the decision and
+replay, filtering out the temporary vertex, and computing the cut
+cursors in the light case. A heavy result gives both prefix balls for
+every radius through $2D$. These are copies of `Kvisit`.
+The [sum of search limits](batch_llvm/Batch_Search_Cost_W.thy) bounds
+the $sa+38$ portion by $(2s+76)\operatorname{vol}(X)$ over all actual
+cuts and the optional heavy ending.
+
+[`band_ram.wapply_cut_llvm`](batch_division/Batch_Store_W.thy) clears
+the core, subtracts its mass and appends the trace and cursors to one
+of two buffers. It uses at most the core mass plus six copies of
+`Kwide_pass`. The buffers represent a single list of cuts filtered by
+direction. These theorems assume allocated arrays of the specified
+sizes and a valid queue workspace.
+
 The total correction charge is analytical. The timed proof still has
 to connect these operations to the batched control flow, recursive
 merges and public entry point.

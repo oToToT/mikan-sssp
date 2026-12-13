@@ -3037,8 +3037,30 @@ $\vol(R)$ in the heavy case. Then $q_*\le a$, and the two extra
 searches use at most $4a$ budget units together.
 With the rows installed, \isa{wrecovery\_llvm} bounds the loop and
 replay by $12a(4(179+15k+7h_c)+7)+2$ copies of a fixed cost vector.
-The program returns the decision and both traces. A timed refinement
-of the entire batched solver remains open.
+The program returns the decision and both traces.
+
+The theorem \isa{wvisit\_llvm} starts one step earlier, with the
+exact set $Z$ of a compact leaf. One scan adds up its mass and copies
+the live vertices into a reusable array, adding up their mass as well.
+If $2\vol(Z\cap R)\le\vol(Z)$ the visit ends here. Otherwise the
+program installs both rows and runs the search. For a light cut it
+returns the direction and four positions in the winning trace.
+The first two delimit the core and the padded child, and the other
+two delimit the peel. For a heavy ending, both traces describe every
+ball through radius $2D$.
+
+Write $s=12(4(179+15k+7h_c)+7)+218$. In units of the visit's cost
+vector the bound is $4\vol(Z)+3$ for a skip and $4\vol(Z)+sa+39$
+otherwise. The terms $4\vol(Z)$ sum to at most $16M$ over all
+divisions, since the exact sets in each division are disjoint and
+the remainder masses sum to at most $4M$. On the path of cuts, the
+terms $sa+38$ sum to at most $(2s+76)M$, including a possible heavy
+ending (\isa{all\_wide\_search\_limits}). Finally,
+\isa{wapply\_cut\_llvm} clears the core in the active mask, subtracts
+its mass and saves the trace in the buffer for its direction. Only
+the core prefix is scanned, so this step costs at most the core mass
+plus six credits. A timed refinement of the entire batched solver
+remains open.
 
 \paragraph{The deep solver.}
 Setup from the bit-length table takes 25 RAM

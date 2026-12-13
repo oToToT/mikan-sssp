@@ -33,9 +33,10 @@ a negative cycle as a witness.
 its word-RAM proof. [Isabelle](proof/README.md#batched-split) proves
 correctness from the original edge list and bounds the total work charged
 to all scaling rounds. For the batched split, the timed LLVM proofs
-include [the search from a set of seeds](proof/batch_llvm/Batch_Replay_W.thy)
-on prepared rows, with both directions, all retries and recovery of
-the two distance traces. The full timed LLVM result covers the band solver.
+include [a visit to a compact target](proof/batch_division/Batch_Visit_W.thy).
+It checks how much of the target survives, installs the surviving
+vertices as seeds when a strict majority remains, and runs the search
+in both directions. The full timed LLVM result covers the band solver.
 
 ## How the algorithm saves work
 
@@ -250,6 +251,8 @@ applies `correct_shortest_paths fits_signed_64_bits` to the labels they encode.
 | [`batch_probe.wprobe_llvm`](proof/batch_llvm/Batch_Probe_W.thy) | timed LLVM | One seeded direction on the augmented graph, including the queue and block decision. |
 | [`batch_pair.wbatch_loop_llvm`](proof/batch_llvm/Batch_Loop_W.thy) | timed LLVM | Retry both directions until a light direction wins or both are heavy. Return the decision and the successful budget. |
 | [`batch_instance.wrecovery_llvm`](proof/batch_llvm/Batch_Replay_W.thy) | timed LLVM | Recover both traces and charge the loop and replay to the mass removed or, for a heavy ending, to the remaining mass. |
+| [`band_ram.wvisit_llvm`](proof/batch_division/Batch_Visit_W.thy) | timed LLVM | Scan one target, skip it or update both rows and return the cut cursors or the two heavy traces. |
+| [`band_ram.wapply_cut_llvm`](proof/batch_division/Batch_Store_W.thy) | timed LLVM | Update the active mask and remaining mass and save the light cut in its direction's buffer. |
 | `deep_public_correct` | algorithm | The deep solver answers exactly on valid input, and its answer satisfies the contract. |
 | `deep_all_scale_bills`, `deep_input_correction_charges` | algorithm | The charges of the visited scaling rounds, in terms of the compact graph and of the input. |
 | [`band_public_correct`](proof/band/Band_Public.thy), [`band_all_scale_bills`](proof/band/Band_Cost.thy) | algorithm | The same two statements for the band solver `band_public`, with the charge of Theorem 1.2. |
