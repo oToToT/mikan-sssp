@@ -42,8 +42,8 @@ sepref_def wwide_filter_impl is "uncurry (PR_CONST (wwide_filter TYPE('l::len2))
   apply (annot_snat_const "TYPE('l)")
   by sepref_solver
 
-text \<open>The filter has the same body cost as the vertex filter in
-  the band solver. The dynamic array stores a pair in one cell.\<close>
+text \<open>Each iteration checks one vertex and appends at most one pair.
+  The dynamic array stores a pair in one cell.\<close>
 
 lemma wlive_step_spec:
   assumes i: "i < length pts" and v: "snd (pts ! i) < length a"

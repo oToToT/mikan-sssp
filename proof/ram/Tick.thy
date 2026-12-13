@@ -5,14 +5,13 @@ begin
 
 declare list_update_beyond [simp]
 
-text \<open>A unit-cost random-access machine. A program returns its value and
-  the number of steps it took. Lists stand for arrays, changed in place; other data, such as
-  the nodes of a leftist heap, are records that are never changed, reached by pointers. One
-  step reads or writes one cell, performs one arithmetic, bit or comparison operation, makes
-  one test or allocates one cell. Programs build their values only with \<open>step n e\<close>, where
-  \<open>e\<close> needs at most \<open>n\<close> such operations, and by calling other counted programs, whose own
-  counts are added. \<open>Flat_Steps\<close> checks both rules over every program that the solver
-  reaches: each step is flat, and each list can be one array changed in place.
+text \<open>A program returns a value and the number of unit-cost RAM steps.
+  A step can read or write a cell, allocate one cell, test a condition or
+  perform one arithmetic, bit or comparison operation. Lists represent
+  arrays. A call to \<open>step n e\<close> charges \<open>n\<close> operations for \<open>e\<close>.
+  Calls to other counted programs add their own costs. For the programs
+  checked by \<open>RAM_Audit\<close>, the audits in \<open>Audit\<close> check that steps cover
+  these costs and that each array can be updated in place.
 
   A program also records \<open>tmag\<close>, the largest number in any value that one of its steps
   produced. A bound \<open>B\<close> on \<open>tmag\<close> says that a word of \<open>\<lceil>log\<^sub>2 (B + 1)\<rceil> + 1\<close> bits holds every
