@@ -50,7 +50,7 @@ session Mikan_Band in band = Mikan_Adaptive +
   description "Band splits, budgeted band searches, two-level merging, the bill of one scale and the public band SSSP solver."
   options [browser_info = false]
   sessions Mikan_Math Mikan_Staged
-  theories Band_Cost
+  theories Band_Bill
 
 session Mikan_RAM in ram = Isabelle_LLVM_Time +
   description "Counted operations for searches, readers, collection and heavy cuts."
@@ -62,10 +62,8 @@ session Mikan_Word_Ops in ram_llvm = Mikan_RAM +
   theories Trial_W
 
 session Mikan_Deep in deep = Mikan_Band +
-  description "Wide restart cuts, residual division and cost of the deep split."
-  sessions Mikan_Math Mikan_Staged Mikan_Adaptive
-  theories
-    Deep_Scale_Bill
+  description "Cut plans, flat divisions, recursive execution and merge charges."
+  theories Deep_Recursion Deep_Local_Cuts Deep_Merge_Accounting
 
 session Mikan_Batch in batch = Mikan_Deep +
   description "Seeded balls, removal traces and the charge for a cut."

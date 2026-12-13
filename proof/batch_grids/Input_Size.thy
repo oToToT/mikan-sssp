@@ -1,6 +1,6 @@
 section \<open>Sizes and bit lengths after compaction\<close>
 theory Input_Size
-  imports "Mikan_Adaptive.Staged_Public" "Mikan_Deep.Deep_Scale_Bill"
+  imports "Mikan_Adaptive.Staged_Public" "Mikan_Band.Band_Bill"
 begin
 
 lemma bits_le: "bits x \<le> x"
@@ -251,6 +251,8 @@ end
 
 context word_rows
 begin
+
+abbreviation "region_mass \<equiv> sum ((!) masses)"
 
 lemma deep_region_mass:
   assumes dis: "distinct vs" and sub: "set vs \<subseteq> V"

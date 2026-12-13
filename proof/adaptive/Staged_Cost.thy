@@ -88,4 +88,26 @@ proof -
   qed
 qed
 end
+
+context word_scaling
+begin
+
+lemma visited_capped:
+  assumes "c \<in> set (visited_costs k p)"
+  shows "\<exists>j q. c = capped j q"
+  using assms
+proof (induction k arbitrary: p)
+  case 0 then show ?case by simp
+next
+  case (Suc k)
+  have "c = capped k p \<or> (\<exists>p'. c \<in> set (visited_costs k p'))"
+    using Suc.prems by (auto simp: Let_def split: option.splits)
+  then show ?case using Suc.IH by blast
+qed
+
+end
+
+lemma sum_list_const_real: "sum_list (map (\<lambda>_. r) xs) = real (length xs) * (r::real)"
+  by (induction xs) (simp_all add: algebra_simps)
+
 end

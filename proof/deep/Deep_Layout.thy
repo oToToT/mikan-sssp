@@ -1,6 +1,6 @@
 section \<open>Flattening the division and the wide cuts\<close>
 theory Deep_Layout
-  imports Deep_Wide "Mikan_Band.Band_Merge_Work"
+  imports "Mikan_Band.Band_Bill"
 begin
 
 text \<open>
@@ -75,6 +75,10 @@ subsection \<open>A chain of wide cuts\<close>
 
 type_synonym 'v wide_cut = "('v \<Rightarrow> int) \<times> int \<times> bool \<times> nat"
 
+fun wide_remainder :: "('a \<Rightarrow> 'b \<Rightarrow> 'b) \<Rightarrow> 'a list \<Rightarrow> 'b \<Rightarrow> 'b" where
+  "wide_remainder carve_one [] A = A"
+| "wide_remainder carve_one (p#ps) A = wide_remainder carve_one ps (carve_one p A)"
+
 fun after_wide_cut where
   "after_wide_cut A None = A"
 | "after_wide_cut A (Some (h,r,out,p)) =
@@ -102,117 +106,25 @@ fun carve_deep :: "('a \<Rightarrow> 'v set \<Rightarrow> 'v wide_cut option) \<
         if out then Deep_Cut h r True p (Deep_Leaf d) (carve_deep select ss (high_pad Q h r True p) d)
         else Deep_Cut h r False p (carve_deep select ss (low_pad Q h r False p) d) (Deep_Leaf d))"
 
-theorem carve_deep_ok:
-  assumes domain: "A \<subseteq> Q"
-    and selected: "\<And>s R h r out p. s \<in> set centers \<Longrightarrow> R \<subseteq> Q \<Longrightarrow>
-      select s R = Some (h,r,out,p) \<Longrightarrow> rises E c R h \<and> t \<le> Suc p"
-  shows "deep_plan_ok E c t A (carve_deep select centers A d)"
-  using domain selected
-proof (induction centers arbitrary: A)
+lemma wide_remainder_leaf:
+  "(wide_remainder (\<lambda>z A. after_wide_cut A (select z A)) cs P,d)
+    \<in> set (deep_children P (carve_deep select cs P d))"
+proof (induction cs arbitrary: P)
   case Nil
-  show ?case by simp
+  then show ?case by simp
 next
-  case (Cons s ss)
-  have tail: "rises E c R h \<and> t \<le> Suc p"
-    if "u \<in> set ss" "R \<subseteq> Q" "select u R = Some (h,r,out,p)" for u R h r out p
-  proof -
-    have "u \<in> set (s#ss)" using that(1) by simp
-    then show ?thesis by (rule Cons.prems(2)[OF _ that(2,3)])
-  qed
+  case (Cons z cs)
   show ?case
-  proof (cases "select s A")
+  proof (cases "select z P")
     case None
-    have rec: "deep_plan_ok E c t A (carve_deep select ss A d)"
-      by (rule Cons.IH[OF Cons.prems(1) tail])
-    show ?thesis using rec None by simp
+    then show ?thesis using Cons.IH[of P] by simp
   next
-    case (Some z)
-    obtain h r out p where z: "z = (h,r,out,p)" by (cases z) auto
-    have h: "rises E c A h" and t: "t \<le> Suc p"
-      using Cons.prems(2)[OF _ Cons.prems(1) Some[unfolded z]] by simp_all
-    have low: "low_pad A h r False p \<subseteq> Q" and high: "high_pad A h r True p \<subseteq> Q"
-      using Cons.prems(1) unfolding low_pad_def high_pad_def by auto
-    have lo: "deep_plan_ok E c t (low_pad A h r False p) (carve_deep select ss (low_pad A h r False p) d)"
-      by (rule Cons.IH[OF low tail])
-    have hi: "deep_plan_ok E c t (high_pad A h r True p) (carve_deep select ss (high_pad A h r True p) d)"
-      by (rule Cons.IH[OF high tail])
-    show ?thesis using lo hi h t Some z by (cases out) simp_all
+    case (Some cut)
+    obtain h r out p where cut: "cut = (h,r,out,p)" by (cases cut) auto
+    show ?thesis using Cons.IH[of "after_wide_cut P (Some cut)"] Some
+      by (cases out) (simp_all add: cut)
   qed
 qed
-
-context settled_balls
-begin
-
-definition selected_wide_cut where
-  "selected_wide_cut L G e gap A =
-    (if 2^(2^e) * vol (A \<inter> ball (6*gap)) \<le> vol U then None
-     else (let S = 4*G*wide_blocks L G e; rad = wide_radius gap S;
-              j = the (choose_wide L (vol U) G (\<lambda>i. vol (A \<inter> ball (rad i))) e)
-           in Some (height, level (rad j), outward, rad (Suc j) - rad j)))"
-
-lemma selected_wide_cut_lawful:
-  assumes A: "A \<subseteq> U" and cut: "selected_wide_cut L G e gap A = Some (h,r,out,p)"
-  shows "rises E c A h \<and> Suc (gap div (4*G*wide_blocks L G e)) \<le> Suc p"
-proof -
-  let ?S = "4*G*wide_blocks L G e" and ?rad = "wide_radius gap (4*G*wide_blocks L G e)"
-  let ?j = "the (choose_wide L (vol U) G (\<lambda>i. vol (A \<inter> ball (?rad i))) e)"
-  have h: "h = height" and p: "p = ?rad (Suc ?j) - ?rad ?j"
-    using cut unfolding selected_wide_cut_def Let_def by (auto split: if_splits)
-  have "?rad ?j + gap div ?S \<le> ?rad (Suc ?j)" using wide_radius_step[of gap ?S ?j 1] by simp
-  then show ?thesis using rises_mono[OF height_rises A] unfolding h p by simp
-qed
-
-lemma wide_ball_children:
-  assumes A: "A \<subseteq> U" and radii: "r \<le> q" "q \<le> 2*D"
-  defines "C \<equiv> A \<inter> ball r" and "K \<equiv> A \<inter> ball q"
-  shows "low_pad A height (level r) outward (q-r) = (if outward then K else A-C)"
-    "high_pad A height (level r) outward (q-r) = (if outward then A-C else K)"
-proof -
-  have r: "r \<le> 2*D" using radii by linarith
-  have step: "int(q-r) = int q - int r" by (rule of_nat_diff[OF radii(1)])
-  have left: "level r + (if outward then int(q-r) else 0) = (if outward then level q else level r)"
-    unfolding level_def step by (cases outward; simp)
-  have right: "level r - (if outward then 0 else int(q-r)) = (if outward then level r else level q)"
-    unfolding level_def step by (cases outward; simp)
-  note core = core_level[OF r] and pad = core_level[OF radii(2)]
-  show "low_pad A height (level r) outward (q-r) = (if outward then K else A-C)"
-    unfolding C_def K_def low_pad_def left using A core pad by (cases outward) auto
-  show "high_pad A height (level r) outward (q-r) = (if outward then A-C else K)"
-    unfolding C_def K_def high_pad_def right using A core pad by (cases outward) auto
-qed
-
-
-lemma selected_wide_cut_remainder:
-  fixes e :: nat
-
-  assumes gap: "D = 4*gap" and A: "A \<subseteq> U" and pos: "0 < vol U" "0 < L" "0 < G"
-    and cap: "4*vol (ball (7*gap)) \<le> vol U"
-  defines "rest \<equiv> after_wide_cut A (selected_wide_cut L G e gap A)"
-  shows "rest \<subseteq> A" "2^(2^e)*vol (rest \<inter> ball (6*gap)) \<le> vol U"
-proof -
-  let ?S = "4*G*wide_blocks L G e" and ?rad = "wide_radius gap (4*G*wide_blocks L G e)"
-  let ?sz = "\<lambda>i. vol (A \<inter> ball (?rad i))"
-  let ?j = "the (choose_wide L (vol U) G ?sz e)"
-  show "rest \<subseteq> A" unfolding rest_def by (rule after_wide_sub)
-  show "2^(2^e)*vol (rest \<inter> ball (6*gap)) \<le> vol U"
-  proof (cases "2^(2^e)*vol (A \<inter> ball (6*gap)) \<le> vol U")
-    case True then show ?thesis by (simp add: rest_def selected_wide_cut_def)
-  next
-    case False
-    have starts: "vol U < 2^(2^e)*vol (A \<inter> ball (6*gap))" using False by simp
-    note geom = wide_cut_geometry[OF gap A pos starts cap]
-    have extent: "7*gap \<le> 2*D" using gap by simp
-    have radii: "?rad ?j \<le> ?rad (Suc ?j)" "?rad (Suc ?j) \<le> 2*D"
-      by (rule geom(9), rule order_trans[OF geom(10) extent])
-    have eq: "rest = A - (A \<inter> ball (?rad ?j))"
-      unfolding rest_def selected_wide_cut_def Let_def using False wide_ball_children[OF A radii]
-      by (cases outward) simp_all
-    have "rest \<inter> ball (6*gap) = {}" using geom(4) unfolding eq by blast
-    then show ?thesis by simp
-  qed
-qed
-
-end
 
 lemma padded_split_weaken:
   assumes "padded_split E c w Q A B" "t \<le> w"
@@ -288,36 +200,6 @@ next
     using Deep_Cut.prems by (cases out; auto simp: low_pad_def high_pad_def)+
   from Deep_Cut.IH(1)[OF this(1)] Deep_Cut.IH(2)[OF this(2)]
   show ?case by (simp add: list_all2_appendI)
-qed
-
-text \<open>
-  A width can be chosen globally for an entire division. The inner merge
-  uses the padded children intersected with the union of the exact bands.
-  The outer merge has the same leaf order, with an intervening band at
-  every cut. Applying this construction once on the residual and once on
-  the wide cuts gives the four merges.
-\<close>
-
-theorem deep_merge_layout:
-  fixes tr :: "'v cuts" and U :: "'v set" and w :: nat
-  assumes ok: "deep_plan_ok E c t Q plan"
-  defines "tr \<equiv> deep_exact Q plan" and "U \<equiv> \<Union>(set (bands w tr))"
-  shows "padded_refinement E c t U (map (\<lambda>K. fst K \<inter> U) (deep_children Q plan))"
-    "cut_ok E c tr" "verts tr = Q"
-    "list_all2 (\<subseteq>) (leaves tr) (map fst (deep_children Q plan))"
-proof -
-  have "\<Union>(set (bands w tr)) \<subseteq> verts tr"
-    by (induction tr) (auto simp: band_def)
-  then have U: "U \<subseteq> Q" unfolding U_def tr_def by simp
-  have pad: "padded_refinement E c t Q (map fst (deep_children Q plan))"
-    by (rule deep_plan_padded[OF ok])
-  have "Q \<inter> U = U" using U by blast
-  show "padded_refinement E c t U (map (\<lambda>K. fst K \<inter> U) (deep_children Q plan))"
-    using padded_refinement_inside[OF pad, of U] \<open>Q \<inter> U = U\<close> by (simp add: comp_def)
-  show "cut_ok E c tr" unfolding tr_def by (rule deep_plan_exact[OF ok subset_refl])
-  show "verts tr = Q" unfolding tr_def by simp
-  show "list_all2 (\<subseteq>) (leaves tr) (map fst (deep_children Q plan))"
-    unfolding tr_def by (rule deep_exact_in_children[OF subset_refl])
 qed
 
 subsection \<open>Using the existing merge executor\<close>

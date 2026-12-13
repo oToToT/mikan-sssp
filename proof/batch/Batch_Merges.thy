@@ -1,6 +1,6 @@
 section \<open>The persistent path of cuts\<close>
 theory Batch_Merges
-  imports Batch_Decision "Mikan_Deep.Deep_Wide_Accounting" "Mikan_Deep.Deep_Recursion"
+  imports Batch_Decision "Mikan_Deep.Deep_Merge_Accounting" "Mikan_Deep.Deep_Recursion"
 begin
 
 fun cut_path where

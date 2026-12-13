@@ -232,5 +232,47 @@ proof -
 qed
 
 end
+fun wide_pads where
+  "wide_pads select [] A = []"
+| "wide_pads select (z#zs) A =
+    (case select z A of None \<Rightarrow> wide_pads select zs A
+     | Some (h,r,out,p) \<Rightarrow>
+        (if out then low_pad A h r out p else high_pad A h r out p) #
+        wide_pads select zs (after_wide_cut A (Some (h,r,out,p))))"
+
+lemma wide_pad_sum:
+  "(\<Sum>(K,e)\<leftarrow>deep_children A (carve_deep select cs A d). f K) =
+    f (wide_remainder (\<lambda>z R. after_wide_cut R (select z R)) cs A) + sum_list (map f (wide_pads select cs A))"
+  for f :: "'v set \<Rightarrow> 'a::comm_monoid_add"
+proof (induction cs arbitrary: A)
+  case Nil
+  then show ?case by simp
+next
+  case (Cons z cs)
+  show ?case
+  proof (cases "select z A")
+    case None
+    then show ?thesis using Cons.IH[of A] by simp
+  next
+    case (Some data)
+    obtain h r out p where data: "data = (h,r,out,p)" by (cases data) auto
+    show ?thesis using Cons.IH[of "after_wide_cut A (Some data)"] Some
+      by (cases out) (simp_all add: data add_ac)
+  qed
+qed
+
+lemma wide_peels_step:
+  fixes f :: "'v set \<Rightarrow> 'a::comm_monoid_add"
+  assumes "select z A = Some (h,r,out,p)"
+  shows "sum_list (map f (exact_peels w (deep_exact A (carve_deep select (z#zs) A d)))) =
+    f (band w h r A) +
+    sum_list (map f (exact_peels w (deep_exact (after_wide_cut A (Some (h,r,out,p)))
+         (carve_deep select zs (after_wide_cut A (Some (h,r,out,p))) d))))"
+proof -
+  have un: "{v\<in>A. h v \<le> r} \<union> {v\<in>A. r < h v} = A"
+    "{v\<in>A. r < h v} \<union> {v\<in>A. h v \<le> r} = A" by auto
+  show ?thesis using assms
+    by (cases out) (simp_all add: low_pad_def high_pad_def un add_ac)
+qed
 
 end

@@ -3,6 +3,30 @@ theory Capped_Plan
   imports Thin_Grid
 begin
 
+context settled_balls
+begin
+
+lemma wide_ball_children:
+  assumes A: "A \<subseteq> U" and radii: "r \<le> q" "q \<le> 2*D"
+  defines "C \<equiv> A \<inter> ball r" and "K \<equiv> A \<inter> ball q"
+  shows "low_pad A height (level r) outward (q-r) = (if outward then K else A-C)"
+    "high_pad A height (level r) outward (q-r) = (if outward then A-C else K)"
+proof -
+  have r: "r \<le> 2*D" using radii by linarith
+  have step: "int(q-r) = int q - int r" by (rule of_nat_diff[OF radii(1)])
+  have left: "level r + (if outward then int(q-r) else 0) = (if outward then level q else level r)"
+    unfolding level_def step by (cases outward; simp)
+  have right: "level r - (if outward then 0 else int(q-r)) = (if outward then level r else level q)"
+    unfolding level_def step by (cases outward; simp)
+  note core = core_level[OF r] and pad = core_level[OF radii(2)]
+  show "low_pad A height (level r) outward (q-r) = (if outward then K else A-C)"
+    unfolding C_def K_def low_pad_def left using A core pad by (cases outward) auto
+  show "high_pad A height (level r) outward (q-r) = (if outward then A-C else K)"
+    unfolding C_def K_def high_pad_def right using A core pad by (cases outward) auto
+qed
+
+end
+
 context band_csr
 begin
 
