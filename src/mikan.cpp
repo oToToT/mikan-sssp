@@ -2363,7 +2363,36 @@ static DirectedGraph deep_fixture(int shape, int prices, V n, std::uint64_t seed
   return input;
 }
 
+// Appendix B runs one complete correction, including its two trial
+// passes. The path edges come first to fix the DFS and center orders.
+static void verify_call_example_for_testing() {
+  constexpr V n = 448;
+  DirectedGraph input(n);
+  for (V v = 1; v < n; ++v) input.add_edge(v - 1, v, 8);
+  input.add_edge(1, 0, -2);
+  input.add_edge(2, 1, -2);
+  input.add_edge(4, 3, -2);
+  input.add_edge(0, 3, 2);
+  input.add_edge(0, 4, 2);
+  Graph graph(input, 0);
+  SolverStats s;
+  Scaling instance(graph, s, 0, Constructor::aligned);
+  instance.coarse_batch_parameters_for_testing();
+  const auto answer = instance.trial_for_testing(graph.order, 4 * n);
+  Labels expected(n, 0);
+  expected[0] = expected[3] = -4;
+  expected[1] = expected[4] = -2;
+  if (answer != expected || s.batch_divisions != 1 || s.batch_tolerated ||
+      s.batch_retries || s.batch_wide_cuts || s.batch_heavy || s.band_heavy ||
+      s.band_light != 10 || s.deep_levels != 10 || s.recursion_calls != 426 ||
+      s.max_recursion_depth != 1 || s.ordered_merges != 2 ||
+      s.band_inner_merges != 1 || s.band_inner_rounds != 1 ||
+      s.band_outer_merges != 1 || s.band_outer_rounds != 2)
+    throw std::runtime_error("the correction trace in Appendix B has changed");
+}
+
 void verify_deep_for_testing() {
+  verify_call_example_for_testing();
   SolverStats stats, batch_stats, coarse;
   // The clique fixtures of the staged check at the real parameters, where
   // bands have width zero: restarts, wide cuts and the heavy outcome.
