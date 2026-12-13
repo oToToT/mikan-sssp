@@ -6305,124 +6305,31 @@ scaling rounds to seventeen (\cref{app:experiments}).
 \section{The specification and the formal statements}
 \label[appendix]{app:spec}
 
-This is the whole theory \path{proof/spec/SSSP_Spec.thy}, to which the
-correctness theorem of \cref{sec:intro-formal} refers. It imports only
-the basic library of Isabelle/HOL. It is printed in Isabelle's ASCII
-notation: \texttt{EX} and \texttt{ALL} are the quantifiers, \texttt{\%}
-is $\lambda$, \texttt{<->} is $\Longleftrightarrow$, and text in double
-quotes inside \texttt{text} and \texttt{section} commands is comment.
+The first listing below is the entire shortest path specification. The
+remaining listings give the relevant declarations without their proofs.
+The script \path{paper/proof_statements.py} reads the theories, transliterates
+the symbols and wraps long lines. Run it with \texttt{--write} to refresh
+\path{paper/proof-statements.tex}. The paper build rejects a stale listing.
 
-{\scriptsize
-\begin{verbatim}
-section "Mikan's single-source shortest path contract"
-theory SSSP_Spec
-  imports Main
-begin
+The conventions are \texttt{EX} and \texttt{ALL} for the quantifiers,
+\texttt{!!} for meta-level universal quantification, \texttt{\%} for
+$\lambda$, \texttt{<->} for logical equivalence, \texttt{==>} for
+implication between judgments and \texttt{:} for membership. A string
+following \texttt{text} or \texttt{section} is prose. In the final
+lifting rule \texttt{**} separates heap resources, \texttt{\$} supplies a
+budget and \texttt{\^{}} embeds a proposition as an assertion.
 
-subsection "Input graph"
+The context of \isa{grid\_correction\_bill} fixes the compact rows and
+costs at least $-2$ on all edges. The context of
+\isa{grid\_trace\_coupled} fixes the rows. The sum in
+\isa{traced\_correction\_bound} fixes a valid input and its enumeration
+of reachable vertices. The public results in \isa{Cycle\_Words} require
+no compact graph from the caller. In particular, the graph passed to
+\isa{wcycle\_entry} is the original list, with all parallel edges.
+The declaration of \isa{witness\_ram\_llvm} applies the last rule in
+the listings to the synthesized implementation and its time bound.
 
-text "Vertices are numbered from zero. Each arc records its tail, head and signed
-  weight. Parallel arcs and self-loops are allowed."
-
-type_synonym arc = "nat * nat * int"
-
-text "Weights are arbitrary integers. Only the source and the arc
-  endpoints need checking."
-
-definition valid_unbounded_input :: "nat => arc list => nat => bool" where
-  "valid_unbounded_input vertex_count arcs source <->
-     source < vertex_count &
-     list_all (%(tail, head, _). tail < vertex_count & head < vertex_count) arcs"
-
-subsection "Walks and shortest distances"
-
-fun is_arc_walk :: "arc list => nat => arc list => nat => bool" where
-  "is_arc_walk arcs start [] destination <-> start = destination"
-| "is_arc_walk arcs start ((tail, head, weight) # remaining) destination <->
-     (tail, head, weight) : set arcs & tail = start &
-     is_arc_walk arcs head remaining destination"
-
-definition walk_weight :: "arc list => int" where
-  "walk_weight walk = sum_list (map (%(_, _, weight). weight) walk)"
-
-definition reachable :: "arc list => nat => nat => bool" where
-  "reachable arcs source vertex <-> (EX walk. is_arc_walk arcs source walk vertex)"
-
-definition reachable_negative_cycle :: "arc list => nat => bool" where
-  "reachable_negative_cycle arcs source <->
-     (EX vertex cycle. reachable arcs source vertex &
-        is_arc_walk arcs vertex cycle vertex & walk_weight cycle < 0)"
-
-definition is_shortest_distance :: "arc list => nat => nat => int => bool" where
-  "is_shortest_distance arcs source vertex distance <->
-     (EX walk. is_arc_walk arcs source walk vertex & walk_weight walk = distance) &
-     (ALL walk. is_arc_walk arcs source walk vertex --> distance <= walk_weight walk)"
-
-subsection "One contract for shortest paths"
-
-text "The result has one optional distance per vertex. The predicate
-  "distance_fits" specifies which distances the caller can represent.
-  The unbounded solver accepts every integer and never returns
-  "Overflow"."
-
-datatype shortest_path_result = Negative_Cycle | Overflow | Distances "int option list"
-
-definition correct_distance_label ::
-  "(int => bool) => arc list => nat => nat => int option => bool" where
-  "correct_distance_label distance_fits arcs source vertex label <->
-     (case label of
-        None => ~  reachable arcs source vertex
-      | Some distance => is_shortest_distance arcs source vertex distance &
-          distance_fits distance)"
-
-definition correct_shortest_paths ::
-  "(int => bool) => nat => arc list => nat => shortest_path_result => bool" where
-  "correct_shortest_paths distance_fits vertex_count arcs source answer <->
-     (case answer of
-        Negative_Cycle => reachable_negative_cycle arcs source
-      | Overflow => ~  reachable_negative_cycle arcs source &
-          (EX vertex distance. is_shortest_distance arcs source vertex distance &
-             ~  distance_fits distance)
-      | Distances labels => ~  reachable_negative_cycle arcs source &
-          length labels = vertex_count &
-          (ALL vertex < vertex_count. correct_distance_label distance_fits arcs source vertex (labels ! vertex)))"
-
-abbreviation correct_unbounded_shortest_paths where
-  "correct_unbounded_shortest_paths == correct_shortest_paths (%_. True)"
-
-end
-\end{verbatim}
-}
-
-\paragraph{The formal statements in full.}
-\Cref{sec:formalcorrect,sec:formalcharge} print the two main theorems.
-For reference, the theorem behind the bound on one correction is stated
-in a context that fixes the compact graph and costs $c$ with
-$c(u,v)\ge-2$ on every edge:
-\begin{center}
-\begin{minipage}{0.92\linewidth}
-\small\ttfamily
-theorem grid\_correction\_bill:\\
-\hspace*{1em}shows "Recursion\_Cost.tsum (grid\_call\_work c)\\
-\hspace*{4em}(grid\_calls c (Suc (volume+4*N)) V (4*N)) $\le$\\
-\hspace*{2em}3*(48000000+7*2\^{}25)*real volume*real ((2::nat)\^{}bandb)\^{}12"
-\end{minipage}
-\end{center}
-Here \isa{grid\_calls} is a tree of calls on $(V,4n')$ defined beside
-the solver by the same case distinctions (\cref{sec:formalcharge}),
-\isa{grid\_call\_work} is the charge of a call, \isa{volume} is $V$,
-\isa{bandb} is $b$, and $(2^b)^{12}=L^{3/2}$. The assumption on $c$
-holds at every visited scale, also on inputs with a negative cycle. The
-charge theorem of \cref{sec:formalcharge} is stated in a context that
-fixes a valid input and the list of its reachable vertices.
-
-\paragraph{Reproducing the check.}
-The command \path{proof/build.sh} builds all sessions with the Isabelle
-and the libraries pinned in \path{flake.nix}. \path{paper/build.sh}
-builds this document and checks the formal names it cites against the
-theories.
-\todo{name the commit that contains the state described in
-\cref{sec:verification}}
+\input{proof-statements.tex}
 
 \section{Details of the experiments}
 \label[appendix]{app:experiments}
