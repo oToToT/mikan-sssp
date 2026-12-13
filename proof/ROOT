@@ -445,6 +445,7 @@ session Mikan_Batch_RAM in batch_ram = Mikan_Deep_RAM +
     Batch_Loop
     Batch_Instance
     Batch_Replay
+    Batch_Trace
 
 session Mikan_Batch_LLVM in batch_llvm = Mikan_Deep_LLVM +
   description "Timed LLVM refinements for the batched split."
