@@ -87,7 +87,8 @@ context nested_word_ram
 begin
 
 abbreviation "wide_extra X \<equiv> store_middle (full_middle X)"
-abbreviation "inner_units X \<equiv> merge_units G.vol (grid_inner X Gr.en) None"
+abbreviation "inner_extra X \<equiv> map_option (\<lambda>S. upper_layer (narrow_node (rest_set X) S)) (grid_end X Gr.en)"
+abbreviation "inner_units X \<equiv> merge_units G.vol (grid_inner X Gr.en) (inner_extra X)"
 abbreviation "wide_units X \<equiv> merge_units G.vol (grid_wide X Gr.en) (wide_extra X)"
 abbreviation "short_units X \<equiv> merge_units G.vol (small_node X) None"
 
@@ -107,6 +108,34 @@ proof -
   show ?thesis unfolding middle_assembly
     unfolding deep_band_node_def band_node.sel scheduled_layers.simps
       middle_layer_def deep_layer_def eq by simp
+qed
+
+lemma schedule_residual:
+  "scheduled_layers (grid_inner X Gr.en) (inner_extra X) = grid_residual_layers X Gr.en"
+proof (cases "grid_end X Gr.en")
+  case None then show ?thesis by (simp add: grid_residual_layers_def)
+next
+  case (Some T)
+  let ?U = "band_union (node_outer (grid_inner X Gr.en))"
+  have sub: "?U \<subseteq> rest_set X" unfolding grid_inner_def Some option.case
+    Wide.thin_node_def deep_band_node_def band_node.sel by (rule layer_pieces_sub)
+  have eq: "trim_rows ?U (layer_pieces (rest_set X) plan w) = layer_pieces ?U plan w" for plan w
+    using schedule_restrict[where X="rest_set X" and U="?U" and tree=plan and w=w] sub by (simp add: Int_absorb1)
+  show ?thesis unfolding grid_residual_layers_def Some option.case option.map
+    unfolding deep_band_node_def band_node.sel scheduled_layers.simps
+      middle_layer_def deep_layer_def eq by simp
+qed
+
+lemma inner_admissible:
+  assumes X: "X \<subseteq> V" and inv: "call_inv E c X d" and M: "0 < G.vol X"
+  shows "admissible_schedule E c d (grid_inner X Gr.en) (inner_extra X)"
+proof -
+  have e: "2 \<le> Gr.tn" using Gr.nested_balance(1) by arith
+  note plan = grid_inner_post[OF X inv M e]
+  show ?thesis unfolding admissible_schedule_def schedule_residual
+    apply (intro conjI plan(2) grid_residual_lawful[OF X inv M e])
+    unfolding plan(1)
+    by (cases "grid_end X Gr.en") (simp_all add: deep_band_node_def schedule_subset)
 qed
 
 lemma wide_admissible:
@@ -151,6 +180,30 @@ proof -
   also have "\<dots> \<le> frontier_bill G.vol ?N [grid_middle X Gr.en]"
     unfolding frontier_bill_def layers_bill.simps by simp
   finally show ?thesis .
+qed
+
+lemma residual_volume:
+  assumes X: "X \<subseteq> V" and inv: "call_inv E c X d" and M: "0 < G.vol X"
+  shows "exact_volume G.vol (secondary_rows (inner_extra X)) \<le> grid_inner_bill X Gr.en"
+    "length (secondary_rows (inner_extra X)) \<le> 5 * G.vol X"
+proof -
+  have e: "2 \<le> Gr.tn" using Gr.nested_balance(1) by arith
+  have sub: "verts (deep_exact (rest_set X) plan) \<subseteq> V" for plan
+    using subset_trans[OF grid_wide_plan(2)[OF X inv M e] X] by simp
+  show "exact_volume G.vol (secondary_rows (inner_extra X)) \<le> grid_inner_bill X Gr.en"
+  proof (cases "grid_end X Gr.en")
+    case None then show ?thesis by simp
+  next
+    case (Some T)
+    have "exact_volume G.vol (secondary_rows (inner_extra X)) \<le> exact_volume G.vol (node_outer (grid_inner X Gr.en))"
+      unfolding grid_inner_def Some option.case option.map Wide.thin_node_def deep_band_node_def
+        band_node.sel secondary_rows.simps map_map[symmetric] tagged_pieces_sets
+      by (rule pieces_narrow[OF pair_width(2) sub])
+    also have "\<dots> \<le> grid_inner_bill X Gr.en" unfolding frontier_bill_def layers_bill.simps by simp
+    finally show ?thesis .
+  qed
+  show "length (secondary_rows (inner_extra X)) \<le> 5 * G.vol X"
+    using M by (cases "grid_end X Gr.en") (simp_all add: Wide.thin_plan_def deep_band_node_def)
 qed
 
 lemma wide_lengths:
@@ -243,22 +296,24 @@ qed
 
 lemma schedule_grid:
   assumes X: "X \<subseteq> V" and inv: "call_inv E c X d" and M: "0 < G.vol X"
-  shows "inner_units X + wide_units X \<le> 2 * grid_merges X Gr.en + 27 * G.vol X"
+  shows "inner_units X + wide_units X \<le> 2 * grid_merges X Gr.en + 32 * G.vol X"
     "length (grid_requests X Gr.en) \<le> 7 * G.vol X"
 proof -
   note inner = inner_counts[OF X inv M]
   note wide = wide_lengths[OF X inv M]
   note copy = middle_volume[OF X]
   note vol = schedule_grid_volume[OF X inv M]
-  have i: "inner_units X = merge_bill G.vol (grid_inner X Gr.en) +
-    side_charge G.vol (grid_inner_requests X Gr.en) (node_outer (grid_inner X Gr.en))"
-    by (rule regular_units)
+  note narrow = residual_volume[OF X inv M]
+  have i: "inner_units X = grid_inner_bill X Gr.en +
+    side_charge G.vol (grid_inner_requests X Gr.en) (node_outer (grid_inner X Gr.en)) +
+    length (secondary_rows (inner_extra X)) + exact_volume G.vol (secondary_rows (inner_extra X))"
+    unfolding merge_units_def schedule_residual by (rule refl)
   have j: "wide_units X = frontier_bill G.vol (grid_wide X Gr.en) [grid_middle X Gr.en] +
     side_charge G.vol (wide_kids X) (node_outer (grid_wide X Gr.en)) +
     length (node_outer (full_middle X)) + exact_volume G.vol (node_outer (full_middle X))"
     unfolding merge_units_def schedule_middle secondary_rows.simps by (rule refl)
-  show "inner_units X + wide_units X \<le> 2 * grid_merges X Gr.en + 27 * G.vol X"
-    unfolding i j distrib_left using inner wide M vol copy zero_le[of "merge_bill G.vol (grid_inner X Gr.en)"] by linarith
+  show "inner_units X + wide_units X \<le> 2 * grid_merges X Gr.en + 32 * G.vol X"
+    unfolding i j distrib_left using inner wide M vol copy narrow by linarith
   show "length (grid_requests X Gr.en) \<le> 7 * G.vol X"
     unfolding schedule_requests length_append using inner(1) wide(1) M
       length_filter_le[where P="\<lambda>z. fst z \<noteq> rest_set X" and xs="wide_kids X"] by linarith
