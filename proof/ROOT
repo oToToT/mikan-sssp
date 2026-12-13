@@ -496,3 +496,7 @@ session Mikan_Cycle_Find in cycle_find = Mikan_Cycle_Step +
 session Mikan_Cycle_Rows in cycle_rows = Mikan_Cycle_Find +
   description "A minimum-mean negative cycle on packed rows."
   theories Cycle_Lift
+
+session Mikan_Cycle_Output in cycle_output = Mikan_Cycle_Rows +
+  description "Returning a sized array of original arcs."
+  theories Cycle_Output_W
