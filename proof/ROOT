@@ -477,3 +477,7 @@ session Mikan_Batch_Division in batch_division = Mikan_Batch_LLVM +
     Batch_Visit_W
     Batch_Clear_W
     Batch_Store_W
+    Batch_Sequence
+    Batch_Advance_W
+    Batch_Process_W
+    Batch_Remove_W
