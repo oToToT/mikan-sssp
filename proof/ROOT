@@ -792,6 +792,14 @@ session Mikan_Batch_Vqword in batch_vqword = Mikan_Batch_Vops +
     Veb_Cost_W
     Veb_Drain_W
 
+session Mikan_Batch_Gridreader in batch_gridreader = Mikan_Batch_Gridwords +
+  description "Reading capped local cuts on words."
+  options [browser_info = false]
+  sessions Mikan_Batch_Capped
+  theories
+    Capped_Reader
+    Capped_Reader_W
+
 session Mikan_Batch_Vqsetup in batch_vqsetup = Mikan_Batch_Vqinit +
   description "Queue parameters for the compact instance."
   options [browser_info = false]
