@@ -184,3 +184,20 @@ session Mikan_Frontier in frontier = Mikan_Walk +
 session Mikan_Targets in targets = Mikan_Frontier +
   description "Exact majority tests and compact target selection from a division."
   theories Examine_W
+
+session Mikan_Peel_View in peel_view = Mikan_Targets +
+  description "Materializing both peel boundaries or both heavy traces after a search."
+  sessions Mikan_Batch_Vview
+  theories Batch_Visit_W
+
+session Mikan_Removal in removal = Mikan_Peel_View +
+  description "Charging a sequence of target visits to the volume removed."
+  theories Batch_Node_W
+
+session Mikan_Transition in transition = Mikan_Removal +
+  description "Acceptance, restarting and the final heavy node."
+  theories Batch_Transition_W
+
+session Mikan_Driver in driver = Mikan_Transition +
+  description "The loop over all remainders, with the recursive division in the loop body."
+  theories Driver_Rate
