@@ -163,3 +163,24 @@ session Mikan_Local_Ends in local_ends = Mikan_Local_Plan +
 session Mikan_Local_Call in local_call = Mikan_Local_Ends +
   description "A costed layout of a single capped division step."
   theories Local_Call_W
+
+session Mikan_Clip in clip = Mikan_Local_Call +
+  description "Copying the rows that belong to an inherited exact set."
+  theories Expand_W
+
+session Mikan_Divide in divide = Mikan_Clip +
+  description "Recursive depth-first traversal of padded and exact rows."
+  theories Walk_W
+
+session Mikan_Walk in walk = Mikan_Divide +
+  description "Correctness and total time for the recursive local division."
+  theories Walk_Bill
+
+session Mikan_Frontier in frontier = Mikan_Walk +
+  description "Exact buffer size, leaf numbering and complete word-level division."
+  sessions Mikan_Batch_Grids
+  theories Build_Division_W
+
+session Mikan_Targets in targets = Mikan_Frontier +
+  description "Exact majority tests and compact target selection from a division."
+  theories Examine_W
