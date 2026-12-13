@@ -711,3 +711,13 @@ session Mikan_Batch_Signed in batch_signed = Mikan_Batch_Shape +
   options [browser_info = false]
   theories
     Grid_Public
+
+session Mikan_Batch_Total in batch_total = Mikan_Batch_Signed +
+  description "Charges for the computed two-grid recursion on all scaling rounds."
+  options [browser_info = false]
+  theories
+    Grid_Tree
+    Grid_Rows_Bill
+    Grid_Correction
+    Grid_Scales
+    Grid_Input
