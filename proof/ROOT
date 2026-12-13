@@ -742,3 +742,13 @@ session Mikan_Batch_Vword in batch_vword = Mikan_Batch_LLVM +
     Veb_Address_W
     Veb_Alone_W
     Veb_Key_W
+
+session Mikan_Batch_Vops in batch_vops = Mikan_Batch_Vword +
+  description "Timed recursive updates of the integer set."
+  options [browser_info = false]
+  theories
+    Veb_Rec_W
+    Veb_Call_W
+    Veb_Put_W
+    Veb_Del_W
+    Veb_Operations_W
