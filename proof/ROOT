@@ -508,3 +508,7 @@ session Mikan_Cycle_Entry in cycle_entry = Mikan_Cycle_Output +
 session Mikan_Cycle_Rate in cycle_rate = Mikan_Cycle_Entry +
   description "Recovering a certificate within the SSSP time bound."
   theories Cycle_Words
+
+session Mikan_Grid_Trace in grid_trace = Mikan_Batch_Total +
+  description "Deriving the correction tree from the recursive evaluator."
+  theories Grid_Trace
