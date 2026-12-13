@@ -314,7 +314,7 @@ lemma local_run_eq:
   shows "double_until (G.vol P) (\<lambda>n. vattempt P U W s n) (Suc (bits (G.vol P))) (G.vol {s}) =
     (Some (cap_budget_trial P U W s),fst (snd (cap_run P U W s)),cap_spent P U W s)"
 proof -
-  interpret C: band_doubling "G.vol P" "at_cap_grid P U W s" "\<lambda>B. 2 * G.vol B" by (rule cap_budget_instance[OF P U s])
+  interpret C: band_doubling "G.vol P" "at_cap_grid P U W s" "\<lambda>A _. settled_limit P A" by (rule cap_budget_instance[OF P U s])
   let ?v = "G.vol {s}"
   let ?T = "G.vol P"
   have one: "1 \<le> ?v" by (rule G.vol_pos) (use U s P in blast)+

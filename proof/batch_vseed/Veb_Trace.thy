@@ -60,7 +60,7 @@ proof -
   qed
   have same: "?g j = ?f j" if "j \<le> 4*Gr.G0*Suc (block_of y)" for j
     using below[OF grid_mono[where D=D and k=cap_shells, OF that[folded block_end_def]]] by simp
-  have gz: "local_pick L T Gr.G0 ?g Gr.N0 = Some y" by (rule batch_pick_local[OF gy same])
+  have gz: "local_pick L T Gr.G0 ?g Gr.N0 = Some y" by (rule choose_band_local[OF gy same])
   have ok2: "\<not> inc_le inc2 (int (cap_rad (block_end Gr.G0 y)))" using oky incs[of "int (cap_rad (block_end Gr.G0 y))"] by simp
   show ?thesis
   proof (cases y)

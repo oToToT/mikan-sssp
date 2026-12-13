@@ -1,4 +1,4 @@
-section \<open>Geometry of the capped search at a center\<close>
+section \<open>Geometry of the uncapped search at a center\<close>
 theory Capped_Geometry
   imports Capped_Local
 begin
@@ -18,7 +18,7 @@ definition cap_trial :: "nat \<Rightarrow> helem list \<Rightarrow> (nat set \<t
 
 lemma cap_direction:
   assumes U: "U\<subseteq>P" "P\<subseteq>V" and s: "s\<in>U"
-  shows "case cap_trial (G.vol P) (points out U s) of None \<Rightarrow> G.vol P\<le>8*G.vol (divider.ball P s out)
+  shows "case cap_trial (G.vol P) (points out U s) of None \<Rightarrow> G.vol P\<le>8*G.vol (divider.ball U s out)
     | Some (A,B,N) \<Rightarrow> s\<in>A \<and> A\<subseteq>B \<and> B\<subseteq>U \<and> G.vol A<(G.vol P+7) div 8 \<and>
       G.vol B-G.vol A\<le>fraction (G.vol A) (bits(G.vol P div G.vol A)-1) (24*L) \<and>
       (if out then padded_split E c cap_skin U B (U-A) else padded_split E c cap_skin U (U-A) B) \<and>
@@ -50,9 +50,7 @@ proof -
     have "?s (4*Gr.G0*Suc k) = G.vol (S.ball (cap_rad (4*Gr.G0*Suc k)))" by (rule sv[OF end_le[OF k(1)]])
     also have "\<dots> \<le> G.vol (S.ball D)"
       by (rule G.vol_mono[OF S.ball_mono[OF cap_rad_le[OF end_le[OF k(1)]]]]) (use S.ball_sub UV in blast)
-    also have "\<dots> \<le> G.vol (divider.ball P s out)"
-      by (rule G.vol_mono[OF oriented_ball_subgraph[OF U(1)]]) (use U in \<open>auto simp: oriented_ball_def\<close>)
-    finally have "(?T+7) div 8 \<le> G.vol (divider.ball P s out)" using k(2) by linarith
+    finally have "(?T+7) div 8 \<le> G.vol (divider.ball U s out)" using k(2) by linarith
     then show ?thesis unfolding none by simp
   next
     case (Light_Cut k i)
@@ -118,7 +116,7 @@ abbreviation "at_cap_grid P U W s out \<equiv> cap_side P out (if out then U els
 
 lemma cap_budget_instance:
   assumes P: "P\<subseteq>V" and U: "U\<subseteq>P" "W\<subseteq>P" and s: "s\<in>U\<inter>W"
-  shows "band_doubling (G.vol P) (at_cap_grid P U W s) (\<lambda>B. 2 * G.vol B)"
+  shows "band_doubling (G.vol P) (at_cap_grid P U W s) (\<lambda>A _. settled_limit P A)"
 proof
   show "0<G.vol P" using G.vol_pos[OF P] s U by force
   have sub: "(if out then U else W)\<subseteq>P" and elt: "s\<in>(if out then U else W)" for out using U s by simp_all
@@ -129,15 +127,15 @@ proof
   show "at_cap_grid P U W s out bud=z \<Longrightarrow> z\<noteq>Side_More \<Longrightarrow> at_cap_grid P U W s out (G.vol P)=z" for out bud z
     using cap_side_facts(2)[OF P sub[of out] elt[of out], of out bud] at[of out] by simp
   show "at_cap_grid P U W s out bud=Side_More \<Longrightarrow> at_cap_grid P U W s out (G.vol P)=Side_Light A B Z \<Longrightarrow>
-      bud<2 * G.vol B" for out bud A B Z
+      bud<settled_limit P A" for out bud A B Z
     using cap_side_facts(4)[OF P sub[of out] elt[of out], of out bud A B Z] at[of out] by simp
   fix out A B Z assume cut: "at_cap_grid P U W s out (G.vol P)=Side_Light A B Z"
   have tr: "cap_trial (G.vol P) (points out (if out then U else W) s) = Some (A,B,Z)"
     using cap_full_trial(1)[OF P sub[of out] elt[of out]] cut at[of out] by simp
   have inc: "s\<in>A" "A\<subseteq>B" "B\<subseteq>(if out then U else W)"
     using cap_direction[OF sub[of out] P elt[of out], of out] by (simp_all only: tr option.case prod.case; blast)+
-  have "1\<le>G.vol B" by (rule G.vol_pos) (use inc sub[of out] P in blast)+
-  then show "1\<le>2 * G.vol B" by simp
+  have "1\<le>G.vol A" by (rule G.vol_pos) (use inc sub[of out] P in blast)+
+  then show "1\<le>settled_limit P A" by arith
 qed
 
 definition cap_run :: "nat set \<Rightarrow> nat set \<Rightarrow> nat set \<Rightarrow> nat \<Rightarrow> nat band_trial option \<times> nat \<times> nat" where
@@ -152,11 +150,11 @@ abbreviation "cap_spent P U W s \<equiv> snd (snd (cap_run P U W s))"
 lemma cap_measured:
   assumes P: "P\<subseteq>V" and U: "U\<subseteq>P" "W\<subseteq>P" and s: "s\<in>U\<inter>W"
   shows "cap_spent P U W s \<le> 6*G.vol P"
-    "cap_budget_trial P U W s = Band_Cut out A B Z \<Longrightarrow> cap_spent P U W s \<le> 24*G.vol B"
+    "cap_budget_trial P U W s = Band_Cut out A B Z \<Longrightarrow> cap_spent P U W s \<le> 12*settled_limit P A"
     "cap_budget_trial P U W s = Band_Cut out A B Z \<Longrightarrow> cap_full P out (if out then U else W) s = Side_Light A B Z"
     "cap_budget_trial P U W s = Band_Heavy \<Longrightarrow> cap_full P True U s = Side_Heavy \<and> cap_full P False W s = Side_Heavy"
 proof -
-  interpret C: band_doubling "G.vol P" "at_cap_grid P U W s" "\<lambda>B. 2 * G.vol B" by (rule cap_budget_instance[OF P U s])
+  interpret C: band_doubling "G.vol P" "at_cap_grid P U W s" "\<lambda>A _. settled_limit P A" by (rule cap_budget_instance[OF P U s])
   let ?v = "G.vol {s}"
   let ?T = "G.vol P"
   have sub: "(if out then U else W)\<subseteq>P" and elt: "s\<in>(if out then U else W)" for out using U s by simp_all
@@ -171,11 +169,11 @@ proof -
   have same: "cap_run P U W s = C.run (Suc (bits ?T)) ?v" by (simp add: cap_run_def C.run_def)
   obtain r last n where run: "cap_run P U W s = (Some r,last,n)" and hit: "C.result last = Some r"
     and bill: "last \<le> ?T" "n+2*?v \<le> 6*last"
-    "\<forall>out A B Z. r = Band_Cut out A B Z \<longrightarrow> last \<le> max ?v (2*(2 * G.vol B))"
+    "\<forall>out A B Z. r = Band_Cut out A B Z \<longrightarrow> last \<le> max ?v (2*settled_limit P A)"
     using C.run_post[OF one whole fuel] unfolding same[symmetric] by blast
   have pick: "cap_budget_trial P U W s = r" by (simp add: cap_budget_trial_def run)
   show "cap_spent P U W s \<le> 6*?T" using bill(1,2) unfolding run by (simp only: snd_conv; arith)
-  show "cap_budget_trial P U W s = Band_Cut out A B Z \<Longrightarrow> cap_spent P U W s \<le> 24*G.vol B"
+  show "cap_budget_trial P U W s = Band_Cut out A B Z \<Longrightarrow> cap_spent P U W s \<le> 12*settled_limit P A"
   proof -
     assume win: "cap_budget_trial P U W s = Band_Cut out A B Z"
     have cut: "r = Band_Cut out A B Z" using win pick by simp
@@ -185,9 +183,14 @@ proof -
       by (rule cap_full_trial(1)[OF P sub elt full])
     have inc: "s\<in>A" "A\<subseteq>B" "B\<subseteq>(if out then U else W)"
       using cap_direction[OF sub[of out] P elt[of out], of out] by (simp_all only: tr option.case prod.case; blast)+
-    have "?v \<le> G.vol B" by (rule G.vol_mono) (use inc sub[of out] P in blast)+
-    then show ?thesis using bill(2) bill(3)[rule_format, OF cut] unfolding run
-      by (simp only: snd_conv; arith)
+    have "?v \<le> G.vol A" by (rule G.vol_mono) (use inc sub[of out] P in blast)+
+    then have "?v \<le> settled_limit P A" by (rule order_trans[OF _ le_add1])
+    moreover have dbl: "k \<le> 2*k" for k :: nat by arith
+    ultimately have "?v \<le> 2*settled_limit P A" by (rule order_trans)
+    then have "last \<le> 2*settled_limit P A" using bill(3)[rule_format, OF cut] by (simp add: max_absorb2)
+    then have a: "6*last \<le> 6*(2*settled_limit P A)" by (rule mult_le_mono2)
+    have "n \<le> 6*last" using bill(2) by arith
+    from order_trans[OF this a] show ?thesis unfolding run by (simp only: snd_conv mult.assoc[symmetric])
   qed
   show "cap_budget_trial P U W s = Band_Cut out A B Z \<Longrightarrow> cap_full P out (if out then U else W) s = Side_Light A B Z"
     using C.valid_answer(2)[of last out A B Z] hit at[of out] by (simp add: pick)
@@ -197,7 +200,7 @@ qed
 
 definition cap_ok :: "nat set \<Rightarrow> (nat set \<Rightarrow> nat set \<Rightarrow> nat \<Rightarrow> nat band_trial) \<Rightarrow> bool" where
   "cap_ok P tr \<longleftrightarrow> (\<forall>U W s. U\<subseteq>P \<longrightarrow> W\<subseteq>P \<longrightarrow> s\<in>U\<inter>W \<longrightarrow>
-     (tr U W s = Band_Heavy \<longrightarrow> divider.large_balls P s) \<and>
+     (tr U W s = Band_Heavy \<longrightarrow> (G.vol P \<le> 8*G.vol (divider.ball U s True) \<and> G.vol P \<le> 8*G.vol (divider.ball W s False))) \<and>
      (\<forall>out A B Z. tr U W s = Band_Cut out A B Z \<longrightarrow>
       s\<in>A \<and> A\<subseteq>B \<and> B\<subseteq>(if out then U else W) \<and> G.vol A<(G.vol P+7) div 8 \<and>
       G.vol B-G.vol A\<le>fraction (G.vol A) (bits(G.vol P div G.vol A)-1) (24*L) \<and>
@@ -208,7 +211,7 @@ definition cap_ok :: "nat set \<Rightarrow> (nat set \<Rightarrow> nat set \<Rig
 
 lemma cap_ok_cases:
   assumes ok: "cap_ok P tr" and U: "U\<subseteq>P" "W\<subseteq>P" and s: "s\<in>U\<inter>W"
-  shows "tr U W s = Band_Heavy \<Longrightarrow> divider.large_balls P s"
+  shows "tr U W s = Band_Heavy \<Longrightarrow> (G.vol P \<le> 8*G.vol (divider.ball U s True) \<and> G.vol P \<le> 8*G.vol (divider.ball W s False))"
     "tr U W s = Band_Cut out A B Z \<Longrightarrow>
       s\<in>A \<and> A\<subseteq>B \<and> B\<subseteq>(if out then U else W) \<and> G.vol A<(G.vol P+7) div 8 \<and>
       G.vol B-G.vol A\<le>fraction (G.vol A) (bits(G.vol P div G.vol A)-1) (24*L) \<and>
@@ -218,7 +221,7 @@ lemma cap_ok_cases:
           else A = {v\<in>W. r < h v} \<and> W - A = {v\<in>W. h v \<le> r}) \<and> Z = band cap_peel h r (if out then U else W))"
 proof -
   note all = ok[unfolded cap_ok_def, rule_format, OF U s]
-  show "tr U W s = Band_Heavy \<Longrightarrow> divider.large_balls P s" by (rule mp[OF conjunct1[OF all]])
+  show "tr U W s = Band_Heavy \<Longrightarrow> (G.vol P \<le> 8*G.vol (divider.ball U s True) \<and> G.vol P \<le> 8*G.vol (divider.ball W s False))" by (rule mp[OF conjunct1[OF all]])
   show "tr U W s = Band_Cut out A B Z \<Longrightarrow>
       s\<in>A \<and> A\<subseteq>B \<and> B\<subseteq>(if out then U else W) \<and> G.vol A<(G.vol P+7) div 8 \<and>
       G.vol B-G.vol A\<le>fraction (G.vol A) (bits(G.vol P div G.vol A)-1) (24*L) \<and>
@@ -236,16 +239,16 @@ theorem cap_budget_ok:
 proof (intro allI impI, rule conjI)
   fix U W s assume U: "U\<subseteq>P" and W: "W\<subseteq>P" and s: "s\<in>U\<inter>W"
   have u: "s\<in>U" "s\<in>W" using s by auto
-  show "cap_budget_trial P U W s = Band_Heavy \<longrightarrow> divider.large_balls P s"
+  show "cap_budget_trial P U W s = Band_Heavy \<longrightarrow> (G.vol P \<le> 8*G.vol (divider.ball U s True) \<and> G.vol P \<le> 8*G.vol (divider.ball W s False))"
   proof
     assume h: "cap_budget_trial P U W s = Band_Heavy"
     have hv: "cap_full P True U s = Side_Heavy" "cap_full P False W s = Side_Heavy"
       using cap_measured(4)[OF P U W s h] by blast+
     have n: "cap_trial (G.vol P) (points True U s) = None" "cap_trial (G.vol P) (points False W s) = None"
       using cap_full_trial(2)[OF P U u(1) hv(1)] cap_full_trial(2)[OF P W u(2) hv(2)] by blast+
-    have o: "G.vol P\<le>8*G.vol (divider.ball P s True)" using cap_direction[OF U P u(1), of True] by (simp only: n(1) option.case)
-    have i: "G.vol P\<le>8*G.vol (divider.ball P s False)" using cap_direction[OF W P u(2), of False] by (simp only: n(2) option.case)
-    show "divider.large_balls P s" using o i by (intro allI, rename_tac out, case_tac out) auto
+    have o: "G.vol P\<le>8*G.vol (divider.ball U s True)" using cap_direction[OF U P u(1), of True] by (simp only: n(1) option.case)
+    have i: "G.vol P\<le>8*G.vol (divider.ball W s False)" using cap_direction[OF W P u(2), of False] by (simp only: n(2) option.case)
+    show "(G.vol P \<le> 8*G.vol (divider.ball U s True) \<and> G.vol P \<le> 8*G.vol (divider.ball W s False))" using o i by blast
   qed
 next
   fix U W s assume U: "U\<subseteq>P" and W: "W\<subseteq>P" and s: "s\<in>U\<inter>W"
@@ -272,26 +275,15 @@ next
   qed
 qed
 
-definition cap_allowance where
-  "cap_allowance P = trial_allowance P (cap_budget_trial P) (\<lambda>U W s. cap_spent P U W s)"
-
-lemma cap_allowance_bound:
-  assumes P: "P\<subseteq>V" and U: "U\<subseteq>P" "W\<subseteq>P"
-  shows "cap_allowance P cs U W \<le> 26*(G.vol U+G.vol W)+8*G.vol P"
+lemma common_heavy:
+  assumes P: "P\<subseteq>V" and R: "R\<subseteq>P" and s: "s\<in>R" and h: "cap_budget_trial P R R s = Band_Heavy"
+  shows "divider.large_balls R s"
 proof -
-  have factor: "(26::nat) = 13*2" by simp
-  have scale: "24*m = 12*(2*m)" for m :: nat by (simp add: mult.assoc[symmetric])
-  show ?thesis unfolding cap_allowance_def factor
-    apply (rule trial_allowance_bound[OF P U])
-     apply (rule cap_measured(1)[OF P]; assumption)
-    subgoal premises cut
-      using cap_measured(2)[OF P cut, unfolded scale] cap_ok_cases(2)[OF cap_budget_ok[OF P] cut] by blast
-    done
+  have sr: "s\<in>R\<inter>R" using s by simp
+  note g = cap_ok_cases(1)[OF cap_budget_ok[OF P] R R sr h]
+  have le: "G.vol R \<le> G.vol P" by (rule G.vol_mono[OF R P])
+  show ?thesis by (intro allI, rename_tac out, case_tac out; use g le in arith)
 qed
-
-corollary cap_total:
-  "P\<subseteq>V \<Longrightarrow> cap_allowance P (sorted_list_of_set P) P P \<le> 60*G.vol P"
-  using cap_allowance_bound[where cs="sorted_list_of_set P" and P=P and U=P and W=P] by (simp add: algebra_simps)
 
 end
 

@@ -1,12 +1,11 @@
-section \<open>Capping growth in a single-center search\<close>
+section \<open>Single-center search paid for by the core and its deficit\<close>
 theory Capped_Local
   imports Separate_Grids
 begin
 
-text \<open>The cap on growth is essential in the charging argument. On a
-  wide search the seed mass already bounds the largest possible deficit.
-  Consequently the ordinary block test implies the cap. This also holds
-  on a truncated trace as soon as its zero layer is complete.\<close>
+text \<open>Only the seeded grid caps growth. The local grid uses the uncapped
+  block test. We charge the extra search volume with the same allowance
+  as the peel of the retained cut.\<close>
 
 lemma batch_cap_free:
   fixes s :: "nat \<Rightarrow> nat"
@@ -95,22 +94,22 @@ proof -
   qed
 qed
 
-abbreviation "local_pick L T G s n \<equiv> capped_pick L T G s (\<lambda>q. (T+7) div 8 \<le> q) n"
+abbreviation "local_pick L T G s n \<equiv> choose_band L T G s n"
 
 lemma local_pick_light:
   assumes ch: "local_pick L T G s n = Some (Light_Cut k i)"
-  shows "s (4*G*Suc k) \<le> 2 * s (4*G*k)" "k < n" "4*G*k+G \<le> i" "i < 4*G*k+3*G"
+  shows "dy_block L T G s k" "k < n" "4*G*k+G \<le> i" "i < 4*G*k+3*G"
 proof -
-  let ?p = "\<lambda>j. (T+7) div 8 \<le> s (4*G*Suc j) \<or> capped_block L T G s j"
+  let ?p = "\<lambda>j. (T+7) div 8 \<le> s (4*G*Suc j) \<or> dy_block L T G s j"
   obtain j where fj: "List.find ?p [0..<n] = Some j" and bj: "block_of (Light_Cut k i) = j"
     and jn: "j < n" and hv: "(T+7) div 8 \<le> s (4*G*Suc j) \<longrightarrow> Light_Cut k i = Heavy_Block j"
     and lt: "\<not> (T+7) div 8 \<le> s (4*G*Suc j) \<longrightarrow> (\<exists>i'. List.find (band_cut_test L T G s)
        [4*G*j+G..<4*G*j+3*G] = Some i' \<and> Light_Cut k i = Light_Cut j i')"
-    by (rule batch_pick_parts[OF ch])
+    by (rule choose_band_parts[OF ch])
   have kj: "k = j" using bj by (simp add: block_of_def)
   have nh: "\<not> (T+7) div 8 \<le> s (4*G*Suc j)" using hv by simp
   have "?p j" using fj by (auto simp: find_Some_iff)
-  then show "s (4*G*Suc k) \<le> 2 * s (4*G*k)" unfolding kj using nh capped_block_def by blast
+  then show "dy_block L T G s k" unfolding kj using nh by blast
   show "k < n" using jn kj by simp
   have "List.find (band_cut_test L T G s) [4*G*k+G..<4*G*k+3*G] = Some i" using lt nh kj by auto
   then show "4*G*k+G \<le> i" "i < 4*G*k+3*G" by (auto dest: find_Some_iff[THEN iffD1])
@@ -127,20 +126,31 @@ lemma local_pick_total:
     | Light_Cut k i \<Rightarrow> k<N0 \<and> s (4*G0*Suc k) < (T+7) div 8 \<and>
         4*G0*k+G0 \<le> i \<and> i < 4*G0*k+3*G0 \<and> band_cut_test L T G0 s i)"
 proof -
-  have eq: "(2::nat)^(8*b) = L" by (simp only: power_mult[symmetric] mult.commute)
-  have room: "capped_count L G0 (8*b) \<le> N0" by simp
-  have start: "T \<le> s 0 * 2^(2^(8*b))" unfolding eq
-    by (rule order_trans[OF T]) (use mult_le_mono1[of 1 "s 0" "2^L"] pos in simp)
-  have hv: "(T+7) div 8 \<le> q" if "T \<le> 2*q" for q
-    using that by (simp flip: less_Suc_eq_le add: div_less_iff_less_mult; arith)
-  obtain z where choice: "local_pick L T G0 s N0 = Some z" and spec:
-    "case z of Heavy_Block k \<Rightarrow> k<N0 \<and> (T+7) div 8 \<le> s (4*G0*Suc k)
-    | Light_Cut k i \<Rightarrow> k<N0 \<and> \<not> (T+7) div 8 \<le> s (4*G0*Suc k) \<and>
-        4*G0*k+G0 \<le> i \<and> i < 4*G0*k+3*G0 \<and> band_cut_test L T G0 s i \<and>
-        s (4*G0*Suc k) \<le> 2 * s i"
-    using capped_pick_total[where s=s and heavy="\<lambda>q. (T+7) div 8 \<le> q",
-      OF _ _ pos mono start room hv] by auto
-  show ?thesis by (intro exI[of _ z] conjI choice) (use spec in \<open>cases z; simp_all\<close>)
+  let ?heavy = "\<lambda>k. (T+7) div 8 \<le> s (4*G0*Suc k)"
+  let ?test = "\<lambda>k. ?heavy k \<or> dy_block L T G0 s k"
+  have lp: "0 < L" and gp: "0 < G0" by simp_all
+  have "\<exists>k<N0. ?test k"
+    using band_block_found[OF lp gp zero_less_one[THEN less_le_trans, OF bpos] T pos mono local_uncapped(1)] local_uncapped(2)
+    by (meson less_le_trans)
+  then obtain k where found: "List.find ?test [0..<N0] = Some k"
+    by (cases "List.find ?test [0..<N0]") (auto simp: find_None_iff)
+  have ok: "k<N0" "?test k" using found by (auto dest: find_Some_iff[THEN iffD1])
+  show ?thesis
+  proof (cases "?heavy k")
+    case True
+    then show ?thesis using found ok(1) by (simp add: choose_band_def)
+  next
+    case False
+    then have light: "dy_block L T G0 s k" using ok by simp
+    let ?xs = "[4*G0*k+G0..<4*G0*k+3*G0]"
+    have "\<exists>i\<in>set ?xs. band_cut_test L T G0 s i"
+      using dy_block_shell[OF gp lp pos mono light] unfolding band_cut_test_def by auto
+    then obtain i where cut: "List.find (band_cut_test L T G0 s) ?xs = Some i"
+      by (cases "List.find (band_cut_test L T G0 s) ?xs") (auto simp: find_None_iff)
+    have "i \<in> set ?xs" "band_cut_test L T G0 s i"
+      using cut by (auto dest: find_Some_iff[THEN iffD1])
+    then show ?thesis using found ok(1) cut False by (simp add: choose_band_def)
+  qed
 qed
 
 end
@@ -168,6 +178,9 @@ definition cap_read where
 abbreviation "cap_full P out U s \<equiv> cap_read (G.vol P) (points out U s) None"
 abbreviation "cap_side P out U s bud \<equiv> cap_read (G.vol P) (qrec out U s bud) (qcut out U s bud)"
 
+abbreviation "skin_extra T a \<equiv> a * (deficit T a * Gr.G0) div (12*L)"
+abbreviation "settled_limit P A \<equiv> G.vol A + skin_extra (G.vol P) (G.vol A)"
+
 lemma cap_rad_le: "i \<le> cap_shells \<Longrightarrow> cap_rad i \<le> D"
   by (rule grid_cap)
 
@@ -186,7 +199,7 @@ proof -
   have T: "G.vol P \<le> 2^L" by (rule G.vol_le[OF P])
   obtain z where ch: "local_pick L (G.vol P) Gr.G0 ?s Gr.N0 = Some z"
     using Gr.local_pick_total[OF T[unfolded L_band] pos mono] unfolding L_band by blast
-  have "block_of z < Gr.N0" by (rule batch_pick_parts[OF ch]) simp
+  have "block_of z < Gr.N0" by (rule choose_band_parts[OF ch]) simp
   then have "block_end Gr.G0 z \<le> cap_shells" unfolding block_end_def by (intro mult_le_mono2) simp
   then show ?thesis using that ch by blast
 qed
@@ -196,7 +209,7 @@ lemma cap_side_facts:
   shows "cap_full P out U s \<noteq> Side_More"
     "cap_side P out U s bud \<noteq> Side_More \<Longrightarrow> cap_side P out U s bud = cap_full P out U s"
     "G.vol U \<le> bud \<Longrightarrow> cap_side P out U s bud = cap_full P out U s"
-    "cap_side P out U s bud = Side_More \<Longrightarrow> cap_full P out U s = Side_Light A B Z \<Longrightarrow> bud < 2 * G.vol B"
+    "cap_side P out U s bud = Side_More \<Longrightarrow> cap_full P out U s = Side_Light A B Z \<Longrightarrow> bud < settled_limit P A"
 proof -
   have UV: "U\<subseteq>V" using U P by blast
   interpret Q: queue_view N "st out" "to out" "eid out" cst U mass s D arrange E c out by (rule view[OF UV s])
@@ -240,7 +253,7 @@ proof -
   proof -
     have same: "?g j = ?f j" if "j \<le> 4*Gr.G0*Suc (block_of z)" for j
       using agree[OF that[folded block_end_def] ze ok] by blast
-    have gz: "local_pick L ?T Gr.G0 ?g Gr.N0 = Some z" by (rule batch_pick_local[OF fz same])
+    have gz: "local_pick L ?T Gr.G0 ?g Gr.N0 = Some z" by (rule choose_band_local[OF fz same])
     show ?thesis
     proof (cases z)
       case (Heavy_Block k) then show ?thesis using gz ok fz by (simp add: cap_read_def inc_le_def)
@@ -263,12 +276,12 @@ proof -
       using nm by (auto simp: cap_read_def split: option.splits if_splits)
     have ye: "block_end Gr.G0 y \<le> cap_shells"
     proof -
-      have "block_of y < Gr.N0" by (rule batch_pick_parts[OF gy]) simp
+      have "block_of y < Gr.N0" by (rule choose_band_parts[OF gy]) simp
       then show ?thesis unfolding block_end_def by (intro mult_le_mono2) simp
     qed
     have same: "?f j = ?g j" if "j \<le> 4*Gr.G0*Suc (block_of y)" for j
       using agree[OF that[folded block_end_def] ye oky] by simp
-    have "local_pick L ?T Gr.G0 ?f Gr.N0 = Some y" by (rule batch_pick_local[OF gy same])
+    have "local_pick L ?T Gr.G0 ?f Gr.N0 = Some y" by (rule choose_band_local[OF gy same])
     then have "y = z" using fz by simp
     then show ?thesis using decided oky by simp
   qed
@@ -306,12 +319,18 @@ proof -
   have whole: "vol_pts mass (upto (int (cap_rad ?e)) ?ps) = Q.Q.layer_volume (int (cap_rad ?e))"
     by (rule Q.Q.complete_layer_volume[OF Q.full_post]) (use re in \<open>simp_all add: inc_le_def\<close>)
   have fe: "bud < ?f ?e" using less larger whole by (simp add: prefix_weight_def)
-  note grow = ki(1)
-  have mono: "?f (4*Gr.G0*k) \<le> ?f (Suc i)" by (rule prefix_weight_mono[OF grid_mono[where D=D and k=cap_shells]]) (use ki(3) in simp)
-  have si: "Suc i \<le> cap_shells" using ki(4) ee by simp
-  have vb: "?f (Suc i) = G.vol B" using F.prefix_facts[OF rad[OF si]] AB(2) by (simp add: G.vol_def)
-  have "2 * ?f (4*Gr.G0*k) \<le> 2 * G.vol B" by (rule mult_le_mono2) (use mono vb in simp)
-  then show "bud < 2 * G.vol B" using fe grow by linarith
+  have mono: "?f i \<le> ?f j" if "i \<le> j" for i j
+    by (rule prefix_weight_mono[OF grid_mono[where D=D and k=cap_shells, OF that]])
+  have il: "i \<le> ?e" using ki(4) by simp
+  have va: "?f i = G.vol A" using F.prefix_facts[OF rad[OF order_trans[OF il ee]]] AB(1) by (simp add: G.vol_def)
+  have pi: "0 < ?f i" using F.center_mass[of "cap_rad i"] F.prefix_facts[OF rad[OF order_trans[OF il ee]]]
+    by (simp add: G.vol_def)
+  have lo: "?f (4*Gr.G0*k) \<le> ?f i" by (rule mono) (use ki(3) in simp)
+  have hi: "deficit ?T (?f ?e) \<le> deficit ?T (?f i)" by (rule deficit_antimono[OF pi mono[OF il]])
+  have "?f ?e - ?f (4*Gr.G0*k) \<le> ?f (4*Gr.G0*k) * (deficit ?T (?f ?e)*Gr.G0) div (12*L)"
+    using ki(1) by (simp only: dy_block_def)
+  also have "\<dots> \<le> skin_extra ?T (?f i)" by (intro div_le_mono mult_le_mono lo hi order_refl)
+  finally show "bud < settled_limit P A" using fe lo unfolding va by arith
 qed
 
 end
