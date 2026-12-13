@@ -570,3 +570,10 @@ session Mikan_Batch_Output in batch_output = Mikan_Batch_Walk +
     Trim_W
     Number_Walk_W
     Finish_Walk_W
+
+session Mikan_Batch_Build in batch_build = Mikan_Batch_Output +
+  description "Building a residual node from the sorted remainder."
+  options [browser_info = false]
+  theories
+    Start_Walk_W
+    Build_Division_W
