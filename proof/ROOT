@@ -612,3 +612,12 @@ session Mikan_Batch_Reuse in batch_reuse = Mikan_Batch_Merge +
     Reuse_W
     Reuse_Slot
     Reuse_Node_W
+
+session Mikan_Batch_Join in batch_join = Mikan_Batch_Reuse +
+  description "Executing the two batched nodes and charging their common child once."
+  options [browser_info = false]
+  theories
+    Join_W
+    Join_Facts
+    Join_Plan
+    Join_Run_W
