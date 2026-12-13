@@ -621,3 +621,10 @@ session Mikan_Batch_Join in batch_join = Mikan_Batch_Reuse +
     Join_Facts
     Join_Plan
     Join_Run_W
+
+session Mikan_Batch_Accounting in batch_accounting = Mikan_Batch_Join +
+  description "Paying for all node rows from the batched merge and construction bills."
+  options [browser_info = false]
+  theories
+    Join_Mass
+    Join_Overhead
