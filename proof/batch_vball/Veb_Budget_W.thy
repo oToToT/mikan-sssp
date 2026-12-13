@@ -3,14 +3,14 @@ theory Veb_Budget_W
   imports Veb_Queue_W Veb_Search
 begin
 
-abbreviation "wvx_assn T \<equiv> array_assn (sint_assn' T) \<times>\<^sub>a wgs_nat T \<times>\<^sub>a vq_assn T"
-abbreviation "wvs_assn T \<equiv> array_assn (sint_assn' T) \<times>\<^sub>a wgs_nat T \<times>\<^sub>a vq_assn T
+abbreviation "wvx_assn T \<equiv> array_assn (sint_assn' T) \<times>\<^sub>a wgs_nat T \<times>\<^sub>a aq_assn T"
+abbreviation "wvs_assn T \<equiv> array_assn (sint_assn' T) \<times>\<^sub>a wgs_nat T \<times>\<^sub>a aq_assn T
      \<times>\<^sub>a bkt_assn T \<times>\<^sub>a snat_assn' T \<times>\<^sub>a bool1_assn \<times>\<^sub>a snat_assn' T"
-abbreviation "wvr_assn T \<equiv> array_assn (sint_assn' T) \<times>\<^sub>a wgs_nat T \<times>\<^sub>a vq_assn T
+abbreviation "wvr_assn T \<equiv> array_assn (sint_assn' T) \<times>\<^sub>a wgs_nat T \<times>\<^sub>a aq_assn T
      \<times>\<^sub>a bkt_assn T \<times>\<^sub>a bool1_assn \<times>\<^sub>a snat_assn' T"
 
 definition wvsrelax where
-  "wvsrelax T z w = vsrelax T (wvqpush T z w)"
+  "wvsrelax T z w = vsrelax T (waqguard T) (waqpush T z w)"
 
 sepref_register "wvsrelax TYPE('l::len2)"
 sepref_def wvsrelax_impl is "uncurry10 (PR_CONST (wvsrelax TYPE('l::len2)))"
@@ -22,7 +22,7 @@ sepref_def wvsrelax_impl is "uncurry10 (PR_CONST (wvsrelax TYPE('l::len2)))"
   by sepref_solver
 
 definition wvsstep where
-  "wvsstep T z w = vsstep T (wvqpush T z w) (wvqpop T z w)"
+  "wvsstep T z w = vsstep T (waqguard T) (waqpush T z w) (waqpop T z w)"
 
 sepref_register "wvsstep TYPE('l::len2)"
 sepref_def wvsstep_impl is "uncurry10 (PR_CONST (wvsstep TYPE('l::len2)))"
@@ -36,7 +36,7 @@ sepref_def wvsstep_impl is "uncurry10 (PR_CONST (wvsstep TYPE('l::len2)))"
   by sepref_solver
 
 definition wvslive where
-  "wvslive T z w = vslive (wvqlive T z w)"
+  "wvslive T z w = vslive (waqlive T z w)"
 
 sepref_register "wvslive TYPE('l::len2)"
 sepref_def wvslive_impl is "uncurry2 (PR_CONST (wvslive TYPE('l::len2)))"
@@ -45,7 +45,7 @@ sepref_def wvslive_impl is "uncurry2 (PR_CONST (wvslive TYPE('l::len2)))"
   by sepref_solver
 
 definition wvsball where
-  "wvsball T z w = vsball T (wvqpush T z w) (wvqpop T z w) (wvqlive T z w) (wvqclear T z w)"
+  "wvsball T z w = vsball T (waqguard T) (waqpush T z w) (waqpop T z w) (waqlive T z w) (waqclear T z w)"
 
 sepref_register "wvsball TYPE('l::len2)"
 sepref_def wvsball_impl is "uncurry14 (PR_CONST (wvsball TYPE('l::len2)))"
@@ -53,7 +53,7 @@ sepref_def wvsball_impl is "uncurry14 (PR_CONST (wvsball TYPE('l::len2)))"
       (wgs_nat TYPE('l))\<^sup>k *\<^sub>a (wgs_nat TYPE('l))\<^sup>k *\<^sub>a (array_assn (sint_assn' TYPE('l)))\<^sup>k *\<^sub>a
       (array_assn bool1_assn)\<^sup>k *\<^sub>a (wgs_nat TYPE('l))\<^sup>k *\<^sub>a (sint_assn' TYPE('l))\<^sup>k *\<^sub>a
       (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a
-      (array_assn (sint_assn' TYPE('l)))\<^sup>d *\<^sub>a (wgs_nat TYPE('l))\<^sup>d *\<^sub>a (vq_assn TYPE('l))\<^sup>d \<rightarrow>\<^sub>a wvr_assn TYPE('l)"
+      (array_assn (sint_assn' TYPE('l)))\<^sup>d *\<^sub>a (wgs_nat TYPE('l))\<^sup>d *\<^sub>a (aq_assn TYPE('l))\<^sup>d \<rightarrow>\<^sub>a wvr_assn TYPE('l)"
   unfolding PR_CONST_def wvsball_def vsball_def
   apply (fold wvslive_def wvsstep_def)
   apply (annot_snat_const "TYPE('l)")
@@ -62,72 +62,73 @@ sepref_def wvsball_impl is "uncurry14 (PR_CONST (wvsball TYPE('l::len2)))"
 
 subsection \<open>The budget of a concrete ball search\<close>
 
-lemma veb_search_price:
-  fixes b :: nat
-  assumes b: "0 < b"
-  shows "vsprice (vqcost (8*b)) B \<le> 3722*b*(B+1)"
-proof -
-  obtain t where bt: "b = Suc t" by (cases b) (use b in auto)
-  have r: "7 * vqcost (8*b) + 33 \<le> 3722 * b"
-    by (simp add: vqcost_def bt algebra_simps)
-  show ?thesis by (rule order_trans[OF vsprice_bound mult_le_mono1[OF r]])
-qed
+lemma aligned_search_price: "vsprice aqtime B \<le> 481*(B+1)"
+  by (rule order_trans[OF vsprice_bound mult_le_mono1]) simp
 
-lemma veb_credits: "Sum_any (the_acost Kveb) = 15"
+lemma veb_credits: "Sum_any (the_acost Kveb) = 16"
   unfolding Kveb_def
   by (simp only: sum_credits_add sum_credits_single wfR2_add wfR2_cost; simp)
 
-lemma veb_search_credits: "Sum_any (the_acost (Kvs Kveb)) = 106"
-  unfolding Kvs_def rg_cost_def dpush_acost_def Kdyn_def for_it_cost_def for_exit_cost_def
+lemma aligned_search_credits: "Sum_any (the_acost (Kvs Kveb)) = 437"
+  unfolding Kvs_def dpush_acost_def Kdyn_def for_it_cost_def for_exit_cost_def
   by (simp only: sum_credits_mult sum_credits_add sum_credits_single wfR2_add wfR2_cost
         wfR2_costmult wfR2_Kveb veb_credits; simp)
 
-lemma veb_search_total:
-  "Sum_any (the_acost ((3722 * b * (B+1)) *m Kvs Kveb)) = 394532 * b * (B+1)"
-  by (simp only: sum_credits_mult wfR2_Kvs wfR2_Kveb veb_search_credits; simp add: mult.commute mult.left_commute mult.assoc)
+lemma aligned_search_total:
+  "Sum_any (the_acost ((481 * (B+1)) *m Kvs Kveb)) = 210197 * (B+1)"
+  by (simp only: sum_credits_mult wfR2_Kvs wfR2_Kveb aligned_search_credits; simp add: mult.commute mult.left_commute mult.assoc)
 
 context bsearch
 begin
 
-definition vball_post :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> vqueue vsr \<Rightarrow> bool" where
+definition vball_post :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> aqueue vsr \<Rightarrow> bool" where
   "vball_post z w C B s \<longleftrightarrow> (case s of (lab,seen,q,pts,stop,ik) \<Rightarrow>
      length lab=N \<and> length seen=N \<and> (\<forall>v<N. seen!v \<le> t) \<and>
      ball_post B (map hrec pts) (if stop then Some (int ik) else None) \<and>
-     (stop \<longrightarrow> B < layer_volume (int ik)) \<and> vqrep z w C q {#} 0)"
+     (stop \<longrightarrow> B < layer_volume (int ik)) \<and> aqrep z w C q {#} 0)"
 
 theorem wvsball_spec:
   assumes degrees: "\<And>v. v < N \<Longrightarrow> deg st v < mass ! v"
     and active: "length ua = N" "\<forall>v<N. ok v \<longleftrightarrow> ua!v" and sizes: "length mass = N"
     and fit: "2*N+1 < max_snat LENGTH('l::len2)" "nat cap + mag cst < max_snat LENGTH('l)"
       "vqfits TYPE('l) z C"
-    and keys: "nat cap < 2^w" and depth: "w \<le> 2^(8*b)" and b: "0 < b"
+    and keys: "nat cap < 2^w"
     and space: "length to < C"
     and len: "length lab = N" "length seen = N" and old: "\<forall>v<N. seen!v < t"
-    and empty: "vqrep z w C q {#} 0"
+    and empty: "aqrep z w C q {#} 0"
   shows "wvsball TYPE('l) z w st to eid cst ua mass cap t c B lab seen q
-    \<le> vspec Kveb (vball_post z w C B) (3722*b*(B+1))"
+    \<le> vspec Kveb (vball_post z w C B) (481*(B+1))"
 proof -
   have edges: "length to < max_snat LENGTH('l)" using space fit(3) by arith
-  interpret V: vsearch N st to eid cst ok mass c cap t "TYPE('l)" ua C "vqcost (8*b)" Kveb
-    "vqrep z w C" "wvqpush TYPE('l) z w" "wvqpop TYPE('l) z w" "wvqlive TYPE('l) z w"
-    "wvqclear TYPE('l) z w"
+  have z: "z=2^w" using empty by (cases q) (simp add: aqrep_def)
+  have key: "nat cap < z" using z keys by simp
+  interpret V: vsearch N st to eid cst ok mass c cap t "TYPE('l)" ua C aqtime Kveb
+    "aqrep z w C" "\<lambda>q. fst (snd q)" "waqguard TYPE('l)"
+    "waqpush TYPE('l) z w" "waqpop TYPE('l) z w" "waqlive TYPE('l) z w"
+    "waqclear TYPE('l) z w"
     apply unfold_locales
-               apply (rule degrees, assumption)
-              apply (rule active(1))
-             apply (rule active(2))
-            apply (rule sizes)
-           apply (rule fit(1))
-          apply (rule edges)
-         apply (rule fit(2))
-        apply (rule wfR2_Kveb)
-       apply (rule wvqpush_spec[OF _ fit(3) _ _ depth], assumption, use keys in arith, assumption)
-      apply (rule wvqpop_spec[OF _ fit(3) _ depth], assumption+)
-     apply (rule spec_moreK[OF wvqlive_spec[OF _ fit(3)]], assumption, simp add: vqcost_def)
-    by (rule wvqclear_spec[OF _ fit(3) depth], assumption)
+                 apply (rule degrees, assumption)
+                apply (rule active(1))
+               apply (rule active(2))
+              apply (rule sizes)
+             apply (rule fit(1))
+            apply (rule edges)
+           apply (rule fit(2))
+          apply (rule wfR2_Kveb)
+         subgoal for q by (cases q) (simp add: aqrep_def)
+        subgoal premises P for q M u e lab seen a
+        proof -
+          have table: "fst q = map grain [0..<2*z]" using P(1) by (cases q) (simp add: aqrep_def)
+          show ?thesis unfolding Let_def by (rule waqguard_spec[OF P(2) active P(3-5) key fit(3) table])
+        qed
+       apply (rule waqpush_spec[OF _ fit(3)], assumption, use keys in arith, assumption+)
+      apply (rule spec_moreK[OF waqpop_cost[OF _ fit(3)]], assumption+, simp)
+     apply (rule spec_moreK[OF waqlive_spec], assumption, simp)
+    by (rule waqclear_spec[OF _ fit(3)], assumption)
   have eq: "V.vspost B = vball_post z w C B"
     by (rule ext, unfold V.vspost_def vball_post_def, simp only: conj_assoc)
   show ?thesis unfolding wvsball_def eq[symmetric]
-    by (rule spec_moreK[OF V.vsball_spec[OF space len old empty] veb_search_price[OF b]])
+    by (rule spec_moreK[OF V.vsball_spec[OF space len old empty] aligned_search_price])
 qed
 
 lemmas wvsball_llvm =
@@ -136,7 +137,7 @@ lemmas wvsball_llvm =
 end
 
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms bsearch.wvsball_llvm veb_search_total wfR2_Kvs wfR2_Kveb})
+  if null (Thm_Deps.all_oracles @{thms bsearch.wvsball_llvm aligned_search_total wfR2_Kvs wfR2_Kveb})
   then () else error "Unexpected oracle in the timed ball search"
 \<close>
 

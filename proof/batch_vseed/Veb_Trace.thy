@@ -1,6 +1,6 @@
 section \<open>Connecting the ball search to the two readers\<close>
 theory Veb_Trace
-  imports "Mikan_Batch_Vball.Veb_Search" "Mikan_Batch_LLVM.Batch_Reader_W"
+  imports "Mikan_Batch_Vball.Veb_Search" "Mikan_Nested_Reader.Nested_Rank_W"
     "Mikan_Batch_LLVM.Batch_Trace"
 begin
 
@@ -141,19 +141,19 @@ locale vswide =
   for N st to eid cst U mass src_id D t E c seeds out bitsize +
   fixes M :: nat and ua :: "bool list" and reader_mass bt :: "nat list"
   assumes Mpos: "0 < M"
-    and lo: "M < sum ((!) mass) seeds * 2^(2^Suc (grid_exponent bitsize))"
+    and lo: "M < sum ((!) mass) seeds * 2^(2^Suc (nested_exponent bitsize))"
     and mark: "U = {v. v<N \<and> ua!v}"
     and read: "reader_mass!src_id = 0" "\<And>v. v \<in> U \<Longrightarrow> reader_mass!v = mass!v"
     and table: "\<And>i. i \<le> M \<Longrightarrow> bt!i = bits i"
 begin
 
 abbreviation "limit b \<equiv> mass!src_id + b"
-abbreviation "den \<equiv> 4*Gr.G1*Gr.J1"
+abbreviation "den \<equiv> 4*Gr.Go*Gr.J2"
 abbreviation "radius i \<equiv> grid D den i"
 abbreviation "rank_weight i \<equiv> volume (A.ball (radius i))"
-abbreviation "pick \<equiv> capped_pick Gr.L M Gr.G1 rank_weight (\<lambda>z. M < 4*z) Gr.J1"
+abbreviation "pick \<equiv> nested_pick Gr.L M Gr.Go Gr.Gi rank_weight (\<lambda>z. M < 4*z) Gr.J2"
 abbreviation "choice \<equiv> the pick"
-abbreviation "finish_at \<equiv> block_end Gr.G1 choice"
+abbreviation "finish_at \<equiv> block_end Gr.Go choice"
 abbreviation "end_mass \<equiv> rank_weight finish_at"
 abbreviation "decision b \<equiv> if end_mass \<le> b then Some (choice,end_mass) else None"
 abbreviation "cert b \<equiv> seed_trace N ua U reader_mass (limit b) D A.ball (sum ((!) mass)) b"
@@ -161,7 +161,7 @@ abbreviation "cert b \<equiv> seed_trace N ua U reader_mass (limit b) D A.ball (
 lemma seed_low: "volume seeds \<le> rank_weight i"
   by (rule sum_mono2[OF finite_ball A.seed_in[OF seeds]]) simp
 
-lemma start: "M < rank_weight 0 * 2^(2^Suc Gr.e)" by (rule less_le_trans[OF lo mult_le_mono1[OF seed_low]])
+lemma start: "M < rank_weight 0 * 2^(2^Suc Gr.en)" by (rule less_le_trans[OF lo mult_le_mono1[OF seed_low]])
 
 lemma picked: "pick = Some choice"
 proof -
@@ -169,8 +169,8 @@ proof -
     by (rule sum_mono2[OF finite_ball A.ball_mono[OF grid_mono]]) simp_all
   have p: "0 < rank_weight 0" using start by (cases "rank_weight 0") auto
   have h: "M < 4*z" if "M \<le> 2*z" for z using that Mpos by arith
-  obtain z where "pick = Some z" using capped_pick_total[where s=rank_weight and L=Gr.L and G=Gr.G1 and heavy="\<lambda>z. M < 4*z",
-    OF _ _ p mono less_imp_le[OF start] order_refl h] by auto
+  obtain z where "pick = Some z" using nested_pick_total[where s=rank_weight and L=Gr.L and heavy="\<lambda>z. M < 4*z",
+    OF _ _ _ Gr.nested_widths(2) p mono less_imp_le[OF start] order_refl h] by auto
   then show ?thesis by simp
 qed
 
@@ -178,27 +178,32 @@ lemma mass_bounds: "volume seeds \<le> end_mass" "end_mass \<le> volume U"
   by (rule seed_low, rule sum_mono2[OF finite_subset[OF region] A.ball_sub], simp_all)
 
 lemma direction:
-  "A.direction (sum ((!) mass)) M Gr.L Gr.G1 Gr.J1 = (case choice of Heavy_Block k \<Rightarrow> None
+  "A.nested_direction (sum ((!) mass)) M Gr.L Gr.Go Gr.Gi Gr.J2 = (case choice of Heavy_Block k \<Rightarrow> None
     | Light_Cut k i \<Rightarrow> Some (A.as_cut (radius i) (radius (Suc i)), end_mass))"
 proof -
   obtain z where z: "pick = Some z" using picked by blast
-  show ?thesis unfolding A.direction_def Let_def comp_def
+  show ?thesis unfolding A.nested_direction_def Let_def comp_def
     by (cases z) (simp_all only: z option.case option.sel band_choice.case block_end_def block_of_def)
 qed
 
 lemma ranked:
   assumes post: "Q.ball_post (limit b) ps stop_at"
     and stop: "\<forall>K. stop_at = Some K \<longrightarrow> limit b < Q.layer_volume K"
-  shows "tval (rreader.tbatch_rank reader_mass ps bt Gr.L M Gr.G1 Gr.J1 D den (2*M+1) stop_at) = decision b"
+  shows "rreader.nested_rank reader_mass ps Gr.L M Gr.Go Gr.J2 D den Gr.Gi stop_at = decision b"
 proof -
   have r: "radius i \<le> 2*D" if "i \<le> den" for i using grid_cap[OF that, of D] by arith
   have agree: "prefix_weight reader_mass ps (radius i) = rank_weight i"
     if "i \<le> den" "\<not> inc_le stop_at (int (radius i))" for i
     by (rule read_complete(2)[OF post r[OF that(1)] that(2) read])
-  note rank = Gr.wide_rank_spec[OF table start agree picked]
+  interpret R: rreader reader_mass ps bt Gr.L M Gr.Go Gr.J2 D den 0
+    by unfold_locales (rule table)
+  have inner: "Gr.Gi \<le> Gr.Go" by (rule power_increasing) simp_all
+  have eq: "R.wt i = rank_weight i" if "i \<le> den" "\<not> inc_le stop_at (int (R.rad i))" for i
+    using agree[OF that(1)] that(2) unfolding grid_def by simp
+  note rank = R.nested_rank_prefix[OF inner eq picked]
   have fits: "\<not>inc_le stop_at (int (radius finish_at)) \<longleftrightarrow> end_mass \<le> b"
-    by (rule complete_iff_budget[OF post stop r[OF batch_end_le[OF picked]]])
-  show ?thesis by (subst rank) (use fits in auto)
+    by (rule complete_iff_budget[OF post stop r[OF nested_end_le[OF picked]]])
+  show ?thesis by (subst rank) (use fits in \<open>auto simp only: grid_def split: if_splits\<close>)
 qed
 
 lemma trace:
@@ -213,7 +218,7 @@ proof -
   have le: "reader_mass!x \<le> mass!x" if dx: "(d,x) \<in> set ps" for d x
   proof -
     obtain p where p: "is_arc_walk Q.A src_id p x" using Q.\<delta>_attained[OF facts(2)[OF dx]] by blast
-    have "x = src_id \<or> x \<in> U" using source_front[OF p] A.ball_sub[of "nat (walk_weight p)"] by blast
+    have "x = src_id \<or> x \<in> U" using source_front[OF p] A.ball_sub[of "nat (arc_clock p)"] by blast
     then show ?thesis using read by auto
   qed
   have "vol_pts reader_mass ps \<le> vol_pts mass ps"
@@ -236,36 +241,59 @@ proof -
 qed
 
 lemma wide_charge:
-  "a \<le> b \<Longrightarrow> 98*a+120 \<le> 120*(b+1)" for a b :: nat
-  unfolding distrib_left mult_1_right
-  by (rule add_le_mono[OF mult_le_mono[OF _ _] order_refl]) (simp, assumption)
+  "a \<le> b \<Longrightarrow> Gr.Go \<le> 8*b \<Longrightarrow> 60*a + 74*Gr.Go + 71 \<le> 652*(b+1)" for a b :: nat
+proof -
+  assume a: "a \<le> b" and g: "Gr.Go \<le> 8*b"
+  have "60*a + 74*Gr.Go + 71 \<le> 60*b + 74*(8*b) + 652"
+    by (intro add_le_mono mult_le_mono2 a g) simp
+  also have "\<dots> = 652*(b+1)"
+    by (simp only: distrib_left mult_1_right mult.assoc[symmetric] distrib_right[symmetric]; simp)
+  finally show ?thesis .
+qed
 
 lemma wide_spec:
   assumes cert: "cert b (map hrec pts)"
     and post: "Q.ball_post (limit b) (map hrec pts) (if stop then Some (int ik) else None)"
     and cut: "\<forall>K. (if stop then Some (int ik) else None) = Some K \<longrightarrow> limit b < Q.layer_volume K"
     and len: "length reader_mass = N" "M < length bt"
-    and bounds: "limit b \<le> B" "2*M+1 \<le> B" "4*Gr.G1*Suc Gr.J1 \<le> B" "D*(4*Gr.G1*Suc Gr.J1) \<le> B"
-    and fit: "(B+8)*(B+8)*(B+8) < max_snat LENGTH('l::len2)" "24*Gr.L < max_snat LENGTH('l)"
-  shows "wbatch_rank TYPE('l) reader_mass pts bt Gr.L M (2*M+1) Gr.G1 Gr.J1 D den stop ik
-    \<le> SPECT (emb (\<lambda>x. decision b = batch_rank_abs x) (lift_acost ((120*(limit b+1)) *m Reader_W.Kd)))"
+    and bounds: "limit b \<le> B" "2*M+1 \<le> B" "4*Gr.Go*Suc Gr.J2 \<le> B" "D*(4*Gr.Go*Suc Gr.J2) \<le> B"
+    and fit: "(B+8)*(B+8)*(B+8) < max_snat LENGTH('l::len2)" "48*Gr.L < max_snat LENGTH('l)"
+    and seed_budget: "Gr.Go \<le> 8*b"
+  shows "wnested_rank TYPE('l) reader_mass pts bt Gr.L M (2*M+1) Gr.Go Gr.J2 D den stop ik
+    \<le> SPECT (emb (\<lambda>x. decision b = batch_rank_abs x) (lift_acost ((652*(limit b+1)) *m Kcapped)))"
 proof -
-  interpret R: rreader reader_mass "map hrec pts" bt Gr.L M Gr.G1 Gr.J1 D den 0
+  interpret R: rreader reader_mass "map hrec pts" bt Gr.L M Gr.Go Gr.J2 D den 0
     by unfold_locales (rule table)
   have records: "length (map hrec pts) \<le> limit b" "vol_pts reader_mass (map hrec pts) \<le> limit b"
     "set (map snd (map hrec pts)) \<subseteq> {..<N}" using cert unfolding seed_trace_def by blast+
   have v: "\<forall>x\<in>set pts. snd x < length reader_mass" using records(3) len(1) by (auto simp: hrec_def)
-  have blocks: "Gr.J1 \<le> B"
+  have blocks: "Gr.J2 \<le> B"
   proof -
-    have "1 * Suc Gr.J1 \<le> 4*Gr.G1*Suc Gr.J1" by (rule mult_le_mono1) simp
-    then have "1 * Suc Gr.J1 \<le> B" by (rule order_trans[OF _ bounds(3)])
+    have "1 * Suc Gr.J2 \<le> 4*Gr.Go*Suc Gr.J2" by (rule mult_le_mono1) simp
+    then have "1 * Suc Gr.J2 \<le> B" by (rule order_trans[OF _ bounds(3)])
     then show ?thesis by simp
   qed
   have mb: "M \<le> B" using bounds(2) by arith
   have cb: "R.rconst B" unfolding R.rconst_def add_0_right
     by (intro conjI order_trans[OF records(1) bounds(1)] order_trans[OF records(2) bounds(1)] blocks bounds mb)
-  note spec = R.wbatch_rank_spec[OF refl v cb len(2) fit(1) bounds(2) fit(2), where stop=stop and ik=ik]
-  show ?thesis by (rule spec_moreK[OF spec[unfolded ranked[OF post cut]]]) (rule wide_charge[OF records(1)])
+  interpret P: cap_word_reader reader_mass "map hrec pts" bt Gr.L M Gr.Go Gr.J2 D den 0 "TYPE('l)" pts B
+    by unfold_locales (rule table refl v cb len(2) fit(1), assumption? | use fit(2) in arith)+
+  have g: "0 < Gr.Gi" "Gr.Gi \<le> Gr.Go" "Gr.L div Gr.Go = Gr.Gi"
+  proof -
+    show "0 < Gr.Gi" by simp
+    show "Gr.Gi \<le> Gr.Go" by (rule power_increasing) simp_all
+    have "Gr.L div Gr.Go = Gr.Gi*Gr.Go div Gr.Go" by (simp only: Gr.nested_widths(4))
+    also have "\<dots> = Gr.Gi"
+    proof -
+      have cancel: "a*c div c = a" if "0 < c" for a c :: nat using that by simp
+      show ?thesis by (rule cancel) simp
+    qed
+    finally show "Gr.L div Gr.Go = Gr.Gi" .
+  qed
+  note spec = P.nested_rank_spec[OF bounds(2) fit(2) g, where stop=stop and ik=ik]
+  have shells: "Gr.Go \<le> 8*limit b" using seed_budget by arith
+  show ?thesis by (rule spec_postK[OF spec_moreK[OF spec wide_charge[OF records(1) shells]]])
+    (simp only: ranked[OF post cut] eq_commute)
 qed
 
 end

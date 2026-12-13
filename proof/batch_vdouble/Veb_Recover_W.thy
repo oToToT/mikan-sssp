@@ -106,7 +106,7 @@ proof -
     using h mass_interval(2) unfolding allowed_def by (meson order_trans)+
   have f: "u+2 < max_snat LENGTH('l)" using fit(2) st(1) by arith
   note call = spec_weaken[OF wvreplay_spec[OF st(2) C budget(1,2) fit(1) f] costmult_mono_right[OF Kvtrial_parts(1)]]
-  have price: "(3722*b+126)*(8*h) \<le> round_price*(2*payment)"
+  have price: "(481+658)*(8*h) \<le> round_price*(2*payment)"
     by (subst mult.assoc[symmetric], rule mult_le_mono2[OF budget(3)])
   show ?thesis
   proof (rule spec_postK[OF spec_moreK[OF call price]])
@@ -184,16 +184,16 @@ context vseed_rows
 begin
 
 abbreviation "visible s out \<equiv> live_records ua (map hrec (snd (vkept s out)))"
-abbreviation "full \<equiv> seed_search E c D G.vol M Gr.L Gr.G1 Gr.J1 seed_ids U"
-abbreviation "vside out \<equiv> seeded_balls.direction E c U seed_ids out D G.vol M Gr.L Gr.G1 Gr.J1"
+abbreviation "full \<equiv> nested_search E c D G.vol M Gr.L Gr.Go Gr.Gi Gr.J2 seed_ids U"
+abbreviation "vside out \<equiv> seeded_balls.nested_direction E c U seed_ids out D G.vol M Gr.L Gr.Go Gr.Gi Gr.J2"
 
 lemma direction_eq:
-  "seeded_balls.direction E c U seed_ids out D (sum ((!) aug_mass)) =
-   seeded_balls.direction E c U seed_ids out D G.vol"
+  "seeded_balls.nested_direction E c U seed_ids out D (sum ((!) aug_mass)) =
+   seeded_balls.nested_direction E c U seed_ids out D G.vol"
 proof -
   have sz: "sum ((!) aug_mass) \<circ> S.A.ball out \<circ> f = G.vol \<circ> S.A.ball out \<circ> f" for f :: "nat \<Rightarrow> nat"
     by (rule ext) (simp only: comp_def original_volume[OF S.A.ball_sub])
-  show ?thesis by (intro ext) (simp only: S.A.direction_def Let_def sz)
+  show ?thesis by (intro ext) (simp only: S.A.nested_direction_def Let_def sz)
 qed
 
 lemma selected_side:
@@ -204,7 +204,7 @@ proof -
   let ?g = "\<lambda>i. S.A.as_cut False (S.radius i) (S.radius (Suc i))"
   note p = selected_first[where f="?f" and g="?g",
       OF S.direction[where out=True, unfolded direction_eq] S.direction[where out=False, unfolded direction_eq]]
-  show ?thesis unfolding seed_search_def using p by (cases win; simp only: option.case; auto split: if_splits)
+  show ?thesis unfolding nested_search_def using p by (cases win; simp only: option.case; auto split: if_splits)
 qed
 
 lemma search_payment:
@@ -213,8 +213,9 @@ lemma search_payment:
 proof -
   obtain out where w: "win = Some out" and s: "vside out = Some (z,charge)" using selected_side hit by (cases win) auto
   have v: "G.vol = sum ((!) mass)" by (rule ext, rule G.vol_def)
-  have "wide_receipt E c U seed_ids G.vol M D Gr.G1 Gr.J1 Gr.L z charge"
-    by (rule seeded_balls.direction_receipt[OF G.finite_sub[OF subV] v seeds _ _ positive survive order_refl s]) simp_all
+  have "wide_receipt E c U seed_ids G.vol M D Gr.Go Gr.J2 Gr.L z charge"
+    by (rule conjunct1[OF seeded_balls.nested_direction_receipt[
+         OF G.finite_sub[OF subV] v seeds _ _ positive _ Gr.nested_widths(2) survive order_refl s]]) simp_all
   then show ?thesis unfolding w wide_receipt_def Let_def by (simp only: option.distinct if_False; blast)
 qed
 
@@ -233,7 +234,7 @@ qed
 
 lemma light_visible:
   assumes p: "recovered m stamp s" and chosen: "win = Some out"
-    and light: "S.choice out = Light_Cut l i" and r: "a \<le> S.radius (i+Gr.G1)"
+    and light: "S.choice out = Light_Cut l i" and r: "a \<le> S.radius (i+Gr.Go)"
   shows "prefix_ball (visible s out) a = S.A.ball out a"
 proof -
   obtain h where rec: "record_ok out h (vkept s out)" using p unfolding recovered_def by blast

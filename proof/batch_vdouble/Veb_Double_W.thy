@@ -87,7 +87,7 @@ abbreviation "pool_mass \<equiv> G.vol U"
 abbreviation "win \<equiv> selected (S.choice True) (S.end_mass True) (S.choice False) (S.end_mass False)"
 abbreviation "charge \<equiv> needed (S.choice True) (S.end_mass True) (S.choice False) (S.end_mass False)"
 abbreviation "attempt h \<equiv> if charge \<le> h then Some win else None"
-abbreviation "round_price \<equiv> (3722*b+126)*8"
+abbreviation "round_price \<equiv> (481+658)*8::nat"
 abbreviation "args f TY \<equiv> f TY (vq_sentinel N) (bits N)
     (aug_offsets True) (aug_dest True) (aug_indices True)
     (aug_offsets False) (aug_dest False) (aug_indices False)
@@ -119,7 +119,7 @@ lemma wvround_spec:
 proof -
   note scan = spec_weaken[OF wvreplay_spec[OF state C h fit] costmult_mono_right[OF Kvtrial_parts(1)]]
   have fits: "h+h < max_snat LENGTH('l)" using vseed_budget(1)[OF C h] cube_fit(3)[OF fit(1)] by arith
-  have price: "round_price*h+12 = ((3722*b+126)*(8*h)) + (9+(3+0))" by (simp add: mult.assoc)
+  have price: "round_price*h+12 = ((481+658)*(8*h)) + (9+(3+0))" by (simp add: mult.assoc)
   show ?thesis unfolding wvround_def prod.case case_prod_unfold fst_conv snd_conv wforget_ret nres_bind_left_identity price
     apply (rule spec_bindK[OF scan])
     apply (elim conjE)

@@ -95,7 +95,12 @@ session Mikan_Batch_Vball in batch_vball = Mikan_Batch_Vqsetup +
 
 session Mikan_Batch_Vseed in batch_vseed = Mikan_Batch_Vball +
   description "Reusing search memory, installing seeds and retaining both traces."
+  sessions Mikan_Nested_Reader
   theories Veb_Rows_W
+
+session Mikan_Aligned_Init in aligned_init = Mikan_Batch_Vseed +
+  description "Linear initialization and release of reusable aligned search workspaces."
+  theories Aligned_Init_W
 
 session Mikan_Batch_Vside in batch_vside = Mikan_Batch_Vseed +
   description "From two local searches to a capped trial."
@@ -115,7 +120,7 @@ session Mikan_Batch_Vdouble in batch_vdouble = Mikan_Batch_Vseed +
 
 session Mikan_Batch_Vview in batch_vview = Mikan_Batch_Vdouble +
   description "Filtering the retained records of a multi-source search."
-  theories Veb_Slices_W
+  theories Nested_Live_W
 
 session Mikan_Batch_Gridheavy in batch_gridheavy = Mikan_Batch_Gridreader +
   description "Constructing a heavy node from two full searches on either grid."

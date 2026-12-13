@@ -1,6 +1,6 @@
 section \<open>Ball search with an abstract minimum queue\<close>
 theory Veb_Search
-  imports "Mikan_Batch_Gridwords.Separate_Grids_W"
+  imports Aligned_Guard_W
 begin
 
 text \<open>The queue exposes a multiset and a count of all insertions
@@ -9,6 +9,8 @@ text \<open>The queue exposes a multiset and a count of all insertions
   We never assume that vertices with equal distances come out in the
   same order as in the reference heap.\<close>
 
+type_synonym 'q vsread = "'q \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> int list \<Rightarrow> bool list
+    \<Rightarrow> int \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> int list \<Rightarrow> nat list \<Rightarrow> (bool \<times> int \<times> nat,ecost) nrest"
 type_synonym vqentry = "nat \<times> nat"
 type_synonym 'q vqins = "vqentry \<Rightarrow> 'q \<Rightarrow> ('q,ecost) nrest"
 type_synonym 'q vqpop = "'q \<Rightarrow> (vqentry \<times> 'q,ecost) nrest"
@@ -18,10 +20,10 @@ type_synonym 'q vsrx = "int list \<times> nat list \<times> 'q"
 type_synonym 'q vss = "int list \<times> nat list \<times> 'q \<times> vqentry list \<times> nat \<times> bool \<times> nat"
 type_synonym 'q vsr = "int list \<times> nat list \<times> 'q \<times> vqentry list \<times> bool \<times> nat"
 
-definition vsrelax :: "'l::len2 itself \<Rightarrow> 'q vqins \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> int list \<Rightarrow> bool list
+definition vsrelax :: "'l::len2 itself \<Rightarrow> 'q vsread \<Rightarrow> 'q vqins \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> int list \<Rightarrow> bool list
     \<Rightarrow> int \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> 'q vsrx \<Rightarrow> ('q vsrx,ecost) nrest" where
-  "vsrelax T ins to eid cst ua cap t a e s = (case s of (lab,seen,q) \<Rightarrow> doN {
-     (g,nk,u) \<leftarrow> wrguard T to eid cst ua cap t a e lab seen;
+  "vsrelax T rg ins to eid cst ua cap t a e s = (case s of (lab,seen,q) \<Rightarrow> doN {
+     (g,nk,u) \<leftarrow> rg q to eid cst ua cap t a e lab seen;
      MIf g (doN {
        lab \<leftarrow> mop_array_upd lab u nk;
        seen \<leftarrow> mop_array_upd seen u t;
@@ -30,22 +32,22 @@ definition vsrelax :: "'l::len2 itself \<Rightarrow> 'q vqins \<Rightarrow> nat 
        q \<leftarrow> ins (kn,u) q;
        RETURN (lab,seen,q) }) (RETURN (lab,seen,q)) })"
 
-definition vssettle :: "'l::len2 itself \<Rightarrow> 'q vqins \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> int list
+definition vssettle :: "'l::len2 itself \<Rightarrow> 'q vsread \<Rightarrow> 'q vqins \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> int list
     \<Rightarrow> bool list \<Rightarrow> int \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> 'q vss \<Rightarrow> ('q vss,ecost) nrest" where
-  "vssettle T ins st to eid cst ua cap t a v mv s = (case s of (lab,seen,q,pts,bud,stop,ik) \<Rightarrow> doN {
+  "vssettle T rg ins st to eid cst ua cap t a v mv s = (case s of (lab,seen,q,pts,bud,stop,ik) \<Rightarrow> doN {
      i \<leftarrow> mop_array_nth st v;
      ASSERT (v+1 < max_snat LENGTH('l));
      v1 \<leftarrow> SPECc2 ''add'' (+) v 1;
      j \<leftarrow> mop_array_nth st v1;
-     (lab,seen,q) \<leftarrow> wfor T i j (vsrelax T ins to eid cst ua cap t a) (lab,seen,q);
+     (lab,seen,q) \<leftarrow> wfor T i j (vsrelax T rg ins to eid cst ua cap t a) (lab,seen,q);
      ASSERT (length pts + length pts + 1 < max_snat LENGTH('l));
      pts \<leftarrow> mop_dpush pts (a,v);
      bud \<leftarrow> SPECc2 ''sub'' (-) bud mv;
      RETURN (lab,seen,q,pts,bud,stop,ik) })"
 
-definition vsprocess :: "'l::len2 itself \<Rightarrow> 'q vqins \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> int list
+definition vsprocess :: "'l::len2 itself \<Rightarrow> 'q vsread \<Rightarrow> 'q vqins \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> int list
     \<Rightarrow> bool list \<Rightarrow> nat list \<Rightarrow> int \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> 'q vss \<Rightarrow> ('q vss,ecost) nrest" where
-  "vsprocess T ins st to eid cst ua mass cap t a v s = (case s of (lab,seen,q,pts,bud,stop,ik) \<Rightarrow> doN {
+  "vsprocess T rg ins st to eid cst ua mass cap t a v s = (case s of (lab,seen,q,pts,bud,stop,ik) \<Rightarrow> doN {
      ai \<leftarrow> Word_Operations.wint a;
      lv \<leftarrow> mop_array_nth lab v;
      fresh \<leftarrow> SPECc2 ''icmp_eq'' (=) ai lv;
@@ -53,42 +55,42 @@ definition vsprocess :: "'l::len2 itself \<Rightarrow> 'q vqins \<Rightarrow> na
        mv \<leftarrow> mop_array_nth mass v;
        short \<leftarrow> SPECc2 ''icmp_slt'' (<) bud mv;
        MIf short (RETURN (lab,seen,q,pts,bud,True,a))
-         (vssettle T ins st to eid cst ua cap t a v mv (lab,seen,q,pts,bud,stop,ik)) })
+         (vssettle T rg ins st to eid cst ua cap t a v mv (lab,seen,q,pts,bud,stop,ik)) })
        (RETURN (lab,seen,q,pts,bud,stop,ik)) })"
 
-definition vsstep :: "'l::len2 itself \<Rightarrow> 'q vqins \<Rightarrow> 'q vqpop \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> int list
+definition vsstep :: "'l::len2 itself \<Rightarrow> 'q vsread \<Rightarrow> 'q vqins \<Rightarrow> 'q vqpop \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> int list
     \<Rightarrow> bool list \<Rightarrow> nat list \<Rightarrow> int \<Rightarrow> nat \<Rightarrow> 'q vss \<Rightarrow> ('q vss,ecost) nrest" where
-  "vsstep T ins takeq st to eid cst ua mass cap t s = (case s of (lab,seen,q,pts,bud,stop,ik) \<Rightarrow> doN {
+  "vsstep T rg ins takeq st to eid cst ua mass cap t s = (case s of (lab,seen,q,pts,bud,stop,ik) \<Rightarrow> doN {
      ((a,v),q) \<leftarrow> takeq q;
-     vsprocess T ins st to eid cst ua mass cap t a v (lab,seen,q,pts,bud,stop,ik) })"
+     vsprocess T rg ins st to eid cst ua mass cap t a v (lab,seen,q,pts,bud,stop,ik) })"
 
 definition vslive :: "'q vqtest \<Rightarrow> 'q vss \<Rightarrow> (bool,ecost) nrest" where
   "vslive liveq s = (case s of (lab,seen,q,pts,bud,stop,ik) \<Rightarrow> MIf stop (RETURN False) (liveq q))"
 
-definition vsball :: "'l::len2 itself \<Rightarrow> 'q vqins \<Rightarrow> 'q vqpop \<Rightarrow> 'q vqtest \<Rightarrow> 'q vqreset \<Rightarrow>
+definition vsball :: "'l::len2 itself \<Rightarrow> 'q vsread \<Rightarrow> 'q vqins \<Rightarrow> 'q vqpop \<Rightarrow> 'q vqtest \<Rightarrow> 'q vqreset \<Rightarrow>
     nat list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> int list \<Rightarrow> bool list \<Rightarrow> nat list \<Rightarrow> int \<Rightarrow> nat \<Rightarrow>
     nat \<Rightarrow> nat \<Rightarrow> int list \<Rightarrow> nat list \<Rightarrow> 'q \<Rightarrow> ('q vsr,ecost) nrest" where
-  "vsball T ins takeq liveq clearq st to eid cst ua mass cap t c b lab seen q = doN {
+  "vsball T rg ins takeq liveq clearq st to eid cst ua mass cap t c b lab seen q = doN {
      lab \<leftarrow> mop_array_upd lab c 0;
      seen \<leftarrow> mop_array_upd seen c t;
      q \<leftarrow> ins (0,c) q;
      pts \<leftarrow> mop_dempty (wpair_assn T) T;
      (lab,seen,q,pts,bud,stop,ik) \<leftarrow> monadic_WHILEIT (\<lambda>_. True)
-       (vslive liveq) (vsstep T ins takeq st to eid cst ua mass cap t) (lab,seen,q,pts,b,False,0);
+       (vslive liveq) (vsstep T rg ins takeq st to eid cst ua mass cap t) (lab,seen,q,pts,b,False,0);
      q \<leftarrow> clearq q;
      RETURN (lab,seen,q,pts,stop,ik) }"
 
 definition Kvs :: "(char list,nat) acost \<Rightarrow> (char list,nat) acost" where
-  "Kvs Kq = Kq + rg_cost + mop_array_upd_cost + mop_array_nth_cost + dpush_acost +
+  "Kvs Kq = Kq + 22 *m Kq + mop_array_upd_cost + mop_array_nth_cost + dpush_acost +
      cost'_narray_new 0 + cost ''icmp_eq'' 1 + cost ''icmp_slt'' 1 + cost ''if'' 1 +
      cost ''call'' 1 + cost ''add'' 1 + cost ''sub'' 1 + for_it_cost + for_exit_cost"
 
 lemma wfR2_Kvs: "wfR2 Kq \<Longrightarrow> wfR2 (Kvs Kq)"
-  unfolding Kvs_def rg_cost_def dpush_acost_def Kdyn_def for_it_cost_def for_exit_cost_def
+  unfolding Kvs_def dpush_acost_def Kdyn_def for_it_cost_def for_exit_cost_def
   by (simp add: wfR2_costmult)
 
 lemma Kvs_ops:
-  "Kq \<le> Kvs Kq" "rg_cost \<le> Kvs Kq" "mop_array_upd_cost \<le> Kvs Kq"
+  "Kq \<le> Kvs Kq" "22 *m Kq \<le> Kvs Kq" "mop_array_upd_cost \<le> Kvs Kq"
   "mop_array_nth_cost \<le> Kvs Kq" "dpush_acost \<le> Kvs Kq" "cost'_narray_new 0 \<le> Kvs Kq"
   "cost ''icmp_eq'' 1 \<le> Kvs Kq" "cost ''icmp_slt'' 1 \<le> Kvs Kq" "cost ''if'' 1 \<le> Kvs Kq"
   "cost ''call'' 1 \<le> Kvs Kq" "cost ''add'' 1 \<le> Kvs Kq" "cost ''sub'' 1 \<le> Kvs Kq"
@@ -126,15 +128,22 @@ locale vsearch = bsearch N st to eid cst ok mass c cap t
   for N st to eid cst ok mass c cap t +
   fixes TY :: "'l::len2 itself" and ua :: "bool list" and C R :: nat and Kq :: "(char list,nat) acost"
     and Q :: "'q \<Rightarrow> vqentry multiset \<Rightarrow> nat \<Rightarrow> bool"
+    and nowq :: "'q \<Rightarrow> nat" and rg :: "'q vsread"
     and ins :: "'q vqins" and takeq :: "'q vqpop" and liveq :: "'q vqtest" and clearq :: "'q vqreset"
   assumes degrees: "\<And>v. v < N \<Longrightarrow> deg st v < mass ! v"
     and active: "length ua = N" "\<forall>v<N. ok v \<longleftrightarrow> ua!v" and sizes: "length mass = N"
     and fit: "2*N+1 < max_snat LENGTH('l)" "length to < max_snat LENGTH('l)" "nat cap + mag cst < max_snat LENGTH('l)"
     and finite_cost: "wfR2 Kq"
-    and put: "\<And>q M u a v. Q q M u \<Longrightarrow> int a \<le> cap \<Longrightarrow> v<N \<Longrightarrow> u<C \<Longrightarrow>
-          ins (a,v) q \<le> SPECT (emb (\<lambda>q'. Q q' (M+{#(a,v)#}) (Suc u)) (lift_acost (R *m Kq)))"
+    and clock0: "\<And>q. Q q {#} 0 \<Longrightarrow> nowq q = 0"
+    and guard_spec: "\<And>q M u e lab seen a. Q q M u \<Longrightarrow> e < length to \<Longrightarrow>
+          length lab=N \<Longrightarrow> length seen=N \<Longrightarrow> int a \<le> cap \<Longrightarrow>
+          rg q to eid cst ua cap t a e lab seen \<le>
+          SPECT (emb (\<lambda>r. r = (let v=to!e; x=cut_arrival cap a (blen e) in
+            (ok v \<and> x \<le> cap \<and> (seen!v \<noteq> t \<or> x < lab!v),x,v))) (lift_acost (22 *m Kq)))"
+    and put: "\<And>q M u a v. Q q M u \<Longrightarrow> int a \<le> cap \<Longrightarrow> v<N \<Longrightarrow> u<C \<Longrightarrow> qwindow (nowq q) a \<Longrightarrow>
+          ins (a,v) q \<le> SPECT (emb (\<lambda>q'. Q q' (M+{#(a,v)#}) (Suc u) \<and> nowq q' = nowq q) (lift_acost (R *m Kq)))"
     and get: "\<And>q M u. Q q M u \<Longrightarrow> M \<noteq> {#} \<Longrightarrow> takeq q \<le> SPECT
-          (emb (\<lambda>((a,v),q'). \<exists>L. M=L+{#(a,v)#} \<and> (\<forall>p\<in>#M. a \<le> fst p) \<and> Q q' L u) (lift_acost (R *m Kq)))"
+          (emb (\<lambda>((a,v),q'). \<exists>L. M=L+{#(a,v)#} \<and> (\<forall>p\<in>#M. a \<le> fst p) \<and> Q q' L u \<and> nowq q'=a) (lift_acost (R *m Kq)))"
     and testq: "\<And>q M u. Q q M u \<Longrightarrow> liveq q \<le> SPECT (emb (\<lambda>x. x = (M \<noteq> {#})) (lift_acost (R *m Kq)))"
     and resetq: "\<And>q M u. Q q M u \<Longrightarrow> clearq q \<le> SPECT
           (emb (\<lambda>q'. Q q' {#} 0) (lift_acost (((size M+1)*R) *m Kq)))"
@@ -144,44 +153,42 @@ lemma vsqueue:
   "m \<le> SPECT (emb P (lift_acost (n *m Kq))) \<Longrightarrow> m \<le> vspec Kq P n"
   by (rule spec_weaken[OF _ costmult_mono_right[OF Kvs_ops(1)]])
 
-definition vslink :: "nat \<Rightarrow> 'q vsrx \<Rightarrow> int list \<times> nat list \<times> helem list \<Rightarrow> bool" where
-  "vslink m s h \<longleftrightarrow> (case s of (lab,seen,q) \<Rightarrow>
+definition vslink :: "nat \<Rightarrow> nat \<Rightarrow> 'q vsrx \<Rightarrow> int list \<times> nat list \<times> helem list \<Rightarrow> bool" where
+  "vslink a m s h \<longleftrightarrow> (case s of (lab,seen,q) \<Rightarrow> nowq q=a \<and>
       length lab=N \<and> length seen=N \<and> (\<forall>v<N. seen!v \<le> t) \<and> fst h = lab \<and> fst (snd h) = seen \<and>
       heap_ok (snd (snd h)) \<and> (\<exists>M u. Q q M u \<and> mset (snd (snd h)) = image_mset hrec M \<and> u \<le> m))"
 
 lemma vsrelax_step:
   assumes e: "e < length to" and ac: "int a \<le> cap" and space: "m < C"
-    and linked: "vslink m s h"
-  shows "vsrelax TYPE('l) ins to eid cst ua cap t a e s \<le>
-         vspec Kq (\<lambda>r. vslink (Suc m) r (brelax (int a) e h)) (R+4)"
+    and linked: "vslink a m s h"
+  shows "vsrelax TYPE('l) rg ins to eid cst ua cap t a e s \<le>
+         vspec Kq (\<lambda>r. vslink a (Suc m) r (brelax (int a) e h)) (R+4)"
 proof -
   obtain lab seen q where s: "s = (lab,seen,q)" by (cases s)
   obtain hh where h: "h = (lab,seen,hh)" using linked unfolding vslink_def s by (cases h) auto
-  obtain M u where link: "Q q M u" "mset hh = image_mset hrec M" "u \<le> m" "heap_ok hh"
+  obtain M u where link: "Q q M u" "mset hh = image_mset hrec M" "u \<le> m" "heap_ok hh" "nowq q=a"
     and len: "length lab = N" "length seen = N" and marks: "\<forall>v<N. seen!v \<le> t"
     using linked unfolding vslink_def s h prod.case fst_conv snd_conv by blast
-  let ?v = "to!e" and ?k = "int a + blen e"
+  let ?v = "to!e" and ?k = "cut_arrival cap a (blen e)"
   let ?g = "ok ?v \<and> ?k \<le> cap \<and> (seen!?v \<noteq> t \<or> ?k < lab!?v)"
   have v: "?v < N" using heads[OF e] by simp
-  have k: "0 \<le> ?k" using blen_nonneg[of e] by simp
-  have ks: "?k \<in> sints LENGTH('l)"
-    by (rule wsints) (use k ac blen_mag[OF e] fit(3) in linarith)
-  have guard: "wrguard TYPE('l) to eid cst ua cap t a e lab seen \<le> vspec Kq (\<lambda>r. r=(?g,?k,?v)) 1"
-    by (rule spec_postK[OF spec_oneK[OF wrguard_spec[OF e active len ks] Kvs_ops(2)]])
-       (auto split: prod.splits)
-  have upd: "vslink (Suc m) (lab[?v:=?k],seen[?v:=t],q') (brelax (int a) e h)"
-    if g: "?g" and q': "Q q' (M + {#(nat ?k,?v)#}) (Suc u)" for q'
+  have k: "0 \<le> ?k" by (simp add: cut_arrival_def)
+  have w: "qwindow (nowq q) (nat ?k)" by (simp only: link(5) cut_window)
+  have guard: "rg q to eid cst ua cap t a e lab seen \<le> vspec Kq (\<lambda>r. r=(?g,?k,?v)) 1"
+    by (rule spec_oneK[OF guard_spec[OF link(1) e len ac, unfolded Let_def] Kvs_ops(2)])
+  have upd: "vslink a (Suc m) (lab[?v:=?k],seen[?v:=t],q') (brelax (int a) e h)"
+    if g: "?g" and q': "Q q' (M + {#(nat ?k,?v)#}) (Suc u) \<and> nowq q'=nowq q" for q'
   proof -
     note P = push_correct[OF link(4), of "(?k,?v)"]
     have seen': "\<forall>x<N. seen[?v:=t]!x \<le> t" using marks len(2) v by (auto simp: nth_list_update)
     have a: "mset (push hh (?k,?v)) = image_mset hrec (M+{#(nat ?k,?v)#})"
       using P k link(2) by simp
-    show ?thesis unfolding vslink_def h brelax_def prod.case Let_def if_P[OF g]
+    show ?thesis unfolding vslink_def h brelax_capped prod.case Let_def if_P[OF g]
       unfolding length_list_update fst_conv snd_conv
-      using len seen' q' a conjunct1[OF P] Suc_le_mono[of u m, THEN iffD2, OF link(3)] by blast
+      using len seen' q' link(5) a conjunct1[OF P] Suc_le_mono[of u m, THEN iffD2, OF link(3)] by blast
   qed
-  have skip: "vslink (Suc m) (lab,seen,q) (brelax (int a) e h)" if "\<not>?g"
-    unfolding vslink_def h brelax_def prod.case Let_def if_not_P[OF that] fst_conv snd_conv
+  have skip: "vslink a (Suc m) (lab,seen,q) (brelax (int a) e h)" if "\<not>?g"
+    unfolding vslink_def h brelax_capped prod.case Let_def if_not_P[OF that] fst_conv snd_conv
     using len marks link le_SucI by blast
   have room: "u<C" using link(3) space by simp
   have v1: "?v < length lab" "?v < length seen" using len v by simp_all
@@ -194,7 +201,7 @@ proof -
       apply (rule spec_bindK[OF vsupd[OF v1(2)]], hypsubst)
       apply (rule spec_assertK[OF k])
       apply (simp only: wnat_def nres_bind_left_identity)
-      apply (rule spec_bindK[OF vsqueue[OF put[OF link(1) cv v room]]], assumption)
+      apply (rule spec_bindK[OF vsqueue[OF put[OF link(1) cv v room w]]], assumption)
       apply (rule spec_retK, rule upd, assumption+)
      apply (rule spec_retK, rule skip, assumption)
     by simp
@@ -202,14 +209,14 @@ qed
 
 lemma vsrow:
   assumes v: "v<N" and ac: "int a \<le> cap" and space: "m + deg st v \<le> C"
-    and linked: "vslink m s h"
-  shows "wfor TYPE('l) (st!v) (st!Suc v) (vsrelax TYPE('l) ins to eid cst ua cap t a) s \<le>
-    vspec Kq (\<lambda>r. vslink (m + deg st v) r (fold (brelax (int a)) (out_edges st v) h)) ((R+5)*deg st v+1)"
+    and linked: "vslink a m s h"
+  shows "wfor TYPE('l) (st!v) (st!Suc v) (vsrelax TYPE('l) rg ins to eid cst ua cap t a) s \<le>
+    vspec Kq (\<lambda>r. vslink a (m + deg st v) r (fold (brelax (int a)) (out_edges st v) h)) ((R+5)*deg st v+1)"
 proof -
   let ?i = "st!v" and ?j = "st!Suc v"
-  let ?step = "vsrelax TYPE('l) ins to eid cst ua cap t a"
+  let ?step = "vsrelax TYPE('l) rg ins to eid cst ua cap t a"
   let ?H = "\<lambda>i. fold (brelax (int a)) [?i..<i] h"
-  let ?I = "\<lambda>i s. vslink (m + (i-?i)) s (?H i)"
+  let ?I = "\<lambda>i s. vslink a (m + (i-?i)) s (?H i)"
   let ?K = "Kvs Kq" and ?F = "(R+4) *m Kvs Kq"
   have ij: "?i \<le> ?j" using csr(1,2) v by (intro sorted_nth_mono) auto
   have jn: "?j \<le> length to" using csr(1,2,3) v by (metis Suc_leI le_imp_less_Suc sorted_nth_mono less_Suc_eq_le order.refl)
@@ -272,16 +279,16 @@ definition vsinv :: "nat \<Rightarrow> nat \<Rightarrow> 'q vss \<Rightarrow> bo
 lemma vssettle_step:
   assumes I: "binv b (lab,seen,h,map hrec pts,bud,None)" and marks: "\<forall>x<N. seen!x \<le> t"
     and pop: "h \<noteq> []" "h!0 = (int a,v)" "mset h = image_mset hrec (L + {#(a,v)#})"
-    and data: "Q q L u" "u \<le> vslots pts" and space: "length to < C"
+    and data: "Q q L u" "u \<le> vslots pts" "nowq q=a" and space: "length to < C"
     and info: "v<N" "int a \<le> cap" "int a = lab!v" "mass!v \<le> bud"
     and fuel: "size L + 2*bud \<le> n + deg st v"
-  shows "vssettle TYPE('l) ins st to eid cst ua cap t a v (mass!v) (lab,seen,q,pts,bud,False,ik)
+  shows "vssettle TYPE('l) rg ins st to eid cst ua cap t a v (mass!v) (lab,seen,q,pts,bud,False,ik)
           \<le> vspec Kq (vsinv b n) ((R+5)*deg st v+6)"
 proof -
   note f = binv_facts[OF I]
   note pp = pop_correct[OF f(4) pop(1)]
   have mp: "mset (pop h) = image_mset hrec L" using pp pop(2,3) by simp
-  have linked: "vslink (vslots pts) (lab,seen,q) (lab,seen,pop h)"
+  have linked: "vslink a (vslots pts) (lab,seen,q) (lab,seen,pop h)"
     unfolding vslink_def prod.case fst_conv snd_conv using f(2,3) marks data mp pp by blast
   let ?F = "fold (brelax (int a)) (out_edges st v) (lab,seen,pop h)"
   let ?ps = "pts@[(a,v)]"
@@ -295,7 +302,7 @@ proof -
   have lt: "length pts + length pts + 1 < max_snat LENGTH('l)" using vsbounds(2)[OF I] fit(1) by arith
   have idx: "v < length st" "v+1 < length st" "v+1 < max_snat LENGTH('l)" using info(1) csr(1) fit(1) by arith+
   have step: "vsinv b n (lab',seen',q',?ps,?d,False,ik)"
-    if r: "vslink (vslots pts + deg st v) (lab',seen',q') ?F" for lab' seen' q'
+    if r: "vslink a (vslots pts + deg st v) (lab',seen',q') ?F" for lab' seen' q'
   proof -
     obtain M u where q': "Q q' M u" "u \<le> vslots ?ps" "mset (snd (snd ?F)) = image_mset hrec M"
       and same: "lab'=fst ?F" "seen'=fst (snd ?F)"
@@ -335,10 +342,10 @@ qed
 lemma vsprocess_step:
   assumes I: "binv b (lab,seen,h,map hrec pts,bud,None)" and marks: "\<forall>x<N. seen!x \<le> t"
     and pop: "h \<noteq> []" "h!0 = (int a,v)" "mset h = image_mset hrec (L + {#(a,v)#})"
-    and data: "Q q L u" "u \<le> vslots pts" and space: "length to < C"
+    and data: "Q q L u" "u \<le> vslots pts" "nowq q=a" and space: "length to < C"
     and delta: "d = (if int a = lab!v \<and> mass!v \<le> bud then deg st v else 0)"
     and fuel: "size L + 2*bud \<le> n + d"
-  shows "vsprocess TYPE('l) ins st to eid cst ua mass cap t a v (lab,seen,q,pts,bud,False,ik)
+  shows "vsprocess TYPE('l) rg ins st to eid cst ua mass cap t a v (lab,seen,q,pts,bud,False,ik)
           \<le> vspec Kq (vsinv b n) ((R+5)*d+12)"
 proof -
   note f = binv_facts[OF I]
@@ -358,7 +365,7 @@ proof -
     show ?thesis unfolding vsinv_def prod.case if_True
       using marks f(2,3) data cost bstep_stop(2)[OF I pop(1,2) eq short] stopped_layer[OF I pop(1,2) eq short] by blast
   qed
-  have pay: "vssettle TYPE('l) ins st to eid cst ua cap t a v (mass!v) (lab,seen,q,pts,bud,False,ik)
+  have pay: "vssettle TYPE('l) rg ins st to eid cst ua cap t a v (mass!v) (lab,seen,q,pts,bud,False,ik)
           \<le> vspec Kq (vsinv b n) ((R+5)*d+6)"
     if eq: "int a=lab!v" and no: "\<not>bud<mass!v"
   proof -
@@ -410,7 +417,7 @@ text \<open>One unit of fuel pays for the removal of the minimum.
 
 lemma vsloop_spec:
   assumes space: "length to < C" and inv: "vsinv b n s"
-  shows "(monadic_WHILEIT (\<lambda>_. True) (vslive liveq) (vsstep TYPE('l) ins takeq st to eid cst ua mass cap t)) s \<le> vspec Kq (vsdone b n) (vsrate * (n+1))"
+  shows "(monadic_WHILEIT (\<lambda>_. True) (vslive liveq) (vsstep TYPE('l) rg ins takeq st to eid cst ua mass cap t)) s \<le> vspec Kq (vsdone b n) (vsrate * (n+1))"
   using inv
 proof (induction n arbitrary: s rule: less_induct)
   case (less n)
@@ -421,7 +428,7 @@ proof (induction n arbitrary: s rule: less_induct)
        else \<exists>h. binv b (lab,seen,h,map hrec pts,bud,None) \<and> mset h = image_mset hrec M"
     using less.prems unfolding s vsinv_def prod.case by blast
   let ?go = "\<not>stop \<and> M \<noteq> {#}"
-  let ?step = "vsstep TYPE('l) ins takeq st to eid cst ua mass cap t"
+  let ?step = "vsstep TYPE('l) rg ins takeq st to eid cst ua mass cap t"
   have exit: "vsdone b n s" if "\<not>?go"
   proof -
     have post: "ball_post b (map hrec pts) (vsstop stop ik) \<and> (stop \<longrightarrow> b < layer_volume (int ik))"
@@ -436,17 +443,17 @@ proof (induction n arbitrary: s rule: less_induct)
     have sz: "size M \<le> n" using q(2) by arith
     show ?thesis unfolding vsdone_def s prod.case using len mk post q(1) sz by blast
   qed
-  have run: "bindT (?step s) (monadic_WHILEIT (\<lambda>_. True) (vslive liveq) (vsstep TYPE('l) ins takeq st to eid cst ua mass cap t)) \<le> vspec Kq (vsdone b n) (R+(12+vsrate*n))" if go: "?go"
+  have run: "bindT (?step s) (monadic_WHILEIT (\<lambda>_. True) (vslive liveq) (vsstep TYPE('l) rg ins takeq st to eid cst ua mass cap t)) \<le> vspec Kq (vsdone b n) (R+(12+vsrate*n))" if go: "?go"
   proof -
     have active: "stop=False" "M \<noteq> {#}" using go by simp_all
     obtain h where I: "binv b (lab,seen,h,map hrec pts,bud,None)" and mh: "mset h = image_mset hrec M"
       using mode active(1) by auto
-    let ?post = "\<lambda>((a,v),q'). \<exists>L. M=L+{#(a,v)#} \<and> (\<forall>p\<in>#M. a \<le> fst p) \<and> Q q' L u"
-    let ?next = "\<lambda>((a,v),q'). vsprocess TYPE('l) ins st to eid cst ua mass cap t a v (lab,seen,q',pts,bud,False,ik)"
-    have follow: "bindT (?next r) (monadic_WHILEIT (\<lambda>_. True) (vslive liveq) (vsstep TYPE('l) ins takeq st to eid cst ua mass cap t)) \<le> vspec Kq (vsdone b n) (12+vsrate*n)" if ret: "?post r" for r
+    let ?post = "\<lambda>((a,v),q'). \<exists>L. M=L+{#(a,v)#} \<and> (\<forall>p\<in>#M. a \<le> fst p) \<and> Q q' L u \<and> nowq q'=a"
+    let ?next = "\<lambda>((a,v),q'). vsprocess TYPE('l) rg ins st to eid cst ua mass cap t a v (lab,seen,q',pts,bud,False,ik)"
+    have follow: "bindT (?next r) (monadic_WHILEIT (\<lambda>_. True) (vslive liveq) (vsstep TYPE('l) rg ins takeq st to eid cst ua mass cap t)) \<le> vspec Kq (vsdone b n) (12+vsrate*n)" if ret: "?post r" for r
     proof -
       obtain a v q' where r: "r=((a,v),q')" by (metis prod.exhaust)
-      obtain L where L: "M=L+{#(a,v)#}" "\<forall>p\<in>#M. fst (a,v) \<le> fst p" "Q q' L u"
+      obtain L where L: "M=L+{#(a,v)#}" "\<forall>p\<in>#M. fst (a,v) \<le> fst p" "Q q' L u" "nowq q' = a"
         using ret unfolding r prod.case fst_conv by blast
       have mem: "(a,v) \<in># M" by (simp add: L(1))
       obtain h' where good: "heap_ok h'" "mset h'=mset h" "h' \<noteq> []" "h'!0 = hrec (a,v)"
@@ -461,7 +468,7 @@ proof (induction n arbitrary: s rule: less_induct)
       have fuel: "size L + 2*bud \<le> ?n + d" using db by arith
       have down: "?n+1+d \<le> n" using q(2)[unfolded L(1)] db by (simp; arith)
       have lt: "?n < n" using down by arith
-      note step = vsprocess_step[OF I' mk good(3) good(4)[unfolded hrec_simp] m' L(3) q(3) space d_def fuel, where ik=ik]
+      note step = vsprocess_step[OF I' mk good(3) good(4)[unfolded hrec_simp] m' L(3) q(3) L(4) space d_def fuel, where ik=ik]
       have budget: "(R+5)*d+12 + vsrate*(?n+1) \<le> 12+vsrate*n"
         using mult_le_mono2[OF down, of vsrate] by (simp only: distrib_left distrib_right; linarith)
       show ?thesis unfolding r prod.case
@@ -538,7 +545,7 @@ theorem vsball_spec:
   assumes space: "length to < C"
     and len: "length lab = N" "length seen = N" and old: "\<forall>v<N. seen!v < t"
     and empty: "Q q {#} 0"
-  shows "vsball TYPE('l) ins takeq liveq clearq st to eid cst ua mass cap t c b lab seen q
+  shows "vsball TYPE('l) rg ins takeq liveq clearq st to eid cst ua mass cap t c b lab seen q
     \<le> vspec Kq (vspost b) (vsprice R b)"
 proof -
   have room: "0 < C" using space by arith
@@ -547,7 +554,10 @@ proof -
   have init: "mop_dempty (wpair_assn TYPE('l)) TYPE('l) \<le> vspec Kq (\<lambda>r. r=[]) 1"
     by (rule spec_oneK[OF _ Kvs_ops(6)]) (simp add: mop_dempty_def)
   have start: "ins (0,c) q \<le> vspec Kq (\<lambda>r. Q r {#(0,c)#} 1) R"
-    using vsqueue[OF put[OF empty zero c room]] by simp
+  proof -
+    have win: "qwindow (nowq q) 0" by (simp add: clock0[OF empty] qwindow_def)
+    show ?thesis by (rule spec_postK[OF vsqueue[OF put[OF empty zero c room win]]]) simp
+  qed
   have budget: "1+(1+(R+(1+(vsrate * (1+2*b+1) + (2*b+2)*R)))) \<le> vsprice R b"
     by (simp add: vsprice_def algebra_simps)
   show ?thesis unfolding vsball_def

@@ -4,24 +4,24 @@ theory Veb_Rows_W
     "Mikan_Batch_LLVM.Batch_Rows_W"
 begin
 
-type_synonym vworkspace = "int list \<times> nat list \<times> vqueue \<times> nat"
+type_synonym vworkspace = "int list \<times> nat list \<times> aqueue \<times> nat"
 
 abbreviation "vworkspace_assn TY \<equiv>
-  array_assn (sint_assn' TY) \<times>\<^sub>a wgs_nat TY \<times>\<^sub>a vq_assn TY \<times>\<^sub>a snat_assn' TY"
+  array_assn (sint_assn' TY) \<times>\<^sub>a wgs_nat TY \<times>\<^sub>a aq_assn TY \<times>\<^sub>a snat_assn' TY"
 
 definition vworkspace_ok :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> vworkspace \<Rightarrow> bool" where
   "vworkspace_ok N z w C t ws \<longleftrightarrow> (case ws of (lab,seen,q,u) \<Rightarrow>
-    length lab = N \<and> length seen = N \<and> (\<forall>v<N. seen!v < t) \<and> vqrep z w C q {#} 0 \<and> u=t)"
+    length lab = N \<and> length seen = N \<and> (\<forall>v<N. seen!v < t) \<and> aqrep z w C q {#} 0 \<and> u=t)"
 
 lemma vworkspace_data:
   assumes ok: "vworkspace_ok N z w C t (lab,seen,q,u)"
-  shows "length lab = N" "length seen = N" "\<forall>v<N. seen!v < t" "vqrep z w C q {#} 0" "u=t"
+  shows "length lab = N" "length seen = N" "\<forall>v<N. seen!v < t" "aqrep z w C q {#} 0" "u=t"
   using ok unfolding vworkspace_ok_def prod.case by blast+
 
 lemma vworkspace_epoch:
   assumes ok: "vworkspace_ok N z w C t ws"
   obtains lab seen q where "ws = (lab,seen,q,t)" "length lab = N" "length seen = N"
-    "\<forall>v<N. seen!v < t" "vqrep z w C q {#} 0"
+    "\<forall>v<N. seen!v < t" "aqrep z w C q {#} 0"
 proof -
   obtain lab seen q u where ws: "ws = (lab,seen,q,u)" by (cases ws)
   note data = vworkspace_data[OF ok[unfolded ws]]
@@ -55,7 +55,7 @@ definition wvprobe :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> nat \<Rig
        ASSERT (2 < max_snat LENGTH('l) \<and> 2*M < max_snat LENGTH('l) \<and> 2*M+1 < max_snat LENGTH('l));
        twice \<leftarrow> SPECc2 ''mul'' (*) 2 M;
        H \<leftarrow> SPECc2 ''add'' (+) twice 1;
-       rank \<leftarrow> wbatch_rank TY reader_mass ps bt L M H G n D den stop key;
+       rank \<leftarrow> wnested_rank TY reader_mass ps bt L M H G n D den stop key;
        epoch \<leftarrow> wsuc TY t;
        RETURN (rank,ps,la,se,qq,epoch) })"
 
@@ -75,13 +75,13 @@ sepref_def wvprobe_impl is "uncurry13 (PR_CONST (wvprobe TYPE('l::len2)))"
   by sepref_solver
 
 definition Kvprobe :: "(char list,nat) acost" where
-  "Kvprobe = Kvs Kveb + Reader_W.Kd"
+  "Kvprobe = Kvs Kveb + Kcapped"
 
 lemma wfR2_Kvprobe: "wfR2 Kvprobe"
-  unfolding Kvprobe_def Reader_W.Kd_def Reader_W.Kc_def using wfR2_Kvs[OF wfR2_Kveb] wfR2_Kp by simp
+  unfolding Kvprobe_def using wfR2_Kvs[OF wfR2_Kveb] wfR2_Kcapped by simp
 
 lemma Kvprobe_ops:
-  "Kvs Kveb \<le> Kvprobe" "Reader_W.Kd \<le> Kvprobe" "mop_array_nth_cost \<le> Kvprobe"
+  "Kvs Kveb \<le> Kvprobe" "Kcapped \<le> Kvprobe" "mop_array_nth_cost \<le> Kvprobe"
   "cost ''mul'' 1 \<le> Kvprobe" "cost ''add'' 1 \<le> Kvprobe"
   unfolding Kvprobe_def
   by (rule acost_le_add_nat, rule acost_le_add_left, rule acost_le_add_right_trans[OF Kvs_ops(4)],
@@ -99,26 +99,26 @@ context vswide
 begin
 
 abbreviation "vwide_call TY z w b ws \<equiv>
-   wvprobe TY z w st to eid cst mass reader_mass bt (D,M,Gr.L,Gr.G1,Gr.J1,den) src_id b ua ws"
+   wvprobe TY z w st to eid cst mass reader_mass bt (D,M,Gr.L,Gr.Go,Gr.J2,den) src_id b ua ws"
 
 lemma vwide_probe:
   assumes state: "vworkspace_ok N z w C t ws"
     and len: "length ua = N" "length mass = N" "length reader_mass = N" "M < length bt"
     and sizes: "2*N+1 < max_snat LENGTH('l::len2)" "2*D + mag cst < max_snat LENGTH('l)" "vqfits TYPE('l) z C"
     and keys: "2*D < 2^w" "w \<le> 2^(8*bitsize)" "length to < C"
-    and budget: "limit b \<le> B" "2*M+1 \<le> B" "4*Gr.G1*Suc Gr.J1 \<le> B" "D*(4*Gr.G1*Suc Gr.J1) \<le> B"
-    and fit: "(B+8)*(B+8)*(B+8) < max_snat LENGTH('l)" "24*Gr.L < max_snat LENGTH('l)" "t+1 < max_snat LENGTH('l)"
+    and budget: "limit b \<le> B" "2*M+1 \<le> B" "4*Gr.Go*Suc Gr.J2 \<le> B" "D*(4*Gr.Go*Suc Gr.J2) \<le> B"
+    and fit: "(B+8)*(B+8)*(B+8) < max_snat LENGTH('l)" "48*Gr.L < max_snat LENGTH('l)" "t+1 < max_snat LENGTH('l)"
+    and shell_budget: "Gr.Go \<le> 8*b"
   shows "vwide_call TYPE('l) z w b ws \<le>
     SPECT (emb (\<lambda>r. batch_rank_abs (fst r) = decision b \<and> cert b (map hrec (fst (snd r))) \<and>
          vworkspace_ok N z w C (Suc t) (snd (snd r)))
-      (lift_acost (((3722*bitsize+126)*(limit b+1)) *m Kvprobe)))"
+      (lift_acost (((481+658)*(limit b+1)) *m Kvprobe)))"
 proof -
   obtain lab seen q where ws: "ws = (lab,seen,q,t)" "length lab=N" "length seen=N"
-    "\<forall>v<N. seen!v<t" "vqrep z w C q {#} 0" by (rule vworkspace_epoch[OF state])
+    "\<forall>v<N. seen!v<t" "aqrep z w C q {#} 0" by (rule vworkspace_epoch[OF state])
   have active: "\<forall>v<N. (v \<in> U) \<longleftrightarrow> ua!v" unfolding mark by simp
-  have pos: "0 < bitsize" using Gr.bpos by arith
-  note ball = Q.wvsball_spec[where b=bitsize and B="limit b", unfolded nat_int,
-    OF degrees len(1) active len(2) sizes keys(1,2) pos keys(3) ws(2-5)]
+  note ball = Q.wvsball_spec[where B="limit b", unfolded nat_int,
+    OF degrees len(1) active len(2) sizes keys(1,3) ws(2-5)]
   note K = Kvprobe_ops
   note search = spec_weaken[OF ball costmult_mono_right[OF K(1)]]
   let ?W = "max_snat LENGTH('l)"
@@ -127,16 +127,16 @@ proof -
   have v: "src_id < length mass" using Q.c len(2) by simp
   note cap = wcd_simr[OF small(1,2) K(4), unfolded simr_def tick_simps]
   note advance = wsuc_simr[OF fit(3) K(5), unfolded simr_def tick_simps]
-  have price: "1+(1+(1+(3722*bitsize*(limit b+1)+(1+(1+(120*(limit b+1)+(1+0)))))))
-       \<le> (3722*bitsize+126)*(limit b+1)" by (simp only: distrib_right; arith)
-  have read: "wbatch_rank TYPE('l) reader_mass pts bt Gr.L M (2*M+1) Gr.G1 Gr.J1 D den stop ik
+  have price: "1+(1+(1+(481*(limit b+1)+(1+(1+(652*(limit b+1)+(1+0)))))))
+       \<le> (481+658)*(limit b+1)" by (simp only: distrib_right; arith)
+  have read: "wnested_rank TYPE('l) reader_mass pts bt Gr.L M (2*M+1) Gr.Go Gr.J2 D den stop ik
          \<le> SPECT (emb (\<lambda>x. batch_rank_abs x = decision b \<and> cert b (map hrec pts) \<and>
-           vworkspace_ok N z w C (Suc t) (la,se,qq,Suc t)) (lift_acost ((120*(limit b+1)) *m Kvprobe)))"
+           vworkspace_ok N z w C (Suc t) (la,se,qq,Suc t)) (lift_acost ((652*(limit b+1)) *m Kvprobe)))"
     if res: "Q.vball_post z w C (limit b) (la,se,qq,pts,stop,ik)" for la se qq pts stop ik
   proof -
     note post = Q.vworkspace_next[OF res]
     note tr = trace[OF post(2,3)]
-    note rank = spec_weaken[OF wide_spec[OF tr post(2,3) len(3,4) budget fit(1,2)]
+    note rank = spec_weaken[OF wide_spec[OF tr post(2,3) len(3,4) budget fit(1,2) shell_budget]
       costmult_mono_right[OF K(2)]]
     show ?thesis by (rule spec_postK[OF rank]) (rule conjI, erule sym, rule conjI[OF tr post(1)])
   qed
@@ -200,11 +200,11 @@ text \<open>A completed decision certifies the records through the end
 
 lemma retained_block:
   assumes tr: "cert b ps" and hit: "decision b = Some (z,q)"
-    and r: "j \<le> radius (block_end Gr.G1 z)"
+    and r: "j \<le> radius (block_end Gr.Go z)"
   shows "prefix_ball (live_records ua ps) j = A.ball j"
 proof -
   have z: "z = choice" and p: "end_mass \<le> b" using hit by (auto split: if_splits)
-  have top: "radius finish_at \<le> D" by (rule grid_cap[OF batch_end_le[OF picked]])
+  have top: "radius finish_at \<le> D" by (rule grid_cap[OF nested_end_le[OF picked]])
   have bound: "j \<le> 2*D" using order_trans[OF r[unfolded z] top] by arith
   have ok: "volume (A.ball j) \<le> b" by (rule order_trans[OF _ p])
     (rule sum_mono2[OF finite_ball A.ball_mono[OF r[unfolded z]]], simp)
@@ -222,20 +222,15 @@ qed
 
 lemma retained_light:
   assumes tr: "cert b ps" and hit: "decision b = Some (Light_Cut k i,q)"
-    and r: "j \<le> radius (i+Gr.G1)"
+    and r: "j \<le> radius (i+Gr.Go)"
   shows "prefix_ball (live_records ua ps) j = A.ball j"
 proof -
   have chosen: "choice = Light_Cut k i" using hit by (auto split: if_splits)
-  obtain l where h: "block_of (Light_Cut k i) = l"
-    and heavy: "M < 4 * rank_weight (4*Gr.G1*Suc l) \<longrightarrow> Light_Cut k i = Heavy_Block l"
-    and cut: "\<not> M < 4 * rank_weight (4*Gr.G1*Suc l) \<longrightarrow>
-      (\<exists>p. List.find (band_cut_test Gr.L M Gr.G1 rank_weight) [4*Gr.G1*l+Gr.G1..<4*Gr.G1*l+3*Gr.G1] = Some p \<and>
-      Light_Cut k i = Light_Cut l p)"
-    by (rule batch_pick_parts[OF picked[unfolded chosen]]) blast
-  have "List.find (band_cut_test Gr.L M Gr.G1 rank_weight) [4*Gr.G1*l+Gr.G1..<4*Gr.G1*l+3*Gr.G1] = Some i"
-    using heavy cut by auto
-  then have pos: "i < 4*Gr.G1*l+3*Gr.G1" by (auto simp: find_Some_iff)
-  have endpt: "i + Gr.G1 \<le> block_end Gr.G1 (Light_Cut k i)" unfolding block_end_def h mult_Suc_right using pos by arith
+  obtain l where h: "block_of (Light_Cut k i) = l" and fi:
+    "List.find (band_cut_test Gr.L M Gr.Gi rank_weight) [4*Gr.Go*l+Gr.Go..<4*Gr.Go*l+3*Gr.Go] = Some i"
+    by (rule nested_pick_parts[OF picked[unfolded chosen]]) (auto split: if_splits)
+  from fi have pos: "i < 4*Gr.Go*l+3*Gr.Go" by (auto simp: find_Some_iff)
+  have endpt: "i + Gr.Go \<le> block_end Gr.Go (Light_Cut k i)" unfolding block_end_def h mult_Suc_right using pos by arith
   show ?thesis by (rule retained_block[OF tr hit order_trans[OF r grid_mono[OF endpt]]])
 qed
 
@@ -251,7 +246,8 @@ locale vseed_rows =
   fixes U :: "nat set" and extra :: "nat list" and j :: nat and ua :: "bool list" and M :: nat
   assumes subV: "U \<subseteq> V" and seeds: "set (take j extra) \<subseteq> U"
     and positive: "0 < M" and M_limit: "M \<le> Tm"
-    and survive: "M < G.vol (set (take j extra)) * 2^(2^Suc (grid_exponent b))"
+    and survive: "M < G.vol (set (take j extra)) * 2^(2^Suc (nested_exponent b))"
+    and seed_extent: "((2::nat)^b)^5 \<le> 8*G.vol (set (take j extra))"
     and lengths: "length mass = N" "length extra = N" "j \<le> N" "length ua = Suc (Suc N)" "M < length btab"
     and spare: "\<And>v. v \<in> set extra \<Longrightarrow> v < N" and unique: "distinct (take j extra)"
     and active: "U = {v. v < Suc (Suc N) \<and> ua!v}"
@@ -280,7 +276,7 @@ proof (rule vswide.intro[OF seeded_csr[OF subV seeds lengths(1-3) spare] Gr.sepa
   have read_mass: "read_weights!v = aug_mass!v" if "v \<in> U" for v using ub[OF that] lengths by (simp add: nth_append)
   have src: "read_weights!N = 0" using lengths by (simp add: nth_append)
   have tab: "btab!x = bits x" if "x \<le> M" for x by (rule btab[OF order_trans[OF that M_limit]])
-  have lo: "M < sum ((!) aug_mass) seed_ids * 2^(2^Suc Gr.e)"
+  have lo: "M < sum ((!) aug_mass) seed_ids * 2^(2^Suc Gr.en)"
     unfolding original_volume[OF seeds] by (rule survive)
   show "vswide_axioms num_rows U aug_mass N seed_ids b M ua read_weights btab"
     by (rule vswide_axioms.intro[OF positive lo active src read_mass tab])
@@ -294,7 +290,7 @@ proof -
   show ?thesis by (rule R.seed_charge[OF unique _ pos]) (use h in \<open>simp add: G.vol_def\<close>)
 qed
 
-abbreviation "vparams \<equiv> (D,M,Gr.L,Gr.G1,Gr.J1,4*Gr.G1*Gr.J1)"
+abbreviation "vparams \<equiv> (D,M,Gr.L,Gr.Go,Gr.J2,4*Gr.Go*Gr.J2)"
 abbreviation "vstate m t \<equiv> vworkspace_ok num_rows (vq_sentinel N) (bits N) (vq_capacity N m) t"
 abbreviation "record_ok out h x \<equiv> batch_rank_abs (fst x) = S.decision out h \<and>
     S.cert out h (map hrec (snd x))"
@@ -305,7 +301,7 @@ abbreviation "vpaired TY h ws \<equiv> wvreplay TY (vq_sentinel N) (bits N)
 
 definition vseed_const :: "nat \<Rightarrow> nat \<Rightarrow> bool" where
   "vseed_const B m \<longleftrightarrow> bconst B \<and> m \<le> B \<and> (\<forall>out. length (to out) \<le> m) \<and>
-      bits N \<le> L \<and> 4*Gr.G1*Suc Gr.J1 \<le> B \<and> D*(4*Gr.G1*Suc Gr.J1) \<le> B \<and> 24*Gr.L \<le> B"
+      bits N \<le> L \<and> 4*Gr.Go*Suc Gr.J2 \<le> B \<and> D*(4*Gr.Go*Suc Gr.J2) \<le> B \<and> 48*Gr.L \<le> B"
 
 lemma vseed_budget:
   assumes C: "vseed_const B m" and h: "G.vol seed_ids \<le> h" "h \<le> G.vol U"
@@ -323,17 +319,18 @@ lemma vseed_probe:
     and fit: "(B+8)*(B+8)*(B+8) < max_snat LENGTH('l::len2)" "t+1 < max_snat LENGTH('l)"
   shows "S.vwide_call out TYPE('l) (vq_sentinel N) (bits N) h ws \<le>
     SPECT (emb (\<lambda>r. record_ok out h (fst r,fst (snd r)) \<and> vstate m (Suc t) (snd (snd r)))
-      (lift_acost (((3722*b+126)*(4*h)) *m Kvprobe)))"
+      (lift_acost (((481+658)*(4*h)) *m Kvprobe)))"
 proof -
   have size: "length aug_mass=num_rows" "length read_weights=num_rows" by (simp_all add: lengths)
   have facts: "bconst B" "m \<le> B" "\<And>out. length (to out) \<le> m" "bits N \<le> L"
-    "4*Gr.G1*Suc Gr.J1 \<le> B" "D*(4*Gr.G1*Suc Gr.J1) \<le> B" "24*Gr.L \<le> B"
+    "4*Gr.Go*Suc Gr.J2 \<le> B" "D*(4*Gr.Go*Suc Gr.J2) \<le> B" "48*Gr.L \<le> B"
     using C unfolding vseed_const_def by blast+
   note f = vq_machine[OF facts(1) fit(1) facts(2,3)]
-  have sm: "24*Gr.L < max_snat LENGTH('l)"
+  have sm: "48*Gr.L < max_snat LENGTH('l)"
     by (rule le_less_trans[OF facts(7) order_le_less_trans[OF _ cube_fit(1)[OF fit(1)]]]) simp
+  have wide: "Gr.Go \<le> 8*h" by (rule order_trans[OF seed_extent mult_le_mono2[OF h(1)]])
   note spec = S.vwide_probe[where out=out, OF state lengths(4) size lengths(5) f(2,5,1) vq_diameter(3)
-    vq_depth_at[OF facts(4)] f(4)[OF lengths(2)] vseed_budget[OF C h] facts(5,6) fit(1) sm fit(2)]
+    vq_depth_at[OF facts(4)] f(4)[OF lengths(2)] vseed_budget[OF C h] facts(5,6) fit(1) sm fit(2) wide]
   show ?thesis by (rule spec_postK[OF spec_moreK[OF spec mult_le_mono2[OF seed_debit[OF h(1)]]]])
     (simp only: fst_conv snd_conv conj_assoc)
 qed
@@ -344,12 +341,12 @@ lemma wvreplay_spec:
   shows "vpaired TYPE('l) h ws \<le>
     SPECT (emb (\<lambda>r. record_ok True h (fst r) \<and> record_ok False h (fst (snd r)) \<and>
        vstate m (Suc (Suc t)) (snd (snd r)))
-      (lift_acost (((3722*b+126)*(8*h)) *m Kvprobe)))"
+      (lift_acost (((481+658)*(8*h)) *m Kvprobe)))"
 proof -
   have e: "t+1 < max_snat LENGTH('l)" "Suc t+1 < max_snat LENGTH('l)" using fit(2) by arith+
   note first = vseed_probe[where out=True, OF state C h fit(1) e(1)]
   note second = vseed_probe[where out=False, OF _ C h fit(1) e(2)]
-  have price: "(3722*b+126)*(8*h) = (3722*b+126)*(4*h) + ((3722*b+126)*(4*h)+0)" by algebra
+  have price: "(481+658)*(8*h) = (481+658)*(4*h) + ((481+658)*(4*h)+0)" by algebra
   show ?thesis unfolding wvreplay_def case_prod_unfold price
     apply (rule spec_bindK[OF first])
     apply (elim conjE)
