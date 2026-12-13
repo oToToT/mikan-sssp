@@ -1,24 +1,65 @@
 # Two-grid shortest paths
 
-[Theorem 1.1](../paper/paper.pdf#page=2) gives the deterministic word-RAM bound
+The [paper](../paper/paper.pdf) describes the proof in Section 9.
+Isabelle2026 checks the two-grid solver on signed edge lists, including
+a timed Isabelle-LLVM refinement with a reachable negative cycle of
+minimum mean when one exists. Its deterministic word-RAM time bound is
 
-$$O\!\left(n + m\,\log^{3/2}n\,\log\log n\,\log(nW)\right).$$
+$$O\!\left(n + m\,\log^{3/2}n\,\log(nW)/\sqrt{\log\log n}\right).$$
 
-Here $n$ counts vertices, $m$ counts input arcs, $-W$ bounds weights from
-below and $W\ge 1$. Logarithms in the asymptotic bound are at least one.
-[Section 11](../paper/paper.pdf#page=35) gives the implementation argument.
-Isabelle checks correctness, the total correction charges and timed
-refinements for the operations below. An end-to-end RAM step count and an
-end-to-end LLVM instruction bound for this solver remain open.
+Here $n$ counts vertices, $m$ counts input arcs and $W$ is the maximum of
+one and the magnitudes of negative weights. Logarithms are base two and
+clamped below by one. The word width also covers the largest positive
+weight and the input addresses.
+
+## Public theorems
+
+Start with [Cycle_Words](cycle_rate/Cycle_Words.thy). The four statements
+below concern the same [edge-list program](cycle_entry/Cycle_Entry.thy).
+It takes $n,m,s$ and a represented array of $m$ input triples, preserves
+the array and returns a status with the distance and witness arrays.
+
+* `witness_ram_llvm` gives the timed separation-logic triple for
+  `wcycle_entry_impl`. The only mathematical hypothesis of
+  `witness_ram` is a lower bound on the word length. An out-of-range
+  source or endpoint yields an invalid-input status.
+* `reachable_cycle_report` shows that a valid input returns a cycle
+  exactly when one is reachable and negative. Its array is a
+  [simple cycle of original triples](cycle_rows/Cycle_Lift.thy), of
+  [minimum mean](cycle_output/Cycle_Mean.thy) among **all** reachable
+  nonempty closed walks. Otherwise the array is empty and the
+  [distance contract](spec/SSSP_Spec.thy) covers unreachable vertices.
+* [`witness_instruction_bound`](cycle_rate/Cycle_Rate.thy) bounds
+  the sum of the credits by $2^{95}K$ times
+  $1+n+m+\min(m,n^2)\log^{3/2}n\,\log(nW)/\sqrt{\log\log n}$.
+  $K$ is the sum of the fixed finite vector `Kcycle_code`. Allocation
+  pays per element. Each loop iteration and recursive call pays credit.
+* `witness_fits` and `witness_width_log` bound the numerical ranges
+  and a cumulative address allowance. On valid inputs with absolute
+  weights at most $Y$, $C+9\log_2(n+m+Y+8)$ bits rounded up suffice for
+  a fixed layout. Section 9 of the paper explains how to realize the
+  charged operations with contiguous arrays, an explicit stack and
+  standard word arithmetic including integer division.
+
+For detection alone see [`word_ram_llvm`](public_words/Public_Words.thy)
+and [`public_instruction_bound`](public_rate/Public_Rate.thy).
+These results use the cost semantics of Isabelle-LLVM with Time. The
+translation to a physical memory layout, code export, compilation and the
+C++ solver are outside the proof. The top theories use
+`Thm_Deps.all_oracles` to reject proofs depending on oracles.
 
 ## Build
 
-Run from the repository root with Git and Nix installed.
+Run from the repository root with Git and Nix installed. The single-session
+replay also needs Python 3.8 or newer.
 
 ```sh
 proof/setup.sh                     # pinned Isabelle2026, AFP, Graph Library and LLVM with Time
 proof/build.sh                     # all proofs in ROOT
-proof/build.sh Mikan_Batch_Total   # just HOL correctness and correction charges
+proof/build.sh Mikan_Cycle_Rate    # full timed program with witness
+proof/build.sh Mikan_Public_Words  # full timed program with detection
+proof/build.sh Mikan_Grid_Trace    # HOL correctness and recorded charges
+proof/replay.py                    # fresh check of all project theories
 proof/graph_library/build.sh       # both correctness specifications
 proof/build.sh Mikan_Batch_Vball   # timed ball search and its dependencies
 ```
@@ -26,6 +67,14 @@ proof/build.sh Mikan_Batch_Vball   # timed ball search and its dependencies
 [ROOT](ROOT) lists the sessions. The first build creates reusable heaps
 under `tools/home`. The defaults are `MIKAN_ISABELLE_JOBS=2` and
 `MIKAN_ISABELLE_THREADS=4`.
+
+[replay.py](replay.py) checks every project theory from source without
+reading the incremental project heaps. It keeps the original session
+qualifiers and imports, and caches a parent with just the external
+libraries. The default for this run is eight threads. Set
+`MIKAN_ISABELLE_THREADS` to change it. The script writes its session
+description under `tools/mikan-replay`. A fresh checkout can use either
+build command immediately after setup.
 
 ## Correctness and charges
 
@@ -40,13 +89,27 @@ under `tools/home`. The defaults are `MIKAN_ISABELLE_JOBS=2` and
   cycles and Bellman–Ford labels, and handles isolated sources directly.
   [The Nix package](../flake.nix) hides Isabelle2026's conflicting set-difference
   notation where the library introduces vertex removal.
+* [`nested_pick_total`](batch/Nested_Block.thy) proves that the block
+  search succeeds. [`nested_search_post`](batch/Nested_Decision.thy)
+  gives both peel bounds for the same cut.
+  [`merge_layers_correct`](band/Band_Execution.thy) covers any number of
+  lawful layers. [`nested_bill`](deep/Nested_Accounting.thy) charges the
+  three merges on the actual piece lists, with multiplicities.
+* [`nested_balance`](batch_grids/Nested_Grid.thy) proves
+  $16b\tau^2\le L<64b\tau^2$ for the dyadic depth.
+  [`nested_call_price`](batch_grids/Nested_Price.thy) balances the
+  local division, the heavy ending and both peels of the wide cuts.
 * [`grid_correction_bill`](batch_total/Grid_Correction.thy) bounds one
-  correction tree, including the band fallback, discarded attempts and
+  correction tree, including [shallow divisions](batch_signed/Small_Grid.thy), discarded attempts and
   merges on the [two grids](batch_grids/Grid_Work.thy).
 * [`grid_input_correction_charges`](batch_total/Grid_Input.thy) sums over the
   scales actually visited. In the same file, `grid_log_correction_charges`
-  bounds the sum by $2^{52}m\log^{3/2}n\log\log n\log(nW)$, with each
-  base-two logarithm clamped below by one. Empty edge lists incur zero charges.
+  bounds it by $2^{56}m\log^{3/2}n\,\log(nW)/\sqrt{\log\log n}$.
+  Empty edge lists incur zero correction charges.
+* [`grid_trace_coupled`](grid_trace/Grid_Trace.thy) derives the answers
+  and the charged tree from one recursive evaluator. Its
+  `traced_correction_bound` keeps repeated requests with multiplicity
+  and charges each first small region for its entire subtree.
 
 ## Word operations and Isabelle-LLVM with Time
 
@@ -55,16 +118,59 @@ check selected definitions for uncharged work and array reuse. Timed
 refinement theorems state their word-width and workspace hypotheses.
 
 * [Grid widths](batch_gridwords/Separate_Grids_W.thy) and the
-  [region test](batch_gridwords/Grid_Gate_W.thy) select the two grids.
-* The [van Emde Boas queue](batch_veb/Veb_Queue.thy) has timed
-  [operations](batch_vops/Veb_Operations_W.thy) and [setup](batch_vqsetup/Veb_Setup_W.thy).
-  [`bsearch.wvsball_llvm` and `veb_search_total`](batch_vball/Veb_Budget_W.thy)
-  give $394\,532\,b(B+1)$ instruction credits for a search with budget $B$,
+  [region test](batch_gridwords/Grid_Gate_W.thy) select the cutoff and
+  local and heavy grids. [`wnested_grids_llvm`](batch_gridwords/Nested_Grids_W.thy)
+  computes the two wide widths with the same denominator. Given the bit
+  table, the setup takes 351 credits and the nested pair takes 180.
+  All six configurations fit under the same polynomial width bound.
+* The [aligned queue](batch_veb/Aligned_Queue.thy) has timed
+  [insert, delete-minimum and drain operations](batch_vball/Aligned_Drain_W.thy).
+  [`bsearch.wvsball_llvm` and `aligned_search_total`](batch_vball/Veb_Budget_W.thy)
+  give $210\,197(B+1)$ instruction credits for a search with budget $B$,
   including restoring the empty queue.
+* [The two-width reader](nested_reader/Nested_Rank_W.thy) uses four monotone
+  cursors and $60q + 74G_2 + 71$ copies of `Kcapped` on $q$ records.
+  [The prefix proof](nested_reader/Nested_Prefix.thy) handles incomplete
+  layers in both directions. [The width bound](nested_reader/Nested_Seed.thy)
+  gives $G_2\le 8S$ for surviving seed mass $S$.
+  [The timed slice pass](batch_vview/Nested_Live_W.thy) filters once
+  and returns the core, pad and both peels, using at most $408P + 36$
+  copies of `Kbatch_slice` for a winning end mass $P$.
+* [The local trial](batch_vtrial/Local_Cost_W.thy) includes all retries,
+  the stop test, the initial budget and the empty trace. The theorem
+  `local_grid_ram.wvtrial_llvm` charges $7900B + 7$ copies of `Kvtrial`
+  for the sum $B$ of both directions' budgets.
+* [The regional trial and transfers](transfer_llvm/Exec_W.thy) include
+  `signed_rows.wgs_trial_bound_llvm` and `wmany_llvm`. The former
+  restores both scratch arrays. The latter refines the counted
+  [distribution over overlapping sublists](merge_ram/Exec_RAM.thy).
+  [The merge](merge_llvm/Merge_W.thy) has a timed theorem
+  `merge_graph.wmmerge_bound_llvm` for one call, including the bucket
+  closure and restoration of the membership array.
 * [Reading capped layers](batch_gridreader/Capped_Reader_W.thy),
-  [local trials](batch_vtrial/Local_Cost_W.thy), [collection](batch_vcollect/Veb_Collection.thy),
+  [collection](batch_vcollect/Veb_Collection.thy),
   [seeded retries](batch_vdouble/Veb_Recover_W.thy), [record slices](batch_vview/Veb_Slices_W.thy)
   and [heavy cuts](batch_gridheavy/Thin_Records_W.thy) connect searches to divisions.
+
+## Composition
+
+* [The driver](driver/Driver_Rate.thy) includes all attempted divisions.
+  [Region_Clock](region_clock/Region_Clock.thy) translates the real-valued
+  analysis into integer budgets. [Region_Solver](region_solver/Region_Solver.thy)
+  proves `pay_recursion` and `solver_llvm` for the recursive program.
+* [A correction](correction_time/Correction_Time.thy) allocates its own
+  work arrays. [Scaling](compact_solver/Compact_Solver_W.thy) adds the
+  price updates, the final heap pass and rounding. The
+  [public solver](public_entry/Public_Entry.thy) includes input validation,
+  reachability, compaction, residues and unpacking.
+* [Threshold refinement](cycle_threshold/Cycle_Threshold.thy) and its
+  [timed loop](cycle_loop/Cycle_Loop_W.thy) find a critical subgraph
+  with at most two correction probes per bit. An
+  [iterative DFS](cycle_find/Cycle_Find_W.thy) finds a cycle. The
+  [output pass](cycle_output/Cycle_Output_W.thy) returns a sized array
+  of original arcs.
+
+## Earlier exports
 
 The C++ library and tests use checked-in [baseline exports](generated/).
 This build leaves them untouched. For the paper’s earlier solvers and the
