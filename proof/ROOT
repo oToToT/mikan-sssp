@@ -578,3 +578,11 @@ session Mikan_Batch_Build in batch_build = Mikan_Batch_Output +
     Start_Walk_W
     Build_Division_W
     Run_Divisions_W
+
+session Mikan_Batch_Pair in batch_pair = Mikan_Batch_Build +
+  description "Producing both merge nodes from a sorted domain."
+  options [browser_info = false]
+  theories
+    Pair_Start_W
+    Pair_End_W
+    Make_Pair_W
