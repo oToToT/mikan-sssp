@@ -39,7 +39,9 @@ under `tools/home`. The defaults are `MIKAN_ISABELLE_JOBS=2` and
   correction tree, including the band fallback, discarded attempts and
   merges on the [two grids](batch_grids/Grid_Work.thy).
 * [`grid_input_correction_charges`](batch_total/Grid_Input.thy) sums over the
-  scales actually visited.
+  scales actually visited. In the same file, `grid_log_correction_charges`
+  bounds the sum by $2^{52}m\log^{3/2}n\log\log n\log(nW)$, with each
+  base-two logarithm clamped below by one. Empty edge lists incur zero charges.
 
 ## Word operations and Isabelle-LLVM with Time
 

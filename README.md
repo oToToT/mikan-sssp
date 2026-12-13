@@ -81,7 +81,7 @@ The [Graph Library comparison](proof/graph_library/Library_Agreement.thy)
 checks the specification against reachable negative cycles and Bellman–Ford
 distances. Isabelle/HOL also
 [bounds the total correction charges](proof/batch_total/Grid_Input.thy)
-by $O((m+1)\log^{3/2}n\log\log n\log(nW))$, including failed attempts,
+by $O(m\log^{3/2}n\log\log n\log(nW))$, including failed attempts,
 fallback calls and merges. [Section 11](paper/paper.pdf#page=35) of the paper
 accounts for implementing these charges on a word RAM.
 

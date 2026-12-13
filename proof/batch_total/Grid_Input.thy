@@ -132,6 +132,42 @@ proof -
     using mult_mono[OF r le] by (simp add: mult_ac)
 qed
 
+definition grid_log :: "real \<Rightarrow> real" where
+  "grid_log x = max 1 (log 2 x)"
+
+lemma grid_input_rate_log:
+  assumes n: "0 < n"
+  shows "grid_input_rate n \<le> 2^48 * grid_log (real n) powr (3/2) * grid_log (grid_log (real n))"
+proof -
+  let ?k = "2 * bits n + 4" and ?l = "grid_log (real n)"
+  have l: "1 \<le> ?l" "log 2 (real n) \<le> ?l" by (simp_all add: grid_log_def)
+  have ll: "1 \<le> grid_log ?l" "log 2 ?l \<le> grid_log ?l" by (simp_all add: grid_log_def)
+  have k: "real ?k \<le> 8 * ?l" using bits_le_log_plus_one[OF n] l by (simp only: of_nat_add of_nat_mult of_nat_numeral; linarith)
+  have log8: "log 2 (8::real) = 3" by (simp add: log_nat_power[of 2 2 3, simplified] numeral_eq_Suc)
+  have "log 2 (real ?k) \<le> log 2 (8 * ?l)" using k by simp
+  also have "\<dots> = 3 + log 2 ?l" using l by (simp add: log_mult log8)
+  finally have b: "real (Suc (bits ?k)) \<le> 6 * grid_log ?l"
+    using bits_le_log_plus_one[of ?k] ll by linarith
+  have c: "25283682 * real (Suc (bits ?k)) + 7*2^25 \<le> 2^29 * grid_log ?l"
+    using b ll by (simp; linarith)
+  have x: "256*real ?k \<le> 2^11 * ?l" using k by (simp; linarith)
+  have y0: "256*real ?k \<le> (2^6)^2 * ?l" using k l by (simp; linarith)
+  have y: "sqrt (256*real ?k) \<le> 2^6 * sqrt ?l"
+    using real_sqrt_le_mono[OF y0] by (simp only: real_sqrt_mult real_sqrt_abs abs_of_nonneg zero_le_power zero_le_numeral)
+  have "grid_input_rate n \<le> 4 * (2^29 * grid_log ?l) * (2^11 * ?l) * (2^6 * sqrt ?l)"
+    unfolding grid_input_rate_def Let_def
+    by (intro mult_mono c x y) (use l ll in simp_all)
+  also have "\<dots> = 2^48 * ?l powr (3/2) * grid_log ?l"
+  proof -
+    have half: "(3/2::real) = 1 + 1/2" by simp
+    have nn: "0 \<le> ?l" using l by simp
+    have "?l powr (3/2) = ?l * sqrt ?l"
+      by (subst half) (simp only: powr_add powr_one[OF nn] powr_half_sqrt[OF nn])
+    then show ?thesis by (simp add: algebra_simps)
+  qed
+  finally show ?thesis .
+qed
+
 context unbounded_compaction
 begin
 
@@ -171,10 +207,50 @@ proof -
   finally show ?thesis .
 qed
 
+corollary grid_edge_correction_charges:
+  "sum_list (map Gs.grid_scale_charge Gs.grid_scales) \<le>
+    (log 2 (real n * real (weight_bound A)) + 3) *
+     (real (4 * min (length A) (n*n)) * grid_input_rate n)"
+proof (cases "A = []")
+  case True
+  have "C = []" using compact_arc_count True by simp
+  then have "set Gs.H.input = {}" using compact_rows(2) by simp
+  then show ?thesis using True by simp
+next
+  case False
+  have n: "1 \<le> n" using valid by arith
+  have edges: "1 \<le> min (length A) (n*n)" using False n by (simp add: Suc_le_eq)
+  have "real 1 * real 1 \<le> real n * real (weight_bound A)"
+    by (intro mult_mono) (use n weight_extent(1)[of A] in simp_all)
+  then have pos: "0 \<le> log 2 (real n * real (weight_bound A)) + 3" by simp
+  have rate: "0 \<le> grid_input_rate n" by (simp add: grid_input_rate_def)
+  show ?thesis by (rule order_trans[OF grid_input_correction_charges],
+      rule mult_left_mono[OF _ pos], rule mult_right_mono[OF _ rate],
+      rule of_nat_mono, use edges in arith)
+qed
+
+theorem grid_log_correction_charges:
+  "sum_list (map Gs.grid_scale_charge Gs.grid_scales) \<le>
+     2^52 * real (length A) * grid_log (real n) powr (3/2) *
+     grid_log (grid_log (real n)) * grid_log (real n * real (weight_bound A))"
+proof -
+  let ?z = "real n * real (weight_bound A)" and ?l = "grid_log (real n)"
+  have n: "0 < n" using valid by arith
+  have rounds: "log 2 ?z + 3 \<le> 4 * grid_log ?z"
+    unfolding grid_log_def by (simp add: max_def; split if_splits; linarith)
+  have edges: "real (4 * min (length A) (n*n)) \<le> 4 * real (length A)" by simp
+  have "sum_list (map Gs.grid_scale_charge Gs.grid_scales) \<le>
+      4 * grid_log ?z * (4 * real (length A) * (2^48 * ?l powr (3/2) * grid_log ?l))"
+    by (rule order_trans[OF grid_edge_correction_charges], rule mult_mono[OF rounds],
+        rule mult_mono[OF edges grid_input_rate_log[OF n]]) (simp_all add: grid_input_rate_def grid_log_def)
+  then show ?thesis by (simp add: algebra_simps)
+qed
+
 end
 
 ML \<open>
-  if null (Thm_Deps.all_oracles @{thms unbounded_compaction.grid_input_correction_charges})
+  if null (Thm_Deps.all_oracles @{thms unbounded_compaction.grid_input_correction_charges
+      unbounded_compaction.grid_edge_correction_charges unbounded_compaction.grid_log_correction_charges})
   then () else error "Unexpected oracle in the two-grid correction charges"
 \<close>
 
