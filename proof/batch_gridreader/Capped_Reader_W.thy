@@ -3,7 +3,9 @@ theory Capped_Reader_W
   imports "Mikan_Batch_LLVM.Batch_Reader_W" "Mikan_Batch_LLVM.Batch_Slices_W"
 begin
 
-text \<open>For the local grid, check the cap explicitly. A rejected
+text \<open>The early exit uses a second mass parameter H, so the local and
+  wide grids can share the same capped scan. On the local grid H is T.
+  On the wide grid it is twice T plus one. A rejected
   block must contain a new record. This pays for moving the block
   cursor even when many shells are empty.\<close>
 
@@ -11,15 +13,15 @@ context rreader
 begin
 
 abbreviation "cap_index k \<equiv> 4*G*k"
-abbreviation "cap_heavy k \<equiv> (T+7) div 8 \<le> wt (cap_index (Suc k))"
-abbreviation "cap_accept k \<equiv> cap_heavy k \<or> capped_block L T G wt k"
-abbreviation "cap_find k \<equiv> List.find (\<lambda>j. cap_accept j) [k..<n]"
+abbreviation "cap_heavy H k \<equiv> (H+7) div 8 \<le> wt (cap_index (Suc k))"
+abbreviation "cap_accept H k \<equiv> cap_heavy H k \<or> capped_block L T G wt k"
+abbreviation "cap_find H k \<equiv> List.find (\<lambda>j. cap_accept H j) [k..<n]"
 abbreviation "cap_start k \<equiv> (k,ct (cap_index k),wt (cap_index k),False)"
 abbreviation "cap_found k \<equiv> (k,ct (cap_index (Suc k)),wt (cap_index (Suc k)),True)"
-abbreviation "cap_result k \<equiv> (case cap_find k of None \<Rightarrow> cap_start n | Some j \<Rightarrow> cap_found j)"
+abbreviation "cap_result H k \<equiv> (case cap_find H k of None \<Rightarrow> cap_start n | Some j \<Rightarrow> cap_found j)"
 
 lemma cap_skip:
-  assumes fail: "\<not> cap_accept k"
+  assumes fail: "\<not> cap_accept H k"
   shows "ct (cap_index k) < ct (cap_index (Suc k))"
 proof -
   have "wt (cap_index k) < wt (cap_index (Suc k))"
@@ -28,16 +30,16 @@ proof -
 qed
 
 lemma cap_choice_rule:
-  "local_pick L T G wt n = (case cap_find 0 of None \<Rightarrow> None
-     | Some k \<Rightarrow> if cap_heavy k then Some (Heavy_Block k)
+  "local_pick L T G wt n = (case cap_find T 0 of None \<Rightarrow> None
+     | Some k \<Rightarrow> if cap_heavy T k then Some (Heavy_Block k)
        else map_option (Light_Cut k) (List.find (dy_shell L T wt) [4*G*k+G..<4*G*k+3*G]))"
-proof (cases "cap_find 0")
+proof (cases "cap_find T 0")
   case None then show ?thesis by (simp add: capped_pick_def)
 next
   case (Some k)
-  have hit: "cap_accept k" using Some by (auto simp: find_Some_iff)
+  have hit: "cap_accept T k" using Some by (auto simp: find_Some_iff)
   show ?thesis
-  proof (cases "cap_heavy k")
+  proof (cases "cap_heavy T k")
     case True
     then show ?thesis by (simp add: capped_pick_def Some True del: mult_Suc_right)
   next
@@ -120,8 +122,8 @@ abbreviation "capped_spec P n \<equiv> SPECT (emb P (lift_acost (n *m Kcapped)))
 abbreviation "capped_word y n \<equiv> capped_spec (\<lambda>r. r=y) n"
 
 definition wcapped_step :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> (nat \<times> nat) list \<Rightarrow> nat list
-    \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> wps \<Rightarrow> (wps,ecost) nrest" where
-  "wcapped_step TY mass pts bt L T G D S x = (case x of (k,p,s,hit) \<Rightarrow> doN {
+    \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> wps \<Rightarrow> (wps,ecost) nrest" where
+  "wcapped_step TY mass pts bt L T H G D S x = (case x of (k,p,s,hit) \<Rightarrow> doN {
      ASSERT (4 < max_snat LENGTH('l) \<and> k+1 < max_snat LENGTH('l) \<and> 4*G < max_snat LENGTH('l)
        \<and> 4*G*(k+1) < max_snat LENGTH('l));
      j \<leftarrow> SPECc2 ''add'' (+) k 1;
@@ -130,30 +132,30 @@ definition wcapped_step :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow>
      r \<leftarrow> wrad TY D S a;
      (p',y) \<leftarrow> wadv TY mass pts r (p,s);
      df \<leftarrow> wdtab bt T y;
-     h \<leftarrow> wcapped_hit TY T G L s y df;
+     h \<leftarrow> wcapped_hit TY H G L s y df;
      MIf h (RETURN (k,p',y,True)) (RETURN (j,p',y,False)) })"
 
 definition wcapped_loop :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> (nat \<times> nat) list \<Rightarrow> nat list
-    \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> wps \<Rightarrow> (wps,ecost) nrest" where
-  "wcapped_loop TY mass pts bt L T G n D S x = monadic_WHILEIT (\<lambda>_. True)
-     (wpcond n) (wcapped_step TY mass pts bt L T G D S) x"
+    \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> wps \<Rightarrow> (wps,ecost) nrest" where
+  "wcapped_loop TY mass pts bt L T H G n D S x = monadic_WHILEIT (\<lambda>_. True)
+     (wpcond n) (wcapped_step TY mass pts bt L T H G D S) x"
 
 sepref_register "wcapped_step TYPE('l::len2)" "wcapped_loop TYPE('l::len2)"
 
-sepref_def wcapped_step_impl is "uncurry8 (PR_CONST (wcapped_step TYPE('l::len2)))"
+sepref_def wcapped_step_impl is "uncurry9 (PR_CONST (wcapped_step TYPE('l::len2)))"
   :: "(wgs_nat TYPE('l))\<^sup>k *\<^sub>a (bkt_assn TYPE('l))\<^sup>k *\<^sub>a (wgs_nat TYPE('l))\<^sup>k
       *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
-      *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (wps_assn TYPE('l))\<^sup>k
+      *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (wps_assn TYPE('l))\<^sup>k
       \<rightarrow>\<^sub>a wps_assn TYPE('l)"
   unfolding PR_CONST_def wcapped_step_def
   apply (annot_snat_const "TYPE('l)")
   by sepref_solver
 
-sepref_def wcapped_loop_impl is "uncurry9 (PR_CONST (wcapped_loop TYPE('l::len2)))"
+sepref_def wcapped_loop_impl is "uncurry10 (PR_CONST (wcapped_loop TYPE('l::len2)))"
   :: "(wgs_nat TYPE('l))\<^sup>k *\<^sub>a (bkt_assn TYPE('l))\<^sup>k *\<^sub>a (wgs_nat TYPE('l))\<^sup>k
       *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
       *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
-      *\<^sub>a (wps_assn TYPE('l))\<^sup>k \<rightarrow>\<^sub>a wps_assn TYPE('l)"
+      *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (wps_assn TYPE('l))\<^sup>k \<rightarrow>\<^sub>a wps_assn TYPE('l)"
   unfolding PR_CONST_def wcapped_loop_def by sepref_solver
 
 locale cap_word_reader = rreader mass ps bt L T G n D S w
@@ -172,8 +174,9 @@ lemma bm: "B < max_snat LENGTH('l)" using fits(1) by arith
 lemma plus: "T+7 < max_snat LENGTH('l)" using fits(1) sizes(5) by arith
 
 lemma hit_spec:
-  "wcapped_hit TYPE('l) T G L (wt (cap_index k)) (wt (cap_index (Suc k)))
-    (dtab bt T (wt (cap_index (Suc k)))) \<le> capped_word (cap_accept k) 12"
+  assumes H: "H+7 < max_snat LENGTH('l)"
+  shows "wcapped_hit TYPE('l) H G L (wt (cap_index k)) (wt (cap_index (Suc k)))
+    (dtab bt T (wt (cap_index (Suc k)))) \<le> capped_word (cap_accept H k) 12"
 proof -
   let ?s = "wt (cap_index k)" and ?y = "wt (cap_index (Suc k))"
   let ?df = "dtab bt T ?y"
@@ -183,7 +186,7 @@ proof -
   have hit: "(?y-?s \<le> ?s) = (?y \<le> 2*?s)" by arith
   show ?thesis unfolding wcapped_hit_def
     apply (rule spec_moreK)
-     apply (rule spec_assertK, use fits(4) plus fL fits(2)[OF d g] fits(3)[OF s d g] in arith)
+     apply (rule spec_assertK, use fits(4) H fL fits(2)[OF d g] fits(3)[OF s d g] in arith)
      apply (rule spec_bindK[OF cpass_add], hypsubst)
      apply (rule spec_bindK[OF cpass_div], hypsubst)
      apply (rule spec_bindK[OF cpass_cmp], hypsubst)
@@ -211,9 +214,9 @@ qed
 abbreviation "position k \<equiv> ct (cap_index k)"
 
 lemma capped_step:
-  assumes k: "k < n"
-  shows "wcapped_step TYPE('l) mass pts bt L T G D S (cap_start k) \<le>
-     capped_word (if cap_accept k then cap_found k else cap_start (Suc k))
+  assumes H: "H+7 < max_snat LENGTH('l)" and k: "k < n"
+  shows "wcapped_step TYPE('l) mass pts bt L T H G D S (cap_start k) \<le>
+     capped_word (if cap_accept H k then cap_found k else cap_start (Suc k))
         (6 * (position (Suc k) - position k) + 21)"
 proof -
   have pc: "position k \<le> position (Suc k)" by (rule ct_mono) simp
@@ -233,7 +236,7 @@ proof -
      apply (rule spec_bindK[OF cpass_rad[OF b(4)]], hypsubst, simp only: eq)
      apply (rule spec_bindK[OF adv], hypsubst, simp only: prod.case)
      apply (rule spec_bindK[OF cpass_tab[OF ti]], hypsubst)
-     apply (rule spec_bindK[OF hit_spec], hypsubst)
+     apply (rule spec_bindK[OF hit_spec[OF H]], hypsubst)
      apply (rule cpass_if[where n=0])
       apply (rule spec_retK, simp only: if_True)
      apply (rule spec_retK, simp only: if_False)
@@ -241,9 +244,9 @@ proof -
 qed
 
 lemma loop_unroll:
-  assumes cont: "\<not>hit \<and> k<n \<Longrightarrow> bindT (wcapped_step TYPE('l) mass pts bt L T G D S (k,p,s,hit)) (wcapped_loop TYPE('l) mass pts bt L T G n D S) \<le> capped_word y t"
+  assumes cont: "\<not>hit \<and> k<n \<Longrightarrow> bindT (wcapped_step TYPE('l) mass pts bt L T H G D S (k,p,s,hit)) (wcapped_loop TYPE('l) mass pts bt L T H G n D S) \<le> capped_word y t"
     and exit: "\<not>(\<not>hit \<and> k<n) \<Longrightarrow> (k,p,s,hit) = y"
-  shows "wcapped_loop TYPE('l) mass pts bt L T G n D S (k,p,s,hit) \<le> capped_word y (1+(1+(t+1)))"
+  shows "wcapped_loop TYPE('l) mass pts bt L T H G n D S (k,p,s,hit) \<le> capped_word y (1+(1+(t+1)))"
 proof -
   have call: "SPECT [() \<mapsto> cost ''call'' 1] \<le> capped_word () 1"
     by (rule spec_oneK[OF _ capped_ops(6)]) (simp add: lift_acost_cost one_enat_def SPECT_single_emb')
@@ -260,15 +263,15 @@ qed
 
 lemma loop_final:
   assumes exit: "hit \<or> n \<le> k"
-  shows "wcapped_loop TYPE('l) mass pts bt L T G n D S (k,p,s,hit) \<le> capped_word (k,p,s,hit) 3"
+  shows "wcapped_loop TYPE('l) mass pts bt L T H G n D S (k,p,s,hit) \<le> capped_word (k,p,s,hit) 3"
   apply (rule spec_moreK)
    apply (rule loop_unroll[where t=0])
     apply (use exit in auto)
   done
 
 lemma loop_bound:
-  assumes k: "k \<le> n"
-  shows "wcapped_loop TYPE('l) mass pts bt L T G n D S (cap_start k) \<le> capped_word (cap_result k) (30*(q - position k)+27)"
+  assumes H: "H+7 < max_snat LENGTH('l)" and k: "k \<le> n"
+  shows "wcapped_loop TYPE('l) mass pts bt L T H G n D S (cap_start k) \<le> capped_word (cap_result H k) (30*(q - position k)+27)"
   using k
 proof (induction "n-k" arbitrary: k rule: less_induct)
   case less
@@ -276,18 +279,18 @@ proof (induction "n-k" arbitrary: k rule: less_induct)
   proof (cases "k < n")
     case False
     have eq: "k=n" using False less.prems by arith
-    have endpt: "cap_result n = cap_start n" by simp
+    have endpt: "cap_result H n = cap_start n" by simp
     show ?thesis unfolding eq endpt by (rule spec_moreK[OF loop_final]) simp_all
   next
     case k: True
-    have find: "cap_find k = (if cap_accept k then Some k else cap_find (Suc k))"
+    have find: "cap_find H k = (if cap_accept H k then Some k else cap_find H (Suc k))"
       by (subst upt_conv_Cons[OF k]) simp
     have pc: "position k \<le> position (Suc k)" by (rule ct_mono) simp
     have last: "position (Suc k) \<le> q" by (rule cnt_le)
-    let ?u = "if cap_accept k then cap_found k else cap_start (Suc k)"
-    let ?t = "if cap_accept k then 3 else 30*(q - position (Suc k))+27"
-    have tail: "wcapped_loop TYPE('l) mass pts bt L T G n D S ?u \<le> capped_word (cap_result k) ?t"
-    proof (cases "cap_accept k")
+    let ?u = "if cap_accept H k then cap_found k else cap_start (Suc k)"
+    let ?t = "if cap_accept H k then 3 else 30*(q - position (Suc k))+27"
+    have tail: "wcapped_loop TYPE('l) mass pts bt L T H G n D S ?u \<le> capped_word (cap_result H k) ?t"
+    proof (cases "cap_accept H k")
       case True
       show ?thesis unfolding find if_P[OF True] option.case by (rule loop_final) simp
     next
@@ -298,9 +301,9 @@ proof (induction "n-k" arbitrary: k rule: less_induct)
     show ?thesis
       apply (rule spec_moreK)
        apply (rule loop_unroll)
-        apply (rule spec_bindK[OF capped_step[OF k]], hypsubst, rule tail)
+        apply (rule spec_bindK[OF capped_step[OF H k]], hypsubst, rule tail)
        apply (use k in fastforce)
-      using pc last cap_skip[of k] by (split if_split; arith)
+      using pc last cap_skip[of H k] by (split if_split; arith)
   qed
 qed
 
@@ -399,7 +402,7 @@ definition wcapped_choose :: "'l::len2 itself \<Rightarrow> nat list \<Rightarro
     \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> (wch,ecost) nrest" where
   "wcapped_choose TY mass pts bt L T G n D S = doN {
     (p,s) \<leftarrow> wadv TY mass pts 0 (0,0);
-    result \<leftarrow> wcapped_loop TY mass pts bt L T G n D S (0,p,s,False);
+    result \<leftarrow> wcapped_loop TY mass pts bt L T T G n D S (0,p,s,False);
     wcapped_pick TY mass pts bt L T G D S result }"
 
 sepref_register "wcapped_pick TYPE('l::len2)" "wcapped_choose TYPE('l::len2)"
@@ -428,9 +431,9 @@ begin
 abbreviation "cap_answer \<equiv> local_pick L T G wt n"
 
 lemma pick_spec:
-  "wcapped_pick TYPE('l) mass pts bt L T G D S (cap_result 0) \<le>
+  "wcapped_pick TYPE('l) mass pts bt L T G D S (cap_result T 0) \<le>
     capped_spec (\<lambda>x. cab x = cap_answer) (46*q+57)"
-proof (cases "cap_find 0")
+proof (cases "cap_find T 0")
   case None
   show ?thesis unfolding cap_choice_rule None option.case wcapped_pick_def prod.case
     apply (rule spec_moreK, rule cpass_if[where n=0])
@@ -461,7 +464,7 @@ proof -
   show ?thesis unfolding wcapped_choose_def
     apply (rule spec_moreK)
      apply (rule spec_bindK[OF first_scan], hypsubst, simp only: prod.case start)
-     apply (rule spec_bindK[OF loop_bound[OF zero_le]], hypsubst)
+     apply (rule spec_bindK[OF loop_bound[OF plus zero_le]], hypsubst)
      apply (rule pick_spec)
     by arith
 qed

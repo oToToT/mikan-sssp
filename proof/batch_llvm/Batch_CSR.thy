@@ -32,7 +32,7 @@ qed
 
 lemma source_front:
   assumes p: "is_arc_walk Q.A root p y"
-  shows "y \<in> Set.insert root (A.ball (nat (walk_weight p)))"
+  shows "y \<in> Set.insert root (A.ball (nat (arc_clock p)))"
 proof (cases p)
   case Nil then show ?thesis using p by simp
 next
@@ -42,7 +42,7 @@ next
     using p by (auto simp: Cons a)
   have s: "s \<in> seeds" and k: "k = 0" using head(2) first by auto
   interpret V: queue_view N st to eid cst U mass s D "\<lambda>_ h. h" E c out by (rule seed_view[OF s])
-  have "y \<in> oriented_ball E c U s out (nat (walk_weight rest))"
+  have "y \<in> oriented_ball E c U s out (nat (arc_clock rest))"
     by (rule V.arc_walk_in_ball[OF head(3) V.source])
   then show ?thesis using s unfolding A.ball_def by (auto simp: Cons a weight_Cons k)
 qed
@@ -56,7 +56,7 @@ proof -
   interpret V: queue_view N st to eid cst U mass s D "\<lambda>_ h. h" E c out by (rule seed_view[OF seed])
   have "V.Q.\<delta> y \<le> enat r" using ball V.ball_distance[of r] by blast
   then obtain k where k: "V.Q.\<delta> y = enat k" "k \<le> r" by (cases "V.Q.\<delta> y") auto
-  obtain p where p: "is_arc_walk Q.A s p y" "nat (walk_weight p) = k"
+  obtain p where p: "is_arc_walk Q.A s p y" "nat (arc_clock p) = k"
     using V.Q.\<delta>_attained[OF k(1)] by blast
   have arc: "(root,s,0) \<in> set Q.A" using first seed by simp
   have path: "is_arc_walk Q.A root ((root,s,0)#p) y" using arc p(1) by simp
@@ -68,12 +68,12 @@ lemma source_distance:
 proof (rule set_eqI, rule iffI)
   fix v assume v: "v \<in> {v. v < N \<and> Q.\<delta> v \<le> enat r}"
   then obtain k where k: "Q.\<delta> v = enat k" "k \<le> r" by (cases "Q.\<delta> v") auto
-  obtain p where p: "is_arc_walk Q.A root p v" "nat (walk_weight p) = k" using Q.\<delta>_attained[OF k(1)] by blast
+  obtain p where p: "is_arc_walk Q.A root p v" "nat (arc_clock p) = k" using Q.\<delta>_attained[OF k(1)] by blast
   show "v \<in> Set.insert root (A.ball r)" using source_front[OF p(1)] A.ball_mono[OF k(2)] p(2) by auto
 next
   fix v assume v: "v \<in> Set.insert root (A.ball r)"
   have "is_arc_walk Q.A root [] root" by simp
-  then have d: "Q.\<delta> root \<le> enat r" using Q.\<delta>_le[of "[]" root] by (simp add: walk_weight_def)
+  then have d: "Q.\<delta> root \<le> enat r" using Q.\<delta>_le[of "[]" root] by (simp add: arc_clock_def)
   show "v \<in> {v. v < N \<and> Q.\<delta> v \<le> enat r}"
     using v d source_back[of v r] region A.ball_sub[of r] Q.c by auto
 qed

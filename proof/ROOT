@@ -62,11 +62,11 @@ session Mikan_Word_Ops in ram_llvm = Mikan_RAM +
 session Mikan_Batch_Gridwords in batch_gridwords = Mikan_Word_Ops +
   description "Computing the two grids, the graph threshold and the region test."
   sessions Mikan_Batch_Grids
-  theories Grid_Gate_W
+  theories Nested_Grids_W
 
 session Mikan_Batch_Veb in batch_veb = Mikan_Batch_Grids +
   description "A van Emde Boas set and a bounded multiset priority queue."
-  theories Veb_Queue
+  theories Veb_Queue Aligned_Queue
 
 session Mikan_Batch_LLVM in batch_llvm = Mikan_Batch_Gridwords +
   description "Rows for a temporary source, trace filtering and the two-direction test."
@@ -75,6 +75,10 @@ session Mikan_Batch_LLVM in batch_llvm = Mikan_Batch_Gridwords +
 session Mikan_Batch_Gridreader in batch_gridreader = Mikan_Batch_LLVM +
   description "Reading a block from either grid up to a search cutoff."
   theories Capped_Reader_W
+
+session Mikan_Nested_Reader in nested_reader = Mikan_Batch_Gridreader +
+  description "A two-width decision from a partial trace of a seeded search."
+  theories Nested_Rank_W
 
 session Mikan_Batch_Vops in batch_vops = Mikan_Batch_Gridreader +
   description "Timed LLVM insertion and deletion of an integer key."

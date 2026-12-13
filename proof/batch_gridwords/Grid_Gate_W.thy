@@ -27,14 +27,14 @@ text \<open>The cutoff is a power of two. A direct shift can overflow
   the region test to select the band solver everywhere.\<close>
 
 definition grid_config_of :: "nat \<Rightarrow> nat \<Rightarrow> grid_config" where
-  "grid_config_of v b = (let e = grid_exponent b; t = 2^e; m = 2^(2*t)
+  "grid_config_of v b = (let e = nested_exponent b; t = 2^e; m = 2^(2*t)
      in (if m \<le> v then m else 0,e,t,Suc (3*e)))"
 
 lemma grid_cutoff_exact:
   fixes b :: nat
   assumes mass: "m \<le> v"
   defines "cutoff \<equiv> fst (grid_config_of v b)"
-  shows "(0 < cutoff \<and> cutoff \<le> m) \<longleftrightarrow> (2::nat)^(2*2^grid_exponent b) \<le> m"
+  shows "(0 < cutoff \<and> cutoff \<le> m) \<longleftrightarrow> (2::nat)^(2*2^nested_exponent b) \<le> m"
   using mass unfolding cutoff_def grid_config_of_def Let_def by (auto split: if_splits)
 
 lemma grid_power_test:
@@ -50,11 +50,10 @@ qed
 
 definition wgrid_setup :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> (grid_config,ecost) nrest" where
   "wgrid_setup TY bt v b = doN {
-     ASSERT (2 < max_snat LENGTH('l) \<and> 3 < max_snat LENGTH('l) \<and> 4 < max_snat LENGTH('l) \<and>
-       4*b < max_snat LENGTH('l));
-     h \<leftarrow> SPECc2 ''mul'' (*) 4 b;
-     ASSERT (2 \<le> h);
-     e \<leftarrow> SPECc2 ''sub'' (-) h 2;
+     ASSERT (2 < max_snat LENGTH('l) \<and> 3 < max_snat LENGTH('l) \<and>
+       4 < max_snat LENGTH('l) \<and> 4*b < max_snat LENGTH('l) \<and> 2 \<le> 4*b);
+     j0 \<leftarrow> SPECc2 ''mul'' (*) 4 b;
+     e \<leftarrow> SPECc2 ''sub'' (-) j0 2;
      t \<leftarrow> wpub_pow2 TY e;
      ASSERT (2*t < max_snat LENGTH('l) \<and> 2*t+1 < max_snat LENGTH('l) \<and>
        3*e < max_snat LENGTH('l) \<and> 3*e+1 < max_snat LENGTH('l));
@@ -88,24 +87,25 @@ context separate_grids
 begin
 
 lemma wgrid_setup_spec:
-  assumes table: "bt = btab_dp (Suc v)"
+  assumes table: "bt = btab_dp (Suc (max v L))"
     and fit: "L < max_snat LENGTH('l::len2)" "v < max_snat LENGTH('l)"
-  shows "wgrid_setup TYPE('l) bt v b \<le> grid_cost (grid_config_of v b) 11"
+  shows "wgrid_setup TYPE('l) bt v b \<le> grid_cost (grid_config_of v b) 16"
 proof -
-  have index: "v < length bt" and bits_at_v: "bt!v = bits v" using btab_dp[of "Suc v"] table by auto
-  have k: "8*b < L" using less_exp[of "8*b"] by (simp only: power_mult[symmetric] mult.commute)
-  have t: "tau < max_snat LENGTH('l)" by (rule le_less_trans[OF depth(3) fit(1)])
-  have bound: "4*tau < max_snat LENGTH('l)"
-    by (subst depth(1), rule le_less_trans[OF _ fit(1)], rule power_increasing) simp_all
-  have eq: "4*b - 2 = e" by (simp only: grid_exponent_def)
+  have index: "v < length bt" and bits_at_v: "bt!v = bits v"
+    using btab_dp[of "Suc (max v L)", folded table] by auto
+  have eq: "(2::nat)^(8*b) = L" by (simp only: power_mult[symmetric] mult.commute)
+  have k: "8*b < L" using less_exp[of "8*b"] by (simp only: eq)
+  have t: "tn < max_snat LENGTH('l)" by (rule le_less_trans[OF nested_depth(2) fit(1)])
+  have bound: "4*tn < max_snat LENGTH('l)"
+    by (rule le_less_trans[OF nested_depth(1)], rule le_less_trans[OF _ fit(1)], rule power_increasing) simp_all
+  have e_eq: "4*b-2 = en" by (simp only: nested_exponent_def grid_exponent_def)
   show ?thesis unfolding wgrid_setup_def
     apply (rule spec_moreK)
      apply (rule spec_assertK, use fit(1) bpos k in arith)
      apply (rule spec_bindK[OF grid_mul], hypsubst)
-     apply (rule spec_assertK, use bpos in arith)
-     apply (rule spec_bindK[OF grid_sub], hypsubst, simp only: eq)
+     apply (rule spec_bindK[OF grid_sub], hypsubst, simp only: e_eq)
      apply (rule spec_bindK[OF wbatch_power[OF t]], hypsubst)
-     apply (rule spec_assertK, use bound less_exp[of e] depth(2) in arith)
+     apply (rule spec_assertK, use bound less_exp[of en] nested_balance(1) in arith)
      apply (rule spec_bindK[OF grid_mul], hypsubst)
      apply (rule spec_bindK[OF grid_add], hypsubst)
      apply (rule spec_bindK[OF grid_mul], hypsubst)
@@ -122,7 +122,7 @@ lemmas wgrid_setup_llvm =
 
 end
 
-lemma wgrid_setup_credits: "Sum_any (the_acost (11 *m Kbatch_setup)) = 99"
+lemma wgrid_setup_credits: "Sum_any (the_acost (16 *m Kbatch_setup)) = 144"
   unfolding Kbatch_setup_def Kdeep_choice_def
   by (simp only: sum_credits_mult sum_credits_add sum_credits_single wfR2_add wfR2_cost; simp)
 
@@ -151,10 +151,10 @@ proof -
 qed
 
 lemma wgrid_setup_public:
-  assumes table: "bt = btab_dp (Suc v)"
+  assumes table: "bt = btab_dp (Suc (max v (band_levels v)))"
     and fit: "band_levels v < max_snat LENGTH('l::len2)" "v < max_snat LENGTH('l)"
-  shows "wgrid_setup TYPE('l) bt v (band_bits v) \<le> grid_cost (grid_config_of v (band_bits v)) 11"
-  by (rule separate_grids.wgrid_setup_spec[OF separate_grids.intro[OF band_levels_bound(2)] table
+  shows "wgrid_setup TYPE('l) bt v (band_bits v) \<le> grid_cost (grid_config_of v (band_bits v)) 16"
+  by (rule separate_grids.wgrid_setup_spec[OF separate_grids.intro[OF band_levels_bound(2)] table[unfolded band_levels_def]
       fit(1)[unfolded band_levels_def] fit(2)])
 
 lemma fold_add: "fold (\<lambda>x a. a + g x) xs a = a + sum_list (map g xs)"
@@ -287,7 +287,7 @@ lemma wgrid_gate_spec:
   assumes vs: "distinct vs" "set vs \<subseteq> V"
     and fit: "N < max_snat LENGTH('l::len2)" "volume < max_snat LENGTH('l)"
   shows "wgrid_gate TYPE('l) masses vs (length vs) grid_cutoff \<le>
-    SPECT (emb (\<lambda>r. r = ((2::nat)^(2*2^grid_exponent bandb) \<le> region_mass (set vs),region_mass (set vs)))
+    SPECT (emb (\<lambda>r. r = ((2::nat)^(2*2^nested_exponent bandb) \<le> region_mass (set vs),region_mass (set vs)))
       (lift_acost ((2 * length vs + 4) *m Kgrid_gate)))"
 proof -
   note small = deep_region_mass[OF vs]
