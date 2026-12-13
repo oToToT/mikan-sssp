@@ -1563,7 +1563,7 @@ throughout the paper. The parameters of the algorithm are collected in
 \multicolumn{4}{@{}l}{\emph{The problem and the scaling loop}}\\
 $n,m$ & input vertices and edges & $n',m'$ & compact vertices and edges\\
 $G,E$ & graph and its list of edges & $s;\ u,v;\ e$ & source; vertices; an edge\\
-$w,W$ & weights, all at least $-W$ & $w',\sigma$ & weights scaled by $2^\sigma$\\
+$w,W$ & weights, all at least $-W$ & $w',\sigma'$ & weights scaled by $2^{\sigma'}$\\
 $c,c^+$ & costs and their positive part & $p,\varphi$ & prices and a potential\\
 $\pi,C$ & a walk and a closed walk & $\ell$ & distance labels\\
 $J$ & number of scales & $\vol$ & mass of a vertex, volume of a set\\
@@ -1608,8 +1608,9 @@ $g,f$ belong to the residue test of \cref{app:residue}.}
 \KwIn{Edges $E$, vertex count $n$, source $s$.}
 \KwOut{The distance from $s$ to every vertex that $s$ reaches, or \NegCycle.}
 Run a depth-first search from $s$, rename the $n'$ reachable vertices to $0,\dots,n'-1$ with $s\mapsto0$, and keep only the cheapest edge between each ordered pair\;
-$\sigma\gets\bits(n')+1$;\quad $w'(e)\gets2^{\sigma}w(e)$;\quad $W_-\gets\max(\{-w(e):w(e)<0\}\cup\{0\})$\;
-$J\gets\bits(W_-)+\sigma$ if $W_->0$, and $J\gets0$ otherwise;\quad $p\gets0$\;
+$\sigma\gets\bits(n')+1$;\quad compute the endpoint residues $(g,f)$ modulo a divisor of $2^\sigma$ as in \cref{app:residue}\;
+$\sigma'\gets\sigma-\lg g$;\quad $w'(e)\gets2^{\sigma'}w(e)$;\quad $W_-\gets\max(\{-w(e):w(e)<0\}\cup\{0\})$\;
+$J\gets0$ if $2^{\sigma'}W_-\le2$, and $J\gets\bits(W_-)+\sigma'$ otherwise;\quad $p\gets0$\;
 \For{$j=J-1$ down to $0$}{
   $p\gets2p$ \cmt{one scaling round}
   $c(u,v)\gets\min\bigl(4n'+4,\ \lfloor w'(u,v)/2^{j}\rfloor+2+p(u)-p(v)\bigr)$ \cmt{$c\ge-2$}
@@ -1617,20 +1618,28 @@ $J\gets\bits(W_-)+\sigma$ if $W_->0$, and $J\gets0$ otherwise;\quad $p\gets0$\;
   $p\gets p+\varphi$\;
 }
 $\ell\gets$ the distances from $0$ under the lengths $w'(u,v)+2+p(u)-p(v)\ge0$, by Dijkstra's algorithm\;
-\Return $\mathit{dist}(v)=\lfloor(\ell(v)+p(v)-p(0))/2^{\sigma}\rfloor$ for every reachable $v$\;
+$b_v\gets\lfloor(\ell(v)+p(v)-p(0))/2^{\sigma'}\rfloor$ for every reachable $v$\;
+\Return $\mathit{dist}(v)=b_v-((b_v-f(v))\bmod g)$ for every reachable $v$\;
 \end{algorithm}
 
 \Cref{alg:solve} is the outer loop. It first restricts the graph to the
 vertices that the source reaches and keeps the cheapest of each group of
 parallel edges, which changes no distance and loses no reachable
-negative cycle. It then multiplies the weights by $2^\sigma>2n'$ and
-reveals them bit by bit, as in Goldberg's algorithm~\cite{Goldberg95}.
+negative cycle. On this compact graph compute a power of two $g$
+dividing $2^\sigma$ and values $f$ with $f(0)=0$ and
+$f(v)-f(u)\equiv w(u,v)\pmod g$ on every edge. One can always take
+$g=1$ and $f=0$. The linear test in \cref{app:residue} takes the
+largest such $g$. All walks with the same endpoints then have weights
+congruent modulo $g$. Multiplying by $2^{\sigma'}=2^\sigma/g$ makes
+their differences multiples of $2^\sigma>2n'$. Reveal these scaled
+weights bit by bit, as in Goldberg's algorithm~\cite{Goldberg95}.
 Round $j$ works with the costs
 \[
   c_j(u,v)=\min\bigl(4n'+4,\ \lfloor w'(u,v)/2^j\rfloor+2+p(u)-p(v)\bigr),
 \]
-where $p$ denotes the doubled prices. At scale $J$ the zero prices are
-feasible since $w'(e)/2^J>-1$ whenever $W_->0$. At any later scale,
+where $p$ denotes the doubled prices. For $J=0$ we already have
+$w'+2\ge0$. Otherwise the zero prices are feasible at level $J$ since
+$w'(e)/2^J>-1$. At any later scale,
 feasibility for a capped cost implies feasibility for the uncapped cost
 as well. Thus doubling the prices and halving the scale gives
 $c_j\ge-2$, since $2\lfloor i/2^{j+1}\rfloor\le\lfloor i/2^j\rfloor$ for
@@ -1656,7 +1665,7 @@ then
   >\frac{w'(C)}{2^j}+|C|\ \ge\ |C|,
 \]
 because rounding down loses less than one on each edge and
-$w'(C)=2^\sigma w(C)\ge0$. If some edge of $C$ is capped, it costs
+$w'(C)=2^{\sigma'}w(C)\ge0$. If some edge of $C$ is capped, it costs
 $4n'+4$, and the at most $n'-1$ other edges cost at least $-2$ each, so
 $c_j(C)\ge2n'+6>|C|$.
 \end{proof}
@@ -1670,21 +1679,22 @@ the exact distances.
 \label[lemma]{lem:recover}
 If all reduced lengths $w'(u,v)+2+p(u)-p(v)$ are non-negative, then the
 compact graph has no negative cycle. With the labels $\ell$ of the final
-Dijkstra pass, $\lfloor(\ell(v)+p(v)-p(0))/2^\sigma\rfloor$ is the
-distance from the source to $v$ for every reachable $v$.
+Dijkstra pass, the final rounding in \cref{alg:solve} gives the
+distance from the source to each reachable vertex.
 \end{lemma}
 \begin{proof}
 Summing the hypothesis around a simple cycle $C$ gives $w'(C)+2|C|\ge0$.
-As $w'(C)$ is a multiple of $2^\sigma>2n'\ge2|C|$, this forces
+As $g$ divides $w(C)$, $w'(C)$ is a multiple of $2^\sigma>2n'\ge2|C|$. This forces
 $w'(C)\ge0$. Now let $\pi$ range over the walks from $0$ to $v$.
 Dijkstra's algorithm computes
 $\ell(v)+p(v)-p(0)=\min_\pi(w'(\pi)+2|\pi|)$, attained by a simple walk
 $\pi_1$. Let $\pi^*$ be a simple walk that minimizes $w$. Then
-$w'(\pi_1)\le w'(\pi^*)+2|\pi^*|<w'(\pi^*)+2^\sigma$, and since both
-sides are multiples of $2^\sigma$, $\pi_1$ minimizes $w$ as well. Finally
-$\ell(v)+p(v)-p(0)=2^\sigma w(\pi_1)+2|\pi_1|$ with
-$0\le2|\pi_1|<2^\sigma$, so rounding down after division by $2^\sigma$
-gives $w(\pi_1)$.
+$w'(\pi_1)\le w'(\pi^*)+2|\pi^*|<w'(\pi^*)+2^\sigma$, and since $w'(\pi_1)-w'(\pi^*)$ is a multiple of $2^\sigma$,
+$\pi_1$ minimizes $w$ as well. Finally
+$\ell(v)+p(v)-p(0)=2^{\sigma'} w(\pi_1)+2|\pi_1|$ with
+$0\le2|\pi_1|<2^{\sigma'}g$. Thus $w(\pi_1)\le b_v<w(\pi_1)+g$.
+The unique integer in $(b_v-g,b_v]$ congruent to $f(v)$ modulo $g$ is
+$w(\pi_1)$, as returned.
 \end{proof}
 
 \subsection{The recursion and what it asks of a split}
@@ -4562,7 +4572,7 @@ $\delta\le L$ and $\gamma\le L$. The logarithms in $\Phi$ appear only in
 the analysis. Each correction adds a price of magnitude at most $2n'$
 after doubling, so after $J$ rounds the prices have magnitude
 $O(n'2^J)=O(n'^2W)$, and the capped costs have $O(\log n')$ bits. The
-scaled weights $w'=2^\sigma w$ and the lengths of the final run of
+scaled weights $w'=2^{\sigma'}w$ and the lengths of the final run of
 Dijkstra's algorithm are not capped. Their magnitude is polynomial in
 $n'$ times $W_{\max}$, which is why the word size depends on $W_{\max}$
 and not only on $W$. The
@@ -6211,12 +6221,12 @@ lowered when the weights have a hidden common structure, and both the
 formal solver and the C++ solver include the test described here. Let
 $n'$ be the number of reachable vertices and $\sigma=\bits(n')+1$, as in
 \cref{alg:solve}. Let $g$ be the largest power of two that divides
-$2^\sigma$ and admits a map $f$ on the reachable vertices with
+$2^\sigma$ and admits a map $f$ on the vertices of the compact graph with
 \[
        f(s)=0,\qquad f(v)\equiv f(u)+w(u,v)\pmod g
-       \quad\text{on every reachable edge.}
+       \quad\text{on every compact edge.}
 \]
-Then the weights of any two walks in the reachable subgraph with the
+Then the weights of any two walks in the compact graph with the
 same endpoints differ by a multiple of $g$. Individual edges may have
 odd weights even when $g$ is large (\cref{fig:residue}).
 
@@ -6243,13 +6253,15 @@ $g=1$ and changes no distance.}
 \label{thm:residue}
 The scaling loop of \cref{alg:solve} is correct with
 $O(\log(2+n'W/g))$ rounds, whatever correct split it calls. This replaces
-the factor $\log(nW)$ in \cref{thm:main}. If $2^\sigma W\le2g$, the problem is
+the factor $\log(nW)$ in \cref{thm:main} for distances or a report,
+and also for the witness of \cref{lem:failed-witness}. The separate
+minimum-mean pass of \cref{thm:cycle} uses its own exponent. If $2^\sigma W\le2g$, the problem is
 solved by one run of Dijkstra's algorithm in $O(n+(m+n')\log n')$ time.
 \end{theorem}
 
 \begin{proof}
 Choose a directed spanning tree from the source and compute its path
-sums $f_0(v)$ modulo $2^\sigma$. Initialize $g=2^\sigma$. For each edge
+sums $f_0(v)$ modulo $2^\sigma$. Initialize $g=2^\sigma$. For each compact edge
 $(u,v)$, halve $g$ until $f_0(u)+w(u,v)-f_0(v)$ vanishes modulo $g$.
 Any admissible map must agree with the tree sums modulo its modulus.
 Conversely, the tree sums work for the final $g$, since halving $g$
@@ -6280,10 +6292,10 @@ $2^{\sigma'}w+2$ are non-negative with $p=0$, and Dijkstra's algorithm
 applies directly.
 \end{proof}
 
-The correctness of scaling with the reduced exponent and the bound on
-the number of rounds are part of the formal solver of
-\cref{sec:verification}. The running time with Dijkstra's algorithm is
-proved only here.
+The formal solver of \cref{sec:verification} uses this exponent,
+rounding and feasibility shortcut. Its bound on the total instruction
+count includes the final heap pass. The sharper time for the case of
+zero corrections above is a separate paper bound.
 
 For the example of \cref{fig:residue} on $n'=16{,}384$ vertices, with an
 edge from the source to every other vertex, no scaling round is needed.
