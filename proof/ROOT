@@ -821,3 +821,18 @@ session Mikan_Batch_Vball in batch_vball = Mikan_Batch_Vqword +
   theories
     Veb_Ball_W
     Veb_Budget_W
+
+session Mikan_Batch_Vseed in batch_vseed = Mikan_Batch_Vball +
+  description "Augmented rows and the seeded queue."
+  options [browser_info = false]
+  sessions Mikan_Batch_Vqsetup Mikan_Batch_Vtrace Mikan_Batch_LLVM Mikan_Batch_RAM
+  theories
+    Veb_Workspace
+
+session Mikan_Batch_Vlocal in batch_vlocal = Mikan_Batch_Vball +
+  description "Reusing a workspace for a local capped search."
+  options [browser_info = false]
+  sessions Mikan_Batch_Vseed Mikan_Batch_Vqsetup Mikan_Batch_Vtrace Mikan_Batch_Gridreader Mikan_Batch_Capped
+  theories
+    Veb_Local_W
+    Local_Grid_W
