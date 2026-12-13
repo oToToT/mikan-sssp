@@ -230,3 +230,28 @@ session Mikan_Layer_Model in layer_model = Mikan_Layer_Chain +
   description "The timed merge sequence realizes the mathematical chain of peels."
   sessions Mikan_Deep
   theories Layer_Bill
+
+session Mikan_Region_Base in region_base = Mikan_Wide_Build +
+  description "Joint environment for recursive execution on signed graphs."
+  sessions Mikan_Layer_Model Mikan_Batch_Total
+  theories Region_Base
+
+session Mikan_Child_Loop in child_loop = Mikan_Region_Base +
+  description "Calling the solver on a vector of children and preparing exact rows."
+  theories Node_Table
+
+session Mikan_Node_Schedule in node_schedule = Mikan_Child_Loop +
+  description "Successful and failed child tables and the two possible schedules."
+  theories Resolve_W
+
+session Mikan_Run_Node in run_node = Mikan_Node_Schedule +
+  description "A merge node with recursive callbacks and linear memory ownership."
+  theories Node_Credit
+
+session Mikan_Node_Dispatch in node_dispatch = Mikan_Run_Node +
+  description "Reusing the inner result at the unique residual child of the wide node."
+  theories Dispatch_W
+
+session Mikan_Schedule_Cost in schedule_cost = Mikan_Node_Dispatch +
+  description "Charging the concrete schedules to the correction tree."
+  theories Schedule_Cost
