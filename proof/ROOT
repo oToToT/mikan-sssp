@@ -500,3 +500,7 @@ session Mikan_Cycle_Rows in cycle_rows = Mikan_Cycle_Find +
 session Mikan_Cycle_Output in cycle_output = Mikan_Cycle_Rows +
   description "Returning a sized array of original arcs."
   theories Cycle_Output_W
+
+session Mikan_Cycle_Entry in cycle_entry = Mikan_Cycle_Output +
+  description "A public SSSP function with a sized cycle witness."
+  theories Cycle_Entry
