@@ -23,11 +23,9 @@ session Mikan_Staged in staged = Mikan_Residue +
   theories Reconstruction_Potential Budgeted_Trials
 
 session Mikan_Residue in residue = Mikan_Math +
-  description "Streamed dyadic certificates, concrete shortened corrections and signed heap recovery from public edge lists."
+  description "Scaling on unbounded integers and the final heap pass."
   sessions Mikan_Spec "HOL-Library"
-  theories
-    Adaptive_Heap
-    Residue_Scan
+  theories Adaptive_Heap Residue_Scan
 
 session Mikan_Adaptive in adaptive = Mikan_Staged +
   description "Signed rows, label recovery and compaction for public inputs."
