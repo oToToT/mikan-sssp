@@ -1,4 +1,5 @@
 #include "solver_internal.hpp"
+#include "ball_aligned_queue.hpp"
 #include "ball_radix_queue.hpp"
 #include "ball_veb_queue.hpp"
 
@@ -13,6 +14,7 @@
 #include <optional>
 #include <queue>
 #include <stdexcept>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -157,10 +159,10 @@ struct Piece { Vertices vertices; bool half = false; V center = missing; };
 struct Solved { Vertices vertices; Labels values; };
 using Cover = std::vector<Piece>;
 
-// The constructor of the recursion: the band split of Mikan (Sections 6 and 7 of paper/paper.tex),
+// The constructor of the recursion: the local split with a peel (Section 5.4 of paper/paper.tex),
 // the short local split with the staged fallback, the staged split alone, or
 // one of the multilevel splits. The reference entry uses batched restarts.
-enum class Constructor { band, adaptive, staged, deep, batch };
+enum class Constructor { band, adaptive, staged, deep, batch, aligned };
 
 // floor(value * numerator / denominator), exact whenever numerator times
 // denominator fits in a word. Both depend only on logarithms of the graph size.
@@ -184,10 +186,14 @@ class Scaling {
   struct NoThinShell {};
   std::optional<detail::BallRadixQueue> outer_queue;
   std::optional<detail::BallVebQueue> batch_queue;
+  std::optional<detail::BallAlignedQueue> aligned_queue;
+  bool uses_batches() const {
+    return constructor == Constructor::batch || constructor == Constructor::aligned;
+  }
   std::vector<unsigned> bit_lengths;
   detail::BallRadixQueue ball_queue;
   std::size_t region_epoch = 0, ball_epoch = 0, ban_epoch = 0, log_mass, shell_count;
-  // Parameters of Mikan (paper/paper.tex, Sections 6 and 7): the deficit scale L, the band width G
+  // Parameters of the simple split (paper/paper.tex, Section 5.4): the deficit scale L, the band width G
   // in shells, and the numbers N and H of blocks of 4G shells in the light and
   // in the thin heavy search. The light radii use S = 4GN shells up to d/64.
   std::size_t band_L = 0, band_G = 0, band_N = 0, band_H = 0;
@@ -231,10 +237,17 @@ class Scaling {
   // Settle only complete distance layers when comparing a core with its pad.
   Ball ball(V center, int side, std::size_t region_id, std::size_t excluded,
             Weight cap, std::size_t budget) {
+    return ball_from(&center, 1, side, region_id, excluded, cap, budget);
+  }
+
+  Ball ball_from(const V *seeds, std::size_t count, int side, std::size_t region_id,
+                 std::size_t excluded, Weight cap, std::size_t budget) {
+    if (aligned_queue)
+      return ball_from(*aligned_queue, seeds, count, side, region_id, excluded, cap, budget);
     if (batch_queue)
-      return ball_from(*batch_queue, &center, 1, side, region_id, excluded, cap, budget);
+      return ball_from(*batch_queue, seeds, count, side, region_id, excluded, cap, budget);
     auto &queue = static_cast<V>(cap) <= mass.size() / 8 ? ball_queue : *outer_queue;
-    return ball_from(queue, &center, 1, side, region_id, excluded, cap, budget);
+    return ball_from(queue, seeds, count, side, region_id, excluded, cap, budget);
   }
 
   // The seeds are distinct current vertices. An unfinished layer cannot
@@ -264,11 +277,16 @@ class Scaling {
       for (auto [u, id] : g.adj[side][v]) {
         ++stats.edge_scans;
         if (member[u] != region_id || banned[side][u] == excluded) continue;
-        const Weight next = k + std::max<Weight>(0, cost[id]);
+        const auto length = std::max<Weight>(0, cost[id]);
+        Weight next;
+        if constexpr (std::is_same_v<Queue, detail::BallAlignedQueue>)
+          next = static_cast<Weight>(queue.arrival(key, static_cast<V>(length), static_cast<V>(cap)));
+        else
+          next = k + length;
         if (next <= cap && (seen[u] != t || next < distance[u])) {
           seen[u] = t;
           distance[u] = next;
-          queue.push({static_cast<std::size_t>(next), u});
+          queue.push({static_cast<V>(next), u});
         }
       }
     }
@@ -679,7 +697,7 @@ class Scaling {
     if (constructor == Constructor::staged) return staged(vs, d, depth);
     if (constructor == Constructor::band) return band(vs, d, depth);
     if (constructor == Constructor::deep) return deep(vs, d, depth);
-    if (constructor == Constructor::batch) return batch(vs, d, depth);
+    if (uses_batches()) return batch(vs, d, depth);
     return adaptive(vs, d, depth, heavy_shell_factor * log_mass);
   }
 
@@ -697,7 +715,7 @@ class Scaling {
     return merge_cover(vs, cover, d, depth, bound);
   }
 
-  // ---- The band split and the two-level merge of Mikan (paper/paper.tex, Sections 6 and 7) ----
+  // ---- The local split with a peel and its two merges (paper/paper.tex, Sections 5.1, 5.2 and 5.4) ----
 
   void band_parameters(std::size_t L, std::size_t G, std::size_t b, std::size_t e) {
     band_L = L;
@@ -712,13 +730,17 @@ class Scaling {
     return (bit_lengths.empty() ? bits(ratio) : bit_lengths[ratio]) - 1;
   }
 
+  // A grid with `inner` > 0 has three widths (two peels, Section 5.2): a skin of one
+  // shell, an inner peel of `inner` shells and an outer peel of G shells.
+  // Its growth test allows half as much as the test of a grid of two widths.
   struct Grid {
     std::size_t G, N, H;
     bool capped;
+    std::size_t inner;
   };
-  Grid local_grid{}, wide_grid{};
+  Grid local_grid{}, wide_grid{}, ending_grid{};
   unsigned batch_tau = 0, batch_attempts = 0;
-  Grid band_grid() const { return {band_G, band_N, band_H, false}; }
+  Grid band_grid() const { return {band_G, band_N, band_H, false, 0}; }
 
   // Ball masses at increasing radii, by a monotone cursor over sorted records.
   struct Prefix {
@@ -733,8 +755,9 @@ class Scaling {
   };
 
   // The core is the ball through radius r, the pad the ball through the next
-  // radius, and the band the records with distance in (r - w, r + w].
-  struct Cut { Vertices core, pad, band; };
+  // radius, and the band the records with distance in (r - w, r + w]. A cut
+  // with three widths also has the outer peel, of the same form.
+  struct Cut { Vertices core, pad, band, outer; };
   static Cut cut_at(const Ball &b, const Prefix &core, const Prefix &pad, Weight r, Weight w) {
     Cut cut;
     for (std::size_t j = 0; j < pad.pos; ++j) cut.pad.push_back(b.points[j].second);
@@ -744,23 +767,29 @@ class Scaling {
     return cut;
   }
 
-  // In a light block that starts at shell `first`, the first of the 2G middle
-  // shells whose pad and band are both light gives the cut.
+  // A light block pays for its outer peel. Test each middle skin, and
+  // on a wide grid also the inner peel. Four monotone cursors suffice.
+  // The wide scan can visit empty shells since G < 8 * surviving seed
+  // mass. On a single-peel grid each failed skin crosses a record.
   template <class Radius>
   Cut middle_cut(const Ball &b, Radius radius, std::size_t first, std::size_t total,
-                 Weight w, std::size_t G) const {
-    const auto unit = band_unit;
+                 Weight w, Grid grid) const {
+    const auto G = grid.G, g = grid.inner;
     Prefix below{b, mass}, core{b, mass}, pad{b, mass}, above{b, mass};
     for (auto i = first + G; i < first + 3 * G; ++i) {
       const auto r = radius(i);
       const auto u = core.at(r), next = pad.at(radius(i + 1));
-      const auto low = below.at(radius(i - G)), high = above.at(radius(i + G));
       const auto du = deficit(total, u);
-      if (next - u > fraction(u, du, 2 * unit) || high - low > fraction(u, du * G, unit))
-        continue;
-      return cut_at(b, core, pad, r, w);
+      if (next - u > fraction(u, du, 2 * band_unit)) continue;
+      if (!g) return cut_at(b, core, pad, r, w);
+      const auto low = below.at(radius(i - g)), high = above.at(radius(i + g));
+      if (high - low > fraction(u, du * g, band_unit)) continue;
+      auto cut = cut_at(b, core, pad, r, radius(g));
+      for (auto [key, v] : b.points)
+        if (r - w < key && key <= r + w) cut.outer.push_back(v);
+      return cut;
     }
-    throw std::logic_error("light block without a band cut");
+    throw std::logic_error("light block without a valid cut");
   }
 
   // One direction at one center, radii r_i = floor(d i / (64 S)). Blocks of 4G
@@ -770,6 +799,7 @@ class Scaling {
   Search band_light(const Ball &b, std::size_t d, std::size_t total, Cut &out,
                     Weight thickness, Grid grid, std::size_t *wide_end = nullptr) const {
     const auto G = grid.G, S = 4 * G * grid.N;
+    const auto unit = grid.inner ? 2 * band_unit : band_unit;
     const auto radius = [&](std::size_t i) {
       return static_cast<Weight>(fraction(d, i, radius_divisor * S));
     };
@@ -781,10 +811,10 @@ class Scaling {
       const auto z = end.at(last);
       if (wide_end ? z > total / 4 : z >= (total + 7) / 8) return Search::heavy;
       if ((!grid.capped || z - start <= start) &&
-          z - start <= fraction(start, deficit(total, z) * G, band_unit)) {
+          z - start <= fraction(start, deficit(total, z) * G, unit)) {
         const auto w = static_cast<Weight>(fraction(d, G, radius_divisor * S));
         if (wide_end) *wide_end = z;
-        out = middle_cut(b, radius, 4 * G * k, total, std::min(w, thickness), G);
+        out = middle_cut(b, radius, 4 * G * k, total, std::min(w, thickness), grid);
         return Search::light;
       }
       start = z;
@@ -838,6 +868,12 @@ class Scaling {
     // What an ascent costs at least in the inner and in the outer merge: the
     // width of a shell plus one, and the width of a band plus one.
     Weight skin = 0, peel = 0;
+    // Three widths (Section 5.1, the chain of merges): `bands` are the inner peels and `outer` the
+    // outer peels, with the same indices. A middle merge on the union of the
+    // outer peels, where an ascent costs at least `middle`, comes in between.
+    std::vector<Vertices> outer;
+    std::size_t middle_bound = 0;
+    Weight middle = 0;
   };
 
   BandPlan light_plan(const Vertices &vs, int side, std::size_t excluded,
@@ -911,7 +947,9 @@ class Scaling {
       if (banned[0][center] == excluded || banned[1][center] == excluded) continue;
       std::array<bool, 2> heavy{};
       bool accepted = false;
-      for (std::size_t budget = grid.capped ? mass[center] : 1; !accepted;
+      // As in band_early, a local decision prefers the outward side.
+      // Only seeded_cut compares the end masses of both directions.
+      for (std::size_t budget = mass[center]; !accepted;
            budget = std::min(2 * budget, total)) {
         for (int side = 0; side < 2; ++side) {
           if (heavy[side]) continue;
@@ -990,6 +1028,26 @@ class Scaling {
     return squeeze(kept);
   }
 
+  // Cut a price on `region` down to each of the bands, which lie in it. The
+  // region is ranked by its price once, and every band takes its vertices in
+  // that order.
+  std::vector<Solved> hand_out(const Vertices &region, const Labels &values,
+                               const std::vector<Vertices> &bands) {
+    const auto up = ascending(values);
+    for (V j = 0; j < up.size(); ++j) band_rank[region[up[j]]] = j;
+    std::vector<std::size_t> start(region.size() + 1);
+    for (const auto &b : bands) for (V v : b) ++start[band_rank[v] + 1];
+    for (std::size_t j = 1; j < start.size(); ++j) start[j] += start[j - 1];
+    std::vector<std::pair<std::size_t, V>> members(start.back());
+    for (std::size_t j = 0; j < bands.size(); ++j)
+      for (V v : bands[j]) members[start[band_rank[v]]++] = {j, v};
+    std::vector<std::vector<std::pair<V, Weight>>> lists(bands.size());
+    for (auto [j, v] : members) lists[j].emplace_back(v, values[up[band_rank[v]]]);
+    std::vector<Solved> out(bands.size());
+    for (std::size_t j = 0; j < lists.size(); ++j) out[j] = squeeze(lists[j]);
+    return out;
+  }
+
   void prepare_deficits() {
     if (bit_lengths.empty()) {
       bit_lengths.resize(volume(g.order) + 1);
@@ -999,7 +1057,10 @@ class Scaling {
 
   Labels band(const Vertices &vs, std::size_t d, unsigned depth) {
     prepare_deficits();
-    auto plan = band_split(vs, d, band_grid());
+    // Floor the grid length once, before interpolating its radii.
+    auto plan = band_split(vs, d - d % radius_divisor, band_grid());
+    plan.inner_bound = rounds(d, static_cast<std::size_t>(plan.skin));
+    plan.outer_bound = rounds(d, static_cast<std::size_t>(plan.peel));
     return reconstruct(vs, plan, d, depth);
   }
 
@@ -1037,18 +1098,38 @@ class Scaling {
       const auto inner = merge(region_u, pieces, plan.inner_bound, plan.skin);
       stats.band_inner_rounds = std::max<std::uint64_t>(stats.band_inner_rounds, merge_rounds);
       pieces.clear();
-      // Rank U by its price once, then hand each band its vertices in that order.
-      const auto up = ascending(inner);
-      for (V j = 0; j < up.size(); ++j) band_rank[region_u[up[j]]] = j;
-      std::vector<std::size_t> start(region_u.size() + 1);
-      for (const auto &b : plan.bands) for (V v : b) ++start[band_rank[v] + 1];
-      for (std::size_t j = 1; j < start.size(); ++j) start[j] += start[j - 1];
-      std::vector<std::pair<std::size_t, V>> members(start.back());
-      for (std::size_t j = 0; j < plan.bands.size(); ++j)
-        for (V v : plan.bands[j]) members[start[band_rank[v]]++] = {j, v};
-      std::vector<std::vector<std::pair<V, Weight>>> lists(plan.bands.size());
-      for (auto [j, v] : members) lists[j].emplace_back(v, inner[up[band_rank[v]]]);
-      for (std::size_t j = 0; j < lists.size(); ++j) banded[j] = squeeze(lists[j]);
+      banded = hand_out(region_u, inner, plan.bands);
+    }
+    // Middle merge of a plan with three widths: the union of the outer peels,
+    // from the exact leaves cut down to it and the solved inner peels, in the
+    // order of the cut tree. Every inner peel lies in its outer peel.
+    if (!plan.outer.empty()) {
+      const auto in_outer = renew(band_mark, band_epoch);
+      for (const auto &b : plan.outer) for (V v : b) band_mark[v] = in_outer;
+      Vertices region_g;
+      for (V v : vs) if (band_mark[v] == in_outer) region_g.push_back(v);
+      if (!region_g.empty()) {
+        for (auto [is_band, i] : plan.order) {
+          if (is_band) {
+            if (!banded[i].vertices.empty()) pieces.push_back(std::move(banded[i]));
+            continue;
+          }
+          if (plan.exact[i].empty()) continue;
+          const auto leaf = renew(leaf_mark, leaf_epoch);
+          for (V v : plan.exact[i]) leaf_mark[v] = leaf;
+          auto piece = restrict_to(kids[i], sorted[i], [&](V v) {
+            return leaf_mark[v] == leaf && band_mark[v] == in_outer;
+          });
+          if (!piece.vertices.empty()) pieces.push_back(std::move(piece));
+        }
+        ++stats.batch_middle_merges;
+        const auto middle = merge(region_g, pieces, plan.middle_bound, plan.middle);
+        stats.batch_middle_rounds = std::max<std::uint64_t>(stats.batch_middle_rounds, merge_rounds);
+        pieces.clear();
+        banded = hand_out(region_g, middle, plan.outer);
+      } else {
+        banded.assign(plan.outer.size(), {});
+      }
     }
 #ifdef MIKAN_TESTING
     {
@@ -1065,7 +1146,7 @@ class Scaling {
       if (covered != vs.size()) throw std::logic_error("exact leaves miss a vertex");
     }
 #endif
-    // Outer merge: exact leaves and bands in the order of the cut tree.
+    // Outer merge: exact leaves and (outer) bands in the order of the cut tree.
     for (auto [is_band, i] : plan.order) {
       if (is_band) {
         if (!banded[i].vertices.empty()) pieces.push_back(std::move(banded[i]));
@@ -1085,7 +1166,7 @@ class Scaling {
     return labels;
   }
 
-  // ---- The deep split (Sections 8 and 9 of paper/paper.tex) ----
+  // ---- The deep split (an earlier version; Appendix A of paper/paper.tex) ----
   //
   // Mikan pays its long merge for cuts that may gain one bit each. Here a call
   // divides its piece on one grid of radii until every leaf holds at most the
@@ -1111,7 +1192,7 @@ class Scaling {
     for (std::size_t k = 0; k < deep_N; ++k) {
       const auto z = end.at(radius(4 * G * (k + 1)));
       if (z - start <= fraction(start, deficit(total, z) * G, band_unit))
-        return middle_cut(b, radius, 4 * G * k, total, static_cast<Weight>(fraction(gap, G, S)), G);
+        return middle_cut(b, radius, 4 * G * k, total, static_cast<Weight>(fraction(gap, G, S)), band_grid());
       start = z;
     }
     throw std::logic_error("wide search exceeded its block count");
@@ -1125,7 +1206,7 @@ class Scaling {
   V divide(Piece piece, Vertices exact, std::size_t grid, Weight thickness, std::size_t limit,
            unsigned level, BandPlan &flat) {
     if (piece.vertices.empty()) return missing;
-    const bool batched = constructor == Constructor::batch;
+    const bool batched = uses_batches();
     if ((batched && piece.half) || volume(piece.vertices) <= limit) {
       flat.order.push_back({false, flat.padded.size()});
       flat.padded.push_back(std::move(piece));
@@ -1173,7 +1254,8 @@ class Scaling {
   using WideCuts = std::array<std::vector<Cut>, 2>;
 
   Labels finish_wide(const Vertices &vs, std::size_t d, unsigned depth, WideCuts &cuts,
-                     Solved rest, std::size_t gap, std::size_t G, std::size_t blocks) {
+                     Solved rest, std::size_t gap, std::size_t G, std::size_t blocks,
+                     std::size_t inner = 0) {
     if (cuts[0].empty() && cuts[1].empty()) return std::move(rest.values);
     // Outward cores in the order of their cuts, the rest, and the inward
     // cores in reverse order. A band lies between its core and the rest.
@@ -1184,6 +1266,11 @@ class Scaling {
       plan.padded.push_back({std::move(cut.pad)});
       plan.exact.push_back(std::move(cut.core));
       plan.bands.push_back(std::move(cut.band));
+      if (inner) {
+        if (!plan.bands.back().empty() && plan.bands.back().size() < cut.outer.size())
+          ++stats.batch_nested_peels;
+        plan.outer.push_back(std::move(cut.outer));
+      }
       if (outward) plan.order.push_back({false, leaf});
       plan.order.push_back({true, band});
       if (!outward) plan.order.push_back({false, leaf});
@@ -1199,6 +1286,10 @@ class Scaling {
     }
     for (auto it = cuts[1].rbegin(); it != cuts[1].rend(); ++it) add(*it, false);
     set_widths(plan, d, gap, G, blocks);
+    if (inner) {
+      plan.middle = 1 + static_cast<Weight>(fraction(gap, inner, 4 * G * blocks));
+      plan.middle_bound = rounds(d, static_cast<std::size_t>(plan.middle));
+    }
     return reconstruct(vs, plan, d, depth, rest_index, std::move(rest));
   }
 
@@ -1278,7 +1369,8 @@ class Scaling {
     }
   }
 
-  // ---- Batched restarts and separate peel widths (Sections 10 and 11) ----
+  // ---- Batched restarts, separate peel widths and the wide cut of three
+  // widths (Section 7) ----
 
   // Search the current remainder from the surviving exact vertices. Both
   // directions get the same budget. If both certify a cut, take the smaller
@@ -1291,7 +1383,7 @@ class Scaling {
       auto best_mass = missing;
       unsigned heavy = 0;
       for (int side = 0; side < 2; ++side) {
-        const auto b = ball_from(*batch_queue, seeds.data(), seeds.size(), side, live, missing,
+        const auto b = ball_from(seeds.data(), seeds.size(), side, live, missing,
                                  static_cast<Weight>(gap), budget);
         Cut cut;
         std::size_t end = 0;
@@ -1318,31 +1410,46 @@ class Scaling {
 
   BandPlan seeded_heavy(const Vertices &active, const Vertices &seeds, std::size_t live,
                         std::size_t d, std::size_t gap) {
-    const auto total = volume(active), S = 4 * wide_grid.G * wide_grid.H;
+    const auto total = volume(active), S = 4 * ending_grid.G * ending_grid.H;
     const auto radius = [&](std::size_t i) {
       return static_cast<Weight>(gap + fraction(gap, i, S));
     };
-    const auto w = static_cast<Weight>(gap / (4 * wide_grid.H));
+    const auto w = static_cast<Weight>(gap / (4 * ending_grid.H));
     std::array<Cut, 2> thin;
     for (int side = 0; side < 2; ++side) {
-      const auto b = ball_from(*batch_queue, seeds.data(), seeds.size(), side, live, missing,
+      const auto b = ball_from(seeds.data(), seeds.size(), side, live, missing,
                                static_cast<Weight>(2 * gap), total);
-      thin[side] = thin_cut(b, radius, w, total, wide_grid);
+      thin[side] = thin_cut(b, radius, w, total, ending_grid);
     }
     // The middle child gets d/2 even when the two shortest walks use
     // different seeds. Its center field is unused outside a division.
     auto plan = heavy_plan(active, missing, std::move(thin[0]), std::move(thin[1]));
-    set_widths(plan, d, gap, wide_grid.G, wide_grid.H);
+    set_widths(plan, d, gap, ending_grid.G, ending_grid.H);
     return plan;
   }
 
   Labels batch(const Vertices &vs, std::size_t d, unsigned depth) {
     const auto total = volume(vs);
-    if (bits(total) <= 2 * batch_tau) return band(vs, d, depth);
+    const bool small = bits(total) <= 2 * batch_tau;
     prepare_deficits();
-    if (!batch_queue) batch_queue.emplace(mass.size() / 4);
-    const auto gap = d / 32, limit = total >> batch_tau;
+    if (constructor == Constructor::aligned) {
+      // Use one queue throughout, including the small calls. In a heavy
+      // ending each of the four walks costs at most 4D, so 16D <= d/2.
+      if (!aligned_queue) aligned_queue.emplace(mass.size() / 4);
+    } else if (!batch_queue) {
+      batch_queue.emplace(mass.size() / 4);
+    }
+    const auto gap = d / 32;
     const auto thickness = static_cast<Weight>(gap / (4 * local_grid.N));
+    if (small) {
+      // The local grid works at depth parameter one. A compact leaf
+      // halves the diameter, and every other leaf halves the mass.
+      BandPlan flat;
+      divide({vs}, vs, radius_divisor * gap, thickness, total / 2, 1, flat);
+      set_widths(flat, d, gap, local_grid.G, local_grid.N);
+      return reconstruct(vs, flat, d, depth);
+    }
+    const auto limit = total >> batch_tau;
     WideCuts cuts;
     Vertices active = vs;
     const auto finish = [&](BandPlan &plan) {
@@ -1351,7 +1458,8 @@ class Scaling {
         rest.values = reconstruct(active, plan, d, depth);
         rest.vertices = std::move(active);
       }
-      return finish_wide(vs, d, depth, cuts, std::move(rest), gap, wide_grid.G, wide_grid.N);
+      return finish_wide(vs, d, depth, cuts, std::move(rest), gap, wide_grid.G, wide_grid.N,
+                         wide_grid.inner);
     };
 
     for (unsigned attempt = 0; attempt < batch_attempts; ++attempt) {
@@ -1443,22 +1551,28 @@ public:
     const auto total = volume(g.order);
     log_mass = std::max(1U, bits(total - 1));
     shell_count = std::max(heavy_shell_factor, std::size_t{25} * bits(log_mass - 1)) * log_mass;
-    // The least b >= 1 with 2^(8b) >= lg V, then x = 2^b, L = x^8 >= lg V,
+    // The least b >= 1 with 2^(8b) >= bits(V), then x = 2^b, L = x^8 >= lg V,
     // G = 16x^2 and e = 7b. Below 2^256 mass this is b = 1 and L = 256.
-    const unsigned lg = bits(std::max<std::size_t>(total, 2) - 1);
+    const unsigned lg = bits(total);
     std::size_t b = 1;
     while ((std::size_t{1} << (8 * b)) < lg) ++b;
     const std::size_t x = std::size_t{1} << b, x2 = x * x, x4 = x2 * x2;
     band_parameters(x4 * x4, 16 * x2, b, 7 * b);
-    if (constructor == Constructor::batch) {
-      // Section 11. The local and wide grids share only L and the endpoints.
-      const auto e = static_cast<unsigned>(4 * b - 2);
+    if (uses_batches()) {
+      // Section 7.6. Exact searches use the largest dyadic depth
+      // with 16 b tau^2 <= L. Aligned searches take tau = x^4 / 4.
+      unsigned e = 2;
+      while ((16 * b << (2 * e + 2)) <= band_L) ++e;
+      if (constructor == Constructor::aligned) e = static_cast<unsigned>(4 * b - 2);
       batch_tau = 1U << e;
       batch_attempts = 3 * e + 1;
       const auto H = 384 * (band_L / x2);
-      local_grid = {x2, std::max(H, band_L + 8 * b * (band_unit / x2)), H, true};
-      wide_grid = {x4, 2 * batch_tau + (e + 1) * (band_unit / x4),
-                   384 * (band_L / x4), true};
+      local_grid = {x2, std::max(H, band_L + 8 * b * (band_unit / x2)), H, true, 0};
+      // A light wide cut has peels of x^3 and x^5 shells, and its test allows
+      // half the growth. The heavy ending keeps two widths on its own grid.
+      const auto G = x4 * x;
+      wide_grid = {G, 2 * batch_tau + (e + 1) * (2 * band_unit / G), 0, true, x2 * x};
+      ending_grid = {x4, 0, 384 * (band_L / x4), true, 0};
     }
     // The deep split pays for its restarts only with t >= 4 bits such that
     // 2^t t^2 b <= x^2. No graph that fits in a computer reaches b = 6.
@@ -1527,15 +1641,73 @@ public:
     // both kinds of peel have positive thickness on small fixtures.
     const auto length = bits(volume(g.order));
     band_unit = 1;
-    local_grid = {2, length + 2, 3, true};
-    wide_grid = {4, length, 2, true};
+    local_grid = {2, length + 2, 3, true, 0};
+    wide_grid = {8, batch_tau + 3, 0, true, 3};
+    ending_grid = {4, 0, 2, true, 0};
+  }
+
+  // Compare the four cursors with direct sums over all records. Check
+  // the first passing index and all four output sets, including ties.
+  std::size_t check_triple_cut_for_testing(std::uint64_t state) {
+    const auto next = [&] {
+      state = state * 6364136223846793005ULL + 1442695040888963407ULL;
+      return static_cast<std::size_t>(state >> 33);
+    };
+    std::size_t checked = 0;
+    for (int round = 0; round < 4000; ++round) {
+      const std::size_t G = std::size_t{2} << next() % 4, inner = 1 + next() % G;
+      const Grid grid{G, 1 + next() % 3, 0, true, inner};
+      const auto S = 4 * G * grid.N, gap = next() % 3 ? next() % (40 * S) : next() % S;
+      band_unit = 1 + next() % 400;
+      Ball records;
+      // A few records at the seeds, a cluster somewhere, and the rest spread out.
+      std::vector<std::size_t> keys(1 + next() % mass.size());
+      const auto cluster = next() % (gap + 1), spread = 1 + next() % (gap / 8 + 1);
+      for (auto &key : keys) {
+        const auto kind = next() % 8;
+        key = kind == 0 ? 0 : kind < 5 ? std::min(gap, cluster + next() % spread) : next() % (gap + 1);
+      }
+      std::sort(keys.begin(), keys.end());
+      for (V v = 0; v < keys.size(); ++v) records.points.emplace_back(static_cast<Weight>(keys[v]), v);
+      const auto total = (4 + next() % 60) * volume(g.order), first = 4 * G * (next() % grid.N);
+      const auto radius = [&](std::size_t i) { return static_cast<Weight>(gap * i / S); };
+      const auto beta = [&](std::size_t i) {
+        std::size_t sum = 0;
+        for (auto [k, v] : records.points) if (k <= radius(i)) sum += mass[v];
+        return sum;
+      };
+      std::optional<Cut> actual;
+      try {
+        actual = middle_cut(records, radius, first, total, radius(G), grid);
+      } catch (const std::logic_error &) {
+      }
+      std::size_t i = first + G;
+      for (; i < first + 3 * G; ++i) {
+        const auto u = beta(i), allowance = u * (bits(total / u) - 1);
+        if (2 * band_unit * (beta(i + 1) - u) <= allowance &&
+            band_unit * (beta(i + inner) - beta(i - inner)) <= allowance * inner) break;
+      }
+      if (actual.has_value() != (i < first + 3 * G))
+        throw std::runtime_error("middle cut disagrees with exhaustive search");
+      if (!actual) continue;
+      const auto interval = [&](Weight lo, Weight hi) {
+        Vertices vs;
+        for (auto [k, v] : records.points) if (lo < k && k <= hi) vs.push_back(v);
+        return vs;
+      };
+      const auto r = radius(i), w = radius(G), h = radius(inner);
+      if (actual->core != interval(-1, r) || actual->pad != interval(-1, radius(i + 1)) ||
+          actual->band != interval(r - h, r + h) || actual->outer != interval(r - w, r + w))
+        throw std::runtime_error("incorrect wide cut or peel endpoints");
+      checked += i > first + G;
+    }
+    return checked;
   }
 
   void check_multilevel_for_testing() {
     for (V i = 0; i < cost.size(); ++i) cost[i] = g.edges[i].weight;
     const auto d = 4 * g.order.size();
-    const auto labels = constructor == Constructor::batch ? batch(g.order, d, 0)
-                                                          : deep(g.order, d, 0);
+    const auto labels = uses_batches() ? batch(g.order, d, 0) : deep(g.order, d, 0);
     Vertices position(g.order.size());
     for (V i = 0; i < position.size(); ++i) position[g.order[i]] = i;
     for (const auto &edge : g.edges)
@@ -1848,6 +2020,26 @@ static DirectedGraph deep_fixture(int shape, int prices, V n, std::uint64_t seed
       link(middle, 6);
       link(middle, 7);
     }
+  } else if (shape == 6) {
+    // Five dense blocks with most of the mass, each with a long two-way tail
+    // of spaced vertices. The blocks are compact pieces, so a batch cuts wide
+    // around each of them, and the tail fills both peels of that cut.
+    const V size = n / 10;
+    for (V block = 0; block < 5; ++block) {
+      const V start = block * size, tail = 5 * size + block * size;
+      for (V v = start; v < start + size; ++v) {
+        edge(v, v + 1 < start + size ? v + 1 : start, 1);
+        for (int i = 0; i < 8; ++i)
+          edge(v, start + static_cast<V>(next()) % size, 1 + next() % 2);
+      }
+      if (block) edge(0, start, 2 * static_cast<Weight>(n));
+      const V end = block == 4 ? n : tail + size;
+      for (V v = tail; v < end; ++v) {
+        const V before = v == tail ? start : v - 1;
+        edge(before, v, 4 + next() % 8);
+        edge(v, before, 4 + next() % 8);
+      }
+    }
   } else {
     // Hops on a ring whose costs grow with their length, with short cycles.
     for (V i = 0; i < 3 * n; ++i) {
@@ -1882,10 +2074,25 @@ void verify_deep_for_testing() {
   }
   if (!stats.deep_frontiers || !stats.deep_restarts || !stats.deep_heavy || !stats.deep_wide_cuts)
     throw std::runtime_error("deep fixtures missed a constructor outcome");
+  // Force the split even when the preliminary trial could finish early.
+  // An 85-cycle has mass 255. A path on 86 vertices has mass 256.
+  for (V n : {17, 43, 85, 86}) {
+    DirectedGraph input(n);
+    for (V v = 1; v < n; ++v) input.add_edge(v - 1, v, v % 3 ? -2 : 7);
+    if (n != 86) input.add_edge(n - 1, 0, 7);
+    Graph graph(input, 0);
+    for (auto mode : {Constructor::batch, Constructor::aligned}) {
+      SolverStats local;
+      Scaling(graph, local, 0, mode).check_multilevel_for_testing();
+      if (!local.deep_levels || (local.batch_divisions == 0) != (n < 86) ||
+          (n < 86 && local.deep_levels > 8))
+        throw std::runtime_error("batch division at the small-region threshold");
+    }
+  }
   // Shells and bands of positive width: the actual bit length for L with a
   // wide band, and coarse grids. One call on restricted costs at a time.
-  SolverStats wide;
-  for (int shape = 0; shape < 6; ++shape)
+  SolverStats wide, aligned_stats;
+  for (int shape = 0; shape < 7; ++shape)
     for (int prices = 0; prices < 5; ++prices)
       for (V n : {600, 1500, 4000}) {
         const auto input = deep_fixture(shape, prices, n, 1 + n % 7);
@@ -1895,7 +2102,10 @@ void verify_deep_for_testing() {
         Scaling batched(graph, coarse, 0, Constructor::batch);
         batched.coarse_batch_parameters_for_testing();
         batched.check_multilevel_for_testing();
-        for (int grid = 0; grid < 4; ++grid)
+        Scaling aligned(graph, aligned_stats, 0, Constructor::aligned);
+        aligned.coarse_batch_parameters_for_testing();
+        aligned.check_multilevel_for_testing();
+        for (int grid = 0; grid < 4 && shape < 6; ++grid)
           for (unsigned gained : {2, 4, 8}) {
             Scaling instance(graph, wide, gained, Constructor::deep);
             if (grid == 0) instance.shrink_deep_parameters_for_testing(24 * L, gained);
@@ -1920,6 +2130,21 @@ void verify_deep_for_testing() {
     throw std::runtime_error("batched fixtures missed a positive-width merge");
   if (!batch_stats.batch_skipped && !coarse.batch_skipped)
     throw std::runtime_error("batched fixtures never skipped a depleted seed set");
+  if (!aligned_stats.batch_heavy || !aligned_stats.batch_wide_cuts || !aligned_stats.batch_retries ||
+      !aligned_stats.batch_middle_merges || !aligned_stats.batch_nested_peels ||
+      !aligned_stats.deep_checked_merges)
+    throw std::runtime_error("aligned fixtures missed a heavy ending, a retry or a nested merge");
+  if (!coarse.batch_middle_merges || !coarse.batch_nested_peels)
+    throw std::runtime_error("batched fixtures missed the merge between the two wide peels");
+  {
+    // The choice of a cut of three widths, on records made up for the purpose.
+    DirectedGraph input(48);
+    for (V v = 1; v < 48; ++v) input.add_edge(v - 1, v, 1);
+    Graph graph(input, 0);
+    SolverStats unused;
+    if (Scaling(graph, unused, 0, Constructor::batch).check_triple_cut_for_testing(7) < 100)
+      throw std::runtime_error("wide cut fixtures rarely rejected the first index");
+  }
   // Whole solves through every scaling round, against Bellman-Ford.
   std::uint64_t state = 99;
   const auto next = [&] {
@@ -1947,11 +2172,12 @@ void verify_deep_for_testing() {
     const auto oracle = bellman_ford(input, 0);
     Graph graph(input, 0);
     const std::size_t L = std::max(1U, bits(graph.order.size() + 2 * graph.edges.size() - 1));
-    for (int grid = 0; grid < 5; ++grid) {
+    for (int grid = 0; grid < 7; ++grid) {
       const unsigned gained = 2 << (trial % 3);
       Scaling instance(graph, grid < 3 ? wide : grid == 3 ? batch_stats : coarse,
-                       grid < 3 ? gained : 0, grid < 3 ? Constructor::deep : Constructor::batch);
-      if (grid == 4) instance.coarse_batch_parameters_for_testing();
+                       grid < 3 ? gained : 0, grid < 3 ? Constructor::deep :
+                       grid < 5 ? Constructor::batch : Constructor::aligned);
+      if (grid == 4 || grid == 6) instance.coarse_batch_parameters_for_testing();
       if (grid == 0) instance.shrink_deep_parameters_for_testing(24 * L, gained);
       if (grid == 1) instance.coarse_deep_parameters_for_testing(1, 2, 2, gained);
       if (grid == 2) instance.coarse_deep_parameters_for_testing(2, 4, 3, gained);
@@ -2147,6 +2373,11 @@ reference::shortest_paths_sparse(const DirectedGraph &input, Vertex source) {
 }
 
 SparseSolverResult
+reference::aligned_shortest_paths_sparse(const DirectedGraph &input, Vertex source) {
+  return sparse_solver(input, source, 0, true, Constructor::aligned);
+}
+
+SparseSolverResult
 detail::staged_sparse(const DirectedGraph &input, Vertex source) {
   return sparse_solver(input, source, 4, false, Constructor::staged);
 }
@@ -2166,10 +2397,7 @@ detail::deep_sparse(const DirectedGraph &input, Vertex source) {
   return sparse_solver(input, source, 2, false, Constructor::deep);
 }
 
-SolverResult
-detail::dense_from_sparse(const DirectedGraph &graph, Vertex source, SolverStats stats) {
-  auto sparse = compact_distances(graph, source, stats);
-
+static SolverResult expand_result(const DirectedGraph &graph, SparseSolverResult sparse) {
   SolverResult output;
   output.stats = sparse.stats;
   output.stats.peak_vertices =
@@ -2188,6 +2416,16 @@ detail::dense_from_sparse(const DirectedGraph &graph, Vertex source, SolverStats
         DistanceLabel{DistanceKind::finite, label.distance};
   }
   return output;
+}
+
+SolverResult
+detail::dense_from_sparse(const DirectedGraph &graph, Vertex source, SolverStats stats) {
+  return expand_result(graph, compact_distances(graph, source, stats));
+}
+
+SolverResult
+reference::aligned_shortest_paths(const DirectedGraph &graph, Vertex source) {
+  return expand_result(graph, aligned_shortest_paths_sparse(graph, source));
 }
 
 SolverResult

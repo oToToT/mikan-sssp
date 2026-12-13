@@ -1,4 +1,5 @@
 #include "mikan/mikan.hpp"
+#include "ball_aligned_queue.hpp"
 #include "ball_radix_queue.hpp"
 #include "ball_veb_queue.hpp"
 #include "solver_internal.hpp"
@@ -28,6 +29,14 @@ void check(bool ok, const char *message) {
 SolverStats compare(const DirectedGraph &g, Vertex source) {
   auto result = reference::shortest_paths(g, source);
   const auto reference = bellman_ford(g, source);
+  const auto aligned = reference::aligned_shortest_paths(g, source);
+  check(aligned.sssp.status == reference.status &&
+        aligned.sssp.distance.size() == (reference.status == SsspStatus::success ? g.vertex_count() : 0), "aligned result differs");
+  for (Vertex v = 0; v < aligned.sssp.distance.size(); ++v) {
+    const auto &a = aligned.sssp.distance[v], &b = reference.distance[v];
+    check(a.kind == b.kind && (a.kind != DistanceKind::finite || a.value == b.value),
+          "aligned labels differ from Bellman-Ford");
+  }
   for (auto schedule : {BellmanFordSchedule::shuffled, BellmanFordSchedule::alternating,
                         BellmanFordSchedule::frontier}) {
     BellmanFordStats stats;
@@ -161,6 +170,86 @@ void radix_records() {
       }
       queue.clear();
       check(queue.empty(), "interrupted radix search retained a bucket");
+    }
+  }
+}
+
+void aligned_records() {
+  using Queue = detail::BallAlignedQueue;
+  // Compare every small arrival with the formula, including the rejected
+  // side of the cutoff. These tests do not use the queue's lookup table.
+  Queue small(256);
+  for (std::size_t w = 0; w <= 1024; ++w) {
+    std::size_t a = 1, previous = 0;
+    while (4 * a <= w) a *= 2;
+    for (std::size_t t = 0; t <= 256; ++t) {
+      const auto q = (t + w) / a * a;
+      const auto result = small.arrival(t, w, 256);
+      check(q >= previous && q <= t + w && 2 * (q - t) >= w, "invalid rounded increment");
+      check(q > 256 ? result > 256 : result == q,
+            "wrong alignment or radius cutoff");
+      previous = q;
+    }
+  }
+  // From 3, length 15 reaches 16 (a larger low bit). Length 17
+  // reaches 16 too. From 7, length 15 reaches 20 in four probes.
+  Queue paired(24);
+  paired.push({0, 0});
+  paired.push({paired.arrival(0, 3, 24), 1});
+  check(paired.pop().first == 0 && paired.pop().first == 3, "aligned zero and nonzero keys");
+  paired.push({paired.arrival(3, 15, 24), 2});
+  paired.push({paired.arrival(3, 17, 24), 3});
+  paired.push({paired.arrival(3, 4, 24), 4});
+  check(paired.pop().first == 6, "aligned minimum after changing grain");
+  paired.push({paired.arrival(6, 1, 24), 5});
+  check(paired.pop().first == 7, "aligned unit increment");
+  paired.push({paired.arrival(7, 15, 24), 6});
+  paired.push({paired.arrival(7, 6, 24), 7});
+  paired.push({12, 8});
+  check(paired.pop().first == 12 && paired.pop().first == 12 &&
+        paired.pop().first == 16 && paired.pop().first == 16 &&
+        paired.pop().first == 20 && paired.empty(), "same low bit at two waiting keys");
+  paired.clear();
+  paired.push({3, 1});
+  (void)paired.pop();
+  paired.push({6, 2});
+  (void)paired.pop();
+  paired.push({7, 3});
+  (void)paired.pop();
+  const auto before = paired.advances();
+  paired.push({paired.arrival(7, 15, 24), 4});
+  check(paired.pop().first == 20 && paired.advances() - before == 4 && paired.empty(),
+        "aligned fourth probe or last bit removal");
+  std::mt19937_64 rng(281330);
+  for (std::size_t cap : {0, 1, 3, 17, 255, 1024, 8193, 65536}) {
+    Queue q(cap);
+    for (unsigned run = 0; run < 50; ++run) {
+      std::multiset<Queue::Entry> live;
+      std::size_t t = 0, positive = 0;
+      const auto extract = [&] {
+        const auto before = q.advances();
+        const auto item = q.pop();
+        check(q.advances() - before <= 4, "aligned extraction exceeded four probes");
+        check(item.first == live.begin()->first && live.count(item), "aligned queue skipped a key");
+        live.erase(live.find(item));
+        check(q.advances() <= 4 * positive && live.empty() == q.empty(),
+              "aligned queue exceeded its budget or lost a key");
+        t = item.first;
+      };
+      for (unsigned j = 0; j < 500; ++j) {
+        const auto w = j % 7 ? rng() % (2 * (cap - t) + 1) : 0;
+        const auto arrival = q.arrival(t, w, cap);
+        if (arrival <= cap) {
+          const Queue::Entry entry{arrival, rng() % 91};
+          q.push(entry);
+          live.insert(entry);
+          positive += w != 0;
+        }
+        if (!live.empty() && (j % 2 || rng() % 9 == 0)) extract();
+      }
+      if (run % 2) while (!live.empty()) extract();
+      q.clear();
+      check(q.empty() && q.advances() == 0, "interrupted aligned search leaked state");
     }
   }
 }
@@ -335,6 +424,7 @@ int main() {
     mikan::detail::verify_residue_scaling_for_testing();
     radix_records();
     veb_records();
+    aligned_records();
     baseline_schedules();
     bounded_scans();
     index_order(3);

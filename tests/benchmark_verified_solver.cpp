@@ -2,6 +2,7 @@
 // sparse and the dense contract: same answers, and the median time of repeated runs.
 #include <algorithm>
 #include <chrono>
+#include <cstdint>
 #include <cstdio>
 #include <functional>
 #include <random>
@@ -180,9 +181,36 @@ void sample_sparse(const std::string &family, const std::string &mode) {
   std::putchar('\n');
 }
 
+// The reference split with its divisions and wide cuts, without the
+// input-order and FIFO certificates, and the counters of its phases.
+void sample_mikan(const std::string &family) {
+  const auto graph = sample_graph(family);
+  const auto reference = mikan::shortest_paths(graph, 0).sssp;
+  if (!same(reference, mikan::detail::dense_from_sparse(graph, 0).sssp))
+    throw std::runtime_error("warmup differs on " + family);
+  const auto start = std::chrono::steady_clock::now();
+  const auto result = mikan::detail::dense_from_sparse(graph, 0);
+  const auto elapsed = std::chrono::steady_clock::now() - start;
+  if (!same(reference, result.sssp)) throw std::runtime_error("timed answer differs on " + family);
+  const auto &s = result.stats;
+  const auto u = [](std::uint64_t x) { return static_cast<unsigned long long>(x); };
+  std::printf("%s %.6f scales=%llu calls=%llu depth=%llu divisions=%llu retries=%llu heavy=%llu "
+              "tolerated=%llu wide=%llu skipped=%llu middle=%llu small_light=%llu small_heavy=%llu "
+              "rounds=%llu/%llu/%llu\n",
+              family.c_str(), std::chrono::duration<double, std::milli>(elapsed).count(), u(s.integer_scales),
+              u(s.recursion_calls), u(s.max_recursion_depth), u(s.batch_divisions), u(s.batch_retries),
+              u(s.batch_heavy), u(s.batch_tolerated), u(s.batch_wide_cuts), u(s.batch_skipped),
+              u(s.batch_middle_merges), u(s.band_light), u(s.band_heavy), u(s.band_inner_rounds),
+              u(s.batch_middle_rounds), u(s.band_outer_rounds));
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
+  if (argc == 3 && std::string(argv[1]) == "--sample-mikan") {
+    sample_mikan(argv[2]);
+    return 0;
+  }
   const std::vector<std::string> modes{"--sample", "--sample-cpp", "--sample-band", "--sample-staged",
                                        "--sample-local", "--sample-checked"};
   if (argc == 3 && std::find(modes.begin(), modes.end(), argv[1]) != modes.end()) {
@@ -190,7 +218,7 @@ int main(int argc, char **argv) {
     return 0;
   }
   if (argc != 1) {
-    std::fprintf(stderr, "usage: benchmark_verified_solver [--sample|--sample-cpp|--sample-band|--sample-staged|--sample-local|--sample-checked spoked|large|priced|cycle|dag|ordered|lattice|lattice-odd]\n");
+    std::fprintf(stderr, "usage: benchmark_verified_solver [--sample|--sample-cpp|--sample-mikan|--sample-band|--sample-staged|--sample-local|--sample-checked spoked|large|priced|cycle|dag|ordered|lattice|lattice-odd]\n");
     return 2;
   }
   compare("spoked chain", spoked_chain(4'096));

@@ -25,7 +25,7 @@ struct SolverStats {
   unsigned saved_scale_bits = 0;
   // Local shell exhaustion, completed staged outcomes, and abandoned attempts.
   std::uint64_t staged_fallbacks = 0, staged_frontiers = 0, staged_heavy = 0, staged_restarts = 0;
-  // Band splits (Mikan, Sections 6 and 7 of paper/paper.tex) with a light or a heavy outcome, the
+  // Local splits with a peel (Section 5.4 of paper/paper.tex) with a light or a heavy outcome, the
   // merges on the union of the bands and on the whole piece, and the largest
   // number of rounds either kind of merge used.
   std::uint64_t band_light = 0, band_heavy = 0, band_inner_merges = 0, band_outer_merges = 0;
@@ -37,10 +37,14 @@ struct SolverStats {
   std::uint64_t deep_wide_cuts = 0, deep_wide_bands = 0, deep_levels = 0, deep_band_levels = 0;
   // Final merges with two or more wide cuts outward, and inward.
   std::uint64_t deep_out_chains = 0, deep_in_chains = 0;
-  // Batched split (Section 11). A rejected division either shrinks the
+  // The split of Mikan (Section 7.5). A rejected division either shrinks the
   // remainder or ends with two heavy searches from the same seed set.
   std::uint64_t batch_divisions = 0, batch_retries = 0, batch_heavy = 0;
   std::uint64_t batch_tolerated = 0, batch_wide_cuts = 0, batch_skipped = 0;
+  // Wide cuts with two peels (Sections 5.1 and 7.3): merges on the union of the outer
+  // peels, their largest number of rounds, and cuts whose nonempty inner peel
+  // is smaller than the outer one.
+  std::uint64_t batch_middle_merges = 0, batch_middle_rounds = 0, batch_nested_peels = 0;
   // Test builds: merges whose bound on the cost of an ascent was checked.
   std::uint64_t deep_checked_merges = 0;
 };
@@ -83,6 +87,13 @@ namespace reference {
 shortest_paths(const DirectedGraph &graph, Vertex source);
 [[nodiscard]] SparseSolverResult
 shortest_paths_sparse(const DirectedGraph &graph, Vertex source);
+
+// The aligned variant rounds arrivals in all ball searches, including wide cuts.
+// Distances and negative-cycle decisions have the same exact contract.
+[[nodiscard]] SolverResult
+aligned_shortest_paths(const DirectedGraph &graph, Vertex source);
+[[nodiscard]] SparseSolverResult
+aligned_shortest_paths_sparse(const DirectedGraph &graph, Vertex source);
 } // namespace reference
 
 } // namespace mikan
