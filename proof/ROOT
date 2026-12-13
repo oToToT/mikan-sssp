@@ -861,3 +861,7 @@ session Mikan_Batch_Gridheavy in batch_gridheavy = Mikan_Batch_Gridreader +
   theories
     Thin_Records
     Thin_Records_W
+
+session Mikan_Batch_Vtrial in batch_vtrial = Mikan_Batch_Vside +
+  description "Budget doubling for a single centre."
+  theories Local_Cost_W
