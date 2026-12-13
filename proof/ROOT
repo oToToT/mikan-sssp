@@ -440,6 +440,7 @@ session Mikan_Batch_RAM in batch_ram = Mikan_Deep_RAM +
     Batch_Probe
     Batch_Doubling
     Batch_CSR
+    Batch_Install
 
 session Mikan_Batch_LLVM in batch_llvm = Mikan_Deep_LLVM +
   description "Timed LLVM refinements for the batched split."
@@ -450,3 +451,4 @@ session Mikan_Batch_LLVM in batch_llvm = Mikan_Deep_LLVM +
     Batch_Grid_W
     Batch_Reader_W
     Batch_Probe_W
+    Batch_Install_W
