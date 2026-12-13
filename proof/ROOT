@@ -524,3 +524,10 @@ session Mikan_Batch_Wide in batch_wide = Mikan_Batch_Driver +
     Batch_Arrays_W
     Batch_Wide_W
     Batch_Dispatch
+
+session Mikan_Batch_Local in batch_local = Mikan_Deep_LLVM +
+  description "Computing the peel width for a local split of the residual tree."
+  options [browser_info = false]
+  theories
+    Local_Grid_W
+    Local_Tail_W
