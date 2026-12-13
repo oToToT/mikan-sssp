@@ -705,3 +705,9 @@ session Mikan_Batch_Shape in batch_shape = Mikan_Batch_Retry +
     Grid_Shape
     Grid_Merges
     Grid_Work
+
+session Mikan_Batch_Signed in batch_signed = Mikan_Batch_Shape +
+  description "The two-grid solver on unbounded signed inputs."
+  options [browser_info = false]
+  theories
+    Grid_Public
