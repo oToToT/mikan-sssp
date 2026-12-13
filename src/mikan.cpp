@@ -1473,9 +1473,9 @@ class Scaling {
     // Every level keeps at most 7/8 of the mass, and (8/7)^6 > 2.
     if (level > 6 * (batched ? batch_tau : deep_bits) + 1)
       throw std::logic_error("the residual division is too deep");
-    auto plan = constructor == Constructor::aligned
+    auto plan = batched
         ? shared_split(piece.vertices, grid, thickness)
-        : band_split(piece.vertices, grid, batched ? local_grid : band_grid(), thickness);
+        : band_split(piece.vertices, grid, band_grid(), thickness);
     if (!batched) {
       for (const auto &child : plan.padded)
         if (child.half && volume(child.vertices) > limit) return child.center;
@@ -1818,25 +1818,20 @@ public:
     const std::size_t x = std::size_t{1} << b, x2 = x * x, x4 = x2 * x2;
     band_parameters(x4 * x4, 16 * x2, b, 7 * b);
     if (uses_batches()) {
-      // The largest dyadic depth with 16 b tau^2 <= L.
+      // Exact searches pay an extra factor b per record. The two
+      // variants use the same grids but balance at different depths.
+      const auto depth_factor = 16 * b * (constructor == Constructor::aligned ? 1 : b);
       unsigned e = 2;
-      while ((16 * b << (2 * e + 2)) <= band_L) ++e;
+      while ((depth_factor << (2 * e + 2)) <= band_L) ++e;
       batch_tau = 1U << e;
       batch_attempts = 3 * e + 1;
-      const auto H = 384 * (band_L / x2);
-      local_grid = {x2, std::max(H, band_L + 8 * b * (band_unit / x2)), H, true, 0};
+      // Local cuts share a remainder. Only the wide search caps growth.
+      local_grid = {x2, 384 * band_L / b, 384 * (band_L / x2), false, 0};
       // A light wide cut has peels of x^3 and x^5 shells, and its test allows
       // half the growth.
       const auto G = x4 * x;
       wide_grid = {G, 2 * batch_tau + (e + 1) * (2 * band_unit / G), 0, true, x2 * x};
-      ending_grid = {x4, 0, 384 * (band_L / x4), true, 0};
-      if (constructor == Constructor::aligned) {
-        // Above deficit 16 x^7 each failed block multiplies mass by
-        // more than x. The remaining phases and the thin grid both
-        // fit in floor(384 L / b) blocks, including b = 1.
-        local_grid = {x2, 384 * band_L / b, H, false, 0};
-        ending_grid = {G, 0, 384 * (band_L / G), false, x2 * x};
-      }
+      ending_grid = {G, 0, 384 * (band_L / G), false, x2 * x};
     }
     // The deep split pays for its restarts only with t >= 4 bits such that
     // 2^t t^2 b <= x^2. No graph that fits in a computer reaches b = 6.
@@ -1905,10 +1900,9 @@ public:
     // both kinds of peel have positive thickness on small fixtures.
     const auto length = bits(volume(g.order));
     band_unit = 1;
-    local_grid = {2, length + 2, 3, constructor != Constructor::aligned, 0};
+    local_grid = {2, length + 2, 3, false, 0};
     wide_grid = {8, batch_tau + 3, 0, true, 3};
-    ending_grid = {4, 0, 2, true, 0};
-    if (constructor == Constructor::aligned) ending_grid = {4, 0, 2, false, 1};
+    ending_grid = {4, 0, 2, false, 1};
   }
 
   // Compare the four cursors with direct sums over all records. Check
