@@ -595,3 +595,12 @@ session Mikan_Batch_Credits in batch_credits = Mikan_Batch_Pair +
     Pair_Tree
     Pair_Call_W
     Pair_Total
+
+session Mikan_Batch_Merge in batch_merge = Mikan_Batch_Credits +
+  description "Child answers and the costed execution of a merge node."
+  options [browser_info = false]
+  theories
+    Merge_Input
+    Merge_Rows
+    Merge_Finish_W
+    Execute_Node_W
