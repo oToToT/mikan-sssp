@@ -44,14 +44,26 @@
   .note { font-size: 0.9rem; color: var(--soft); }
   footer { color: var(--soft); font-size: 0.9rem; margin-top: 30px; }
   code { font-size: 0.9em; }
+  .toc { display: flex; flex-wrap: wrap; gap: 4px 22px; font: 14px/1.4 system-ui, sans-serif; margin-top: 10px; }
+  .toc a { color: var(--blue); text-decoration: none; }
+  .toc a:hover { text-decoration: underline; }
+  .log { font: 13px/1.45 ui-monospace, Menlo, monospace; background: #f6f4ef; border: 1px solid var(--line);
+         border-radius: 6px; padding: 8px 10px; margin-top: 8px; min-height: 3.2em; white-space: pre-wrap; }
 </style>
 </head>
 <body>
 <main>
 <h1>Mikan, step by step</h1>
-<p class="lead">An interactive companion to Section 2 of the paper
-<em>Mikan: Deterministic Negative-Weight Shortest Paths</em>. Five small experiments, one idea each.
-The numbers here are simplified so that they fit on a screen. The paper has the real ones.</p>
+<p class="lead">An interactive companion to Sections 2 and 3 of the paper
+<em>Mikan: Deterministic Negative-Weight Shortest Paths</em>. Seven small experiments, one idea each:
+three on the known framework, then the three steps of Mikan (one cut, one division, one call), then the
+whole bound. The numbers here are simplified so that they fit on a screen. The paper has the real ones.</p>
+<nav class="toc">
+  <span><b>Background</b> <a href="#s1">1 prices</a> · <a href="#s2">2 core, skin, peel</a> · <a href="#s3">3 rounds</a></span>
+  <span><b>One cut</b> <a href="#s4">4 the block test</a></span>
+  <span><b>One division</b> <a href="#s5">5 aligned labels</a> · <a href="#s6">6 how deep</a></span>
+  <span><b>The bound</b> <a href="#s7">7 where the logarithms go</a></span>
+</nav>
 
 <section id="s1">
 <h2><span class="num">1</span>Prices make weights non-negative</h2>
@@ -103,7 +115,7 @@ budget of length, and each wrong crossing spends at least the thickness of the l
 <section id="s4">
 <h2><span class="num">4</span>Finding the cut: test blocks, not shells</h2>
 <p>The radii are divided into thin <em>shells</em>, and Mikan looks at the mass of the ball only at the ends of
-<em>blocks</em> of 4γ shells. If the ball grows little across a block, the block is <em>flat</em>: its middle half
+<em>blocks</em> of 4γ shells. If the ball grows little across a block, the block is <em>accepted</em>: its middle half
 contains a cut whose skin and whose peel are both light. If it grows a lot, the block is rejected, and the growth is
 itself progress, because a ball cannot grow forever.</p>
 <div class="controls">
@@ -115,7 +127,7 @@ itself progress, because a ball cannot grow forever.</p>
       <option value="stairs">every block barely too steep</option>
       <option value="random">random</option>
     </select></label>
-  <label>peel half-width γ <input type="range" id="g4" min="1" max="6" value="3"><output id="g4o"></output></label>
+  <label>peel width γ (shells each way) <input type="range" id="g4" min="1" max="6" value="3"><output id="g4o"></output></label>
   <button id="step4">test next block</button>
   <button id="run4">run</button>
   <button id="reset4">reset</button>
@@ -130,12 +142,55 @@ itself progress, because a ball cannot grow forever.</p>
 <div class="stats" id="st4"></div>
 <p class="note">Rule used here: a block from mass <i>a</i> to mass <i>z</i> is accepted if <i>z</i> − <i>a</i> ≤ min(<i>a</i>, <i>a</i>·γ·δ/(12<i>L</i>)),
 where δ is the number of times <i>z</i> could still double inside the region and <i>L</i> = 40. The first term is the
-<em>growth cap</em>: it keeps the search no larger than twice the core that the cut removes.</p>
+<em>growth cap</em>: it keeps the search no larger than twice the core that the cut removes. In an accepted block the
+cut is the first index <i>i</i> of the middle half whose skin is light, that is, whose next shell adds at most
+β<sub><i>i</i></sub>·δ/(24<i>L</i>) (Section 5.2 of the paper).</p>
 <p class="take">Where the ball grows little there is a cut with a light skin and a light peel. Where it grows a lot, that growth is progress.</p>
 </section>
 
 <section id="s5">
-<h2><span class="num">5</span>Where the logarithms go</h2>
+<h2><span class="num">5</span>Aligned labels: let long edges arrive at round times</h2>
+<p>A division repeats its searches at every level, so the cost of the queue per record matters. Mikan's searches
+inside a division do not compute exact distances. An edge of length ω has a <em>grain</em>, the largest power of
+two that is at most ω/2, and a label <i>r</i> proposes <i>r</i> + ω <em>rounded down to a multiple of the grain</em>.
+Long edges arrive only at round times, so a queue can step from one round time to the next in constant time.
+Step through the search on the graph of Appendix B and compare each label with the distance.</p>
+<div class="controls">
+  <button id="step6">settle next vertex</button>
+  <button id="run6">run</button>
+  <button id="reset6">reset</button>
+</div>
+<svg id="v6" viewBox="0 0 640 270" role="img" aria-label="A six-vertex graph searched with aligned labels"></svg>
+<div class="legend">
+  <span><span class="sw" style="background:var(--mikan)"></span>settled</span>
+  <span><span class="sw" style="background:var(--peel2)"></span>has a label, waiting in the queue</span>
+  <span>each vertex shows <i>distance</i> / <b>aligned label</b></span>
+</div>
+<div class="log" id="log6"></div>
+<p class="take">An aligned label is never more than the distance and never less than half of it, and it is attained by a
+walk of at most twice its value. That is all a cut needs, so the queue can be cheap.</p>
+</section>
+
+<section id="s6">
+<h2><span class="num">6</span>How deep should a division be?</h2>
+<p>A division of depth τ searches its set once per level, which costs about τ per unit of mass, times the cost of
+the queue per record: log <i>L</i> for exact distances, a constant for aligned labels. Its last merge scans the whole
+set in about <i>L</i> rounds but earns τ bits per unit of mass, which costs about <i>L</i>/τ per credit. Move τ and
+watch the two costs trade off.</p>
+<div class="controls">
+  <label><i>L</i> = 2<sup><output id="l7e" style="min-width:1.4em"></output></sup>
+    <input type="range" id="l7" min="4" max="40" value="16"></label>
+  <label>depth τ = 2<sup><output id="t7e" style="min-width:1.4em"></output></sup>
+    <input type="range" id="t7" min="0" max="40" value="8"></label>
+</div>
+<svg id="v7" viewBox="0 0 640 300" role="img" aria-label="Cost per credit of a division as a function of its depth"></svg>
+<div class="stats" id="st7"></div>
+<p class="take">With exact distances the best depth is about √(<i>L</i>/log <i>L</i>), and the cost about √(<i>L</i> log <i>L</i>).
+With aligned labels the best depth is √<i>L</i>, and the cost √<i>L</i>: that is Mikan's log<sup>3/2</sup> <i>n</i>.</p>
+</section>
+
+<section id="s7">
+<h2><span class="num">7</span>Where the logarithms go</h2>
 <p>Everything is measured in one number, the <em>cost per credit</em>: the work of a call divided by the progress of
 its children. The time of one scaling round is about <i>m</i>·<i>L</i> times this number, where <i>L</i> ≈ log<sub>2</sub> of the
 size of the graph. Each row adds one ingredient. Move the slider to see when each one starts to win.</p>
@@ -148,12 +203,13 @@ size of the graph. Each row adds one ingredient. Move the slider to see when eac
 <p class="note">Constants are ignored, so read the trend and not the values. In this simplified picture the last
 row is the smallest only from about <i>L</i> = 2<sup>16</sup>, the last three rows are below all others only from about
 <i>L</i> = 2<sup>30</sup>, and for any graph that fits in a computer <i>L</i> is at most 2<sup>8</sup>. The improvement is asymptotic.</p>
-<p class="take">A peel removes one log log factor, sharing merges among many levels removes more, a second peel balances the last two costs, and a search that lets long edges arrive at round times removes the last log log.</p>
+<p class="take">A peel removes one log log factor, a division that shares its merges among many levels removes more, a second peel balances the last two costs, and aligned labels remove the last log log.</p>
 </section>
 
 <footer>
 This page is self-contained and loads nothing from the network. It accompanies <code>paper/paper.pdf</code> in the
-repository. The pictures are simplified. Statements and proofs are in the paper.
+repository. The pictures are simplified, and the constants of the paper are left out. Statements and proofs are in
+the paper; the graph of experiment 5 is the one worked by hand in its Appendix B.
 </footer>
 </main>
 
@@ -379,10 +435,17 @@ function testBlock(lg, start, gamma) {
   const delta = Math.floor(L4 - lg[end]);
   const allowance = Math.min(a, a * gamma * delta / (12 * L4));
   if (z - a > allowance) return { kind: "reject", start: start, end: end, factor: z / a, cap: z - a > a };
-  let cut = start + gamma, best = Infinity;
+  // The paper's rule: the first middle index whose skin is light. One exists by Lemma 5.3.
+  let cut = -1, best = Infinity;
   for (let i = start + gamma; i < start + 3 * gamma; i++) {
-    const s = Math.pow(2, lg[i + 1]) - Math.pow(2, lg[i]);
-    if (s < best) { best = s; cut = i; }
+    const bi = Math.pow(2, lg[i]), s = Math.pow(2, lg[i + 1]) - bi;
+    if (s <= bi * Math.floor(L4 - lg[i]) / (24 * L4)) { cut = i; best = s; break; }
+  }
+  if (cut < 0) {                      // floating-point slack only: fall back to the lightest skin
+    for (let i = start + gamma; i < start + 3 * gamma; i++) {
+      const s = Math.pow(2, lg[i + 1]) - Math.pow(2, lg[i]);
+      if (s < best) { best = s; cut = i; }
+    }
   }
   return { kind: "accept", start: start, end: end, cut: cut, skin: best, core: Math.pow(2, lg[cut]),
            peel: Math.pow(2, lg[cut + gamma]) - Math.pow(2, lg[cut - gamma]) };
@@ -449,13 +512,13 @@ function draw4() {
 
 // ---------- 5. ledger ----------
 const ROWS5 = [
-  ["one merge per cut", function (L, g) { return L; }, "#9aa7bd"],
-  ["+ a peel at every cut", function (L, g) { return L / g; }, "#7f93b5"],
-  ["+ many levels share the merges", function (L, g) { return L / (g * g); }, "#5f7fae"],
-  ["+ large pieces handled in a batch", function (L, g) { return Math.pow(L, 7 / 8) / Math.sqrt(g); }, "#3f69a4"],
+  ["one merge per split", function (L, g) { return L; }, "#9aa7bd"],
+  ["+ the peel (one cut)", function (L, g) { return L / g; }, "#7f93b5"],
+  ["+ divisions (one division)", function (L, g) { return L / (g * g); }, "#5f7fae"],
+  ["+ tolerance and batches (one call)", function (L, g) { return Math.pow(L, 7 / 8) / Math.sqrt(g); }, "#3f69a4"],
   ["+ growth cap, separate grids", function (L, g) { return Math.sqrt(L) * g; }, "#fcd9ae"],
-  ["+ a second peel (machine-checked)", function (L, g) { return Math.sqrt(L * g); }, "#fbbf7a"],
-  ["+ arrivals at round times (Mikan)", function (L, g) { return Math.sqrt(L); }, "#f58c14"]
+  ["+ second peel (the formal solver)", function (L, g) { return Math.sqrt(L * g); }, "#fbbf7a"],
+  ["+ aligned labels (Mikan)", function (L, g) { return Math.sqrt(L); }, "#f58c14"]
 ];
 function draw5() {
   const svg = $("v5"); clear(svg);
@@ -472,6 +535,109 @@ function draw5() {
     svg.appendChild(el("text", { x: X0 + wdt + 6, y: yy + 16 }, v >= 1000 ? "2^" + Math.log2(v).toFixed(1) : v.toFixed(v < 10 ? 1 : 0)));
   });
   svg.appendChild(el("text", { x: X0, y: 302, style: "fill:#5b5b5b" }, "cost per credit (log scale, constants ignored)"));
+}
+
+
+// ---------- 5 (id 6). aligned search on the graph of Appendix B ----------
+const G6 = {
+  pos: { s: [60, 135], a: [220, 55], b: [220, 215], c: [420, 55], d: [420, 215], e: [580, 135] },
+  edges: [["s", "a", 3], ["s", "b", 9], ["a", "b", 5], ["a", "c", 11], ["b", "c", 6], ["b", "d", 2],
+          ["d", "c", 3], ["c", "e", 7], ["d", "e", 13]]
+};
+function grain(w) { let g = 1; while (2 * g <= w / 2) g *= 2; return g; }
+function oplus(r, w) { const g = grain(w); return g * Math.floor((r + w) / g); }
+const S6 = { lab: {}, done: [], scanned: [], timer: null, dist: {} };
+function exact6() {
+  const d = { s: 0 }, done = new Set();
+  for (;;) {
+    let u = null;
+    for (const v in d) if (!done.has(v) && (u === null || d[v] < d[u])) u = v;
+    if (u === null) break;
+    done.add(u);
+    for (const [x, y, w] of G6.edges) if (x === u && (!(y in d) || d[u] + w < d[y])) d[y] = d[u] + w;
+  }
+  return d;
+}
+function reset6() {
+  if (S6.timer) { clearInterval(S6.timer); S6.timer = null; }
+  S6.lab = { s: 0 }; S6.done = []; S6.scanned = []; S6.dist = exact6();
+  $("log6").textContent = "The source s starts with the label 0. Press “settle next vertex”.";
+  draw6();
+}
+function step6() {
+  let u = null;
+  for (const v in S6.lab) if (S6.done.indexOf(v) < 0 && (u === null || S6.lab[v] < S6.lab[u])) u = v;
+  if (u === null) { $("log6").textContent += "\nThe queue is empty: every label is final."; return false; }
+  const r = S6.lab[u]; S6.done.push(u); S6.scanned = [];
+  const lines = ["settle " + u + " at " + r + ":"];
+  for (const [x, y, w] of G6.edges) {
+    if (x !== u) continue;
+    S6.scanned.push(x + y);
+    const q = oplus(r, w), g = grain(w);
+    let msg = "  " + y + ": " + r + " + " + w + " = " + (r + w) + ", grain " + g + ", proposes " + q;
+    if (S6.done.indexOf(y) >= 0) msg += " (already settled)";
+    else if (!(y in S6.lab) || q < S6.lab[y]) { S6.lab[y] = q; msg += "  → new label"; }
+    else msg += ", not better than " + S6.lab[y];
+    lines.push(msg);
+  }
+  if (lines.length === 1) lines.push("  no outgoing edges");
+  $("log6").textContent = lines.join("\n");
+  draw6();
+  return true;
+}
+function draw6() {
+  const svg = $("v6"); clear(svg);
+  arrow(svg, "a6", "#333"); arrow(svg, "a6h", "#a60000");
+  for (const [u, v, w] of G6.edges) {
+    const [x1, y1] = G6.pos[u], [x2, y2] = G6.pos[v], hot = S6.scanned.indexOf(u + v) >= 0;
+    const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;
+    svg.appendChild(el("line", { x1: x1 + 20 * ux, y1: y1 + 20 * uy, x2: x2 - 22 * ux, y2: y2 - 22 * uy,
+      stroke: hot ? "#a60000" : "#555", "stroke-width": hot ? 2.6 : 1.3, "marker-end": hot ? "url(#a6h)" : "url(#a6)" }));
+    const mx = (x1 + x2) / 2 - 11 * uy, my = (y1 + y2) / 2 + 11 * ux;
+    svg.appendChild(el("text", { x: mx, y: my + 4, "text-anchor": "middle", style: "font-size:13px;font-weight:600" }, String(w)));
+  }
+  for (const v in G6.pos) {
+    const [x, y] = G6.pos[v], settled = S6.done.indexOf(v) >= 0, waiting = !settled && (v in S6.lab);
+    svg.appendChild(el("circle", { cx: x, cy: y, r: 19, fill: settled ? "#f58c14" : (waiting ? "#fde3c0" : "#fff"), stroke: "#333", "stroke-width": 1.5 }));
+    svg.appendChild(el("text", { x: x, y: y + 5, "text-anchor": "middle", style: "font-size:15px;font-style:italic;" + (settled ? "fill:#fff;font-weight:700" : "") }, v));
+    const lab = (v in S6.lab) ? String(S6.lab[v]) : "∞";
+    const t = el("text", { x: x, y: y + (y > 135 ? 40 : -28), "text-anchor": "middle", style: "font-size:13px" });
+    const a = el("tspan", { style: "fill:#5b5b5b" }, S6.dist[v] + " / "); const b = el("tspan", { style: "font-weight:700" }, lab);
+    t.appendChild(a); t.appendChild(b); svg.appendChild(t);
+  }
+}
+
+// ---------- 6 (id 7). depth of a division ----------
+function draw7() {
+  const svg = $("v7"); clear(svg);
+  const e = Number($("l7").value), L = Math.pow(2, e), lgL = e;
+  const tmax = e; $("t7").max = tmax; if (Number($("t7").value) > tmax) $("t7").value = tmax;
+  const t = Number($("t7").value), tau = Math.pow(2, t);
+  $("l7e").textContent = e; $("t7e").textContent = t;
+  const exact = function (x) { return x * lgL + L / x; }, aligned = function (x) { return x + L / x; };
+  const X0 = 60, X1 = 620, Y0 = 255, Y1 = 20;
+  const ys = [];
+  for (let k = 0; k <= 200; k++) { const x = Math.pow(2, tmax * k / 200); ys.push(Math.log2(exact(x)), Math.log2(aligned(x))); }
+  const lo = Math.floor(Math.min.apply(null, ys)) - 0.5, hi = Math.max.apply(null, ys) + 0.5;
+  const px = function (lx) { return X0 + (X1 - X0) * lx / tmax; }, py = function (ly) { return Y0 - (Y0 - Y1) * (ly - lo) / (hi - lo); };
+  svg.appendChild(el("line", { x1: X0, y1: Y0, x2: X1, y2: Y0, stroke: "#333" }));
+  svg.appendChild(el("line", { x1: X0, y1: Y0, x2: X0, y2: Y1, stroke: "#333" }));
+  svg.appendChild(el("text", { x: (X0 + X1) / 2, y: 290, "text-anchor": "middle" }, "depth τ of a division (log scale)"));
+  const lt = el("text", { x: 18, y: (Y0 + Y1) / 2, "text-anchor": "middle", transform: "rotate(-90 18 " + (Y0 + Y1) / 2 + ")" }, "cost per credit (log scale)");
+  svg.appendChild(lt);
+  for (const [f, col, name] of [[exact, "#003885", "exact distances: τ·log L + L/τ"], [aligned, "#f58c14", "aligned labels: τ + L/τ"]]) {
+    let d = "";
+    for (let k = 0; k <= 200; k++) { const lx = tmax * k / 200; d += (k ? " L" : "M") + px(lx).toFixed(1) + "," + py(Math.log2(f(Math.pow(2, lx)))).toFixed(1); }
+    svg.appendChild(el("path", { d: d, fill: "none", stroke: col, "stroke-width": 2.4 }));
+    let best = 0;
+    for (let k = 0; k <= 400; k++) { const lx = tmax * k / 400; if (f(Math.pow(2, lx)) < f(Math.pow(2, best))) best = lx; }
+    svg.appendChild(el("circle", { cx: px(best), cy: py(Math.log2(f(Math.pow(2, best)))), r: 4.5, fill: col }));
+    svg.appendChild(el("text", { x: px(best) + 7, y: py(Math.log2(f(Math.pow(2, best)))) + (col === "#003885" ? -8 : 16), style: "fill:" + col }, name));
+  }
+  svg.appendChild(el("line", { x1: px(t), y1: Y1, x2: px(t), y2: Y0, stroke: "#a60000", "stroke-dasharray": "5 3", "stroke-width": 1.5 }));
+  const fmt = function (v) { return v >= 1000 ? "2^" + Math.log2(v).toFixed(1) : v.toFixed(v < 10 ? 1 : 0); };
+  $("st7").innerHTML = stat("searches, exact: τ·log L", fmt(tau * lgL)) + stat("searches, aligned: τ", fmt(tau)) +
+    stat("merge on the whole set: L/τ", fmt(L / tau)) + stat("best depth: exact / aligned", fmt(Math.sqrt(L / lgL)) + " / " + fmt(Math.sqrt(L)));
 }
 
 // ---------- wiring ----------
@@ -495,6 +661,16 @@ function start() {
   reset4();
   $("l5").addEventListener("input", draw5);
   draw5();
+  $("step6").addEventListener("click", step6);
+  $("reset6").addEventListener("click", reset6);
+  $("run6").addEventListener("click", function () {
+    if (S6.timer) return;
+    S6.timer = setInterval(function () { if (!step6()) { clearInterval(S6.timer); S6.timer = null; } }, 700);
+  });
+  reset6();
+  $("l7").addEventListener("input", draw7);
+  $("t7").addEventListener("input", draw7);
+  draw7();
 }
 if (typeof document !== "undefined") start();
 </script>
