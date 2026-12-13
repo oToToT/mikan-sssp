@@ -767,3 +767,11 @@ session Mikan_Batch_Gridwords in batch_gridwords = Mikan_Batch_LLVM +
   theories
     Separate_Grids_W
     Grid_Gate_W
+
+session Mikan_Batch_Vqinit in batch_vqinit = Mikan_Batch_Vword +
+  description "Storage for the ball queue."
+  options [browser_info = false]
+  sessions Mikan_Batch_Vqueue
+  theories
+    Veb_Storage_W
+    Veb_Init_W
