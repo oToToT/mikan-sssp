@@ -3091,9 +3091,50 @@ the sorted remainder. The balls through $2D$ determine the two
 heavy blocks, their cores and pads, and both peels. This gives the
 three children and all five merge lists in order. The construction
 takes at most $316\vol(R)+280$ credits for the final remainder $R$.
-The timed proof of the entire batched solver remains open. In
-particular, the stage bound starts after the residual division and
-excludes the recursive solves and merges.
+
+\paragraph{From one division to the next.}
+The LLVM procedure for one transition takes a sorted division with
+both arrays filled. On acceptance it retains the node. Otherwise it
+frees every child and every outer list, then filters the old vertex
+array by the updated mask. Filtering the current remainder lets us
+charge this scan to $R_0$ even when many vertices disappeared in
+earlier passes. The procedure either returns the heavy node or sets
+a bit requesting a new division. Theorem \isa{wtransition\_llvm}
+bounds this work, including the stopping rule and removal pass, by
+$(2s+473)R_0+321$ copies of a fixed cost vector.
+
+The loop theorem \isa{wdriver\_llvm} is conditional. Suppose a routine
+constructs the residual node on $A$ within $p(A)$ credits and
+preserves the workspace invariant. The loop starts with the sorted
+domain and prepared buffers. For the sequence $\mathcal A$ of
+remainders on which it invokes that routine, its bound is
+\[
+  \sum_{A\in\mathcal A}p(A)+4(2s+473)M+322(1+3e)+1
+\]
+in units of a common cost vector. The loop tests the retry bit.
+The proof uses the length and total mass of $\mathcal A$ to pay for
+the iterations. Its invariant identifies the cuts in both buffers
+with the cuts of the abstract algorithm, in order, across all
+restarts.
+
+\paragraph{Locating the remainder in the wide merge.}
+A light cut that removes mass $a$ leaves a trace of at most $16a$
+records. A record can occur in the core, the padded child and the
+peel, so at most $48M$ list entries need to be distributed. In each
+direction we attach the destination indices to the vertices, then
+scan the sorted parent once to fill the lists in vertex order.
+Outward cuts fill the merge arrays from the left, inward cuts from
+the right. If there are $\ell$ outward cuts, the remainder occupies
+child slot $\ell$ and outer slot $2\ell$. Every padded child contains
+a vertex removed by its own cut. Thus no other child equals the
+remainder, and skipping just slot $\ell$ gives precisely the recursive
+requests for the wide node (\isa{skip\_wide\_slot}).
+Given the stored cuts, the final mask and the grid parameters,
+\isa{wassemble\_wide\_llvm} bounds assembly by $206M+38$ credits.
+
+The timed proof for the batched solver still requires a concrete
+implementation meeting the division hypothesis and a composition
+with the recursive solves, merges, scaling and public entry point.
 
 \paragraph{The deep solver.}
 Setup from the bit-length table takes 25 RAM

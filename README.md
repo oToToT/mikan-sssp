@@ -32,12 +32,13 @@ a negative cycle as a witness.
 [Section 10](paper/paper.pdf#page=30) gives the batched algorithm and
 its word-RAM proof. [Isabelle](proof/README.md#batched-split) proves
 correctness from the original edge list and bounds the total work charged
-to all scaling rounds. For the batched split, the timed LLVM proofs
-cover [the stopping rule and removal pass](proof/batch_pass/Batch_Stage_W.thy)
-given a completed division. The code identifies the compact targets,
-tests tolerance and either accepts the division or processes the targets
-in order. The [heavy ending](proof/batch_pass/Batch_Heavy_W.thy) also
-has a timed proof. The full timed LLVM result covers the band solver.
+to all scaling rounds. The timed LLVM proof covers the
+[transition after each division](proof/batch_layout/Batch_Transition_W.thy)
+and the [construction of the wide merge node](proof/batch_wide/Batch_Wide_W.thy).
+The [loop theorem](proof/batch_driver/Batch_Driver_Bill.thy) assumes a
+timed routine for constructing each residual division. That routine
+and the full batched LLVM bound remain open. The band solver has an
+end-to-end LLVM instruction bound.
 
 ## How the algorithm saves work
 
@@ -256,6 +257,9 @@ applies `correct_shortest_paths fits_signed_64_bits` to the labels they encode.
 | [`band_ram.wapply_cut_llvm`](proof/batch_division/Batch_Store_W.thy) | timed LLVM | Update the active mask and remaining mass and save the light cut in its direction's buffer. |
 | [`band_ram.wstage_llvm`](proof/batch_pass/Batch_Stage_W.thy) | timed LLVM | Starting with the exact and padded lists, select targets, test tolerance, run the conditional removal loop and release the table. |
 | [`band_ram.wseed_end_llvm`](proof/batch_pass/Batch_Heavy_W.thy) | timed LLVM | Turn both traces of a heavy ending into three children and the five lists used by the merge. |
+| [`band_ram.wtransition_llvm`](proof/batch_layout/Batch_Transition_W.thy) | timed LLVM | Keep an accepted node or free it and produce the sorted remainder for a heavy ending or restart. |
+| [`band_ram.wdriver_llvm`](proof/batch_driver/Batch_Driver_Bill.thy) | conditional timed LLVM | Run successive divisions with an explicit hypothesis on the supplied division routine and its cost. |
+| [`band_ram.wassemble_wide_llvm`](proof/batch_wide/Batch_Wide_W.thy), [`skip_wide_slot`](proof/batch_wide/Batch_Dispatch.thy) | timed LLVM and layout | Pack the saved cuts around the remainder and identify the slot for the inner solution. |
 | `deep_public_correct` | algorithm | The deep solver answers exactly on valid input, and its answer satisfies the contract. |
 | `deep_all_scale_bills`, `deep_input_correction_charges` | algorithm | The charges of the visited scaling rounds, in terms of the compact graph and of the input. |
 | [`band_public_correct`](proof/band/Band_Public.thy), [`band_all_scale_bills`](proof/band/Band_Cost.thy) | algorithm | The same two statements for the band solver `band_public`, with the charge of Theorem 1.2. |

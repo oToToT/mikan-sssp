@@ -165,10 +165,47 @@ traces and constructs the node in at most $316R'+280$ copies of
 [proof of the node equality](batch_pass/Batch_Heavy_View.thy)
 includes the order of the padded children and tagged merge pieces.
 
-The total correction charge is analytical. The timed proof still has
-to construct the residual divisions, connect successive passes,
-assemble the wide node and account for recursive merges, scaling and
-the public entry point.
+### Successive divisions and the wide merge
+
+The [array pairing proof](batch_layout/Batch_Pairing.thy) derives the
+target table's input from a sorted, fully occupied division. In particular,
+outer slot $2i$ holds the exact leaf for padded child $i$. This argument
+uses the order of the leaves, so it also covers equal or empty sets.
+[`wtransition_llvm`](batch_layout/Batch_Transition_W.thy) includes the
+table and the removal pass. It keeps an accepted node. Otherwise it
+releases both tables, filters the old domain by the new mask and either
+constructs the heavy node or requests another division. The bound is
+$(2s+473)R+321$ copies of `Ktransition`.
+
+[`wdriver_llvm`](batch_driver/Batch_Driver_Bill.thy) is conditional
+on a supplied LLVM refinement for residual division and its
+[`division_step` specification](batch_driver/Batch_Iteration_W.thy).
+Let $p(A)$ be the allowance for constructing the division on $A$.
+Starting with the prepared buffers, the loop costs at most
+
+$$
+\sum_{A\in\mathcal A} p(A) + 4(2s+473)M + 322(1+3e) + 1
+$$
+
+copies of `Kdriver K`, where $K$ is the cost vector of the supplied
+routine and $\mathcal A$ is the actual sequence of remainders.
+The [loop invariant](batch_driver/Batch_Chain_W.thy) tracks two
+search clocks and the chronological list of cuts across restarts.
+
+[`wassemble_wide_llvm`](batch_wide/Batch_Wide_W.thy) takes the
+stored cuts, final mask, parent array and grid parameters. Each light
+trace has at most 16 records per unit of removed mass. Each record
+can contribute to three lists. The [entry bound](batch_wide/Batch_Order.thy)
+of $48M$ pays for distributing the lists in two scans of the parent.
+With capacity $4M$ per direction, assembly takes at most $206M+38$
+copies of `Kassemble`. The [array equality](batch_wide/Batch_Packed.thy)
+and [dispatch proof](batch_wide/Batch_Dispatch.thy) identify the wide
+node and show that skipping the middle child gives exactly the
+recursive requests in the specified order.
+
+The total correction charge is analytical. The timed proof still needs
+to construct the residual divisions and compose these routines with
+initialization, recursive solves, merges, scaling and the public entry.
 
 ## Public Band solver refinement
 
@@ -838,6 +875,9 @@ fit. The standalone C++ computation of the proposal has a separate cost.
 | `batch_llvm/` | `Mikan_Batch_LLVM` | Timed setup, grid, block reader, paired seeded search and trace recovery. |
 | `batch_division/` | `Mikan_Batch_Division` | Live intersections, target visits, mask updates and cut storage. |
 | `batch_pass/` | `Mikan_Batch_Pass` | Table construction, tolerance rule, conditional removal loop and heavy ending. |
+| `batch_layout/` | `Mikan_Batch_Layout` | Pairing, cleanup and timed transition from a completed division. |
+| `batch_driver/` | `Mikan_Batch_Driver` | Iteration and combined cost given a timed division routine. |
+| `batch_wide/` | `Mikan_Batch_Wide` | Directional packing and the unique slot for the remainder. |
 | `deep_ram/` | `Mikan_Deep_RAM` | Input-size charge bound, setup, region tests, decisions at restart centers, heavy endings, wide-cut scans and fallback proofs. |
 | `deep_llvm/` | `Mikan_Deep_LLVM` | LLVM instruction credits for these operations and the public fallback case. |
 | `ram/` | `Mikan_RAM` | Step-counted programs on a unit-cost RAM: the radix queue, the band solver, scaling, Dijkstra and the front end, composed into `rpublic` with its step bound and a bound on every value it stores. |
