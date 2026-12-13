@@ -84,7 +84,6 @@
 % checks that every name printed with \isa{} still exists.
 \newcommand{\isa}[1]{\textup{\texttt{#1}}}
 \newcommand{\isaold}[1]{\textup{\texttt{#1}}}
-\newcommand{\todo}[1]{\textcolor{DarkRed}{\textsc{todo}: #1}}
 
 % ---------------------------------------------------------------------
 % Notation. One meaning per symbol; see the notation table.
@@ -5537,7 +5536,8 @@ Several ideas of this paper came out of a search assisted by language
 models (\cref{app:found}), and such a search can rediscover published
 ideas without noticing. For each of the three ideas that carry the
 improvement, we therefore asked separate research agents to look for
-earlier work, and we read the closest sources they found.
+earlier work. The comparisons below draw on the closest sources
+identified in that search.
 \Cref{tab:priorart} summarizes the result. A search of this kind cannot
 prove that nothing earlier exists, and we would be glad to learn of
 earlier work.
@@ -5665,8 +5665,9 @@ figures. Every theorem quoted in \cref{sec:verification} is checked by
 the Isabelle kernel, whoever wrote its proof, in the state of the
 development described there. \Cref{sec:gap,sec:trust} describe the
 scope of these checks.
-\todo{author: one sentence stating that you checked the proofs of this
-paper and the originality of its claims, and how}
+The comparisons in \cref{sec:priorart} and the checks described in
+\cref{sec:refereeing} have different scopes. The formal proof cannot
+establish priority.
 
 \renewcommand*{\bibfont}{\small\linespread{.94}\selectfont}
 \setlength{\bibitemsep}{1pt plus .3pt minus .4pt}
@@ -6093,14 +6094,16 @@ Round limit from positive length & Arose in a proof session with Claude Code on 
 Barrier estimate and most of \cref{tab:dead} & Analyses by Claude Code, 7--8 Dec, at the author's request. A second, independently briefed instance reached the same verdict. & Not checked beyond those sessions\\
 Chain of merges on bands & Proposed by Claude Code, 8 Dec, with a simulation & Superseded\\
 Cut trees with peels & Session with Claude Code, 9 Dec & Isabelle (\cref{lem:cuttree})\\
-Two merges, block test, dropping the stages & Session of 9 Dec. The bound was written up in a note by the author. \todo{author: who proposed the block test} & Isabelle (earlier version)\\
+Two merges and the block test & The note of 9 Dec, incorporated into the paper in \texttt{4d3ada4}. The record does not identify who proposed the test. & Isabelle (earlier version)\\
 Division sharing two merges & Proposed by Claude Code on 11 Dec, worked out on 12 Dec at the author's request & Tests, an AI referee, later Isabelle (earlier version)\\
 Tolerance rule and batches & Sketch by a Claude Code subagent on 13 Dec, with a prototype and an adversarial AI referee & Isabelle, in commits co-authored by Codex\\
-Growth cap, separate grids & The author's notes of 13 Dec, recorded in commits co-authored by Codex. \todo{author: origin of the notes} & Arithmetic rechecked by Claude Code. Isabelle, in commits co-authored by Codex.\\
-Second peel & The author's note of 13 Dec, pasted into a session. \todo{author: origin of the note} & Paper proof and C++ written by Claude Code. Tests. Isabelle, in work of the evening of 13 Dec for which the record names no assistant.\\
-Aligned labels and their queue & A note of 13 Dec in the repository, with a proof and an implementation. \todo{author: origin of the note} & Tests of the queue against a sorted set and of the solver against Bellman--Ford. The proof was rederived for this text by Claude Code. Isabelle on 14 Dec, together with the queue in its present form, in uncommitted work.\\
+Growth cap and separate grids & Notes of 13 Dec in \texttt{46e252b} and \texttt{1c922e3}, both co-authored by Codex. & Calculation in \texttt{116b80f}, then the C++ tests and Isabelle.\\
+Second peel & A note supplied on 13 Dec. Its origin is unrecorded. & Claude Code wrote a proof and C++ code. The nested cuts and merges are checked in Isabelle.\\
+Aligned labels and queue & A note of 13 Dec, with a proof and an implementation. Its origin is unrecorded. & Tests against a multiset and Bellman--Ford. The current queue is checked in Isabelle.\\
+Shared remainder and shorter grid & The change is recorded on 14 Dec in \texttt{982492a}, \texttt{75f5758} and \texttt{8636023}. & C++ tests, Isabelle and the accounting in \cref{sec:divcost}.\\
+Cycle witnesses & The failed-call and threshold constructions were added with Codex on 14 Dec. See \cref{sec:witness} for earlier related work. & Tests of the first and a timed Isabelle proof of the second.\\
 Isabelle proofs & Written by both assistants under the author's direction & The Isabelle kernel\\
-This text & The earlier versions were written with both assistants. This version was restructured by Claude Code from the earlier text on 14 Dec, with the proofs moved and not rederived. & AI referee passes and cold reads (\cref{sec:refereeing}). \todo{author: your own reading of this version} Not peer reviewed.\\
+This text & Written with both assistants. Claude Code reorganized it on 14 Dec. Codex updated the proofs, verification report, examples and experiments. & Checks described below. No peer review.\\
 \bottomrule
 \end{tabular}
 \caption{Origins of the main steps, as far as the commits and notes
@@ -6129,9 +6132,15 @@ timed LLVM semantics to a word RAM (\cref{sec:gap}). For
 were given to a fresh instance of a model with the instruction to find
 errors, without the conclusions of the session that produced them. Such
 a pass found gaps several times, and they were repaired.
-\todo{report the referee passes and cold reads of this version}
-It is not a substitute for a human reader, and we do not present it as
-one.
+For the present revision Codex compared the statements
+in \cref{app:spec} with their theory sources, checked the arithmetic
+of the parameter choices, and ran the example of
+\cref{sec:example-call} against the C++ code and a separate computation
+of the closures. This caught, among other things, the distinction
+between the width used in selecting a thin cut and the smaller width
+used when merging the peels of a division (\cref{tab:regimes}).
+These are checks by an assistant involved in writing the revision.
+We have no record of a separate referee report on this revision.
 
 \emph{Tests check the implementation, not the bound.} The test suite
 compares whole solves with Bellman--Ford and, in every merge, checks by
