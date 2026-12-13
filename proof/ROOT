@@ -732,3 +732,13 @@ session Mikan_Batch_Veb in batch_veb = Mikan_Batch_Grids +
     Veb_Insert
     Veb_Min
     Veb_Delete
+
+session Mikan_Batch_Vword in batch_vword = Mikan_Batch_LLVM +
+  description "Word-level access to the integer set."
+  options [browser_info = false]
+  sessions Mikan_Batch_Veb
+  theories
+    Veb_Read_W
+    Veb_Address_W
+    Veb_Alone_W
+    Veb_Key_W
