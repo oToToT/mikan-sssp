@@ -84,10 +84,15 @@ abbreviation "large_prepare X \<equiv> 2 + drive_time X"
 
 lemma small_prepare_limit:
   assumes "0 < G.vol X"
-  shows "small_prepare X \<le> 18003000 * G.vol X"
+  shows "small_prepare X \<le> 18003000 * Gr.tn * G.vol X"
 proof -
-  have "build_rate 1 = 18002670" by simp
-  then show ?thesis by (simp only: \<open>build_rate 1 = 18002670\<close>, use assms in linarith)
+  have a: "max 1 Gr.tn = Gr.tn" using Gr.nested_balance(1) by simp
+  have lim: "build_rate 1 + 47 \<le> 18003000 * Gr.tn"
+    using Gr.nested_balance(1) by (simp only: a distrib_right distrib_left mult_Suc mult.assoc; linarith)
+  have "small_prepare X \<le> (build_rate 1 + 47) * G.vol X"
+    using assms by (simp only: distrib_right; linarith)
+  also have "\<dots> \<le> 18003000 * Gr.tn * G.vol X" by (rule mult_le_mono1[OF lim])
+  finally show ?thesis .
 qed
 
 end

@@ -149,7 +149,7 @@ proof -
       by (auto simp: node_memory_def)
     obtain us nu x i a h where z: "args=(us,nu,x,i,a,h)" by (cases args)
     have us: "us=scheduled_vertices (rest_set X)" "nu=length us"
-      and xx: "sized_node us (grid_inner X Gr.en) x" "dispatch_index X i"
+      and xx: "residual_layout us (rest_set X) (grid_end X Gr.en) (grid_inner X Gr.en) x" "dispatch_index X i"
        "sized_node (scheduled_vertices X) (grid_wide X Gr.en) a"
        "sized_node (scheduled_vertices X) (full_middle X) h"
       using ready[unfolded z complete_shape_def prod.case] by blast+

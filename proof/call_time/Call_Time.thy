@@ -114,7 +114,7 @@ abbreviation "long_cost X \<equiv> large_prepare X + 70000*(inner_units X + wide
 abbreviation "prepare_price X \<equiv> if enabled X then long_cost X else short_cost X"
 abbreviation "split_price X \<equiv> prepare_price X + 500 * G.vol X"
 abbreviation "correction_units X \<equiv> (if enabled X then grid_merges X Gr.en + Gr.tn * G.vol X
-    else merge_bill G.vol (small_node X) + G.vol X)"
+    else merge_bill G.vol (small_node X) + Gr.tn * G.vol X)"
 abbreviation "call_work X price \<equiv> prepare_price X + kid_time price (recursive_requests X)"
 
 text \<open>The multiplier pays for word-level operations and also leaves a bound on
@@ -124,13 +124,14 @@ text \<open>The multiplier pays for word-level operations and also leaves a boun
 lemma short_charge:
   assumes X: "X \<subseteq> V" and inv: "call_inv E c X d" and M: "0 < G.vol X"
   shows "short_cost X + 500 * G.vol X + 64 * length (node_kids (small_node X)) \<le>
-       1000000000 * (merge_bill G.vol (small_node X) + G.vol X)"
+       1000000000 * (merge_bill G.vol (small_node X) + Gr.tn * G.vol X)"
 proof -
   note slots = schedule_ordinary[OF X inv M]
-  have calc: "a + 70000*u + 500*v + 64*k \<le> 1000000000 * (s + v)"
-    if "u \<le> s + 17*v" "k \<le> 5*v" "a \<le> 18003000 * v" for a u v k s :: nat
+  have t: "G.vol X \<le> Gr.tn * G.vol X" using mult_le_mono1[of 1 Gr.tn "G.vol X"] by simp
+  have calc: "a + 70000*u + 500*v + 64*k \<le> 1000000000 * (s + w)"
+    if "u \<le> s + 17*v" "k \<le> 5*v" "a \<le> 18003000 * w" "v\<le>w" for a u v k s w :: nat
     using that by (simp only: distrib_left; linarith)
-  show ?thesis by (rule calc[OF slots small_prepare_limit[OF M]])
+  show ?thesis by (rule calc[OF slots small_prepare_limit[OF M, unfolded mult.assoc] t])
 qed
 
 lemma long_charge:
@@ -142,7 +143,7 @@ proof -
   have t: "G.vol X \<le> Gr.tn * G.vol X" using mult_le_mono1[of 1 Gr.tn "G.vol X"] by simp
   note slots = schedule_grid[OF X inv M]
   have calc: "2+a + 70000*u + 500*v + 64*k \<le> 1000000000 * (s + w)"
-    if "u \<le> 2*s + 27*v" "k \<le> 7*v" "a \<le> 80000577 * w" "v\<le>w" "0<v" for a u v k s w :: nat
+    if "u \<le> 2*s + 32*v" "k \<le> 7*v" "a \<le> 80000577 * w" "v\<le>w" "0<v" for a u v k s w :: nat
     using that by (simp only: distrib_left; linarith)
   show ?thesis by (rule calc[OF slots drive_limits(4)[OF X inv on] t M])
 qed
