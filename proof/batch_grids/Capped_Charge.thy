@@ -1,16 +1,16 @@
-section \<open>Paying for the peel of each capped cut\<close>
+section \<open>Paying for the peel of every retained cut\<close>
 theory Capped_Charge
   imports Capped_Plan
 begin
 
 lemma pick_band_test:
-  assumes ch: "capped_pick L T G s hv n = Some (Light_Cut k i)"
+  assumes ch: "local_pick L T G s n = Some (Light_Cut k i)"
   shows "band_cut_test L T G s i"
 proof -
-  obtain j where a: "hv (s (4*G*Suc j)) \<longrightarrow> Light_Cut k i = Heavy_Block j"
-    and b: "\<not> hv (s (4*G*Suc j)) \<longrightarrow> (\<exists>u. List.find (band_cut_test L T G s)
+  obtain j where a: "(T+7) div 8 \<le> s (4*G*Suc j) \<longrightarrow> Light_Cut k i = Heavy_Block j"
+    and b: "\<not> (T+7) div 8 \<le> s (4*G*Suc j) \<longrightarrow> (\<exists>u. List.find (band_cut_test L T G s)
          [4*G*j+G..<4*G*j+3*G] = Some u \<and> Light_Cut k i = Light_Cut j u)"
-    by (rule batch_pick_parts[OF ch]) blast
+    by (rule choose_band_parts[OF ch]) blast
   have "List.find (band_cut_test L T G s) [4*G*k+G..<4*G*k+3*G] = Some i" using a b by auto
   then show ?thesis by (auto dest: find_Some_iff[THEN iffD1])
 qed
@@ -54,6 +54,7 @@ lemma cap_charge:
     and cut: "cap_budget_trial P U W s = Band_Cut out A B Z"
   defines "C \<equiv> size_diameter_credit (real (G.vol P)) (real d) (real (G.vol B)) (real d)"
   shows "A \<subseteq> (if out then U else W)" "real (G.vol Z) \<le> real Gr.G0*C/(6*real L)"
+    "real (skin_extra (G.vol P) (G.vol A)) \<le> real Gr.G0*C/(6*real L)"
 proof -
   let ?Q = "if out then U else W"
   let ?a = "G.vol A" and ?p = "G.vol B" and ?T = "G.vol P"
@@ -72,63 +73,58 @@ proof -
   have skin: "?p-?a \<le> ?a*deficit ?T ?a div (24*L)" using gain by (simp add: fraction_eq deficit_def)
   note pay = thin_nat_cut_charges[OF pos ap pad quarter B.params_pos(6) bound skin]
   have "C = real ?p*(log 2 (real ?T)-log 2 (real ?p))" unfolding C_def size_diameter_credit_def by simp
-  then show "real (G.vol Z) \<le> real Gr.G0*C/(6*real L)" using pay by simp
+  then show "real (G.vol Z) \<le> real Gr.G0*C/(6*real L)"
+    "real (skin_extra (G.vol P) (G.vol A)) \<le> real Gr.G0*C/(6*real L)"
+    using pay thin_nat_cut_charges(1)[where G=Gr.G0, OF pos ap pad quarter B.params_pos(6) order_refl skin]
+    by simp_all
 qed
-
-definition cap_paid where
-  "cap_paid P x \<longleftrightarrow> (case x of (A,B,Z) \<Rightarrow> real (G.vol Z) \<le> real Gr.G0 *
-     size_diameter_credit (real (G.vol P)) (real d) (real (G.vol B)) (real d)/(6*real L))"
-
-lemma cap_ledger:
-  fixes side :: bool
-  assumes run: "band_collect G.vol P (cap_budget_trial P) cs U W = Some (Band_Side side xs R)"
-    and sub: "U \<subseteq> P" "W \<subseteq> P" and P: "P \<subseteq> V"
-  shows "R \<subseteq> (if side then U else W) \<and>
-    G.vol (if side then U else W) = G.vol R + sum_list (map (G.vol \<circ> fst) xs) \<and>
-    (\<forall>x\<in>set xs. cap_paid P x)"
-proof (rule B.collect_mass[OF run sub P])
-  fix U W s out A B Z
-  assume sub: "U \<subseteq> P" "W \<subseteq> P" and su: "s \<in> U \<inter> W" and cut: "cap_budget_trial P U W s = Band_Cut out A B Z"
-  show "A \<subseteq> (if out then U else W) \<and> cap_paid P (A,B,Z)"
-    using cap_charge[OF P sub su cut] by (simp add: cap_paid_def)
-qed
-
-lemma cap_side_charge:
-  assumes P: "P \<subseteq> V"
-    and run: "band_collect G.vol P (cap_budget_trial P) (sorted_list_of_set P) P P = Some (Band_Side out xs R)"
-  defines "C \<equiv> node_credit (G.vol P) d G.vol (map (\<lambda>K. (K,d)) (side_kids out xs R))"
-  shows "(\<Sum>x\<leftarrow>side_outs out xs R. real (G.vol (snd x))) - real (G.vol P) \<le> real Gr.G0*C/(6*real L)"
+lemma lifts_credit:
+  assumes P: "P \<subseteq> V" and R: "R \<subseteq> P" and ne: "R\<noteq>{}"
+  shows "node_credit (G.vol R) d G.vol ks \<le> node_credit (G.vol P) d G.vol ks"
 proof -
-  let ?v = "\<lambda>K. real (G.vol K)"
-  let ?c = "\<lambda>K. size_diameter_credit (real (G.vol P)) (real d) (?v K) (real d)"
-  let ?B = "\<lambda>x. fst (snd x)" and ?Z = "snd \<circ> snd"
-  let ?Cs = "sum_list (map (\<lambda>x. ?c (?B x)) xs)"
-  have ledger: "R \<subseteq> P" "G.vol P = G.vol R + sum_list (map (G.vol \<circ> fst) xs)"
-    "\<forall>x\<in>set xs. cap_paid P x"
-    using cap_ledger[OF run subset_refl subset_refl P] by simp_all
-  have pay: "?v (?Z x) \<le> real Gr.G0*?c (?B x)/(6*real L)" if "x \<in> set xs" for x
-    using ledger(3) that by (auto simp: cap_paid_def case_prod_unfold)
-  have C: "?Cs \<le> C" unfolding C_def using B.credit_nonneg[OF ledger(1) P]
-    by (simp add: comp_def side_kids_sum)
-  have mass: "?v P = ?v R + (\<Sum>x\<leftarrow>xs. ?v (fst x))"
-    using arg_cong[OF ledger(2), of real] by (simp only: of_nat_add real_sum_list comp_def)
-  have outs: "(\<Sum>x\<leftarrow>side_outs out xs R. ?v (snd x)) - ?v P = (\<Sum>x\<leftarrow>xs. ?v (?Z x))"
-  proof -
-    have f: "(\<Sum>x\<leftarrow>side_outs out xs R. ?v (snd x)) =
-      (\<Sum>x\<leftarrow>xs. ?v (fst x)+?v (?Z x)) + ?v R"
-      using arg_cong[OF side_outs_sum[of G.vol out xs R], of real]
-      by (simp only: real_sum_list of_nat_add comp_def)
-    show ?thesis unfolding f mass sum_list_addf by linarith
+  have lg: "log 2 (real (G.vol R)) \<le> log 2 (real (G.vol P))"
+    using G.vol_mono[OF R P] G.vol_pos[OF subset_trans[OF R P] ne] by simp
+  show ?thesis unfolding case_prod_unfold size_diameter_credit_def by (rule sum_list_mono, rule mult_left_mono) (use lg in linarith, simp)
+qed
+
+lemma exact_local_mass:
+  assumes rv: "R\<subseteq>V" and ok: "deep_plan_ok E c cap_skin R plan"
+  shows "sum_list (map G.vol (pieces cap_peel (deep_exact R plan))) =
+     G.vol R + B.peel_mass cap_peel R plan"
+  using B.exact_pieces_mass[OF deep_plan_exact[OF ok subset_refl], of cap_peel] rv
+  by (simp only: deep_exact_verts)
+
+lemma cap_sweep_time:
+  assumes P: "P\<subseteq>V" and R: "R\<subseteq>P"
+  shows "cap_allowance P ss R \<le> length ss * (6*G.vol P) + 2*G.vol P"
+  using R
+proof (induction ss arbitrary: R)
+  case Nil then show ?case by (simp add: cap_allowance_def)
+next
+  case (Cons s ss)
+  show ?case
+  proof (cases "s\<in>R")
+    case False
+    then show ?thesis using Cons.IH[OF Cons.prems] by (simp add: cap_allowance_def split: if_splits)
+  next
+    case True
+    have sr: "s\<in>R\<inter>R" using True by simp
+    note spend = cap_measured(1)[OF P Cons.prems Cons.prems sr]
+    have sub: "R-A\<subseteq>P" for A using Cons.prems by blast
+    show ?thesis
+    proof (cases "cap_budget_trial P R R s")
+      case Band_Heavy
+      show ?thesis using spend True by (simp add: Band_Heavy cap_allowance_def split: if_splits)
+    next
+      case (Band_Cut out A B Z)
+      have r: "cap_allowance P ss (R-A) \<le> length ss * (6*G.vol P) + 2*G.vol P" by (rule Cons.IH[OF sub])
+      show ?thesis using spend True r by (simp add: Band_Cut cap_allowance_def split: if_splits; arith)
+    qed
   qed
-  have peel: "(\<Sum>x\<leftarrow>xs. real Gr.G0*?c (?B x)/(6*real L)) = real Gr.G0*?Cs/(6*real L)"
-    by (simp only: divide_inverse sum_list_mult_const sum_list_const_mult)
-  have Z: "(\<Sum>x\<leftarrow>xs. ?v (?Z x)) \<le> real Gr.G0*?Cs/(6*real L)"
-    by (subst peel[symmetric], rule sum_list_mono, rule pay(1))
-  show "(\<Sum>x\<leftarrow>side_outs out xs R. ?v (snd x)) - ?v P \<le> real Gr.G0*C/(6*real L)"
-    unfolding outs by (rule order_trans[OF Z]) (intro divide_right_mono mult_left_mono C; simp)
 qed
 
 end
+
 
 context thin_grid
 begin
@@ -154,6 +150,107 @@ qed
 
 end
 
+context band_csr
+begin
+
+abbreviation "chain_credit P R tr \<equiv> node_credit (G.vol P) d G.vol (chain_kids P R tr)"
+abbreviation "chain_fee P R tr \<equiv> real Gr.G0 * chain_credit P R tr / (6*real L)"
+abbreviation "chain_peel R P tr \<equiv> B.peel_mass cap_peel R (chain_plan P R tr)"
+
+lemma chain_cut_mass:
+  assumes P: "P\<subseteq>V" and inv: "call_inv E c P d" and scale: "32*D\<le>d"
+    and R: "R\<subseteq>P" and s: "s\<in>R" and cut: "cap_budget_trial P R R s = Band_Cut out A B Z"
+    and good: "valid_chain P (R-A) tr"
+  shows "G.vol R = G.vol A + G.vol (R-A)"
+    "chain_peel R P (Local_Cut s out A B Z tr) = G.vol Z + chain_peel (R-A) P tr"
+proof -
+  have rv: "R\<subseteq>V" using R P by blast
+  have sub: "R-A\<subseteq>P" using R by blast
+  have ar: "A\<subseteq>R" using light_data[OF P R s cut] by blast
+  show mass: "G.vol R = G.vol A + G.vol (R-A)" using G.vol_diff[OF ar rv] G.vol_mono[OF ar rv] by arith
+  note geom = chain_cut[where tr=tr, OF P R s cut]
+  note ok = conjunct1[OF valid_chain_post[OF P inv scale sub good]]
+  note first = exact_local_mass[OF rv geom(1)[OF ok]]
+  note row = exact_local_mass[OF subset_trans[OF sub P] ok]
+  show "chain_peel R P (Local_Cut s out A B Z tr) = G.vol Z + chain_peel (R-A) P tr"
+    using first[unfolded geom(3)] row mass
+    by (cases out; simp only: if_True if_False list.map map_append sum_list.Cons sum_list.Nil sum_list_append; linarith)
+qed
+
+lemma chain_pay:
+  assumes P: "P\<subseteq>V" and inv: "call_inv E c P d" and scale: "32*D\<le>d" and R: "R\<subseteq>P"
+    and good: "valid_chain P R tr"
+  shows "real (chain_peel R P tr) \<le> chain_fee P R tr \<and>
+    real (chain_work P R tr) \<le> 8*real (G.vol P) + 12*(real (G.vol R) + chain_fee P R tr)"
+  using R good
+proof (induction tr arbitrary: R)
+  case (Local_Stop X q)
+  note sub = Local_Stop.prems(1)
+  show ?case
+  proof (cases q)
+    case None
+    have pay: "0 \<le> chain_fee P R (Local_Stop X None)"
+      by (intro divide_nonneg_nonneg mult_nonneg_nonneg) (simp_all add: B.credit_nonneg[OF sub P])
+    show ?thesis using pay by (simp only: None chain_plan.simps chain_work.simps deep_exact.simps exact_peels_simps list.map sum_list.Nil of_nat_0; simp)
+  next
+    case (Some s)
+    have s: "s\<in>R" "cap_budget_trial P R R s = Band_Heavy" using Local_Stop.prems(2) Some by simp_all
+    note h = common_heavy[OF P sub s]
+    note rv = subset_trans[OF sub P]
+    note kids = chain_heavy_kids[OF P inv scale sub s(1) h]
+    have ne: "R\<noteq>{}" using s(1) by blast
+    let ?ks = "deep_children R (Inner.thin_plan R {s})"
+    have cr: "real (G.vol R) \<le> 8 * node_credit (G.vol P) d G.vol ?ks"
+      by (rule order_trans[OF B.kids_credit[OF rv kids]]) (intro mult_left_mono lifts_credit[OF P sub ne]; simp)
+    have price: "real (B.peel_mass cap_peel R (Inner.thin_plan R {s})) \<le>
+      real Gr.G0 * node_credit (G.vol P) d G.vol ?ks / (6*real L)"
+      by (rule order_trans[OF _ Inner.thin_peel_charge[OF rv cap_big[OF h] cr]])
+         (simp only: of_nat_le_iff, rule B.peel_mass_mono[OF subset_refl rv cap_width(3)])
+    have sr: "s\<in>R\<inter>R" using s by simp
+    have spent: "real (cap_spent P R R s) \<le> 6*real (G.vol P)"
+      using of_nat_mono[OF cap_measured(1)[OF P sub sub sr], where 'a=real] by simp
+    have nn: "0 \<le> real (B.peel_mass cap_peel R (Inner.thin_plan R {s}))" by simp
+    have rn: "0 \<le> real (G.vol R)" by simp
+    show ?thesis using price spent nn rn
+      by (simp only: Some chain_plan.simps chain_work.simps of_nat_add of_nat_mult of_nat_numeral distrib_left simp_thms; linarith)
+  qed
+next
+  case (Local_Cut s out A B Z tr)
+  let ?u = "Local_Cut s out A B Z tr"
+  let ?F = "real Gr.G0 * size_diameter_credit (real (G.vol P)) (real d) (real (G.vol B)) (real d) / (6*real L)"
+  note R = Local_Cut.prems(1)
+  have good: "s\<in>R" "cap_budget_trial P R R s = Band_Cut out A B Z" "valid_chain P (R-A) tr"
+    using Local_Cut.prems(2) by simp_all
+  have sr: "s\<in>R\<inter>R" using good by simp
+  have sub: "R-A\<subseteq>P" using R by blast
+  note ih = Local_Cut.IH[OF sub good(3)]
+  note m = chain_cut_mass[OF P inv scale R good]
+  note add = chain_cut(2)[where tr=tr, OF P R good(1,2)]
+  note pay = cap_charge[OF P R R sr good(2)]
+  have fee: "chain_fee P R ?u = ?F + chain_fee P (R-A) tr"
+    by (simp only: add split: if_splits; simp add: distrib_left add_divide_distrib add.commute)
+  have spent: "real (cap_spent P R R s) \<le> 12*(real (G.vol A)+?F)"
+  proof -
+    have "real (cap_spent P R R s) \<le> real (12*settled_limit P A)"
+      by (simp only: of_nat_le_iff cap_measured(2)[OF P R R sr good(2)])
+    also have "\<dots> \<le> 12*(real (G.vol A)+?F)"
+      by (simp only: of_nat_mult of_nat_add of_nat_numeral; intro mult_left_mono add_left_mono pay(3); simp)
+    finally show ?thesis .
+  qed
+  have mass: "real (G.vol R) = real (G.vol A) + real (G.vol (R-A))"
+    using arg_cong[OF m(1), of real] by simp
+  show ?case using ih spent pay(2) mass by (simp only: m(2) fee chain_work.simps of_nat_add distrib_left; intro conjI; linarith)
+qed
+
+lemma cap_search_charge:
+  assumes P: "P\<subseteq>V" and inv: "call_inv E c P d" and scale: "32*D\<le>d"
+  shows "real (cap_allowance P (sorted_list_of_set P) P) \<le>
+      20*real (G.vol P) + 12*(real Gr.G0 * node_credit (G.vol P) d G.vol (deep_children P (cap_plan P))/(6*real L))"
+  using conjunct2[OF chain_pay[OF P inv scale subset_refl collection_valid[OF P]]]
+  by (simp only: cap_plan_def cap_allowance_def distrib_left; linarith)
+
+end
+
 context grid_csr
 begin
 
@@ -161,31 +258,10 @@ theorem cap_local_payment:
   assumes P: "P \<subseteq> V" and inv: "call_inv E c P d"
   shows "real (B.peel_mass cap_peel P (cap_plan P)) \<le>
     real Gr.G0 * node_credit (G.vol P) d G.vol (cap_kids P)/(6*real L)"
-proof (cases rule: cap_cases[OF P inv, case_names center side])
-  case (center s)
-  note plan = cap_center_plan(1)[OF center(1)]
-  have kids: "B.kids_ok P (cap_kids P)" using cap_plan_post[OF P inv grid_scale] by blast
-  have mono: "real (B.peel_mass cap_peel P (cap_plan P)) \<le> real (B.peel_mass Inner.peel P (cap_plan P))"
-    using B.peel_mass_mono[OF subset_refl P cap_width(3), of "cap_plan P"] by (simp only: of_nat_le_iff)
-  show ?thesis by (rule order_trans[OF mono]) (unfold plan,
-    rule Inner.thin_peel_charge[OF P cap_big[OF center(3)] B.kids_credit[OF P kids[unfolded plan]]])
-next
-  case (side out xs R)
-  let ?O = "side_outs out xs R"
-  have ok: "deep_plan_ok E c cap_skin P (cap_plan P)"
-    and kids: "cap_kids P = map (\<lambda>K. (K,d)) (side_kids out xs R)"
-    and layout: "pieces cap_peel (deep_exact P (cap_plan P)) = map snd ?O"
-    using cap_side_plan[OF P side(1)] by (simp_all add: side_outs_pieces)
-  have exact: "cut_ok E c (deep_exact P (cap_plan P))" by (rule deep_plan_exact[OF ok subset_refl])
-  have mass: "sum_list (map (G.vol \<circ> snd) ?O) = G.vol P + B.peel_mass cap_peel P (cap_plan P)"
-    using B.exact_pieces_mass[OF exact, of cap_peel] P by (simp only: layout map_map deep_exact_verts)
-  have eq: "real (B.peel_mass cap_peel P (cap_plan P)) =
-      (\<Sum>x\<leftarrow>?O. real (G.vol (snd x))) - real (G.vol P)"
-    using arg_cong[OF mass, of real] by (simp only: real_sum_list of_nat_add comp_def; linarith)
-  show ?thesis unfolding eq kids by (rule cap_side_charge[OF P side(1)])
-qed
+  unfolding cap_plan_def by (rule conjunct1[OF chain_pay[OF P inv grid_scale subset_refl collection_valid[OF P]]])
 
 end
+
 subsection \<open>Summing local peel charges by telescoping the price\<close>
 
 text \<open>The price argument for the earlier division also applies to
