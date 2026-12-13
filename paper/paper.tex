@@ -3736,8 +3736,9 @@ verification guarantee.
 
 We distinguish the handwritten C++17 reference solver, the generated
 64-bit baseline in the library, and the standalone LLVM band solver.
-The C++ reference selects the deep split by \eqref{eq:deeptau} and the
-mass cutoff, falling back to the band split. The library uses the
+The C++ reference uses \cref{alg:batch} with the two grids of
+\cref{sec:fast}. It allocates the integer queue on the first call
+above the cutoff and reuses it across scales. The library uses the
 baseline in a verified build. Its fast path tries a bounded sequence of
 Bellman--Ford scans in input order (\cref{app:formal}).
 
@@ -3750,22 +3751,29 @@ half-width $\lfloor \Delta/184\,576\rfloor$. Since $\Delta\le4|S|$, this is
 zero below $46\,144$ vertices. Enabling the deep split requires
 $b\ge6$, hence $\bits(V)>2^{40}$. The second improvement is asymptotic.
 
-The tests therefore force $\tau\in\{2,4,8\}$ and use coarser grids
-to exercise positive widths. The fixtures in
-\isa{verify\_deep\_for\_testing} check that the runs include restarts,
-heavy endings, multiple wide cuts in the same direction, and nested
-peels beyond level ten. Instrumented merges check the lower bound on the
-cost of a forced ascent by searching the copy graph. Separate whole-solver
-tests compare the negative-cycle decision and distances with Bellman--Ford.
-These tests exercise branches of the construction under modified
-parameters. They provide no timing estimate for the asymptotic regime.
+For the separate grids, $b=1$ gives $\tau=4$ and the cutoff is
+only $256$ units of mass. The local grid has $G_0=4$ and
+$N_0=24\,576$, while the wide grid has $G_1=16$ and $J_1=584$.
+The fixtures in \isa{verify\_deep\_for\_testing} exercise batch
+retries, accepted compact pieces, wide cuts and heavy endings
+with these parameters. Coarser grids also exercise nonempty peels.
+The tests check that earlier cuts can deplete a later seed set.
+For individual restarts they force $\tau\in\{2,4,8\}$ and check
+multiple wide cuts in one direction and nested peels beyond level ten.
+
+Instrumented merges check the lower bound on the cost of a forced
+ascent by searching the copy graph. Whole-solver tests compare the
+negative-cycle decision and distances with Bellman--Ford. Separate
+queue tests compare the minimum and the extracted records with a
+multiset, including ties and repeated drains.
 
 \subsection{Measurements at the original sizes}
 
 \Cref{tab:bandtimes} reports the six-input comparison recorded in
 \path{docs/performance.md}. The C++ columns select the indicated
 constructor directly. The LLVM column uses the library baseline.
-None of these columns measures a deep split or the standalone band export.
+These measurements predate the switch to separate widths. None of the
+columns measures a multilevel split or the standalone band export.
 
 \begin{table}[!ht]
 \centering\small

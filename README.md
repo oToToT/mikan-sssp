@@ -15,7 +15,7 @@ Parallel edges and self-loops are allowed.
 deterministic worst-case running time on a word RAM.
 
 $$
-O\!\left(n + m\,\frac{\log^{15/8} n}{\sqrt{\log\log n}}\,\log(nW)\right).
+O\!\left(n + m\,\log^{3/2} n\,\log\log n\,\log(nW)\right).
 $$
 
 Here $n$ is the number of vertices, $m$ is the number of edges, and every
@@ -23,23 +23,26 @@ edge weight is at least $-W$, with $W \ge 1$. Only negative weights enter
 $W$. We take logarithms to be at least one. The word size also accounts
 for the largest absolute input weight.
 
-The **batched split** saves a factor of $\log^{1/8} n\sqrt{\log\log n}$ over
+The **batched split with separate widths** saves a factor of $\sqrt{\log n}/\log\log n$ over
 [Duong's bound](https://arxiv.org/abs/2609.05590v2) when $m \ge n\log\log n$.
-For $m = \Theta(n)$ the factor is $\log^{1/8} n(\log\log n)^{3/2}$. These
+For $m = \Theta(n)$ the factor is $\sqrt{\log n}$. These
 comparisons concern worst-case upper bounds. Duong's algorithm also returns
 a negative cycle as a witness.
 
-[Section 10](paper/paper.pdf#page=30) gives the batched algorithm and
-its word-RAM proof. [Isabelle](proof/README.md#batched-split) proves
-correctness from the original edge list and bounds the total work charged
-to all scaling rounds. In Isabelle-LLVM with Time,
+[Section 11](paper/paper.pdf#page=35) proves the bound and describes the
+two grids and the integer queue used by the [C++ reference](src/mikan.cpp).
+The full formal proof of this bound is open.
+
+For the **common-width** version in [Section 10](paper/paper.pdf#page=31),
+[Isabelle](proof/README.md#batched-split) proves correctness from the original
+edge list and bounds the total work charged to all scaling rounds. In Isabelle-LLVM with Time,
 [`make_pair_llvm`](proof/batch_pair/Make_Pair_W.thy) bounds the cost of
 building both merge nodes from the sorted domain, graph and grid data,
 and initialized workspaces. It covers all divisions and retries.
 [`execute_pair_llvm`](proof/batch_join/Join_Run_W.thy) proves that the
 two nodes merge the child solutions correctly, given a timed solver
 for the recursive calls. It reuses the inner answer once in the wide
-merge. [Section 11](paper/paper.pdf#page=41) explains how the proof
+merge. [Section 12](paper/paper.pdf#page=46) explains how the proof
 accounts for that slot and for early failure. The end-to-end LLVM
 bound for the batched solver remains open. The band solver has an
 end-to-end LLVM instruction bound.
@@ -70,9 +73,17 @@ because a path can travel farther before it must switch pieces.
    remainder. Each completed batch removes more than a quarter of its
    mass. The total mass divided in one call is at most four times the
    starting mass.
+4. **Limit search growth and separate the grids.** Reject a block if
+   its ball more than doubles in mass. The removed core now pays for both
+   directions of a search. Inside a division the algorithm can afford a
+   longer grid because the leaves earn many credits. Between divisions,
+   wider peels allow a shorter grid. Together with a reusable
+   [van Emde Boas queue](src/ball_veb_queue.hpp), this lets a division
+   aim for $\sqrt L/4$ bits of progress at once, with $L$ of order
+   $\log V$ for compact graph volume $V$.
 
 [Section 2 of the paper](paper/paper.pdf#page=4) starts with a four-vertex
-example and illustrates the merges. [Appendix A](paper/paper.pdf#page=50)
+example and illustrates the merges. [Appendix A](paper/paper.pdf#page=54)
 traces how the algorithm developed, including why we doubled the original merge
 limit when proving correctness.
 
@@ -83,7 +94,7 @@ far the proof follows the code.
 
 | Solver | Object of the theorem | Proved |
 |---|---|---|
-| **Batched split** · Theorem 1.1 | The HOL function [`batch_public`](proof/batch/Batch_Public.thy), on unbounded integers | Correctness on every input and a [bound on the correction charges](proof/batch_ram/Batch_Input_Bill.thy) of $O((m+1)\log^{15/8} n\log(nW)/\sqrt{\log\log n})$. |
+| **Common-width batch** · Theorem 1.4 | The HOL function [`batch_public`](proof/batch/Batch_Public.thy), on unbounded integers | Correctness on every input and a [bound on the correction charges](proof/batch_ram/Batch_Input_Bill.thy) of $O((m+1)\log^{15/8} n\log(nW)/\sqrt{\log\log n})$. |
 | **Deep split** · Theorem 1.3 | The HOL function `deep_public`, on unbounded integers | Correctness on every input. A bound of $O((m+1)(\log n/\log\log n)^2\log(nW))$ on the work charged to its scaling rounds. |
 | **Band split** · Theorem 1.2 | The step-counted program `rpublic` and the generated LLVM function `mikan_verified`, on unbounded integers | Correctness on every input, the number of unit-cost RAM steps, the size of every stored number, and the LLVM instructions executed. |
 | **Baseline** · one merge per split | The generated LLVM functions `mikan_sparse` and `mikan_dense`, which the C++ library runs | Correctness on every 64-bit input, and the LLVM instructions executed. |
@@ -125,7 +136,7 @@ distance fits and `Overflow` never applies. The 64-bit entries use
 `fits_signed_64_bits`. On a valid graph at most one answer satisfies the
 contract (`correct_shortest_paths_unique`).
 
-### Batched split
+### Batched split with a common width
 
 [Batch_Public](proof/batch/Batch_Public.thy) proves that `batch_public`
 returns an answer exactly on valid inputs and that every answer satisfies
@@ -140,7 +151,7 @@ divisions and the band solver on small calls. The input-size bound
 uses $x^{30}/b=x^{22}(L/b)$, with $L=x^8$. Both factors on the right
 are nondecreasing in $V$. This matters when most vertices are unreachable.
 
-[Section 11](paper/paper.pdf#page=35) explains how the charge is defined.
+[Section 12](paper/paper.pdf#page=39) explains how the charge is defined.
 The [proof guide](proof/README.md#batched-split) tracks which operations
 have been refined to machine words.
 
@@ -167,7 +178,7 @@ definition "input_ratio n = 2048 * (2 * bits n + 4) / max 1 (bits (bits n - 1))"
 | **Input** | A vertex count `n`, a list `A` of arcs with integer weights of any size, and a source `s`. Parallel arcs and self-loops are allowed. The input is valid when `s < n` and every endpoint is below `n`. |
 | **Output** | `None` exactly on invalid input. Otherwise `Negative_Cycle` if the source reaches one, else one exact distance per vertex, with `None` for an unreachable vertex. |
 | **Cost** | `deep_scales` lists the scaling rounds that the run visits. `deep_scale_charge` is the work charged to one round for its searches, trial passes and merges, including restarted divisions and the band fallback. With `bits n` $=\lfloor\log_2 n\rfloor+1$ and `W = weight_bound A`, the largest magnitude of a negative weight and at least 1, the total is $O((m+1)(\log n/\log\log n)^2\log(nW))$. |
-| **Machine cost** | [Section 9](paper/paper.pdf#page=28) turns the charges into word-RAM time. Isabelle proves an [LLVM instruction bound for all attempts and the sorted wide lists](proof/deep_llvm/Deep_Prepare_W.thy). Assembly of the merge nodes and the full recursive LLVM bound remain open. |
+| **Machine cost** | [Section 9](paper/paper.pdf#page=29) turns the charges into word-RAM time. Isabelle proves an [LLVM instruction bound for all attempts and the sorted wide lists](proof/deep_llvm/Deep_Prepare_W.thy). Assembly of the merge nodes and the full recursive LLVM bound remain open. |
 
 ### Band split
 
@@ -294,8 +305,8 @@ applies `correct_shortest_paths fits_signed_64_bits` to the labels they encode.
 | `mikan_sparse_ordered_correct` | LLVM code | Let $n\le m+1$. If no edge is a self-loop, no edge enters a vertex after an edge that leaves it, and every walk from the source has a weight that fits in 64 bits, `mikan_sparse` needs only `180m + 200` credits of each kind. |
 
 The handwritten C++ reference solver is tested and has no formal proof.
-[Section 11](paper/paper.pdf#page=35) explains the proof techniques, and
-[Appendix B](paper/paper.pdf#page=54) maps the paper's statements to these
+[Section 12](paper/paper.pdf#page=39) explains the proof techniques, and
+[Appendix B](paper/paper.pdf#page=55) maps the paper's statements to these
 theorems. The [proof guide](proof/README.md#what-you-have-to-trust) lists
 what you have to trust: the contract, Isabelle, the cost model and code
 generator of Isabelle-LLVM, Clang and the runtime.
@@ -378,24 +389,25 @@ int main() {
 
 ## What runs at practical sizes
 
-The deep split's threshold exceeds the graph sizes representable by the
-64-bit implementation. When the C++ reference solver needs a split at
-these sizes, it uses the band split. The [tests](tests/mikan_test.cpp)
-force smaller thresholds and coarser grids to exercise restarts, nested
-peels and multiple wide cuts. They also compare answers with Bellman–Ford.
+The C++ reference uses the separate grids at mass 256 and above, with
+$\tau=4$ for every graph that fits in the current implementation. Smaller
+calls use the band split. The [tests](src/mikan.cpp) exercise both ways
+a batch can end and check the resulting distances and cycle decisions
+against Bellman–Ford. Coarser grids exercise positive peel widths.
 
-The following figures are median times for one sparse call on arm64
+The following measurements predate the switch to batched restarts.
+They give median times for one sparse call on arm64
 macOS with Apple Clang 21. The first two rows use the same graph. Its
 edge order determines whether the initial scans can certify all distances.
 
-| Graph | Vertices | Edges | Library LLVM baseline | C++ reference |
+| Graph | Vertices | Edges | Library LLVM baseline | Earlier C++ reference |
 |---|---:|---:|---:|---:|
 | DAG, edges grouped by tail in topological order | 50,000 | 200,000 | 0.544 ms | 1.262 ms |
 | Same DAG, original edge order | 50,000 | 200,000 | 43.126 ms | 64.199 ms |
 | Random graph with feasible prices | 20,000 | 100,000 | 542.627 ms | 5.627 ms |
 | Chain with expensive edges from the source | 262,144 | 786,429 | 604.837 ms | 855.567 ms |
 
-The C++ reference includes a bounded FIFO scan. The
+The measured C++ reference included a bounded FIFO scan. The
 [full comparison](docs/performance.md#band-constructor) also isolates the
 choice of split. On the four inputs that reached scaling, the band split
 took 6–40% longer than the baseline in C++. None of the timed runs used

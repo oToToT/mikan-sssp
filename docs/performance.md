@@ -1,12 +1,12 @@
 # Measurements
 
-All times are medians on arm64 macOS with Apple Clang 21. Section 12 and
+All times are medians on arm64 macOS with Apple Clang 21. Section 13 and
 Appendix E of the [paper](../paper/paper.pdf) discuss them. Every benchmark checks its answers
 outside the timed region.
 
 ## Band constructor
 
-The current C++ solver, in median milliseconds. The C++ columns use six
+These timings in milliseconds predate the switch to batched restarts. The C++ columns use six
 trials with rotated order, the LLVM column five. Every timed answer matched
 the reference. The sections below measured earlier versions.
 
@@ -19,8 +19,7 @@ the reference. The sections below measured earlier versions.
 | Reachable negative cycle | 37.398 | 29.506 | 21.121 | 23.824 | 19.653 |
 | Large spoked chain | 855.567 | 808.360 | 757.479 | 2485.996 | 604.837 |
 
-- **Public C++** is the default solver: the band constructor after the FIFO
-  certificate. The next three columns skip the certificate.
+- **Public C++** used the band constructor after the FIFO certificate. The next three columns skip the certificate.
 - **LLVM** is the verified entry. It runs the local decomposition.
 - The band constructor never merged a band union. Its counters were the same
   in every trial: 15 and 19 heavy nodes on the two chains, 292 light cuts and

@@ -8,12 +8,13 @@ functions run that code.
 
 ## Batched split
 
-[Section 10 of the paper](../paper/paper.pdf#page=30) gives the word-RAM
-proof of Theorem 1.1. The session below checks the following parts of
+[Section 10 of the paper](../paper/paper.pdf#page=31) gives the word-RAM
+proof of Theorem 1.4 with a common width. The faster separate grids
+of [Section 11](../paper/paper.pdf#page=35) have their own proof obligations. The session below checks the following parts of
 the argument. It depends on the existing deep solver.
 
 ```sh
-proof/build.sh Mikan_Batch_Clock
+proof/build.sh Mikan_Batch_Test
 ```
 
 * [Batch_Frontier](batch/Batch_Frontier.thy) pairs exact leaves with
@@ -253,8 +254,9 @@ calls on empty domains that the correction tree filters out.
 construction, the two merges, the remaining children and the band
 fallback. For a correction on a graph of volume $V$,
 [`root_ticks_bound`](batch_clock/Clock_Total.thy) gives a budget of at
-most $4096\,\mathrm{batch\_bill}(V)+256$. The timed proof still needs to
-instantiate the callback with the recursive solver and cover
+most $4096\,\mathrm{batch\_bill}(V)+256$. The [cutoff and band call](batch_fallback/Batch_Leaf.thy) and the
+[initial trial](batch_test/Batch_Test_W.thy) have timed refinements.
+The timed proof still needs to instantiate the callback with the recursive solver and cover
 initialization, scaling and the public entry.
 
 ## Public Band solver refinement
@@ -919,7 +921,7 @@ fit. The standalone C++ computation of the proposal has a separate cost.
 | `residue_llvm/` | `Mikan_Residue_LLVM` | The final heap, signed recovery, and proposed edge orders. |
 | `adaptive/` | `Mikan_Adaptive` | The computed staged plan, recursive budgets and adaptive accounting. |
 | `band/` | `Mikan_Band` | The wide-block search, its matching mass-profile obstruction, the band-cover merge, the tree bound from local incidence charges, the budgets of the band searches, the bill of one correction, and the executable band solver with its public correctness theorem. Sections 6 and 7 of the [paper](../paper/paper.pdf) give the full word-RAM argument for this algorithm, Mikan. |
-| `deep/` | `Mikan_Deep` | Sections 8 and 9 give the deep split of Theorem 1.3. Section 11 explains the proofs of the computed corrections on CSR rows, the band fallback, public correctness and the total correction charge. |
+| `deep/` | `Mikan_Deep` | Sections 8 and 9 give the deep split of Theorem 1.3. Section 12 explains the proofs of the computed corrections on CSR rows, the band fallback, public correctness and the total correction charge. |
 | `batch/` | `Mikan_Batch` | Public HOL correctness and charges over all visited scales for Section 10. |
 | `batch_ram/` | `Mikan_Batch_RAM` | Batched charges in the original input size and counted seeded searches. |
 | `batch_local/` | `Mikan_Batch_Local` | Local splits with the peel width of the residual merge. |
@@ -941,6 +943,8 @@ fit. The standalone C++ computation of the proposal has a separate cost.
 | `batch_join/` | `Mikan_Batch_Join` | Execute both merge nodes. |
 | `batch_accounting/` | `Mikan_Batch_Accounting` | Bound table sizes and merge overhead. |
 | `batch_clock/` | `Mikan_Batch_Clock` | Allocate a recursive time budget and bound it at the root. |
+| `batch_fallback/` | `Mikan_Batch_Fallback` | Test the mass cutoff and refine the band fallback. |
+| `batch_test/` | `Mikan_Batch_Test` | Refine the trial passes and compute the capped diameter for a split. |
 | `deep_ram/` | `Mikan_Deep_RAM` | Input-size charge bound, setup, region tests, decisions at restart centers, heavy endings, wide-cut scans and fallback proofs. |
 | `deep_llvm/` | `Mikan_Deep_LLVM` | LLVM instruction credits for these operations and the public fallback case. |
 | `ram/` | `Mikan_RAM` | Step-counted programs on a unit-cost RAM: the radix queue, the band solver, scaling, Dijkstra and the front end, composed into `rpublic` with its step bound and a bound on every value it stores. |
@@ -1001,7 +1005,7 @@ building the LLVM refinements.
 
 For the batched algorithm, run `proof/build.sh Mikan_Batch` for the
 solver and charges, `proof/build.sh Mikan_Batch_RAM` for the counted
-operations and `proof/build.sh Mikan_Batch_Clock` for the instruction proofs
+operations and `proof/build.sh Mikan_Batch_Test` for the instruction proofs
 and recursive budget.
 
 To work on the deep algorithm, select `Mikan_Deep` and its dependencies.
