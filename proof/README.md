@@ -6,12 +6,44 @@ Time generates the solver's code from the proofs and writes it to
 `generated/mikan_entry.ll`. When the library is built with Clang, its public
 functions run that code.
 
+## Batched split with separate widths
+
+[Section 11](../paper/paper.pdf#page=35) proves the word-RAM time
+bound in Theorem 1.1. [Theorem 12.1](../paper/paper.pdf#page=39)
+describes the corresponding HOL statements. Run both checks with
+
+```sh
+proof/build.sh Mikan_Batch_Total
+```
+
+* [Capped_Local](batch_capped/Capped_Local.thy) shows why stopping
+  partway through a distance layer is safe. Only completed layers can
+  determine a cut. [Capped_Budget](batch_capped/Capped_Budget.thy)
+  bounds the sum of allowances at a split of mass $M$ by $60M$.
+* [Capped_Division](batch_plan/Capped_Division.thy) identifies the
+  padded children with the leaves of the computed division.
+  [Flat_Charge](batch_charge/Flat_Charge.thy) bounds both the excess
+  copies and the peel mass in terms of the final children's credit.
+* [Grid_Trace](batch_retry/Grid_Trace.thy) includes discarded
+  divisions. [Grid_Work](batch_shape/Grid_Work.thy) combines their
+  allowances with the merges on the two grids. A heavy ending uses the
+  wide peel width on the remaining vertices.
+* [Grid_Public](batch_signed/Grid_Public.thy) proves `grid_public_correct`
+  for the original edge list. [Grid_Input](batch_total/Grid_Input.thy)
+  proves `grid_input_correction_charges` after summing the charges over
+  the scales actually visited. With $k=2\,\mathrm{bits}(n)+4$, the
+  input bound grows as $(1+\min(m,n^2))k\sqrt{k}(1+\mathrm{bits}(k))\log(nW)$.
+
+The charge includes a budget of $O(b)$ per unit of search volume.
+An LLVM instruction theorem for the two-grid solver still needs to
+implement the searches within this budget and account for the full
+recursive program. The LLVM results below use the common width.
+
 ## Batched split
 
 [Section 10 of the paper](../paper/paper.pdf#page=31) gives the word-RAM
-proof of Theorem 1.4 with a common width. The faster separate grids
-of [Section 11](../paper/paper.pdf#page=35) have their own proof obligations. The session below checks the following parts of
-the argument. It depends on the existing deep solver.
+proof of Theorem 1.4 with a common width. The session below checks the
+following parts of the argument. It depends on the existing deep solver.
 
 ```sh
 proof/build.sh Mikan_Batch_Test
@@ -923,6 +955,9 @@ fit. The standalone C++ computation of the proposal has a separate cost.
 | `band/` | `Mikan_Band` | The wide-block search, its matching mass-profile obstruction, the band-cover merge, the tree bound from local incidence charges, the budgets of the band searches, the bill of one correction, and the executable band solver with its public correctness theorem. Sections 6 and 7 of the [paper](../paper/paper.pdf) give the full word-RAM argument for this algorithm, Mikan. |
 | `deep/` | `Mikan_Deep` | Sections 8 and 9 give the deep split of Theorem 1.3. Section 12 explains the proofs of the computed corrections on CSR rows, the band fallback, public correctness and the total correction charge. |
 | `batch/` | `Mikan_Batch` | Public HOL correctness and charges over all visited scales for Section 10. |
+| `batch_grids/`, `batch_capped/`, `batch_thin/` | `Mikan_Batch_Grids` through `Mikan_Batch_Thin` | Separate grid parameters, capped local searches and heavy cuts. |
+| `batch_plan/`, `batch_charge/`, `batch_retry/`, `batch_shape/` | `Mikan_Batch_Plan` through `Mikan_Batch_Shape` | Division, retries and merge charges for Section 11. |
+| `batch_signed/`, `batch_total/` | `Mikan_Batch_Signed`, `Mikan_Batch_Total` | Public HOL correctness and total correction charges for Section 11. |
 | `batch_ram/` | `Mikan_Batch_RAM` | Batched charges in the original input size and counted seeded searches. |
 | `batch_local/` | `Mikan_Batch_Local` | Local splits with the peel width of the residual merge. |
 | `batch_llvm/` | `Mikan_Batch_LLVM` | Timed setup, grid, block reader, paired seeded search and trace recovery. |
@@ -1003,7 +1038,8 @@ For quick feedback on the contract, run `proof/build.sh Mikan_Spec`.
 `proof/build.sh Mikan_Math` also checks the dense and sparse solvers without
 building the LLVM refinements.
 
-For the batched algorithm, run `proof/build.sh Mikan_Batch` for the
+For separate widths, run `proof/build.sh Mikan_Batch_Total`. For
+the common width, run `proof/build.sh Mikan_Batch` for the
 solver and charges, `proof/build.sh Mikan_Batch_RAM` for the counted
 operations and `proof/build.sh Mikan_Batch_Test` for the instruction proofs
 and recursive budget.

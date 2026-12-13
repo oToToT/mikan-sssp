@@ -31,7 +31,11 @@ a negative cycle as a witness.
 
 [Section 11](paper/paper.pdf#page=35) proves the bound and describes the
 two grids and the integer queue used by the [C++ reference](src/mikan.cpp).
-The full formal proof of this bound is open.
+[Isabelle/HOL](proof/README.md#batched-split-with-separate-widths) proves
+correctness on the original edge list and bounds the total correction
+charges by $O((m+1)\log^{3/2}n\log\log n\log(nW))$. The proof of
+the word-RAM cost of implementing those charges is in the paper.
+The end-to-end LLVM instruction bound for this solver remains open.
 
 For the **common-width** version in [Section 10](paper/paper.pdf#page=31),
 [Isabelle](proof/README.md#batched-split) proves correctness from the original
@@ -42,7 +46,7 @@ and initialized workspaces. It covers all divisions and retries.
 [`execute_pair_llvm`](proof/batch_join/Join_Run_W.thy) proves that the
 two nodes merge the child solutions correctly, given a timed solver
 for the recursive calls. It reuses the inner answer once in the wide
-merge. [Section 12](paper/paper.pdf#page=46) explains how the proof
+merge. [Section 12](paper/paper.pdf#page=45) explains how the proof
 accounts for that slot and for early failure. The end-to-end LLVM
 bound for the batched solver remains open. The band solver has an
 end-to-end LLVM instruction bound.
@@ -83,17 +87,18 @@ because a path can travel farther before it must switch pieces.
    $\log V$ for compact graph volume $V$.
 
 [Section 2 of the paper](paper/paper.pdf#page=4) starts with a four-vertex
-example and illustrates the merges. [Appendix A](paper/paper.pdf#page=54)
+example and illustrates the merges. [Appendix A](paper/paper.pdf#page=55)
 traces how the algorithm developed, including why we doubled the original merge
 limit when proving correctness.
 
 ## What is proved
 
-Isabelle2026 checks four solvers against one contract. They differ in how
+Isabelle2026 checks five solvers against one contract. They differ in how
 far the proof follows the code.
 
 | Solver | Object of the theorem | Proved |
 |---|---|---|
+| **Separate widths** · Theorem 1.1 | The HOL function [`grid_public`](proof/batch_signed/Grid_Public.thy), on unbounded integers | Correctness on every input and a [bound on the correction charges](proof/batch_total/Grid_Input.thy) of $O((m+1)\log^{3/2} n\log\log n\log(nW))$. |
 | **Common-width batch** · Theorem 1.4 | The HOL function [`batch_public`](proof/batch/Batch_Public.thy), on unbounded integers | Correctness on every input and a [bound on the correction charges](proof/batch_ram/Batch_Input_Bill.thy) of $O((m+1)\log^{15/8} n\log(nW)/\sqrt{\log\log n})$. |
 | **Deep split** · Theorem 1.3 | The HOL function `deep_public`, on unbounded integers | Correctness on every input. A bound of $O((m+1)(\log n/\log\log n)^2\log(nW))$ on the work charged to its scaling rounds. |
 | **Band split** · Theorem 1.2 | The step-counted program `rpublic` and the generated LLVM function `mikan_verified`, on unbounded integers | Correctness on every input, the number of unit-cost RAM steps, the size of every stored number, and the LLVM instructions executed. |
@@ -135,6 +140,23 @@ The unbounded solvers use `correct_unbounded_shortest_paths`, in which every
 distance fits and `Overflow` never applies. The 64-bit entries use
 `fits_signed_64_bits`. On a valid graph at most one answer satisfies the
 contract (`correct_shortest_paths_unique`).
+
+### Batched split with separate widths
+
+[Theorem 12.1](paper/paper.pdf#page=39) describes the formal result for
+the fastest algorithm. [`grid_public_correct`](proof/batch_signed/Grid_Public.thy)
+checks the distance and negative-cycle contract above.
+[`grid_input_correction_charges`](proof/batch_total/Grid_Input.thy) bounds
+the work charged to the scaling rounds actually visited, including a
+possible failing round.
+
+Let $V$ be the mass after compaction, $x=2^b$ and $L=x^8$. The
+[charge per scale](proof/batch_total/Grid_Scales.thy) is at most
+$3(25\,283\,682b+7\cdot2^{25})Vx^{12}$. Here $x^{12}=L\sqrt L$.
+The charge includes discarded divisions, all four merges and the band
+fallback on small calls. The search term assigns $O(b)$ per unit of
+explored mass. The [integer queue](src/ball_veb_queue.hpp) is tested in
+C++ and its operation count is analyzed in Section 11.3.
 
 ### Batched split with a common width
 
@@ -306,7 +328,7 @@ applies `correct_shortest_paths fits_signed_64_bits` to the labels they encode.
 
 The handwritten C++ reference solver is tested and has no formal proof.
 [Section 12](paper/paper.pdf#page=39) explains the proof techniques, and
-[Appendix B](paper/paper.pdf#page=55) maps the paper's statements to these
+[Appendix B](paper/paper.pdf#page=56) maps the paper's statements to these
 theorems. The [proof guide](proof/README.md#what-you-have-to-trust) lists
 what you have to trust: the contract, Isabelle, the cost model and code
 generator of Isabelle-LLVM, Clang and the runtime.

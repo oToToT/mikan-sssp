@@ -110,9 +110,9 @@ widths for the division and for the cuts made between divisions. This
 lets us combine $\Theta(\sqrt{\log V})$ levels at a time, where $V$ is
 the mass of the reachable graph after compaction.
 
-For intermediate algorithms with a common width, Isabelle/HOL checks
-correctness from the input edge list and bounds the correction charges.
-For the single-level algorithm we also prove an instruction bound in
+Isabelle/HOL checks correctness from the input edge list and bounds
+the total correction charges for the new algorithm. For the
+single-level algorithm we also prove an instruction bound in
 Isabelle-LLVM with Time.
 \end{abstract}
 
@@ -284,10 +284,10 @@ queue taking $O(\log L)$ time per record, we can set
 $\tau=\sqrt L/4$. One unit of credit now pays for $O(\sqrt L\log L)$ work.
 
 \paragraph{Formal results.}
-For the deep and common-width batched splits, Isabelle/HOL~\cite{NipkowPW02}
+For both batched splits and the deep split, Isabelle/HOL~\cite{NipkowPW02}
 checks correctness from the input edge list and bounds the sum of
-the correction charges over the scales actually visited. The word-RAM implementation of these
-charges is analyzed in this paper. For the band split we additionally
+the correction charges over the scales actually visited. We analyze the
+word-RAM implementation of these charges in the paper. For the band split we additionally
 bound the steps and stored values of a RAM program and transfer its cost
 to Isabelle-LLVM with Time~\cite{HaslbeckL22}. A third, single-merge
 algorithm supplies the 64-bit library entry points.
@@ -3030,11 +3030,55 @@ The formal development separates three questions. Does the algorithm
 return the required answer? How much work does its recursive decomposition
 generate? How many elementary operations implement that work?
 \Cref{tab:scope} summarizes the scope of the theorems. This distinction
-matters for the multilevel splits. For \cref{thm:deep,thm:batch}
+matters for the multilevel splits. For \cref{thm:fast,thm:deep,thm:batch}
 Isabelle checks the first two claims. The word-RAM analyses in
-\cref{sec:deepcost,sec:batch} address the third. The proof of
-\cref{thm:fast} in \cref{sec:fast} is mathematical. The statements
-about \isa{batch\_public} below use the common width and the radix queue.
+\cref{sec:deepcost,sec:batch,sec:fast} address the third.
+
+\begin{theorem}[Separate widths and correction charges \isaok]
+\label{thm:gridformal}
+On an input with $n$ vertices, a list of $m$ signed edges, and a source
+$s$, the function \isa{grid\_public} returns an answer exactly when the
+input is valid. Every answer satisfies the shortest-path specification.
+For a valid input the total charge for the corrections is
+\[
+ O\bigl((1+\min\{m,n^2\})\log^{3/2}n\log\log n\log(nW)\bigr).
+\]
+\end{theorem}
+
+\paragraph{Proof outline.}
+The theorem \isa{grid\_public\_correct} starts with the signed edge
+list. One step in the proof is to relate the partial searches that
+choose a cut to the distances used to justify it. A search that stops
+inside a distance layer need not have found the whole ball of that
+radius. The proof in \isa{Capped\_Local} uses the completed layers to
+show that a reported cut agrees with the full search, including the
+vertices in the peel. The growth cap then lets us charge both search
+directions to the winning core. The theorem \isa{cap\_total} bounds
+the sum of the search allowances at one local split of mass $\mu$
+by $60\mu$, including the final searches at a heavy center.
+
+Write $D_{\rm div}$ for the sum of these allowances over all local
+splits in all attempts at the current call. The theorem
+\isa{grid\_divisions} gives
+$D_{\rm div}\le 4\cdot60\cdot8\tau\cdot(143/128)M$.
+The proof of \isa{grid\_merges\_bill} uses $G_0$ for the accepted
+division and $G_1$ for both the wide cuts and a possible heavy ending.
+The charge \isa{grid\_work} adds $2b(D_{\rm div}+32M)$ to the merge
+charges. The theorem \isa{grid\_work\_bound} bounds the result by
+$25\,283\,682\,b x^4\Psi$.
+
+After summing over the correction tree, the allowance for one scale is
+\[
+  3\bigl(25\,283\,682\,b+7\cdot2^{25}\bigr)V x^{12}.
+\]
+The second term covers trial leaves and the small band subtrees.
+The theorem \isa{grid\_all\_scale\_bills} sums this bound over the
+visited scales. Finally, \isa{grid\_input\_correction\_charges}
+uses $V\le 3\min\{m,n^2\}+1$ and $x^{12}=L\sqrt L$ to express the
+bound in the original input size. The search charge allows $O(b)$
+per unit of explored mass. \Cref{lem:fastqueue} analyzes how the
+integer queue meets this allowance. The timed LLVM theorems for the
+common width below use a different queue.
 
 \paragraph{The common-width batched split.}
 The session \isa{Mikan\_Batch} reuses the division from
@@ -3059,8 +3103,7 @@ This gives progress even for a compact leaf that contains almost the
 entire graph. The theorem \isa{batch\_public\_correct} carries correctness
 through scaling and the reduction to reachable vertices.
 
-To count the work of a split, let $D_{\rm div}$ be the sum of the
-search allowances over all its division trees. The charge in
+For the common width the charge in
 \isa{batch\_work} adds $2x^4(D_{\rm div}+32M)$ to the merge charges of
 the two computed plans. The term in $M$ allows for the wide searches
 and preliminary passes. The theorem \isa{batch\_work\_bound} gives
@@ -3086,6 +3129,9 @@ from above even if few vertices are reachable.
 \toprule
 Algorithm & Public specification & Cost proved in Isabelle\\
 \midrule
+Separate widths & Unbounded integers, \isa{grid\_public} &
+Correction charges on the original input, including discarded
+divisions and the band fallback.\\[3pt]
 Common width & Unbounded integers, \isa{batch\_public} &
 Charges over the visited scales, including the band fallback.
 LLVM credits for constructing both nodes and executing their
@@ -4153,6 +4199,7 @@ Radix queue (\cref{sec:radix}) & \isa{rq\_push\_spec}, \isa{rq\_pop\_spec} & \is
 \Cref{thm:mikanformal} & \isa{band\_public\_correct}, \isa{rpublic\_spec}, \isa{rpublic\_correct}, \isa{public\_bound\_explicit}, \isa{rpublic\_mag} & \shortstack[l]{\isa{Mikan\_Band}\\\isa{Mikan\_RAM}}\\
 \midrule
 \Cref{thm:deepformal} & \isa{deep\_public\_correct}, \isa{deep\_all\_scale\_bills} & \isa{Mikan\_Deep}\\
+\Cref{thm:gridformal} & \isa{grid\_public\_correct}, \isa{grid\_all\_scale\_bills}, \isa{grid\_input\_correction\_charges} & \begin{tabular}[t]{@{}l@{}}\isa{Mikan\_Batch\_Signed}\\\isa{Mikan\_Batch\_Total}\end{tabular}\\
 Band LLVM & \isa{mikan\_public\_llvm}, \isa{mikan\_public\_observe}, \isa{mikan\_public\_credit\_bound}, \isa{mikan\_export\_llvm} & \isa{Mikan\_LLVM}\\
 \Cref{thm:verified} & \isa{mikan\_sparse\_correct}, \isa{mikan\_dense\_correct} & \isa{Mikan\_Entry\_Checks}\\
 \Cref{thm:ordered} & \isa{mikan\_sparse\_ordered\_correct} & \isa{Mikan\_Entry\_Checks}\\
