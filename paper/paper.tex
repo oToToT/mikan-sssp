@@ -75,13 +75,10 @@
 % The bounds. Change them here only.
 %   \MikanRate   the bound of this paper
 %   \ExactRate   exact searches inside divisions (history)
-%   \OnePeelRate exact searches and one peel at a wide cut (history)
 \newcommand{\MikanRate}{\frac{\log^{3/2} n}{\sqrt{\log\log n}}}
 \newcommand{\ExactRate}{\log^{3/2} n\,\sqrt{\log\log n}}
-\newcommand{\OnePeelRate}{\log^{3/2} n\,\log\log n}
 \newcommand{\MikanBound}{n+\frac{m\,\log^{3/2} n\,\log(nW)}{\sqrt{\log\log n}}}
 \newcommand{\ExactBound}{n+m\,\ExactRate\,\log(nW)}
-\newcommand{\OnePeelBound}{n+m\,\OnePeelRate\,\log(nW)}
 
 % Names of Isabelle facts and of program identifiers. paper/build.sh
 % checks that every name printed with \isa{} still exists.
@@ -5688,22 +5685,22 @@ The body of this paper presents one algorithm as if it had been designed
 in one piece. It was not. This appendix records how it developed: the
 versions that came before it and the bounds they gave, two small facts
 that steered the design, the ideas that did not work, and who did what.
-The sources are the history of the repository (291 commits between 23
-July and 13 December 2026) and the notes kept during the work. Dates
-are those of commits or notes.
+The sources are the notes kept during the work and the history of the
+repository through \texttt{c29021b7bc13}, spanning 23 July to
+14 December 2026. Dates are those of commits or notes.
 
 \Cref{fig:journey} shows the whole story in one picture: the exponent
 of $\log n$ in the time per scale, against the date on which each
 version first worked. From July to early December nothing moved. Then
-the bound fell in seven steps within a week, five of them on the last
+the bound fell in eight steps within a week, five of them on the last
 two days.
 
 \begin{figure}[!ht]
 \centering
-\begin{tikzpicture}[x=0.95cm,y=6cm,
+\begin{tikzpicture}[x=0.90cm,y=6cm,
   st/.style={circle,draw=Mikan,fill=white,inner sep=0.6pt,font=\scriptsize\bfseries,text=Mikan,minimum size=3.6mm}]
 % y: exponent of log n minus 3/2; factors of loglog n drawn as offsets of 0.04
-\draw[->] (-0.2,0)--(9.3,0);
+\draw[->] (-0.2,0)--(9.65,0);
 \draw[->] (-0.2,-0.02)--(-0.2,0.64);
 \node[font=\small,align=center,anchor=south] at (-0.2,0.64) {exponent of $\log n$\\ in the time per scale};
 \foreach \e/\t in {0/{$3/2$},0.25/{$7/4$},0.5/{$2$}}{
@@ -5717,16 +5714,16 @@ two days.
   \draw (\x,0.012)--(\x,-0.012);
   \node[below,font=\footnotesize] at (\x,-0.015) {\d};
 }
-\foreach \x in {6.0,6.8,7.6,8.6} \draw (\x,0.012)--(\x,-0.012);
-\draw[decorate,decoration={brace,mirror,amplitude=4pt}] (5.9,-0.03)--(8.7,-0.03);
-\node[below,font=\footnotesize,align=center] at (7.3,-0.05) {13 December,\\ morning to night};
+\draw[decorate,decoration={brace,mirror,amplitude=4pt}] (5.9,-0.045)--(8.55,-0.045);
+\node[below,font=\footnotesize] at (7.2,-0.075) {13 December};
+\node[below,font=\footnotesize] at (9.3,-0.075) {14 Dec};
 \draw[very thick,Mikan]
   (0,0.54)--(2.6,0.54)--(2.6,0.5)--(3.6,0.5)--(3.6,0.46)--(5.0,0.46)
   --(5.0,0.42)--(6.0,0.42)--(6.0,0.355)--(6.8,0.355)--(6.8,0.04)--(7.6,0.04)
-  --(7.6,0.02)--(8.6,0.02)--(8.6,0)--(9.1,0);
-\foreach \n/\x/\y in {1/0/0.54,2/2.6/0.5,3/3.6/0.46,4/5.0/0.42,5/6.0/0.355,6/6.8/0.04,7/7.6/0.02,8/8.6/0}
+  --(7.6,0.02)--(8.45,0.02)--(8.45,0)--(9.3,0)--(9.3,-0.02)--(9.65,-0.02);
+\foreach \n/\x/\y in {1/0/0.54,2/2.6/0.5,3/3.6/0.46,4/5.0/0.42,5/6.0/0.355,6/6.8/0.04,7/7.6/0.02,8/8.45/0,9/9.3/-0.02}
   \node[st] at (\x,\y) {\n};
-\node[anchor=north west,font=\footnotesize,inner sep=0pt] at (9.7,0.66) {%
+\node[anchor=north west,font=\footnotesize,inner sep=0pt] at (10.1,0.66) {%
 \renewcommand{\arraystretch}{1.25}%
 \begin{tabular}{@{}r@{\ \ }l@{}}
 1 & one merge per split: $\log^2n\,\log\log n$\\
@@ -5736,7 +5733,8 @@ two days.
 5 & batches: $\log^{15/8}n/\sqrt{\log\log n}$\\
 6 & growth cap: $\log^{3/2}n\,\log\log n$\\
 7 & second peel: $\log^{3/2}n\sqrt{\log\log n}$\\
-\textbf{8} & \textbf{aligned labels: $\log^{3/2}n$}\\
+8 & aligned labels: $\log^{3/2}n$\\
+\textbf{9} & shared remainder: $\log^{3/2}n/\sqrt{\log\log n}$\\
 \end{tabular}};
 \end{tikzpicture}
 \caption{The bound over time. Each numbered step is a version of
@@ -5753,7 +5751,7 @@ scale. The time axis is broken between July and December.}
 \begin{tikzpicture}[x=1cm,y=1cm,
   ev/.style={font=\footnotesize,align=left,anchor=west,text width=12.3cm,inner sep=1pt},
   dt/.style={font=\footnotesize\bfseries,anchor=east}]
-\draw[very thick,black!40] (0,0.3)--(0,-16.25);
+\draw[very thick,black!40] (0,0.3)--(0,-17.6);
 \foreach \y/\d/\c/\t in {
   0/{23 Jul}/black!45/{First C++ implementation of a decomposition-based solver, with one merge per split.},
   -1.0/{28--29 Nov}/LinkBlue/{The Isabelle proof of that solver begins. Writing out the round bound shows that the round limit in the code is too small by a factor of two, and it is doubled.},
@@ -5767,8 +5765,9 @@ scale. The time axis is broken between July and December.}
   -10.7/{13 Dec, afternoon}/Mikan/{\textbf{The second peel}: $\log^{3/2}n\sqrt{\log\log n}$. Paper proof and tests.},
   -11.8/{13 Dec, evening}/black!45/{The formal developments of the earlier versions are retired from the repository. This paper is rewritten as the account of one algorithm.},
   -12.9/{13 Dec, late}/LinkBlue/{The second peel is proved in Isabelle: correctness and charges of the algorithm with exact searches. The timed LLVM programs are composed up to all cuts of one call.},
-  -14.2/{13 Dec, night}/Mikan/{\textbf{Aligned labels}: $\log^{3/2}n$ (\cref{thm:main}). Paper proof, implementation and tests.},
-  -15.3/{14 Dec}/LinkBlue/{Aligned labels in every search, with a simpler queue, in C++ and in Isabelle: the charges of the formal solver reach $\log^{3/2}n$ (\cref{sec:formalcharge}). One node of the recursion is composed in LLVM. This paper follows that version.}}{
+  -14.2/{13 Dec, night}/Mikan/{\textbf{Aligned labels.} Rounding arrivals inside divisions gives $\log^{3/2}n$ per scale. Paper proof, implementation and tests.},
+  -15.3/{14 Dec}/Mikan/{\textbf{Shared remainder.} Keeping both directions permits the shorter local grid. Two peels at the heavy ending and aligned searches throughout give $\log^{3/2}n/\sqrt{\log\log n}$.},
+  -16.65/{14 Dec}/LinkBlue/{The two-grid solver is verified end to end in the timed LLVM semantics. A cycle of minimum mean can be returned within the same bound (\cref{thm:cycle,sec:verification}).}}{
   \fill[\c] (0,\y) circle (3pt);
   \node[dt] at (-0.3,\y) {\d};
   \node[ev,anchor=north west] at (0.35,\y+0.22) {\t};
@@ -5780,20 +5779,21 @@ the bound, blue the formal work.}
 \end{figure}
 
 Until 7 December the work was about implementing and verifying a known
-kind of algorithm, not about a new bound. It produced a C++ solver with
+kind of algorithm. It produced a C++ solver with
 one merge per split in the style of Duong~\cite{Duong26}, comparisons
 with Bellman--Ford, and then a formal proof of that solver. Two features of every later version come from
 this phase. A pass that changes no label certifies feasibility, so
-correctness never depends on a round limit. And a merge has a fixed
-round limit, which gives the proof one precise obligation.
+a returned price vector is feasible regardless of the round limit. A
+fixed limit gives the proof one further obligation, to show that the
+merge cannot fail on restricted costs.
 
 \subsection{The ladder of versions}
 
 \Cref{tab:ladder} lists the versions with the formal status each had
-when it was current. Only the last row is a claim of this paper. The
-formal developments of the earlier rows were removed from the
-repository on 13 December, when the solver changed under them. They can
-be found at commit \isaold{f269c2e}.
+when it was current. The last row is the main result. We also give
+proofs of the simple split and of a variant with exact searches
+(\cref{thm:simple,cor:exact}). The retired developments of the first
+few rows can be found at commit \isaold{f269c2e}.
 
 \begin{table}[!ht]
 \centering\small
@@ -5809,8 +5809,9 @@ Division with restarts (``deep'') & $(\log n/\log\log n)^2$ & $\tau=\Theta(\log\
 Batching, one width & $\log^{15/8}n/\sqrt{\log\log n}$ & Tolerance rule, wide cuts from seed sets & Correctness and charges in HOL\\
 Separate grids, one peel & $\log^{3/2}n\,\log\log n$ & Growth cap, two grids, integer queue & Correctness and charges in HOL, operations in LLVM\\
 Two peels, exact searches & $\log^{3/2}n\sqrt{\log\log n}$ & Second peel at wide cuts & Correctness and charges in HOL, timed LLVM programs up to all cuts of one call\\
+Aligned searches & $\log^{3/2}n$ & Aligned labels and a queue of constant cost, with a growth cap on both grids & Paper proof and tests, later correctness and charges in HOL\\
 \midrule
-\textbf{Mikan} & $\log^{3/2}n$ & Aligned labels in every search, queue of constant cost, small calls by divisions of depth one & Paper proof, tests, correctness and charges in HOL (\cref{sec:formalcorrect,sec:formalcharge})\\
+\textbf{Mikan} & $\MikanRate$ & Shared remainder, shorter local grid, two peels at heavy endings & Timed LLVM refinement including a minimum-mean cycle (\cref{sec:verification})\\
 \bottomrule
 \end{tabular}
 \caption{The versions of the algorithm. The library entry points still
@@ -5818,18 +5819,15 @@ run the generated code of the first row.}
 \label{tab:ladder}
 \end{table}
 
-\paragraph{Switching the ingredients off.}
-The ladder can also be read downward, as an ablation of Mikan (compare
-\cref{tab:bill-overview}). Without aligned labels the searches of a
-division cost $O(\log L)$ per record, and the best depth gives
-$O(\ExactBound)$. Without the second peel as well, $\Nwide=O(b\sqrt L)$
-is the largest term, the best depth is $\sqrt L/4$, and the bound is
-$O(\OnePeelBound)$. Without the wide chain and the division, every call
-uses the simple split of \cref{sec:localsplit}, and the cost per credit
-is $\Nsm=O(L/b)$: this is \cref{thm:simple}. With a test on single shells there is no peel and
-only one merge per call. Its number of rounds is the number of shells,
-which is $\Theta(L\log L)$ in the worst case, and a correction costs
-$O(VL^2\log L)$. This was the starting point.
+\paragraph{Why the last two savings are different.}
+In the previous version, with the local growth cap, the final merge
+of a division cost $O(L/\tau)$ per credit. With exact searches the
+other term was $O(b\tau)$, giving $O(\ExactBound)$ in total. Aligned
+searches removed the factor $b$ on the searches. The last step reduces
+the \emph{merge} term to $O(L/(b\tau))$. In particular even exact
+searches with the new grid give $O(n+m\log^{3/2}n\,\log(nW))$
+(\cref{cor:exact}). The same bound had taken aligned labels on the
+old grid. The current algorithm combines both savings.
 
 \subsection{Two facts that steered the design}
 
@@ -5856,10 +5854,10 @@ $\mu/2^h\le\mu/16$, below the heavy threshold. Each phase has $L$
 increments, and there are $\lg L-3$ phases.
 \end{proof}
 
-So with one merge per split and one round per shell, a merge needs
-$\Theta(L\log L)$ rounds in the worst case, which is the factor
-$\log\log n$ in the first row of \cref{tab:ladder}. This is the reason
-why Mikan changes the test instead of the count.
+Thus an analysis that budgets a constant number of rounds per shell
+must allow $\Theta(L\log L)$ rounds. This explains the factor
+$\log\log n$ in the first row of \cref{tab:ladder}. A merge may
+terminate much earlier.
 
 The second fact concerns the block test of the version with one level
 of peels, which had no growth cap.
@@ -5915,8 +5913,8 @@ the information in a sequence of masses and give no lower bound for
 shortest paths. The staircase seemed for a while to leave little room
 for improvement. But it bounds the number of blocks of one search,
 whereas the question that matters is how much credit one merge can
-earn. The division answers that question differently: it leaves the
-number of rounds at $O(L)$ and lets the leaves earn $\tau$ bits each.
+earn. A division can use $O(L/b)$ rounds for the last merge, while the
+small leaves earn $\tau$ bits each.
 
 \subsection{A heuristic barrier and how the peel avoids it}
 
@@ -6036,7 +6034,7 @@ proof replaced it by a plain scan with four cursors, after the
 observation that the seeds of a wide search are numerous enough to pay
 for every shell of a block (\cref{sec:searchcost}).
 
-\paragraph{Rounding arrivals, not lengths.}
+\paragraph{Rounding arrivals.}
 With two peels the only term above $\sqrt L$ was the queue of the
 searches inside a division, and the notes of 13 December contain a plan
 to remove it: round every edge length down to a power of two, so that a
@@ -6044,21 +6042,29 @@ search meets few distinct lengths, keep one first-in first-out list per
 length, and find the least list head with a Q-heap of Fredman and
 Willard~\cite{FredmanW94}. The plan marks its own weak point, the
 constant-time structure on $O(\log n)$ list heads. The solution
-recorded later the same day changes one thing. It rounds the
-\emph{arrival} $r+\omega$ and not the length $\omega$. Then all keys
-of one grain lie on one lattice, the lattices of different grains are
-nested, and a clock that steps along the finest active lattice replaces
-the Q-heap. No instruction for the position of a bit is needed. The
-price is that the increment along an edge now depends on the label at
-its tail, so the labels are no longer distances in any graph. What
-survives is exactly what the cuts use: monotonicity, for Dijkstra's
-argument, the bound by the length of the edge, for crossing costs and
-peels, and the factor two, for diameters. The grid length
-$\lfloor\Delta/32\rfloor$ had been chosen with slack and absorbs the
-factor two without change: the middle piece of a heavy ending has
-weak diameter at most $16D$ in place of $8D$ now that the wide searches
-are aligned as well ($12D$ while they were exact), and
-$16D\le\lfloor\Delta/2\rfloor$ uses the slack up exactly.
+recorded later the same day rounds the \emph{arrival} $r+\omega$.
+Then all keys of one grain lie on one lattice, the lattices of
+different grains are nested, and a clock that steps along the finest
+active lattice replaces the Q-heap. No instruction for the position of
+a bit is needed. The increment along an edge now depends on the label
+at its tail. Monotonicity still gives Dijkstra's argument, the upper
+bound by the length of the edge pays for crossings, and the factor
+two suffices for diameters. At a heavy ending, using aligned labels
+in all four stretches gives the diameter bound $16D$, up from $8D$
+with exact labels. With $D=\lfloor\Delta/32\rfloor$ this fits the
+budget $\lfloor\Delta/2\rfloor$ exactly at multiples of $32$.
+
+\paragraph{Keeping cuts from both directions.}
+A local search may visit much more mass than it removes. The earlier
+version could discard all the cuts from one direction, so each block
+needed the growth cap. Keeping every winning core on one shared
+remainder makes its padded child available to pay for that search.
+The charge telescopes even when the child is split again
+(\cref{sec:divcost}). This returns the local grid to $O(L/b)$ blocks.
+The heavy ending needs two peels as well, since its last merge can
+spend only $O(\sqrt{L/b})$ per unit of mass. The $\tau$ levels and
+$O(L/(b\tau))$ merge cost per credit then balance as in
+\cref{fig:balance}.
 
 \subsection{Who did what}
 
@@ -6066,8 +6072,10 @@ This work was done by one person with two AI coding assistants, Claude
 Code (Anthropic) and Codex (OpenAI), which were used throughout: to
 discuss and analyze ideas, to write the C++ code and its tests, to
 write the Isabelle proofs, to run experiments and to write and revise
-this text. Of the 291 commits in the repository, 143 name Codex as a
-co-author, 90 name Claude, and the rest name no assistant. Several
+this text. Of the 395 commits through \texttt{c29021b7bc13}, 143 name
+Codex as a co-author and 106 name Claude, with 11 naming both. Those
+counts describe commit messages. They cannot establish who first
+proposed an idea. Several
 steps of the algorithm were first proposed by an assistant, others by
 the author, and for some the record does not say. \Cref{tab:roles}
 gives what the record shows. Where it is silent the table says so
