@@ -41,16 +41,16 @@ context band_csr
 begin
 
 lemma local_lengths:
-  assumes P: "P \<subseteq> V" "P \<noteq> {}" and inv: "call_inv E c P d"
+  assumes P: "P \<subseteq> V" "P \<noteq> {}"
   shows "length (local_kids P) \<le> 4*G.vol P" "length (local_outer_sets P) \<le> 7*G.vol P"
-  using local_row_limit[OF P(1) inv] G.vol_pos[OF P] by arith+
+  using local_row_count[OF P(1)] G.vol_pos[OF P] by arith+
 
 lemma local_clip_limit:
   assumes P: "P \<subseteq> V" "P \<noteq> {}" and inv: "call_inv E c P d"
-    and rows: "map (\<lambda>x. set (snd x)) os = local_outer_sets P"
+    and scale: "32*D \<le> d" and rows: "map (\<lambda>x. set (snd x)) os = local_outer_sets P"
     and sort: "\<And>x. x \<in> set os \<Longrightarrow> sorted_wrt (<) (snd x)"
     and xs: "sorted_wrt (<) xs" "set xs \<subseteq> P"
-  shows "6 * length xs + clip_charge os + 2 \<le> 49 * G.vol P"
+  shows "6 * length xs + clip_charge os + 2 \<le> 49 * G.vol P + local_peel P"
 proof -
   have row: "length (snd x) \<le> G.vol (set (snd x))" if x: "x \<in> set os" for x
   proof -
@@ -60,12 +60,12 @@ proof -
   qed
   have s: "sum_list (map (\<lambda>x. length (snd x)) os) \<le> sum_list (map G.vol (local_outer_sets P))"
     unfolding rows[symmetric] map_map comp_def by (rule sum_list_mono, rule row)
-  have l: "length os \<le> 7 * G.vol P" using local_lengths(2)[OF P inv] arg_cong[OF rows, of length] by simp
+  have l: "length os \<le> 7 * G.vol P" using local_lengths(2)[OF P] arg_cong[OF rows, of length] by simp
   have count: "clip_charge os = sum_list (map (\<lambda>x. length (snd x)) os) + 5 * length os + 1"
     by (induction os) simp_all
   have d: "distinct xs" using xs(1) by (simp add: strict_sorted_iff)
   have x: "length xs \<le> G.vol P" using thin_capacity[OF d refl subset_trans[OF xs(2) P(1)]] G.vol_mono[OF xs(2) P(1)] by linarith
-  show ?thesis using order_trans[OF s conjunct1[OF local_row_limit[OF P(1) inv]]] x l G.vol_pos[OF P]
+  show ?thesis using s[unfolded local_row_mass[OF P(1) inv scale]] x l G.vol_pos[OF P]
     by (simp only: count distrib_right; linarith)
 qed
 

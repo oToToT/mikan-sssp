@@ -101,12 +101,12 @@ proof -
 qed
 
 lemma restrict_rows:
-  assumes P: "P \<subseteq> V" "P \<noteq> {}" and inv: "call_inv E c P d"
+  assumes P: "P \<subseteq> V" "P \<noteq> {}" and inv: "call_inv E c P d" and scale: "32*D \<le> d"
     and xs: "sorted_wrt (<) xs" "set xs \<subseteq> P"
     and z: "split_rows P Ps z" and mem: "scratch_ok j work"
     and fit: "7 * G.vol P + 1 < max_snat LENGTH('l)"
   shows "wrestrict_rows TYPE('l) xs z work \<le>
-    SPECT (emb (\<lambda>r. r = expansion P (set xs) work) (lift_acost ((49 * G.vol P) *m Kclip)))"
+    SPECT (emb (\<lambda>r. r = expansion P (set xs) work) (lift_acost ((49 * G.vol P + local_peel P) *m Kclip)))"
 proof -
   obtain ks os t bi v bo where fields: "z = (length ks,length os,map Some ks,t,bi,map Some os,v,bo)"
     "ks = ordered_kids (local_kids P)" "map (\<lambda>r. set (snd r)) os = local_outer_sets P"
@@ -117,7 +117,7 @@ proof -
   have dist: "distinct xs" using xs(1) by (simp add: strict_sorted_iff)
   have xlen: "length xs \<le> G.vol P"
     by (rule order_trans[OF thin_capacity[OF dist refl subset_trans[OF xs(2) P(1)]] G.vol_mono[OF xs(2) P(1)]])
-  have olen: "length os \<le> 7 * G.vol P" using local_lengths(2)[OF P inv] arg_cong[OF fields(3), of length] by simp
+  have olen: "length os \<le> 7 * G.vol P" using local_lengths(2)[OF P] arg_cong[OF fields(3), of length] by simp
   have len: "length xs < max_snat LENGTH('l)" "length os < max_snat LENGTH('l)" using fit xlen olen by linarith+
   have row: "length (snd r) + length (snd r) + 1 < max_snat LENGTH('l)" "set (snd r) \<subseteq> {..<N}"
     if r: "r \<in> set os" for r
@@ -130,7 +130,7 @@ proof -
     then show "length (snd r) + length (snd r) + 1 < max_snat LENGTH('l)" using fit by linarith
     show "set (snd r) \<subseteq> {..<N}" using ps P region by blast
   qed
-  note cost = local_clip_limit[OF P inv fields(3) sort xs]
+  note cost = local_clip_limit[OF P inv scale fields(3) sort xs]
   have scan: "wclip_set TYPE('l) xs (length os) (map Some os) ua \<le>
     SPECT (emb (\<lambda>r. r = (clip_table (set xs) os,ua)) (lift_acost ((6*length xs + clip_charge os + 2) *m Kclip)))"
     by (rule clip_set_spec[OF clear sub len row])
@@ -144,30 +144,31 @@ proof -
     using cost by simp
 qed
 
-abbreviation "expand_rate \<equiv> 1000000::nat"
+abbreviation "expand_rate \<equiv> 20000::nat"
+abbreviation "expand_units P \<equiv> G.vol P + local_work P"
 
 definition expanded where
-  "expanded t P A z \<longleftrightarrow> (\<exists>work j. z = expansion P A work \<and> t\<le>j \<and> j\<le>t+62*G.vol P \<and> scratch_ok j work)"
+  "expanded t P A z \<longleftrightarrow> (\<exists>work j. z = expansion P A work \<and> t\<le>j \<and> j\<le>t+8*expand_units P \<and> scratch_ok j work)"
 
 lemma expansion_price:
-  assumes n: "n \<le> T" and pos: "1 \<le> T" and al: "al \<le> 60*T"
-  shows "n + 1 + (16000*(al+T) + 49*T) \<le> expand_rate*T"
-  using n pos al by (simp only: distrib_left; linarith)
+  fixes n T al peel :: nat
+  assumes n: "n \<le> T" and pos: "1 \<le> T"
+  shows "n + 1 + (16000*(al+T) + (49*T+peel)) \<le> expand_rate*(T+(al+peel))"
+  using n pos by (simp only: distrib_left; linarith)
 
 theorem expand_piece:
   assumes P: "P \<subseteq> V" "P \<noteq> {}" and Ps: "sorted_wrt (<) Ps" "set Ps = P"
-    and inv: "call_inv E c P d" and xs: "sorted_wrt (<) xs" "set xs \<subseteq> P"
-    and mem: "scratch_ok t z" and epoch: "t+62*G.vol P < max_snat LENGTH('l)"
+    and inv: "call_inv E c P d" and scale: "32*D \<le> d" and xs: "sorted_wrt (<) xs" "set xs \<subseteq> P"
+    and mem: "scratch_ok t z" and epoch: "t+8*expand_units P < max_snat LENGTH('l)"
   shows "wexpand_piece TYPE('l) local_cfg Ps xs z \<le>
-    SPECT (emb (expanded t P (set xs)) (lift_acost ((expand_rate * G.vol P) *m Kexpand)))"
+    SPECT (emb (expanded t P (set xs)) (lift_acost ((expand_rate * expand_units P) *m Kexpand)))"
 proof -
   let ?M = "G.vol P"
   note f = piece_fit[OF P(1) Ps]
-  note al = cap_total[OF P(1)]
   have v: "1 \<le> ?M" by (rule G.vol_pos[OF P])
   have safe: "7*?M + 1 < max_snat LENGTH('l)" "t+single_al P+2 < max_snat LENGTH('l)"
-    using v al epoch by arith+
-  note price = expansion_price[OF f(1) v al]
+    using v epoch unfolding distrib_left by linarith+
+  note price = expansion_price[OF f(1) v, where al="single_al P" and peel="local_peel P"]
   note take = spec_weaken[OF wvs_flat_take_spec[OF f(3)] costmult_mono_right[OF Kexpand_parts(1)]]
   have pos: "0<?M" using v by simp
   note build = spec_weaken[OF wlocal_split_spec[OF P(1) inv pos Ps mem safe(2)] costmult_mono_right[OF Kexpand_parts(2)]]
@@ -180,8 +181,8 @@ proof -
     proof -
       obtain j where a: "split_rows P Ps (fst y)" "t\<le>j" "j\<le>t+single_al P+2" "scratch_ok j (snd y)"
         using h unfolding split_post_def by blast
-      have j: "j \<le> t+62*?M" using a(3) al v by arith
-      note run = restrict_rows[OF P inv xs a(1,4) safe(1)]
+      have j: "j \<le> t+8*expand_units P" using a(3) v unfolding distrib_left by linarith
+      note run = restrict_rows[OF P inv scale xs a(1,4) safe(1)]
       show ?thesis unfolding case_prod_unfold mop_free_def nres_bind_left_identity
         by (rule spec_postK[OF spec_weaken[OF run costmult_mono_right[OF Kexpand_parts(3)]]])
           (unfold expanded_def, rule exI[of _ "snd y"], rule exI[of _ j], intro conjI a j, assumption)
