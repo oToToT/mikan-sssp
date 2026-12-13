@@ -279,3 +279,32 @@ session Mikan_Prepare_Call in prepare_call = Mikan_Call_Parameters +
 session Mikan_Call_Time in call_time = Mikan_Prepare_Call +
   description "Restoring scratch memory and pricing the recursive schedules."
   theories Call_Time
+
+session Mikan_Node_Action in node_action = Mikan_Call_Time +
+  description "Choosing, building and executing the recursive node."
+  theories Node_Action_W
+
+session Mikan_Node_Budget in node_budget = Mikan_Node_Action +
+  description "One recursive node with the children prepaid by the correction tree."
+  theories Node_Budget
+
+session Mikan_Region_Words in region_words = Mikan_Node_Budget +
+  description "A polynomial bound on every word in the regional solver."
+  sessions Mikan_Region_Clock
+  theories Region_Words
+
+session Mikan_Region_Step in region_step = Mikan_Region_Words +
+  description "Payment for a recursive step from its subtree."
+  theories Region_Step
+
+session Mikan_Region_Program in region_program = Mikan_Region_Step +
+  description "Running a signed trial and choosing the recursive correction."
+  theories Region_Program_W
+
+session Mikan_Region_Rec in region_rec = Mikan_Region_Program +
+  description "Closing the recursive call in the LLVM and cost semantics."
+  theories Region_Rec_W
+
+session Mikan_Region_Solver in region_solver = Mikan_Region_Rec +
+  description "Correctness and time of the recursive solver with shared working memory."
+  theories Region_Solver
