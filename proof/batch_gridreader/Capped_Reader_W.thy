@@ -1,13 +1,12 @@
-section \<open>A linear scan of the capped local grid on words\<close>
+section \<open>Word scans on the local and nested grids\<close>
 theory Capped_Reader_W
   imports "Mikan_Batch_LLVM.Batch_Reader_W" "Mikan_Batch_LLVM.Batch_Slices_W"
 begin
 
-text \<open>The early exit uses a second mass parameter H, so the local and
-  wide grids can share the same capped scan. On the local grid H is T.
-  On the wide grid it is twice T plus one. A rejected
-  block must contain a new record. This pays for moving the block
-  cursor even when many shells are empty.\<close>
+text \<open>The nested grid caps the gain of a light block. A rejected
+  block contains a new record, which pays for moving the block cursor
+  even when many shells are empty. The local grid instead uses the
+  original dyadic scan, including blocks with large multiplicative gain.\<close>
 
 context rreader
 begin
@@ -29,40 +28,7 @@ proof -
   then show ?thesis by (rule grow_ct) simp
 qed
 
-lemma cap_choice_rule:
-  "local_pick L T G wt n = (case cap_find T 0 of None \<Rightarrow> None
-     | Some k \<Rightarrow> if cap_heavy T k then Some (Heavy_Block k)
-       else map_option (Light_Cut k) (List.find (dy_shell L T wt) [4*G*k+G..<4*G*k+3*G]))"
-proof (cases "cap_find T 0")
-  case None then show ?thesis by (simp add: capped_pick_def)
-next
-  case (Some k)
-  have hit: "cap_accept T k" using Some by (auto simp: find_Some_iff)
-  show ?thesis
-  proof (cases "cap_heavy T k")
-    case True
-    then show ?thesis by (simp add: capped_pick_def Some True del: mult_Suc_right)
-  next
-    case False
-    have dy: "dy_block L T G wt k" using hit False unfolding capped_block_def by blast
-    have same: "List.find (band_cut_test L T G wt) [4*G*k+G..<4*G*k+3*G] =
-        List.find (dy_shell L T wt) [4*G*k+G..<4*G*k+3*G]"
-    proof (rule find_cong)
-      fix i assume "i \<in> set [4*G*k+G..<4*G*k+3*G]"
-      then have i: "4*G*k+G \<le> i" "i < 4*G*k+3*G" by simp_all
-      show "band_cut_test L T G wt i = dy_shell L T wt i"
-        by (rule light_block_cut[OF _ dy i]) (rule wt_mono)
-    qed simp
-    show ?thesis by (simp add: capped_pick_def Some same del: mult_Suc_right)
-  qed
-qed
-
 end
-
-text \<open>The shell search and extraction need no changes. For the block
-  pass, test whether the increment exceeds the old mass. Subtracting
-  with saturation avoids forming twice the old mass. A heavy block
-  always terminates the scan, even if it fails the cap.\<close>
 
 definition wcapped_hit :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat
     \<Rightarrow> (bool,ecost) nrest" where
@@ -93,10 +59,10 @@ sepref_def wcapped_hit_impl is "uncurry5 (PR_CONST (wcapped_hit TYPE('l::len2)))
 
 definition Kcapped :: "(char list,nat) acost" where
   "Kcapped = Kbatch_slice + cost ''mul'' 1 + cost ''icmp_sle'' 1 + cost ''and'' 1 + cost ''or'' 1
-      + cost ''call'' 1 + blk_dz + blk_sz + (cost ''add'' 1 + cost ''icmp_slt'' 1 + cost ''and'' 1)"
+      + cost ''call'' 1 + blk_dz + blk_sz + (cost ''add'' 1 + cost ''icmp_slt'' 1 + cost ''and'' 1) + 2 *m Kc"
 
 lemma wfR2_Kcapped: "wfR2 Kcapped"
-  by (simp add: Kcapped_def wfR2_Kbatch_slice blk_dz_def blk_sz_def)
+  by (simp add: Kcapped_def wfR2_Kbatch_slice blk_dz_def blk_sz_def Kc_def wfR2_Kp wfR2_costmult)
 
 lemma capped_ops:
   "Kbatch_slice \<le> Kcapped" "cost ''mul'' 1 \<le> Kcapped" "cost ''icmp_sle'' 1 \<le> Kcapped"
@@ -317,156 +283,27 @@ qed
 
 end
 
-definition wcapped_shell :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> (nat \<times> nat) list \<Rightarrow> nat list
-    \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> (wch,ecost) nrest" where
-  "wcapped_shell TY mass pts bt L T G D S k = doN {
-     ASSERT (4 < max_snat LENGTH('l) \<and> 3 < max_snat LENGTH('l) \<and> 4*G < max_snat LENGTH('l)
-       \<and> 4*G*k < max_snat LENGTH('l) \<and> 4*G*k+G < max_snat LENGTH('l) \<and> 3*G < max_snat LENGTH('l)
-       \<and> 4*G*k+3*G < max_snat LENGTH('l));
-     g4 \<leftarrow> SPECc2 ''mul'' (*) 4 G;
-     m \<leftarrow> SPECc2 ''mul'' (*) g4 k;
-     a \<leftarrow> SPECc2 ''add'' (+) m G;
-     ra \<leftarrow> wrad TY D S a;
-     (pa,sa) \<leftarrow> wadv TY mass pts ra (0,0);
-     g3 \<leftarrow> SPECc2 ''mul'' (*) 3 G;
-     e \<leftarrow> SPECc2 ''add'' (+) m g3;
-     (i,p,s,hit) \<leftarrow> wspass TY mass pts bt L T D S e (a,pa,sa,False);
-     RETURN (hit,False,k,i) }"
-
-sepref_register "wcapped_shell TYPE('l::len2)"
-sepref_def wcapped_shell_impl is "uncurry8 (PR_CONST (wcapped_shell TYPE('l::len2)))"
-  :: "(wgs_nat TYPE('l))\<^sup>k *\<^sub>a (bkt_assn TYPE('l))\<^sup>k *\<^sub>a (wgs_nat TYPE('l))\<^sup>k
-      *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
-      *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
-      \<rightarrow>\<^sub>a wch_assn TYPE('l)"
-  unfolding PR_CONST_def wcapped_shell_def
-  apply (annot_snat_const "TYPE('l)")
-  by sepref_solver
-
-context cap_word_reader
-begin
-
-abbreviation "cap_shell k \<equiv>
-  map_option (Light_Cut k) (List.find (dy_shell L T wt) [4*G*k+G..<4*G*k+3*G])"
-
-lemma shell_spec:
-  assumes k: "k < n"
-  shows "wcapped_shell TYPE('l) mass pts bt L T G D S k \<le>
-    capped_spec (\<lambda>x. cab x = cap_shell k) (46*q+52)"
-proof -
-  let ?a = "4*G*k+G" and ?e = "4*G*k+3*G"
-  let ?s = "(?a,ct ?a,wt ?a,False)"
-  have ae: "?a \<le> ?e" by simp
-  have e: "?e \<le> 4*G*Suc n" using mult_le_mono2[OF less_imp_le[OF k], of "4*G"]
-    unfolding mult_Suc_right by arith
-  have eb: "?e < max_snat LENGTH('l)" using e sizes(3) bm by arith
-  have da: "D*?a < max_snat LENGTH('l)" using mult_le_mono2[OF order_trans[OF ae e], of D] sizes(4) bm by arith
-  have init: "SI ?a ?e (sab ?s)" using ae by (simp add: sab_def SI_def cnt_le)
-  note W = simr_mono[OF wspass_simr[OF records indices bounds table fit fL e init] cpass_le]
-  have s: "sab ?s = (?a,ct ?a,wt ?a,None)" by (simp add: sab_def)
-  note C = spec_moreK[OF W[unfolded simr_def s] spass_spec(2)[OF ae]]
-  have pass: "wspass TYPE('l) mass pts bt L T D S ?e ?s \<le>
-     capped_spec (\<lambda>y. snd (snd (snd (sab y))) = List.find (dy_shell L T wt) [?a..<?e]) (40*q+43)"
-    by (rule spec_postK[OF C]) (use spass_spec(1)[OF ae] in metis)
-  show ?thesis unfolding wcapped_shell_def
-    apply (rule spec_moreK)
-     apply (rule spec_assertK, use eb step_bounds(2)[OF k] fits(4) in arith)
-     apply (rule spec_bindK[OF cpass_mul], hypsubst)+
-     apply (rule spec_bindK[OF cpass_add], hypsubst)
-     apply (rule spec_bindK[OF cpass_rad[OF da]], hypsubst)
-     apply (rule spec_bindK[OF first_scan], hypsubst, simp only: prod.case)
-     apply (rule spec_bindK[OF cpass_mul], hypsubst)
-     apply (rule spec_bindK[OF cpass_add], hypsubst)
-     apply (rule spec_bindK[OF pass, where b=0])
-     apply (simp only: case_prod_unfold)
-     apply (rule spec_retK)
-     apply (simp only: sab_def cab_def case_prod_unfold fst_conv snd_conv)
-     apply (metis option.map if_True if_False)
-    by arith
-qed
-
-end
-
-definition wcapped_pick :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> (nat \<times> nat) list \<Rightarrow> nat list
-    \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> wps \<Rightarrow> (wch,ecost) nrest" where
-  "wcapped_pick TY mass pts bt L T G D S x = (case x of (k,p,s,hit) \<Rightarrow>
-    MIf hit (doN {
-       ASSERT (8 < max_snat LENGTH('l) \<and> T+7 < max_snat LENGTH('l));
-       h \<leftarrow> SPECc2 ''add'' (+) T 7;
-       t \<leftarrow> wdivz h 8;
-       heavy \<leftarrow> SPECc2 ''icmp_sle'' (\<le>) t s;
-       MIf heavy (RETURN (True,True,k,0)) (wcapped_shell TY mass pts bt L T G D S k) })
-      (RETURN (False,False,0,0)))"
-
-definition wcapped_choose :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> (nat \<times> nat) list \<Rightarrow> nat list
-    \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> (wch,ecost) nrest" where
-  "wcapped_choose TY mass pts bt L T G n D S = doN {
-    (p,s) \<leftarrow> wadv TY mass pts 0 (0,0);
-    result \<leftarrow> wcapped_loop TY mass pts bt L T T G n D S (0,p,s,False);
-    wcapped_pick TY mass pts bt L T G D S result }"
-
-sepref_register "wcapped_pick TYPE('l::len2)" "wcapped_choose TYPE('l::len2)"
-
-sepref_def wcapped_pick_impl is "uncurry8 (PR_CONST (wcapped_pick TYPE('l::len2)))"
-  :: "(wgs_nat TYPE('l))\<^sup>k *\<^sub>a (bkt_assn TYPE('l))\<^sup>k *\<^sub>a (wgs_nat TYPE('l))\<^sup>k
-      *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
-      *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (wps_assn TYPE('l))\<^sup>k
-      \<rightarrow>\<^sub>a wch_assn TYPE('l)"
-  unfolding PR_CONST_def wcapped_pick_def
-  apply (annot_snat_const "TYPE('l)")
-  by sepref_solver
-
-sepref_def wcapped_choose_impl is "uncurry8 (PR_CONST (wcapped_choose TYPE('l::len2)))"
-  :: "(wgs_nat TYPE('l))\<^sup>k *\<^sub>a (bkt_assn TYPE('l))\<^sup>k *\<^sub>a (wgs_nat TYPE('l))\<^sup>k
-      *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
-      *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
-      \<rightarrow>\<^sub>a wch_assn TYPE('l)"
-  unfolding PR_CONST_def wcapped_choose_def
-  apply (annot_snat_const "TYPE('l)")
-  by sepref_solver
-
 context cap_word_reader
 begin
 
 abbreviation "cap_answer \<equiv> local_pick L T G wt n"
 
-lemma pick_spec:
-  "wcapped_pick TYPE('l) mass pts bt L T G D S (cap_result T 0) \<le>
-    capped_spec (\<lambda>x. cab x = cap_answer) (46*q+57)"
-proof (cases "cap_find T 0")
-  case None
-  show ?thesis unfolding cap_choice_rule None option.case wcapped_pick_def prod.case
-    apply (rule spec_moreK, rule cpass_if[where n=0])
-      apply blast
-     apply (rule spec_retK, simp add: cab_def)
-    by arith
-next
-  case (Some k)
-  have kn: "k < n" using Some by (auto simp: find_Some_iff)
-  show ?thesis unfolding cap_choice_rule Some option.case wcapped_pick_def prod.case
-    apply (rule spec_moreK, rule cpass_if)
-      apply (rule spec_assertK, use fits(4) plus in arith)
-      apply (rule spec_bindK[OF cpass_add], hypsubst)
-      apply (rule spec_bindK[OF cpass_div], hypsubst)
-      apply (rule spec_bindK[OF cpass_cmp], hypsubst)
-      apply (rule cpass_if[where n="46*q+52"])
-       apply (rule spec_retK, simp add: cab_def)
-      apply (rule spec_postK[OF shell_spec[OF kn]], simp)
-     apply blast
-    by arith
-qed
-
 lemma choose_spec:
-  "wcapped_choose TYPE('l) mass pts bt L T G n D S \<le>
+  "wrchoose TYPE('l) mass pts bt L T T G n D S \<le>
     capped_spec (\<lambda>x. cab x = cap_answer) (82*q+87)"
 proof -
-  have start: "(0,cnt ps 0,prefix_weight mass ps 0,False) = cap_start 0" by simp
-  show ?thesis unfolding wcapped_choose_def
-    apply (rule spec_moreK)
-     apply (rule spec_bindK[OF first_scan], hypsubst, simp only: prod.case start)
-     apply (rule spec_bindK[OF loop_bound[OF plus zero_le]], hypsubst)
-     apply (rule pick_spec)
-    by arith
+  have bill: "2 *m Kc \<le> Kcapped" unfolding Kcapped_def
+    by (rule acost_le_add_left)
+  note w = wrchoose_simr[OF records indices bounds table fit sizes(5) fL]
+  have eq: "tval (rchoose T) = cap_answer"
+    unfolding rchoose_spec(1) guarded_choice_def choose_band_def by simp
+  have tm: "ttime (rchoose T) \<le> (82*q+87)*2"
+    by (rule order_trans[OF rchoose_spec(2)]) arith
+  show ?thesis
+    apply (rule spec_weaken[OF _ costmult_mono_right[OF bill]])
+    unfolding costmult_assoc
+    apply (rule spec_postK[OF spec_moreK[OF w[unfolded simr_def] tm]])
+    by (simp add: eq)
 qed
 
 end
@@ -495,7 +332,7 @@ definition wcapped_emit :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow>
 definition wcap_read :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> (nat \<times> nat) list \<Rightarrow> nat list
     \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> grid_config \<Rightarrow> bool \<Rightarrow> nat \<Rightarrow> (wrs,ecost) nrest" where
   "wcap_read TY mass pts bt L T D cfg stop ik = (case cfg of (G,n,S,w) \<Rightarrow> doN {
-     answer \<leftarrow> wcapped_choose TY mass pts bt L T G n D S;
+     answer \<leftarrow> wrchoose TY mass pts bt L T T G n D S;
      wcapped_emit TY mass pts D (G,n,S,w) stop ik answer })"
 
 sepref_register "wcapped_emit TYPE('l::len2)" "wcap_read TYPE('l::len2)"
@@ -571,7 +408,7 @@ proof -
     have ch: "cap_answer = Some ?z" using got by (simp add: x True cab_def)
     have kn: "k < n"
     proof -
-      have "block_of ?z < n" by (rule batch_pick_parts[OF ch]) simp
+      have "block_of ?z < n" by (rule choose_band_parts[OF ch]) simp
       then show ?thesis by (cases h) (simp_all add: block_of_def)
     qed
     have bk: "block_end G ?z = cap_index (Suc k)" by (cases h) (simp_all add: block_end_def block_of_def)

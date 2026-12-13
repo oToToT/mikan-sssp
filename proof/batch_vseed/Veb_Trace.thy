@@ -50,7 +50,11 @@ proof -
   obtain y where gy: "local_pick L T Gr.G0 ?f Gr.N0 = Some y"
     and oky: "\<not> inc_le inc1 (int (cap_rad (block_end Gr.G0 y)))"
     using nm by (auto simp: cap_read_def split: option.splits if_splits)
-  have ye: "block_end Gr.G0 y \<le> cap_shells" by (rule batch_end_le[OF gy])
+  have ye: "block_end Gr.G0 y \<le> cap_shells"
+  proof -
+    have "block_of y < Gr.N0" by (rule choose_band_parts[OF gy]) simp
+    then show ?thesis unfolding block_end_def by (intro mult_le_mono2) simp
+  qed
   have below: "prefix_ball ps1 r = prefix_ball ps2 r \<and> prefix_weight mass ps1 r = prefix_weight mass ps2 r"
     if r: "r \<le> cap_rad (block_end Gr.G0 y)" for r
   proof -
