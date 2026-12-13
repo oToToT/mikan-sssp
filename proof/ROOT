@@ -421,3 +421,20 @@ session Mikan_Front_Cert in front_cert = Mikan_Front_Trim +
 session Mikan_Front_Volume in front_volume = Mikan_Front_Cert +
   description "Input weight, row degrees and total volume."
   theories Front_Volume_W
+
+session Mikan_Public_Input in public_input = Mikan_Front_RAM +
+  description "A single polynomial word bound for all input arrays and price updates."
+  theories Public_Input
+
+session Mikan_Public_Algorithm in public_algorithm = Mikan_Front_Volume +
+  description "The full edge-list program with separate buffers for all live arrays."
+  theories Public_Algorithm_W
+
+session Mikan_Public_Core in public_core = Mikan_Public_Algorithm +
+  description "Time for all steps on the reachable component."
+  sessions Mikan_Public_Input
+  theories Public_Core
+
+session Mikan_Public_Entry in public_entry = Mikan_Public_Core +
+  description "Timed refinement of the complete public search."
+  theories Public_Entry
