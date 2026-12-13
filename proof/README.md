@@ -98,8 +98,16 @@ comparison succeeds and let $p=179+15k+7h_c$. The final budget lies
 between $q$ and $2q$. The instruction bound for both directions and
 all retries is $8q(4p+7)+1$ copies of `Kbatch_loop`. The proof uses $q$
 to bound the work. The loop tests a retry bit and never computes $q$.
-It frees both traces after each trial. Constructing the cut from a
-fresh trace is a separate step.
+It frees both traces after each trial.
+
+[`batch_instance.wrecovery_llvm`](batch_llvm/Batch_Replay_W.thy)
+returns the decision and two fresh traces. For a light cut, let $a$
+be twice the mass removed. Both searches repeat at the successful
+budget. For a heavy ending, let $a$ be the current mass. Both searches
+repeat at budget $a$ to recover all layers through $2D$. Including
+the decision loop, the bound is $12a(4p+7)+2$ copies of `Kbatch_loop`.
+[Batch_Instance](batch_ram/Batch_Instance.thy) derives the word bounds
+and proves that this charge uses the original graph's masses.
 
 The total correction charge is analytical. The timed proof still has
 to connect these operations to the batched control flow, recursive

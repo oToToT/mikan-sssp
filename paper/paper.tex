@@ -2666,8 +2666,10 @@ The trial passes cost $O(M)$.
 budget at most $2q$ to certify its block in that direction, by
 \cref{lem:batchwide}. The first successful common budget is therefore
 at most $4q$. Initializing all seeds costs $O(\vol(T))$ per trial,
-within even the first budget. Both directions over all trials thus
-cost $O(q\sqrt L)$ by \cref{sec:radix}. Rejected blocks increase
+within even the first budget. We may discard the traces after each
+comparison and repeat both searches once at the successful budget.
+Including this last pass, both directions cost $O(q\sqrt L)$ by
+\cref{sec:radix}. Rejected blocks increase
 mass strictly. The cursor argument of \cref{lem:bandcharge} still bounds all block and
 shell tests by the number of settled records plus a constant. Since
 the removed cores are disjoint, and there is at most one heavy
@@ -3012,10 +3014,31 @@ respectively, given the bit-length table. With the augmented rows
 and workspace in place, \isa{wprobe\_llvm} bounds one seeded direction
 by $(179+15k+7h_c)(B+d_0+1)$ copies of a fixed instruction vector,
 where $k$ is the number of digits and $h_c$ bounds the height term
-in the heap analysis. The bound covers
-the queue, block decision and workspace update. The two-direction
-budget proof is at the algorithmic level. A timed refinement of the
-entire batched solver remains open.
+in the heap analysis. This includes the queue, block decision and
+workspace update.
+
+The LLVM loop frees the two traces after each comparison.
+Let $q_*$ be the smallest budget at which the comparison succeeds.
+For a light decision this is the smaller of the end masses of the
+available light blocks. If both blocks are heavy it is the larger
+of the two end masses. The loop condition reads a single retry bit. Just before
+a trial at budget $B$, reserve $8q_*-2B$ budget units if $B<q_*$
+and $2B$ otherwise. A failed trial spends $2B$ and raises the budget
+to $\min\{2B,\vol(R)\}$. If the new budget is still below $q_*$, it
+has doubled and the reserve drops by exactly $2B$. Otherwise the
+last trial costs at most $4B$, and $2B+4B\le 8q_*-2B$.
+This proves termination and pays for the loop
+(\isa{wbatch\_loop\_llvm}).
+
+To recover the two traces, repeat the searches at the successful
+budget for a light decision and at $\vol(R)$ for a heavy one.
+Write $a$ for twice the removed mass in the light case and for
+$\vol(R)$ in the heavy case. Then $q_*\le a$, and the two extra
+searches use at most $4a$ budget units together.
+With the rows installed, \isa{wrecovery\_llvm} bounds the loop and
+replay by $12a(4(179+15k+7h_c)+7)+2$ copies of a fixed cost vector.
+The program returns the decision and both traces. A timed refinement
+of the entire batched solver remains open.
 
 \paragraph{The deep solver.}
 Setup from the bit-length table takes 25 RAM
