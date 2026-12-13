@@ -730,3 +730,5 @@ session Mikan_Batch_Veb in batch_veb = Mikan_Batch_Grids +
     Veb_Rep
     Veb_Update
     Veb_Insert
+    Veb_Min
+    Veb_Delete
