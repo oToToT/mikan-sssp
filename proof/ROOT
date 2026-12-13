@@ -255,3 +255,27 @@ session Mikan_Node_Dispatch in node_dispatch = Mikan_Run_Node +
 session Mikan_Schedule_Cost in schedule_cost = Mikan_Node_Dispatch +
   description "Charging the concrete schedules to the correction tree."
   theories Schedule_Cost
+
+session Mikan_Solve_Shape in solve_shape = Mikan_Schedule_Cost +
+  description "Executing a small split or a residual followed by the three wide merges."
+  theories Solve_Shape_W
+
+session Mikan_Split_Node in split_node = Mikan_Solve_Shape +
+  description "Producing the two possible recursive shapes in shared scratch memory."
+  theories Split_Node_W
+
+session Mikan_Drive_Node in drive_node = Mikan_Split_Node +
+  description "Running and releasing a complete sequence of divisions."
+  theories Drive_Node_W
+
+session Mikan_Call_Parameters in call_parameters = Mikan_Drive_Node +
+  description "Machine parameters for one recursive region."
+  theories Call_Parameters_W
+
+session Mikan_Prepare_Call in prepare_call = Mikan_Call_Parameters +
+  description "Building a shape and returning the graph arrays to the recursive call."
+  theories Prepare_Call_W
+
+session Mikan_Call_Time in call_time = Mikan_Prepare_Call +
+  description "Restoring scratch memory and pricing the recursive schedules."
+  theories Call_Time
