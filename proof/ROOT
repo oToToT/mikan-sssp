@@ -532,3 +532,11 @@ session Mikan_Batch_Wide in batch_wide = Mikan_Batch_Driver +
     Batch_Arrays_W
     Batch_Wide_W
     Batch_Dispatch
+
+session Mikan_Batch_Splice in batch_splice = Mikan_Batch_Wide +
+  description "Splicing local splits into a residual division."
+  options [browser_info = false]
+  theories
+    Split_Bill_W
+    Clip_W
+    Clip_Set_W
