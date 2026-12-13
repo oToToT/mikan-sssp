@@ -540,3 +540,4 @@ session Mikan_Batch_Splice in batch_splice = Mikan_Batch_Wide +
     Split_Bill_W
     Clip_W
     Clip_Set_W
+    Split_Mass
