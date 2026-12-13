@@ -134,9 +134,41 @@ of two buffers. It uses at most the core mass plus six copies of
 direction. These theorems assume allocated arrays of the specified
 sizes and a valid queue workspace.
 
+### From a completed division to the next remainder
+
+[`wtable_volume_llvm`](batch_pass/Batch_Table_Bill.thy) pairs child
+$i$ with entry $2i$ of the outer array. The odd entries are peels.
+The loop keeps the arrays available for the merge, copies qualifying
+exact lists into the target table and computes their total mass $C$.
+Its allowance is $84R+21$ copies of `Kchoose` for initial remainder
+mass $R$, including the work for empty children.
+
+[`wtolerate_llvm`](batch_pass/Batch_Tolerate_W.thy) compares $C$ to
+$R$ divided by two and $M$ divided by $\tau$, rounding down both
+quotients. Either comparison accepts equality. Otherwise
+[`wremove_llvm`](batch_pass/Batch_Pass_W.thy) visits the targets in
+order. After a heavy result it reads no more targets. The bound
+$(2s+58)R+1$ includes the stop-bit checks for those unused entries.
+
+[`band_ram.wstage_llvm`](batch_pass/Batch_Stage_W.thy) combines these
+steps and releases the temporary table. It takes a completed division
+and the prepared workspace. Its bound is $(2s+143)R+32$ copies of
+`Kstage`. On the sequence of divisions of one call,
+`all_stage_limits` bounds the sum of these limits by
+$4(2s+143)M+32(1+3e)$, where $\tau=2^e$. The corresponding epoch
+allowances sum to at most $72M$ and there are at most $4M$ targets.
+
+Given a heavy ending and the sorted remainder,
+[`wseed_end_llvm`](batch_pass/Batch_Heavy_W.thy) consumes the two
+traces and constructs the node in at most $316R'+280$ copies of
+`Kseed_end`, where $R'$ is the mass still active. The
+[proof of the node equality](batch_pass/Batch_Heavy_View.thy)
+includes the order of the padded children and tagged merge pieces.
+
 The total correction charge is analytical. The timed proof still has
-to connect these operations to the batched control flow, recursive
-merges and public entry point.
+to construct the residual divisions, connect successive passes,
+assemble the wide node and account for recursive merges, scaling and
+the public entry point.
 
 ## Public Band solver refinement
 
@@ -803,7 +835,9 @@ fit. The standalone C++ computation of the proposal has a separate cost.
 | `deep/` | `Mikan_Deep` | Sections 8 and 9 give the deep split of Theorem 1.3. Section 11 explains the proofs of the computed corrections on CSR rows, the band fallback, public correctness and the total correction charge. |
 | `batch/` | `Mikan_Batch` | Public HOL correctness and charges over all visited scales for Section 10. |
 | `batch_ram/` | `Mikan_Batch_RAM` | Batched charges in the original input size and counted seeded searches. |
-| `batch_llvm/` | `Mikan_Batch_LLVM` | Timed refinements for setup, grid, block reader and one seeded direction. |
+| `batch_llvm/` | `Mikan_Batch_LLVM` | Timed setup, grid, block reader, paired seeded search and trace recovery. |
+| `batch_division/` | `Mikan_Batch_Division` | Live intersections, target visits, mask updates and cut storage. |
+| `batch_pass/` | `Mikan_Batch_Pass` | Table construction, tolerance rule, conditional removal loop and heavy ending. |
 | `deep_ram/` | `Mikan_Deep_RAM` | Input-size charge bound, setup, region tests, decisions at restart centers, heavy endings, wide-cut scans and fallback proofs. |
 | `deep_llvm/` | `Mikan_Deep_LLVM` | LLVM instruction credits for these operations and the public fallback case. |
 | `ram/` | `Mikan_RAM` | Step-counted programs on a unit-cost RAM: the radix queue, the band solver, scaling, Dijkstra and the front end, composed into `rpublic` with its step bound and a bound on every value it stores. |

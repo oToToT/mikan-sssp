@@ -33,10 +33,11 @@ a negative cycle as a witness.
 its word-RAM proof. [Isabelle](proof/README.md#batched-split) proves
 correctness from the original edge list and bounds the total work charged
 to all scaling rounds. For the batched split, the timed LLVM proofs
-include [a visit to a compact target](proof/batch_division/Batch_Visit_W.thy).
-It checks how much of the target survives, installs the surviving
-vertices as seeds when a strict majority remains, and runs the search
-in both directions. The full timed LLVM result covers the band solver.
+cover [the stopping rule and removal pass](proof/batch_pass/Batch_Stage_W.thy)
+given a completed division. The code identifies the compact targets,
+tests tolerance and either accepts the division or processes the targets
+in order. The [heavy ending](proof/batch_pass/Batch_Heavy_W.thy) also
+has a timed proof. The full timed LLVM result covers the band solver.
 
 ## How the algorithm saves work
 
@@ -66,7 +67,7 @@ because a path can travel farther before it must switch pieces.
    starting mass.
 
 [Section 2 of the paper](paper/paper.pdf#page=4) starts with a four-vertex
-example and illustrates the merges. [Appendix A](paper/paper.pdf#page=48)
+example and illustrates the merges. [Appendix A](paper/paper.pdf#page=49)
 traces how the algorithm developed, including why we doubled the original merge
 limit when proving correctness.
 
@@ -253,6 +254,8 @@ applies `correct_shortest_paths fits_signed_64_bits` to the labels they encode.
 | [`batch_instance.wrecovery_llvm`](proof/batch_llvm/Batch_Replay_W.thy) | timed LLVM | Recover both traces and charge the loop and replay to the mass removed or, for a heavy ending, to the remaining mass. |
 | [`band_ram.wvisit_llvm`](proof/batch_division/Batch_Visit_W.thy) | timed LLVM | Scan one target, skip it or update both rows and return the cut cursors or the two heavy traces. |
 | [`band_ram.wapply_cut_llvm`](proof/batch_division/Batch_Store_W.thy) | timed LLVM | Update the active mask and remaining mass and save the light cut in its direction's buffer. |
+| [`band_ram.wstage_llvm`](proof/batch_pass/Batch_Stage_W.thy) | timed LLVM | Starting with the exact and padded lists, select targets, test tolerance, run the conditional removal loop and release the table. |
+| [`band_ram.wseed_end_llvm`](proof/batch_pass/Batch_Heavy_W.thy) | timed LLVM | Turn both traces of a heavy ending into three children and the five lists used by the merge. |
 | `deep_public_correct` | algorithm | The deep solver answers exactly on valid input, and its answer satisfies the contract. |
 | `deep_all_scale_bills`, `deep_input_correction_charges` | algorithm | The charges of the visited scaling rounds, in terms of the compact graph and of the input. |
 | [`band_public_correct`](proof/band/Band_Public.thy), [`band_all_scale_bills`](proof/band/Band_Cost.thy) | algorithm | The same two statements for the band solver `band_public`, with the charge of Theorem 1.2. |
@@ -279,7 +282,7 @@ applies `correct_shortest_paths fits_signed_64_bits` to the labels they encode.
 
 The handwritten C++ reference solver is tested and has no formal proof.
 [Section 11](paper/paper.pdf#page=35) explains the proof techniques, and
-[Appendix B](paper/paper.pdf#page=52) maps the paper's statements to these
+[Appendix B](paper/paper.pdf#page=53) maps the paper's statements to these
 theorems. The [proof guide](proof/README.md#what-you-have-to-trust) lists
 what you have to trust: the contract, Isabelle, the cost model and code
 generator of Isabelle-LLVM, Clang and the runtime.

@@ -3059,8 +3059,41 @@ ending (\isa{all\_wide\_search\_limits}). Finally,
 \isa{wapply\_cut\_llvm} clears the core in the active mask, subtracts
 its mass and saves the trace in the buffer for its direction. Only
 the core prefix is scanned, so this step costs at most the core mass
-plus six credits. A timed refinement of the entire batched solver
-remains open.
+plus six credits.
+
+\paragraph{The stopping rule and removal pass.}
+The input to \isa{wstage\_llvm} includes the arrays of a completed
+division. Let $R_0$ be the mass at its start. Pair padded child $i$
+with exact list $2i$ in the outer array, counting from zero. This
+position identifies the right exact set even when two children have
+identical vertex sets. The odd positions hold peels. The table scan
+copies each qualifying exact list and accumulates its mass in $C$.
+The exact lists have total mass $R_0$, the padded lists at most
+$143R_0/128$, and there are at most $4R_0+1$ children, including
+empty ones. These bounds pay for the scan and allocation in
+$84R_0+21$ credits (\isa{wtable\_volume\_llvm}).
+
+The stopping test accepts if $C\le\lfloor R_0/2\rfloor$ or
+$C\le\lfloor M/\tau\rfloor$. These comparisons avoid forming $\tau C$.
+Otherwise a loop visits the targets in order. Its invariant relates
+the processed prefix to the recursive removal rule, with the two
+buffers representing the subsequences of cuts in each direction.
+After a heavy ending only the stop bit is tested. Including those
+tests, the loop uses at most $(2s+58)R_0+1$ credits. The complete
+stage, including release of the table, uses at most $(2s+143)R_0+32$
+copies of a common instruction vector. Since $\tau=2^e$, the limits
+over the divisions sum to at most $4(2s+143)M+32(1+3e)$.
+The sum of the epoch allowances is at most $72M$, and there are at
+most $4M$ targets (\isa{all\_stage\_limits}).
+
+For a heavy ending, \isa{wseed\_end\_llvm} takes the two traces and
+the sorted remainder. The balls through $2D$ determine the two
+heavy blocks, their cores and pads, and both peels. This gives the
+three children and all five merge lists in order. The construction
+takes at most $316\vol(R)+280$ credits for the final remainder $R$.
+The timed proof of the entire batched solver remains open. In
+particular, the stage bound starts after the residual division and
+excludes the recursive solves and merges.
 
 \paragraph{The deep solver.}
 Setup from the bit-length table takes 25 RAM
