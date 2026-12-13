@@ -128,9 +128,7 @@ proof -
   then show ?thesis by (rule cap_read_same)
 qed
 
-
 end
-
 
 text \<open>The seeded scan uses the extra source of Batch_Source.
   Its mass is present in the queue budget and absent from all block

@@ -190,44 +190,17 @@ session Mikan_Batch_Vqsetup in batch_vqsetup = Mikan_Batch_Vops +
   description "Address bounds, allocation, initialization and release of the queue."
   theories Veb_Setup_W
 
-session Mikan_Batch_Vtrace in batch_vtrace = Mikan_Batch_Gridwords +
-  description "Trace guarantees for an arbitrary queue tie order."
-  options [browser_info = false]
-  sessions Mikan_Batch_Vball Mikan_Batch_Grids Mikan_Batch_RAM Mikan_Batch_Gridreader
-  theories
-    Veb_Trace
-
 session Mikan_Batch_Vball in batch_vball = Mikan_Batch_Vqsetup +
   description "Budgeted ball searches, including the cost of resetting the queue."
   theories Veb_Budget_W
 
 session Mikan_Batch_Vseed in batch_vseed = Mikan_Batch_Vball +
-  description "Augmented rows and the seeded queue."
-  options [browser_info = false]
-  sessions Mikan_Batch_Vqsetup Mikan_Batch_Vtrace Mikan_Batch_LLVM Mikan_Batch_RAM
-  theories
-    Veb_Rows_W
+  description "Reusing search memory, installing seeds and retaining both traces."
+  theories Veb_Rows_W
 
-session Mikan_Batch_Vlocal in batch_vlocal = Mikan_Batch_Vball +
-  description "Reusing a workspace for a local capped search."
-  options [browser_info = false]
-  sessions Mikan_Batch_Vseed Mikan_Batch_Vqsetup Mikan_Batch_Vtrace Mikan_Batch_Gridreader Mikan_Batch_Grids
-  theories
-    Local_Grid_W
-
-session Mikan_Batch_Vdecision in batch_vdecision = Mikan_Batch_Gridwords +
-  description "Choosing one capped side from two searches."
-  options [browser_info = false]
-  sessions Mikan_Batch_Grids
-  theories
-    Veb_Decision_W
-
-session Mikan_Batch_Vside in batch_vside = Mikan_Batch_Vlocal +
-  description "From a search to a capped side."
-  options [browser_info = false]
-  sessions Mikan_Batch_Gridreader Mikan_Batch_Vtrace Mikan_Batch_Vdecision
-  theories
-    Veb_Pair_W
+session Mikan_Batch_Vside in batch_vside = Mikan_Batch_Vseed +
+  description "From two local searches to a capped trial."
+  theories Veb_Pair_W
 
 session Mikan_Batch_Gridheavy in batch_gridheavy = Mikan_Batch_Gridreader +
   description "Heavy cuts from the retained full records."
@@ -243,7 +216,6 @@ session Mikan_Batch_Vtrial in batch_vtrial = Mikan_Batch_Vside +
 
 session Mikan_Batch_Vcollect in batch_vcollect = Mikan_Batch_Vside +
   description "Processing the ordered centres with a local trial."
-  sessions Mikan_Batch_Vdecision
   theories
     Veb_Collection
 
