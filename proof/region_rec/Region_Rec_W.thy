@@ -25,6 +25,7 @@ local_setup \<open>fn lthy =>
      (@{const_name wsmall_action_impl}, @{binding wsmall_action_impl_raw}),
      (@{const_name wlarge_action_impl}, @{binding wlarge_action_impl_raw}),
      (@{const_name wrun_grid_impl}, @{binding wrun_grid_impl_raw}),
+     (@{const_name wrun_residual_impl}, @{binding wrun_residual_impl_raw}),
      (@{const_name wrun_wide_impl}, @{binding wrun_wide_impl_raw}),
      (@{const_name wrun_short_impl}, @{binding wrun_short_impl_raw}),
      (@{const_name wexecute_node_impl}, @{binding wexecute_node_impl_raw}),
@@ -45,11 +46,11 @@ lemma wregion_dispatch_mono[partial_function_mono]:
 
 lemma wregion_body_impl_mono:
   "M.mono_body (\<lambda>rec. wregion_body_impl rec x)"
-  unfolding wregion_body_impl_raw wregion_nonempty_impl_raw wsplit_action_impl_raw wsmall_action_impl_raw wlarge_action_impl_raw wrun_grid_impl_raw wrun_wide_impl_raw wrun_short_impl_raw wexecute_node_impl_raw
+  unfolding wregion_body_impl_raw wregion_nonempty_impl_raw wsplit_action_impl_raw wsmall_action_impl_raw wlarge_action_impl_raw wrun_grid_impl_raw wrun_residual_impl_raw wrun_wide_impl_raw wrun_short_impl_raw wexecute_node_impl_raw
   by (simp only: split_beta; pf_mono_prover)
 
 lemma wregion_body_mono: "mono2 (wregion_body TYPE('l::len2))"
-  unfolding wregion_body_def wregion_nonempty_def wsplit_action_def wsmall_action_def wlarge_action_def wrun_grid_def wrun_wide_def wrun_short_def wexecute_node_def wbsolve_kids_def wbsolve_kid_step_def wdispatch_def wregion_arg_def wfor_def
+  unfolding wregion_body_def wregion_nonempty_def wsplit_action_def wsmall_action_def wlarge_action_def wrun_grid_def wrun_residual_def wrun_wide_def wrun_short_def wexecute_node_def wbsolve_kids_def wbsolve_kid_step_def wdispatch_def wregion_arg_def wfor_def
   apply (simp only: split_beta)
   by refine_mono
 
