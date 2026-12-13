@@ -4,17 +4,17 @@ theory NREST_Loops
 begin
 
 text \<open>
-  \<open>for_loop a b body s\<close> runs \<open>body i\<close> for \<open>i = a, \<dots>, b - 1\<close>. Its rule turns a per-index
+  \<open>wfor T a b body s\<close> runs \<open>body i\<close> for \<open>i = a, \<dots>, b - 1\<close>. Its rule turns a per-index
   specification of the body into one for the loop: the invariant moves from \<open>I a\<close> to
   \<open>I b\<close>, and the cost is the sum of the body costs plus a fixed overhead per index.
 \<close>
 
-definition for_loop :: "nat \<Rightarrow> nat \<Rightarrow> (nat \<Rightarrow> 's \<Rightarrow> ('s, ecost) nrest) \<Rightarrow> 's \<Rightarrow> ('s, ecost) nrest" where
-  "for_loop a b body s\<^sub>0 \<equiv> doN {
+definition wfor :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> (nat \<Rightarrow> 's \<Rightarrow> ('s, ecost) nrest) \<Rightarrow> 's \<Rightarrow> ('s, ecost) nrest" where
+  "wfor T a b body s\<^sub>0 \<equiv> doN {
      (_, s) \<leftarrow> monadic_WHILEIT (\<lambda>_. True) (\<lambda>(i, s). SPECc2 ''icmp_slt'' (<) i b)
        (\<lambda>(i, s). doN {
          s \<leftarrow> body i s;
-         ASSERT (i + 1 < max_snat 64);
+         ASSERT (i + 1 < max_snat LENGTH('l));
          i \<leftarrow> SPECc2 ''add'' (+) i 1;
          RETURN (i, s)
        }) (a, s\<^sub>0);
@@ -48,12 +48,6 @@ text \<open>Compare a fixed part with \<open>sc_solve\<close> and keep symbolic 
 lemma acost_add_le_add: "(A :: ecost) \<le> B \<Longrightarrow> C \<le> D \<Longrightarrow> A + C \<le> B + D"
   by (cases A; cases B; cases C; cases D) (auto simp: less_eq_acost_def plus_acost_alt intro: add_mono)
 
-lemma acost_le_add_right: "(A :: ecost) \<le> B \<Longrightarrow> A \<le> B + C"
-  by (cases A; cases B; cases C) (auto simp: less_eq_acost_def plus_acost_alt intro: add_increasing2)
-
-lemma ecost_le_replace_last: "L \<le> Y + P \<Longrightarrow> P \<le> Q \<Longrightarrow> (L :: ecost) \<le> Y + Q"
-  by (cases L; cases Y; cases P; cases Q) (auto simp: less_eq_acost_def plus_acost_alt intro: order_trans add_left_mono)
-
 lemma acost_le_refl: "(a :: ('c, 'd :: order) acost) \<le> a"
   by (cases a) (simp add: less_eq_acost_def)
 
@@ -76,25 +70,25 @@ lemma gwp_use_spec:
   using gwp_SPECT_emb_I[of X t T Q, OF assms(2)] gwp_antimono[OF assms(1), of Q]
   by (rule order_trans)
 
-lemma for_loop_rule:
+lemma wfor_rule:
   fixes C :: "nat \<Rightarrow> (char list, nat) acost"
-  assumes ab: "a \<le> b" "b < max_snat 64" and I0: "I a s\<^sub>0" and wfC: "\<And>i. wfR2 (C i)"
+  assumes ab: "a \<le> b" "b < max_snat LENGTH('l::len2)" and I0: "I a s\<^sub>0" and wfC: "\<And>i. wfR2 (C i)"
     and step: "\<And>i s. a \<le> i \<Longrightarrow> i < b \<Longrightarrow> I i s
                  \<Longrightarrow> body i s \<le> SPECT (emb (I (Suc i)) (lift_acost (C i)))"
-  shows "for_loop a b body s\<^sub>0
+  shows "wfor TYPE('l::len2) a b body s\<^sub>0
            \<le> SPECT (emb (I b) (lift_acost (sum_list (map (\<lambda>i. C i + for_it_cost) [a..<b]) + for_exit_cost)))"
 proof -
   define I' where "I' = (\<lambda>(i, s). a \<le> i \<and> i \<le> b \<and> I i s)"
   define E where "E = (\<lambda>(i::nat, s::'a). sum_list (map (\<lambda>j. C j + for_it_cost) [i..<b]))"
   have W: "monadic_WHILEIT (\<lambda>_. True) (\<lambda>(i, s). SPECc2 ''icmp_slt'' (<) i b)
-       (\<lambda>(i, s). doN { s \<leftarrow> body i s; ASSERT (i + 1 < max_snat 64); i \<leftarrow> SPECc2 ''add'' (+) i 1; RETURN (i, s) })
+       (\<lambda>(i, s). doN { s \<leftarrow> body i s; ASSERT (i + 1 < max_snat LENGTH('l::len2)); i \<leftarrow> SPECc2 ''add'' (+) i 1; RETURN (i, s) })
        (a, s\<^sub>0)
     \<le> monadic_WHILEIET I' E (\<lambda>(i, s). SPECc2 ''icmp_slt'' (<) i b)
-       (\<lambda>(i, s). doN { s \<leftarrow> body i s; ASSERT (i + 1 < max_snat 64); i \<leftarrow> SPECc2 ''add'' (+) i 1; RETURN (i, s) })
+       (\<lambda>(i, s). doN { s \<leftarrow> body i s; ASSERT (i + 1 < max_snat LENGTH('l::len2)); i \<leftarrow> SPECc2 ''add'' (+) i 1; RETURN (i, s) })
        (a, s\<^sub>0)"
     unfolding monadic_WHILEIET_def by (rule WHILEIT_weaken) simp
   have L: "monadic_WHILEIET I' E (\<lambda>(i, s). SPECc2 ''icmp_slt'' (<) i b)
-       (\<lambda>(i, s). doN { s \<leftarrow> body i s; ASSERT (i + 1 < max_snat 64); i \<leftarrow> SPECc2 ''add'' (+) i 1; RETURN (i, s) })
+       (\<lambda>(i, s). doN { s \<leftarrow> body i s; ASSERT (i + 1 < max_snat LENGTH('l::len2)); i \<leftarrow> SPECc2 ''add'' (+) i 1; RETURN (i, s) })
        (a, s\<^sub>0)
     \<le> SPECT (emb (\<lambda>(i, s). I b s) (lift_acost (E (a, s\<^sub>0) + for_exit_cost)))"
     apply (rule gwp_specifies_I)
@@ -144,7 +138,7 @@ proof -
     subgoal using ab I0 by (simp add: I'_def)
     done
   show ?thesis
-    unfolding for_loop_def
+    unfolding wfor_def
     apply (rule gwp_specifies_I)
     apply (rule gwp_bindT_I)
     apply (rule gwp_use_spec[OF order_trans[OF W L]])
@@ -262,19 +256,97 @@ proof -
     using H by (simp_all add: timerefine_id)
 qed
 
-lemma store_refined_result:
-  assumes run: "llvm_htriple P f Q"
-  shows "llvm_htriple (P ** ($$ ''store'' 1 ** \<upharpoonleft>ll_pto old out))
-    (doM { r \<leftarrow> f; ll_store r out })
-    (\<lambda>_. EXS r. Q r ** \<upharpoonleft>ll_pto r out)"
-proof -
-  have store: "llvm_htriple (($$ ''store'' 1 ** \<upharpoonleft>ll_pto old out) ** Q r)
-    (ll_store r out) (\<lambda>_. EXS x. Q x ** \<upharpoonleft>ll_pto x out)" for r
-    apply (rule cons_post_rule[OF frame_rule[OF llvm_prim_mem_setup.ll_store_rule]])
-    by (auto simp: sep_conj_exists sep_conj_ac)
-  show ?thesis
-    supply [vcg_rules] = run store
-    by vcg
-qed
+lemma wfR2_costmult: "wfR2 (c :: ('a, nat) acost) \<Longrightarrow> wfR2 (k *m c)"
+  unfolding wfR2_def costmult_def by (cases c) (auto elim!: finite_subset[rotated])
+
+subsection \<open>Refining large solver loops\<close>
+
+text \<open>The loops carry many arrays and counters. Keep the following rules
+  local to \<open>sepref_solver\<close> so they only affect the selected refinements.\<close>
+
+subsection \<open>Constant operands\<close>
+
+text \<open>Check the common indices and divisors once. Returning a constant
+  leaves every array in the surrounding frame unchanged.\<close>
+
+lemma solver_numerals:
+  "2 \<in> snats LENGTH(64)" "3 \<in> snats LENGTH(64)" "4 \<in> snats LENGTH(64)" "128 \<in> snats LENGTH(64)"
+  by (simp_all add: snats_def max_snat_def)
+
+lemma frame_constant:
+  assumes "hn_refine \<box> c \<box> R a"
+  shows "hn_refine G c G R a"
+  using hn_refine_frame[OF assms entails_refl, where F=G] by simp
+
+lemmas solver_constants =
+  frame_constant[OF hn_snat_0] frame_constant[OF hn_snat_1]
+  frame_constant[OF hn_snat_numeral[OF solver_numerals(1)]]
+  frame_constant[OF hn_snat_numeral[OF solver_numerals(2)]]
+  frame_constant[OF hn_snat_numeral[OF solver_numerals(3)]]
+  frame_constant[OF hn_snat_numeral[OF solver_numerals(4)]]
+
+subsection \<open>Tuple patterns\<close>
+
+text \<open>When a loop unpacks a pair and uses only its components, the
+  refinement can track those components directly. This avoids carrying
+  a second, invalidated copy of every intermediate pair.\<close>
+
+lemma unpack_pair:
+  assumes frame: "G \<turnstile> hn_ctxt (A \<times>\<^sub>a B) p q ** F"
+    and body: "\<And>a1' a2' a1 a2. hn_refine (hn_ctxt A a1' a1 ** hn_ctxt B a2' a2 ** F)
+        (f a1 a2) (post a1' a2' a1 a2) R (g a1' a2')"
+    and finish: "\<And>a1' a2' a1 a2. post a1' a2' a1 a2 \<turnstile> hn_ctxt A' a1' a1 ** hn_ctxt B' a2' a2 ** F'"
+  shows "hn_refine G (case_prod f q) (hn_ctxt (A' \<times>\<^sub>a B') p q ** F') R
+          (case_prod $ (\<lambda>\<^sub>2a1' a2'. g a1' a2') $ p)"
+  apply (rule hn_refine_cons_pre[OF _ frame])
+  apply (cases p; cases q)
+  unfolding APP_def PROTECT2_def hn_ctxt_def
+  by (simp only: prod.case prod_assn_pair_conv sep_conj_assoc,
+      rule hn_refine_cons_post[OF body[unfolded hn_ctxt_def] finish[unfolded hn_ctxt_def]])
+
+subsection \<open>Branch joins\<close>
+
+text \<open>At a branch join, Sepref determines what each branch must free and
+  which resources both branches keep. In the recursive solver the surrounding
+  proof can bind hundreds of variables. Solve the join on its two input frames
+  alone, then apply the resulting theorem to the original goal. The ordinary
+  translation step remains available if the local proof does not apply.\<close>
+
+method_setup solver_translation = \<open>Scan.succeed (fn ctxt =>
+  let
+    val ctxt = ctxt |> Context.proof_map
+      (Sepref_Translate.sepref_comb_rules.del_thm @{thm hn_case_prod_simple'} #>
+       fold Sepref_Translate.sepref_comb_rules.add_thm @{thms unpack_pair solver_constants})
+
+    fun prove_join state =
+      let
+        val ((_, goal), inner) = Variable.focus_cterm NONE (Thm.cprem_of state 1) ctxt
+        val target = HOLogic.dest_Trueprop (Thm.term_of (Drule.strip_imp_concl goal))
+        val first = Term.maxidx_of_term target + 1
+        fun fresh i t = Var (("result", first + i), fastype_of t)
+        fun apply_join proof =
+          resolve_tac ctxt (Variable.export inner ctxt [Goal.conclude proof]) 1 state
+      in
+        case strip_comb target of
+          (head, [left, free_left, right, free_right, output]) =>
+            list_comb (head, [left, fresh 0 free_left, right, fresh 1 free_right, fresh 2 output])
+            |> HOLogic.mk_Trueprop |> Thm.cterm_of inner |> Goal.init
+            |> SOLVED' (Sepref_Translate.side_merge_tac inner) 1
+            |> Seq.maps apply_join
+        | _ => Seq.empty
+      end
+
+    val translate = Sepref_Translate.trans_step_tac ctxt 1
+    val step = COND (fn st => Sepref_Frame.is_merge (Logic.concl_of_goal (Thm.prop_of st) 1))
+      (prove_join ORELSE translate) translate
+  in SIMPLE_METHOD (IF_EXGOAL (K (REPEAT_DETERM step THEN
+       Sepref_Constraints.process_constraint_slot ctxt)) 1) end)\<close>
+
+text \<open>Use Sepref's standard phases with the local rules in the translation phase.\<close>
+
+method sepref_solver =
+  (sepref_dbg_preproc, sepref_dbg_cons_init, sepref_dbg_id,
+   sepref_dbg_monadify, sepref_dbg_opt_init, solver_translation,
+   sepref_dbg_opt, sepref_dbg_cons_solve, sepref_dbg_cons_solve, sepref_dbg_constraints)
 
 end

@@ -1,7 +1,34 @@
 section \<open>Reading a search for the block test, step by step\<close>
 theory Reader_RAM
-  imports Read_RAM "Mikan_Band.Band_Cursor"
+  imports Read_RAM
 begin
+
+lemma light_block_cut:
+  fixes s :: "nat \<Rightarrow> nat"
+  assumes mono: "\<And>i j. i \<le> j \<Longrightarrow> s i \<le> s j" and light: "dy_block L T G s k"
+    and i: "4*G*k+G \<le> i" "i < 4*G*k+3*G"
+  shows "band_cut_test L T G s i \<longleftrightarrow> dy_shell L T s i"
+proof -
+  let ?a = "s (4*G*k)" and ?b = "s (4*G*Suc k)"
+  have lo: "4*G*k \<le> i-G" using i(1) by arith
+  have hi: "i+G \<le> 4*G*Suc k" using i(2) by simp
+  have w1: "s (i+G) - s (i-G) \<le> ?b - s (i-G)" by (rule diff_le_mono[OF mono[OF hi]])
+  have w2: "?b - s (i-G) \<le> ?b - ?a" by (rule diff_le_mono2[OF mono[OF lo]])
+  have grow: "?b - ?a \<le> ?a * (deficit T ?b * G) div (12*L)" using light unfolding dy_block_def .
+  have ai: "?a \<le> s i" by (rule mono) (use i(1) in arith)
+  have ib: "s i \<le> ?b" by (rule mono) (use i(2) in simp)
+  have "?a * (deficit T ?b * G) div (12*L) \<le> s i * (deficit T (s i) * G) div (12*L)"
+  proof (cases "s i = 0")
+    case True
+    then show ?thesis using ai by simp
+  next
+    case False
+    have "deficit T ?b \<le> deficit T (s i)" by (rule deficit_antimono) (use False ib in simp_all)
+    then show ?thesis by (intro div_le_mono mult_le_mono ai mult_le_mono1)
+  qed
+  then have "s (i+G) - s (i-G) \<le> s i * (deficit T (s i) * G) div (12*L)" using w1 w2 grow by linarith
+  then show ?thesis unfolding band_cut_test_def by blast
+qed
 
 instantiation band_choice :: mag begin
 fun mag_band_choice :: "band_choice \<Rightarrow> nat" where
@@ -320,7 +347,6 @@ proof -
   qed
 qed
 
-
 lemma bpass_spec:
   defines "x0 \<equiv> (0, ct 0, wt 0, None)"
   shows "(case snd (snd (snd (tval (bpass H x0)))) of None \<Rightarrow> List.find (\<lambda>k. bf H k) [0..<n] = None
@@ -355,7 +381,6 @@ proof -
   moreover have "\<Phi> x0 \<le> 40 * int q + 40" by (simp add: \<Phi>_def bphi_def x0_def)
   ultimately show "ttime (bpass H x0) \<le> 40 * q + 43" by linarith
 qed
-
 
 text \<open>The shell pass inside a light block: the next shell, the cursor at it, and the thin shell
   once found.\<close>
@@ -433,7 +458,6 @@ proof -
   qed
 qed
 
-
 lemma spass_spec:
   assumes ae: "a \<le> e"
   defines "x0 \<equiv> (a, ct a, wt a, None)"
@@ -473,14 +497,6 @@ definition guarded_choice where
   "guarded_choice H = Option.bind (List.find (\<lambda>k. bf H k) [0..<n])
      (\<lambda>k. if (H+7) div 8 \<le> wt (4*G*Suc k) then Some (Heavy_Block k)
        else map_option (Light_Cut k) (List.find (band_cut_test L T G (\<lambda>i. wt i)) [4*G*k+G..<4*G*k+3*G]))"
-
-definition guarded_read where
-  "guarded_read H inc = (case guarded_choice H of
-      None \<Rightarrow> Side_More
-    | Some z \<Rightarrow> if inc_le inc (int (D * block_end G z div S)) then Side_More else
-        (case z of Heavy_Block k \<Rightarrow> Side_Heavy
-         | Light_Cut k i \<Rightarrow> Side_Light (prefix_ball ps (D * i div S)) (prefix_ball ps (D * Suc i div S))
-             (prefix_band ps (D * i div S) w)))"
 
 definition rchoose :: "nat \<Rightarrow> band_choice option tick" where
   "rchoose H = do {
@@ -553,91 +569,227 @@ proof -
   then show "tval (rchoose H) = guarded_choice H" "ttime (rchoose H) \<le> 92 * q + 108" by blast+
 qed
 
-text \<open>The answer of a side, with its stopping key: a light answer's sets end at the cursor
-  positions of their radii.\<close>
+subsection \<open>Magnitudes\<close>
 
-definition rread :: "nat \<Rightarrow> int option \<Rightarrow> rside tick" where
-  "rread H inc = do {
-     z \<leftarrow> (rchoose H);
-     (case z of None \<Rightarrow> tret RMore
-      | Some z \<Rightarrow> do {
-          e \<leftarrow> step 6 (D * (4*G*Suc (block_of z)) div S);
-          cut \<leftarrow> step 3 (inc_le inc (int e));
-          if cut then tret RMore else
-          (case z of Heavy_Block k \<Rightarrow> tret RHeavy
-           | Light_Cut k i \<Rightarrow> do {
-               ri \<leftarrow> step 4 (D * i div S);
-               a \<leftarrow> adv mass ps ri (0, 0);
-               ri1 \<leftarrow> step 4 (D * Suc i div S);
-               b \<leftarrow> adv mass ps ri1 (0, 0);
-               lo \<leftarrow> (if w \<le> ri then do { rl \<leftarrow> step 1 (ri - w); adv mass ps rl (0, 0) } else tret (0, 0));
-               rh \<leftarrow> step 1 (ri + w);
-               hi \<leftarrow> adv mass ps rh (0, 0);
-               step 4 (RLight (fst a) (fst b) (fst lo) (fst hi)) }) }) }"
+text \<open>The reader stores cursor positions and prefix masses, block and shell indices below
+  \<open>4 G (n + 1)\<close>, radii below \<open>D\<close> times that, plus the band width \<open>w\<close>, and table values
+  below \<open>T\<close>.\<close>
 
-theorem rread_guarded:
-  "rabs ps (tval (rread H inc)) = guarded_read H inc"
-  "ttime (rread H inc) \<le> 116 * q + 143"
+definition rconst :: "nat \<Rightarrow> bool" where
+  "rconst B \<longleftrightarrow> q \<le> B \<and> vol_pts mass ps \<le> B \<and> 4*G*Suc n \<le> B \<and> D * (4*G*Suc n) + w \<le> B \<and> T \<le> B \<and> n \<le> B"
+
+lemma rad_mag: "x \<le> 4*G*Suc n \<Longrightarrow> D * x div S \<le> D * (4*G*Suc n)"
+  by (meson div_le_dividend le_trans mult_le_mono2)
+
+lemma wt_le: "wt i \<le> vol_pts mass ps"
+  using at_ct[of i] vol_take_le[of mass "ct i" ps] by simp
+
+lemma dtab_le: "dtab btab T x \<le> T"
 proof -
-  note rb = guarded_read_def[of H inc]
-  have adv_t: "ttime (adv mass ps r (0, 0)) \<le> 6 * q + 3" for r
-    using adv0(2)[of mass ps r] cnt_le[of ps r] by linarith
-  note C = rchoose_spec[where H=H]
-  have "rabs ps (tval (rread H inc)) = guarded_read H inc \<and>
-      ttime (rread H inc) \<le> 116 * q + 143"
-  proof (cases "tval (rchoose H)")
-    case None
-    have "tval (rread H inc) = RMore" "ttime (rread H inc) = ttime (rchoose H)" using None by (simp_all add: rread_def)
-    then show ?thesis using None C rb by (simp add: rabs_def)
-  next
-    case (Some z)
-    have be: "block_end G z = 4*G*Suc (block_of z)" by (simp add: block_end_def)
-    show ?thesis
-    proof (cases "inc_le inc (int (D * (4*G*Suc (block_of z)) div S))")
-      case True
-      have "tval (rread H inc) = RMore" "ttime (rread H inc) = ttime (rchoose H) + 9"
-        using Some True by (simp_all add: rread_def del: mult_Suc_right)
-      then show ?thesis using Some C rb True be by (simp add: rabs_def del: mult_Suc_right)
-    next
-      case cut: False
-      show ?thesis
-      proof (cases z)
-        case (Heavy_Block k)
-        have "tval (rread H inc) = RHeavy" "ttime (rread H inc) = ttime (rchoose H) + 9"
-          using Some cut Heavy_Block by (simp_all add: rread_def del: mult_Suc_right)
-        then show ?thesis using Some C rb cut be Heavy_Block by (simp add: rabs_def del: mult_Suc_right)
-      next
-        case (Light_Cut k i)
-        let ?ri = "D * i div S" and ?ri1 = "D * Suc i div S"
-        let ?lo = "if w \<le> ?ri then do { rl \<leftarrow> step 1 (?ri - w); adv mass ps rl (0, 0) } else tret (0, 0)"
-        have lo: "fst (tval ?lo) = (if w \<le> ?ri then cnt ps (?ri - w) else 0)" "ttime ?lo \<le> 6 * q + 4"
-          using adv0(1)[of mass ps "?ri - w"] adv_t[of "?ri - w"] by simp_all
-        have v: "tval (rread H inc) = RLight (cnt ps ?ri) (cnt ps ?ri1) (fst (tval ?lo)) (cnt ps (?ri + w))"
-          using Some cut Light_Cut by (simp add: rread_def adv0(1) del: mult_Suc_right)
-        have tm: "ttime (rread H inc) = ttime (rchoose H) + 9 + 4 + ttime (adv mass ps ?ri (0, 0)) + 4
-            + ttime (adv mass ps ?ri1 (0, 0)) + ttime ?lo + 1 + ttime (adv mass ps (?ri + w) (0, 0)) + 4"
-          using Some cut Light_Cut by (simp add: rread_def adv0(1) del: mult_Suc_right)
-        have band: "prefix_band ps ?ri w = set (map snd (take (cnt ps (?ri + w)) ps)) -
-            set (map snd (take (fst (tval ?lo)) ps))"
-          unfolding prefix_band_def prefix_ball_cnt lo(1) by simp
-        have "rabs ps (tval (rread H inc)) = guarded_read H inc"
-          using Some C(1) rb cut be Light_Cut band by (simp add: v rabs_def prefix_ball_cnt del: mult_Suc_right)
-        moreover have "ttime (rread H inc) \<le> 116 * q + 143"
-          using tm C(2) adv_t[of ?ri] adv_t[of ?ri1] lo(2) adv_t[of "?ri + w"] by linarith
-        ultimately show ?thesis by blast
-      qed
-    qed
-  qed
-  then show "rabs ps (tval (rread H inc)) = guarded_read H inc"
-    "ttime (rread H inc) \<le> 116 * q + 143" by blast+
+  have "dtab btab T x = bits (T div x) - 1" using deficit_tab[of x] by (simp add: deficit_def)
+  also have "\<dots> \<le> T div x" using bits_le_self[of "T div x"] by simp
+  also have "\<dots> \<le> T" by (rule div_le_dividend)
+  finally show ?thesis .
 qed
 
-theorem rread_spec:
-  "rabs ps (tval (rread T inc)) = read_band mass L G n (\<lambda>i. D * i div S) w T ps inc"
-  "ttime (rread T inc) \<le> 116 * q + 143"
-  using rread_guarded[where H=T and inc=inc]
-  unfolding guarded_read_def guarded_choice_def read_band_def choose_band_def by simp_all
+lemma bbody_mag:
+  assumes I: "BI H x" and live: "(\<lambda>(k, p, s, res). res = None \<and> k < n) x" and C: "rconst B"
+  shows "tmag (bbody H x) \<le> B"
+proof -
+  obtain k p s res where x: "x = (k, p, s, res)" by (cases x)
+  have r: "res = None" "k < n" using live by (simp_all add: x)
+  have pk: "p = ct (4*G*k)" "s = wt (4*G*k)" using I r by (simp_all add: x BI_def)
+  let ?r = "D * (4*G*Suc k) div S"
+  have cB: "q \<le> B" "vol_pts mass ps \<le> B" "4*G*Suc n \<le> B" "D * (4*G*Suc n) + w \<le> B" "T \<le> B"
+    using C by (simp_all add: rconst_def)
+  have kX: "4*G*Suc k \<le> 4*G*Suc n" using r(2) by simp
+  have rB: "?r \<le> B" using rad_mag[OF kX] cB(4) by linarith
+  have pc: "p \<le> cnt ps ?r" using pk(1) ct_mono[of "4*G*k" "4*G*Suc k"] by simp
+  have sc: "s = vol_pts mass (take p ps)" using pk(1,2) at_ct by simp
+  have A: "tmag (adv mass ps ?r (p, s)) \<le> B" by (rule adv_mag[OF pc sc cB(1,2)])
+  have c: "tval (adv mass ps ?r (p, s)) = (ct (4*G*Suc k), wt (4*G*Suc k))" using adv_spec(1)[OF pc sc] by simp
+  have cq: "ct (4*G*Suc k) \<le> B" "wt (4*G*Suc k) \<le> B"
+    by (rule le_trans[OF cnt_le cB(1)], rule le_trans[OF wt_le cB(2)])
+  have dB: "dtab btab T (wt (4*G*Suc k)) \<le> B" using dtab_le cB(5) le_trans by blast
+  have kB: "Suc k \<le> B" using r(2) C by (simp add: rconst_def)
+  let ?c = "adv mass ps ?r (p, s)"
+  let ?h = "(H+7) div 8 \<le> snd (tval ?c) \<or> snd (tval ?c) - s \<le> s * (dtab btab T (snd (tval ?c)) * G) div (12*L)"
+  let ?l = "if ?h then step 1 (k, fst (tval ?c), snd (tval ?c), Some (k, snd (tval ?c)))
+    else step 1 (Suc k, fst (tval ?c), snd (tval ?c), None)"
+  have tm: "tmag (bbody H x) = max (mag ?r) (max (tmag ?c) (max (mag (dtab btab T (snd (tval ?c)))) (max (mag ?h) (tmag ?l))))"
+    unfolding bbody_def x prod.case tmag_simps tick_simps by (rule refl)
+  have cv: "fst (tval ?c) \<le> B" "snd (tval ?c) \<le> B" unfolding c using cq by simp_all
+  have dv: "mag (dtab btab T (snd (tval ?c))) \<le> B" unfolding c using dB by simp
+  have st: "mag (k, fst (tval ?c), snd (tval ?c), Some (k, snd (tval ?c))) \<le> B"
+    "mag (Suc k, fst (tval ?c), snd (tval ?c), None :: (nat \<times> nat) option) \<le> B"
+    using cv kB by simp_all
+  have last: "tmag ?l \<le> B" using st by (cases ?h) simp_all
+  have mb: "mag ?h \<le> B" by simp
+  have rm: "mag ?r \<le> B" using rB by simp
+  show ?thesis unfolding tm max.bounded_iff using rm A dv mb last by blast
+qed
 
+lemma bpass_mag:
+  assumes C: "rconst B"
+  shows "tmag (bpass H (0, ct 0, wt 0, None)) \<le> B"
+proof -
+  have body: "BI H (tval (bbody H x)) \<and> (\<lambda>(k, p, s, res). (n - k) + (if res = None then 1 else 0)) (tval (bbody H x))
+      < (\<lambda>(k, p, s, res). (n - k) + (if res = None then 1 else 0)) x \<and> tmag (bbody H x) \<le> B"
+    if "BI H x" "(\<lambda>(k, p, s, res). res = None \<and> k < n) x" for x
+  proof -
+    have "BI H (tval (bbody H x)) \<and> (\<lambda>(k, p, s, res). (n - k) + (if res = None then 1 else 0)) (tval (bbody H x))
+      < (\<lambda>(k, p, s, res). (n - k) + (if res = None then 1 else 0)) x"
+      using bpass_body[OF that] by blast
+    then show ?thesis using bbody_mag[OF that C] by blast
+  qed
+  show ?thesis unfolding bpass_def
+    by (rule twhile_mag(2)[where P = "BI H", OF _ body]) (simp_all add: BI_def cnt_le)
+qed
+
+lemma sbody_mag:
+  assumes I: "SI a e x" and live: "(\<lambda>(i, p, s, res). res = None \<and> i < e) x" and C: "rconst B" and eX: "e \<le> 4*G*Suc n"
+  shows "tmag (sbody x) \<le> B"
+proof -
+  obtain i p s res where x: "x = (i, p, s, res)" by (cases x)
+  have r: "res = None" "i < e" using live by (simp_all add: x)
+  have pk: "p = ct i" "s = wt i" using I r by (simp_all add: x SI_def)
+  let ?r = "D * Suc i div S"
+  have cB: "q \<le> B" "vol_pts mass ps \<le> B" "4*G*Suc n \<le> B" "D * (4*G*Suc n) + w \<le> B" "T \<le> B"
+    using C by (simp_all add: rconst_def)
+  have iX: "Suc i \<le> 4*G*Suc n" using r(2) eX by simp
+  have rB: "?r \<le> B" using rad_mag[OF iX] cB(4) by linarith
+  have pc: "p \<le> cnt ps ?r" using pk(1) ct_mono[of i "Suc i"] by simp
+  have sc: "s = vol_pts mass (take p ps)" using pk at_ct by simp
+  have A: "tmag (adv mass ps ?r (p, s)) \<le> B" by (rule adv_mag[OF pc sc cB(1,2)])
+  have c: "tval (adv mass ps ?r (p, s)) = (ct (Suc i), wt (Suc i))" using adv_spec(1)[OF pc sc] by simp
+  have cq: "ct (Suc i) \<le> B" "wt (Suc i) \<le> B"
+    by (rule le_trans[OF cnt_le cB(1)], rule le_trans[OF wt_le cB(2)])
+  have dB: "dtab btab T s \<le> B" using dtab_le cB(5) le_trans by blast
+  have iB: "Suc i \<le> B" using iX cB(3) by linarith
+  let ?c = "adv mass ps ?r (p, s)"
+  let ?h = "snd (tval ?c) - s \<le> s * dtab btab T s div (24*L)"
+  let ?l = "if ?h then step 1 (i, fst (tval ?c), snd (tval ?c), Some i) else step 1 (Suc i, fst (tval ?c), snd (tval ?c), None)"
+  have tm: "tmag (sbody x) = max (mag ?r) (max (tmag ?c) (max (mag (dtab btab T s)) (max (mag ?h) (tmag ?l))))"
+    unfolding sbody_def x prod.case tmag_simps tick_simps by (rule refl)
+  have cv: "fst (tval ?c) \<le> B" "snd (tval ?c) \<le> B" unfolding c using cq by simp_all
+  have st: "mag (i, fst (tval ?c), snd (tval ?c), Some i) \<le> B"
+    "mag (Suc i, fst (tval ?c), snd (tval ?c), None :: nat option) \<le> B"
+    using cv iB by simp_all
+  have last: "tmag ?l \<le> B" using st by (cases ?h) simp_all
+  have mb: "mag ?h \<le> B" by simp
+  have rm: "mag ?r \<le> B" "mag (dtab btab T s) \<le> B" using rB dB by simp_all
+  show ?thesis unfolding tm max.bounded_iff using rm A mb last by blast
+qed
+
+lemma spass_mag:
+  assumes ae: "a \<le> e" and eX: "e \<le> 4*G*Suc n" and C: "rconst B"
+  shows "tmag (spass e (a, ct a, wt a, None)) \<le> B"
+proof -
+  have body: "SI a e (tval (sbody x)) \<and> smu e (tval (sbody x)) < smu e x \<and> tmag (sbody x) \<le> B"
+    if "SI a e x" "(\<lambda>(i, p, s, res). res = None \<and> i < e) x" for x
+    using spass_body[OF that] sbody_mag[OF that C eX] by blast
+  show ?thesis unfolding spass_def
+    by (rule twhile_mag(2)[where P = "SI a e", OF _ body]) (use ae in \<open>simp_all add: SI_def cnt_le\<close>)
+qed
+
+lemma find_upt_range: "List.find P [a..<b] = Some k \<Longrightarrow> a \<le> k \<and> k < b"
+  by (auto simp: find_Some_iff)
+
+theorem rchoose_mag:
+  assumes C: "rconst B"
+  shows "tmag (rchoose H) \<le> B" "\<forall>z. tval (rchoose H) = Some z \<longrightarrow> block_of z < n \<and>
+    (\<forall>k i. z = Light_Cut k i \<longrightarrow> i < 4*G*k + 3*G)"
+proof -
+  have cB: "q \<le> B" "vol_pts mass ps \<le> B" "4*G*Suc n \<le> B" "D * (4*G*Suc n) + w \<le> B" "T \<le> B" "n \<le> B"
+    using C by (simp_all add: rconst_def)
+  note ch = guarded_choice_def[of H]
+  show "\<forall>z. tval (rchoose H) = Some z \<longrightarrow> block_of z < n \<and> (\<forall>k i. z = Light_Cut k i \<longrightarrow> i < 4*G*k + 3*G)"
+  proof (intro allI impI)
+    fix z assume "tval (rchoose H) = Some z"
+    then have b: "Option.bind (List.find (\<lambda>k. bf H k) [0..<n])
+     (\<lambda>k. if (H+7) div 8 \<le> wt (4*G*Suc k) then Some (Heavy_Block k)
+       else map_option (Light_Cut k) (List.find (band_cut_test L T G (\<lambda>i. wt i)) [4*G*k+G..<4*G*k+3*G])) = Some z"
+      unfolding rchoose_spec(1)[where H=H] ch .
+    then obtain k where k: "List.find (\<lambda>k. bf H k) [0..<n] = Some k"
+      and z: "(if (H+7) div 8 \<le> wt (4*G*Suc k) then Some (Heavy_Block k)
+       else map_option (Light_Cut k) (List.find (band_cut_test L T G (\<lambda>i. wt i)) [4*G*k+G..<4*G*k+3*G])) = Some z"
+      unfolding bind_eq_Some_conv by blast
+    have kn: "k < n" using find_upt_range[OF k] by simp
+    show "block_of z < n \<and> (\<forall>k i. z = Light_Cut k i \<longrightarrow> i < 4*G*k + 3*G)"
+    proof (cases "(H+7) div 8 \<le> wt (4*G*Suc k)")
+      case True
+      have "z = Heavy_Block k" using z unfolding if_P[OF True] by simp
+      then show ?thesis using kn by (simp add: block_of_def)
+    next
+      case False
+      have "map_option (Light_Cut k) (List.find (band_cut_test L T G (\<lambda>i. wt i)) [4*G*k+G..<4*G*k+3*G]) = Some z"
+        using z unfolding if_not_P[OF False] .
+      then obtain i where i: "List.find (band_cut_test L T G (\<lambda>i. wt i)) [4*G*k+G..<4*G*k+3*G] = Some i" "Light_Cut k i = z"
+        unfolding map_option_eq_Some by blast
+      have "i < 4*G*k+3*G" using find_upt_range[OF i(1)] by simp
+      then show ?thesis using i(2) kn by (auto simp: block_of_def)
+    qed
+  qed
+  have c0: "tval (adv mass ps 0 (0, 0)) = (ct 0, wt 0)" using adv0(1)[of mass ps 0] by simp
+  have a0: "tmag (adv mass ps 0 (0, 0)) \<le> B" by (rule adv0_mag[OF cB(1,2)])
+  let ?x0 = "(0::nat, ct 0, wt 0, None :: (nat \<times> nat) option)"
+  have bp: "tmag (bpass H ?x0) \<le> B" by (rule bpass_mag[OF C])
+  have mb: "\<And>x::bool. mag x \<le> B" by simp
+  note BS = bpass_spec(1)[where H=H]
+  show "tmag (rchoose H) \<le> B"
+  proof (cases "snd (snd (snd (tval (bpass H ?x0))))")
+    case None
+    have tm: "tmag (rchoose H) = max (tmag (adv mass ps 0 (0, 0))) (max (tmag (bpass H ?x0)) (mag (None :: band_choice option)))"
+      unfolding rchoose_def tmag_simps tick_simps c0 fst_conv snd_conv None option.case by (rule refl)
+    show ?thesis unfolding tm max.bounded_iff using a0 bp by simp
+  next
+    case (Some ks)
+    obtain k s1 where ks: "ks = (k, s1)" by (cases ks)
+    have f: "List.find (\<lambda>k. bf H k) [0..<n] = Some k" using BS Some ks by simp
+    have kn: "k < n" using find_upt_range[OF f] by simp
+    have gk: "4*G*k \<le> 4*G*n" using kn by simp
+    have kX: "4*G*k + 3*G \<le> 4*G*Suc n" "4*G*k + G \<le> 4*G*Suc n" using gk unfolding mult_Suc_right by linarith+
+    have kB: "4*G*k + 3*G \<le> B" "4*G*k + G \<le> B" "k \<le> B" using kX cB(3,6) kn by linarith+
+    let ?a = "4*G*k + G" and ?e = "4*G*k + 3*G"
+    have ra: "mag (D * ?a div S) \<le> B" using rad_mag[OF kX(2)] cB(4) by simp
+    have ka: "mag ?a \<le> B" "mag ?e \<le> B" using kB by simp_all
+    have ca: "tval (adv mass ps (D * ?a div S) (0, 0)) = (ct ?a, wt ?a)" using adv0(1)[of mass ps] by simp
+    have aM: "tmag (adv mass ps (D * ?a div S) (0, 0)) \<le> B" by (rule adv0_mag[OF cB(1,2)])
+    have ae: "?a \<le> ?e" by simp
+    have sp: "tmag (spass ?e (?a, ct ?a, wt ?a, None)) \<le> B" by (rule spass_mag[OF ae kX(1) C])
+    have sv: "snd (snd (snd (tval (spass ?e (?a, ct ?a, wt ?a, None))))) = List.find (dy_shell L T wt) [?a..<?e]"
+      by (rule spass_spec(1)[OF ae])
+    have out0: "mag (map_option (Light_Cut k) (List.find (dy_shell L T wt) [?a..<?e])) \<le> B"
+    proof (cases "List.find (dy_shell L T wt) [?a..<?e]")
+      case None then show ?thesis by simp
+    next
+      case (Some i)
+      have "i < ?e" using find_upt_range[OF Some] by simp
+      then show ?thesis using Some kB by simp
+    qed
+    have out: "mag (map_option (Light_Cut k) (snd (snd (snd (tval (spass ?e (?a, ct ?a, wt ?a, None))))))) \<le> B"
+      unfolding sv by (rule out0)
+    show ?thesis
+    proof (cases "(H+7) div 8 \<le> s1")
+      case True
+      have tm: "tmag (rchoose H) = max (tmag (adv mass ps 0 (0, 0))) (max (tmag (bpass H ?x0))
+          (max (mag ((H+7) div 8 \<le> s1)) (mag (Some (Heavy_Block k)))))"
+        unfolding rchoose_def tmag_simps tick_simps c0 fst_conv snd_conv Some ks option.case prod.case if_P[OF True]
+        by (rule refl)
+      have hk: "mag (Some (Heavy_Block k)) \<le> B" using kB by simp
+      show ?thesis unfolding tm max.bounded_iff using a0 bp mb hk by blast
+    next
+      case False
+      have tm: "tmag (rchoose H) = max (tmag (adv mass ps 0 (0, 0))) (max (tmag (bpass H ?x0)) (max (mag ((H+7) div 8 \<le> s1))
+         (max (mag ?a) (max (mag (D * ?a div S)) (max (tmag (adv mass ps (D * ?a div S) (0, 0))) (max (mag ?e)
+         (max (tmag (spass ?e (?a, ct ?a, wt ?a, None)))
+         (mag (map_option (Light_Cut k) (snd (snd (snd (tval (spass ?e (?a, ct ?a, wt ?a, None)))))))))))))))"
+        unfolding rchoose_def tmag_simps tick_simps c0 ca fst_conv snd_conv Some ks option.case prod.case if_not_P[OF False]
+        by (rule refl)
+      show ?thesis unfolding tm max.bounded_iff using a0 bp mb ka ra aM sp out by blast
+    qed
+  qed
+qed
 
 end
 

@@ -3,30 +3,6 @@ theory Veb_Init_W
   imports "Mikan_Batch_Vops.Veb_Address_W"
 begin
 
-definition Kflat_copy :: "(char list, nat) acost" where
-  "Kflat_copy = (mop_array_nth_cost + mop_array_upd_cost + for_it_cost) + (cost'_narray_new 1 + for_exit_cost)"
-
-lemma wfR2_Kflat_copy: "wfR2 Kflat_copy"
-  unfolding Kflat_copy_def for_it_cost_def for_exit_cost_def by simp
-
-lemma Kflat_copy_loop:
-  "mop_array_nth_cost + mop_array_upd_cost + for_it_cost \<le> 1 *m Kflat_copy"
-  unfolding costmult_one Kflat_copy_def by (rule acost_le_add_right_trans[OF acost_le_refl])
-
-lemma Kflat_copy_alloc:
-  "cost'_narray_new n + for_exit_cost \<le> (n + 1) *m Kflat_copy"
-proof -
-  have D: "for_exit_cost \<le> (n + 1) *m for_exit_cost"
-    using costmult_mono_left[of 1 "n+1" for_exit_cost] by (simp add: costmult_one)
-  have "cost'_narray_new n + for_exit_cost \<le> (n + 1) *m cost'_narray_new 1 + (n + 1) *m for_exit_cost"
-    by (rule acost_add_mono_nat[OF narray_new_K[OF acost_le_refl] D])
-  also have "\<dots> = (n + 1) *m (cost'_narray_new 1 + for_exit_cost)"
-    by (rule costmult_add_distrib[symmetric])
-  also have "\<dots> \<le> (n + 1) *m Kflat_copy"
-    unfolding Kflat_copy_def by (rule costmult_mono_right[OF acost_le_add_left])
-  finally show ?thesis .
-qed
-
 abbreviation "vq_assn T \<equiv> wgs_nat T \<times>\<^sub>a wgs_nat T \<times>\<^sub>a snat_assn' T \<times>\<^sub>a array_assn (wpair_assn T)"
 
 subsection \<open>Allocating and freeing a reusable ball queue\<close>
@@ -84,7 +60,7 @@ lemma vqfill_spec:
     SPECT (emb (\<lambda>r. r = replicate n z) (lift_acost ((2*n+1) *m Kflat_copy)))"
 proof -
   let ?xs = "replicate n (z::nat)"
-  have M: "sim Kflat_copy (tmap 1 id ?xs) (nmap TYPE('l) (snat_assn' TYPE('l)) 0 n (\<lambda>_. RETURN z))"
+  have M: "simr (=) Kflat_copy (tmap 1 id ?xs) (nmap TYPE('l) (snat_assn' TYPE('l)) 0 n (\<lambda>_. RETURN z))"
   proof (rule tmap_sim[OF length_replicate[symmetric] n, where B="1 *m mop_array_nth_cost"])
     show "RETURNT z \<le> SPECT (emb (\<lambda>r. r=id (?xs!i)) (lift_acost (1 *m mop_array_nth_cost)))"
       if "i < n" for i by (rule spec_retK) (simp add: that)
@@ -93,7 +69,7 @@ proof -
       using Kflat_copy_loop by (simp only: costmult_one)
     show "cost'_narray_new n + for_exit_cost \<le> (n+1) *m Kflat_copy" by (rule Kflat_copy_alloc)
   qed
-  show ?thesis using M unfolding sim_def tmap_eq tick_simps by (simp add: mult_2)
+  show ?thesis using M unfolding simr_def tmap_eq tick_simps by (simp add: mult_2)
 qed
 
 lemma wvqinit_spec:
@@ -136,12 +112,6 @@ ML \<open>
 \<close>
 
 subsection \<open>Queue dimensions from the compact graph\<close>
-
-text \<open>The tree depends on the compact vertex count N. An extra
-  source can add N edges, all of weight zero, and the new sink can
-  hold the unused suffix of that row. Neither vertex increases the
-  search radius. The record array has space for the initial source
-  and one insertion per edge, including the entire reserved row.\<close>
 
 lemma bits_pow_le: "0 < n \<Longrightarrow> 2 ^ Suc (bits n) \<le> 4 * n"
 proof -
@@ -206,6 +176,12 @@ proof -
   also have "\<dots> < max_snat LENGTH('l)" using W unfolding wpub_wide_def .
   finally show ?thesis .
 qed
+
+text \<open>The tree depends on the compact vertex count N. An extra
+  source can add N edges, all of weight zero, and the new sink can
+  hold the unused suffix of that row. Neither vertex increases the
+  search radius. The record array has space for the initial source
+  and one insertion per edge, including the entire reserved row.\<close>
 
 abbreviation "vq_sentinel N \<equiv> (2::nat)^bits N"
 abbreviation "vq_capacity (N::nat) m \<equiv> N + m + 1"

@@ -1,7 +1,43 @@
 section \<open>Machine words and growable arrays of vertex records\<close>
 theory Word_Operations
-  imports Trial_W "Mikan_RAM.Heavy_Mag"
+  imports "Mikan_RAM.Heavy_RAM" Dyn
 begin
+
+hide_const (open) Correctness.cost
+
+lemma wsints: "\<bar>x\<bar> < int (max_snat LENGTH('l::len2)) \<Longrightarrow> x \<in> sints LENGTH('l)"
+  by (simp add: min_sint_def max_sint_def max_snat_def abs_less_iff)
+
+lemma acost_le_scale: "1 \<le> k \<Longrightarrow> (X :: ('x, nat) acost) \<le> k *m X"
+  by (cases X) (auto simp: costmult_def less_eq_acost_def)
+
+text \<open>A natural below \<open>2^(l-1)\<close> has the same bits as an integer; the conversion is free.\<close>
+
+definition wint :: "nat \<Rightarrow> (int, ecost) nrest" where "wint x = RETURN (int x)"
+
+lemma wint_hnr[sepref_fr_rules]: "(\<lambda>x. return x, wint) \<in> (snat_assn' TYPE('l::len2))\<^sup>k \<rightarrow>\<^sub>a sint_assn' TYPE('l)"
+  unfolding wint_def
+  supply [simp] = in_br_conv sint_rel_def sint.rel_def snat_rel_def snat.rel_def
+  apply sepref_to_hoare
+  apply vcg
+  apply (simp add: snat_def snat_invar_def word_msb_sint sep_algebra_simps)
+  unfolding ENTAILS_def by (subst sep_conj_commute) (rule entails_intro_GC)
+
+sepref_register wint
+
+type_synonym 'l wpair = "'l word \<times> 'l word"
+type_synonym 'l wbkt = "'l wpair ptr \<times> 'l word \<times> 'l word"
+
+abbreviation wpair_assn :: "'l::len2 itself \<Rightarrow> nat \<times> nat \<Rightarrow> 'l wpair \<Rightarrow> assn" where
+  "wpair_assn T \<equiv> snat_assn \<times>\<^sub>a snat_assn"
+abbreviation bkt_assn :: "'l::len2 itself \<Rightarrow> (nat \<times> nat) list \<Rightarrow> 'l wbkt \<Rightarrow> assn" where
+  "bkt_assn T \<equiv> dyn_assn (wpair_assn T)"
+
+lemma acost_le_add_left_trans: "(a :: ('x, nat) acost) \<le> x \<Longrightarrow> a \<le> y + x"
+  using acost_le_trans_nat[OF _ acost_le_add_left] .
+
+lemma acost_le_add_right_trans: "(a :: ('x, nat) acost) \<le> x \<Longrightarrow> a \<le> x + y"
+  using acost_le_trans_nat[OF _ acost_le_add_nat] .
 
 subsection \<open>Epochs, distance limits and arithmetic bounds\<close>
 

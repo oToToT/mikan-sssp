@@ -50,7 +50,7 @@ proof -
   show ?thesis unfolding wseed_slot_def Kseed_slot_def
     apply (rule spec_bind[OF nth_K[OF i(1) acost_le_refl, unfolded costmult_one]], hypsubst)
     apply (rule spec_assertK[OF fit])
-    apply (rule spec_bind[OF Bucket_W.specc2_spec], hypsubst)
+    apply (rule spec_bind[OF Array_Costs.specc2_spec], hypsubst)
     using array_upd_spec[OF idx, of "vs!i"] by (simp only: seed_patch_step[OF i])
 qed
 

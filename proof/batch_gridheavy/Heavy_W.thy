@@ -1,7 +1,10 @@
 section \<open>Constructing a heavy node at a given grid width\<close>
 theory Heavy_W
-  imports "Mikan_Word_Ops.Word_Operations"
+  imports "Mikan_Word_Ops.Trial_W"
 begin
+
+lemma ret_spec: "RETURNT a \<le> SPECT (emb (\<lambda>r. r = a) (lift_acost 0))"
+  unfolding RETURNT_alt by (auto simp: le_fun_def emb'_def lift_acost_zero)
 
 subsection \<open>Positions of the records\<close>
 

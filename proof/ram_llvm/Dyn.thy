@@ -1,15 +1,12 @@
 section \<open>Growable arrays\<close>
 theory Dyn
-  imports Sim_Lists
+  imports Sim
 begin
 
-text \<open>A growable array is an array, its length and its capacity, for elements of any pure
-  assertion \<open>A\<close> with an initial value \<open>z\<close>. A push into a full array allocates twice the
-  capacity plus one and copies. The copy costs as much as the array is long, so a push costs a
-  constant only on average: the assertion of a growable array holds credits for the next copy
-  (\<open>dyn_assn\<close> below). The operations are refinements of abstract list operations with
-  constant costs (\<open>mop_dpush\<close>, \<open>mop_dpop\<close>, \<open>mop_dlast\<close>, \<open>mop_dnth\<close>, \<open>mop_dset\<close>,
-  \<open>mop_dlen\<close>, \<open>mop_dempty\<close>), so Sepref can use them in other programs.\<close>
+text \<open>An array with explicit length and capacity stores the records of
+  one search. On overflow it grows to twice its capacity plus one.
+  The assertion \<open>dyn_assn\<close> holds credits for the next copy, giving
+  \<open>mop_dpush\<close> constant amortized cost.\<close>
 
 abbreviation "wn_assn \<equiv> snat_assn' TYPE('l::len2)"
 
@@ -55,7 +52,6 @@ proof -
   have "htriple ll_\<alpha> (P ** $X) c (\<lambda>r. Q r ** GC)" by (rule htriple_ent_post[OF ent h1])
   then show ?thesis by (simp add: sep_conj_commute)
 qed
-
 
 subsection \<open>Costs\<close>
 
@@ -109,8 +105,6 @@ lemma array_nth_spec: "i < length (xs :: 'a list) \<Longrightarrow> mop_array_nt
 definition dcopy :: "'l::len2 itself \<Rightarrow> 'a list \<Rightarrow> 'a list \<Rightarrow> nat \<Rightarrow> ('a list, ecost) nrest" where
   "dcopy T c d n = wfor T 0 n (\<lambda>i d. doN { y \<leftarrow> mop_array_nth c i; mop_array_upd d i y }) d"
 
-
-
 lemma dcopy_spec:
   assumes n: "n \<le> length c" "n \<le> length d" "n < max_snat LENGTH('l::len2)"
   shows "dcopy TYPE('l) c d n \<le> SPECT (emb (\<lambda>d'. d' = take n c @ drop n d) (lift_acost (copy_cost n)))"
@@ -154,8 +148,6 @@ definition dpush :: "'l::len2 itself \<Rightarrow> 'a list \<times> nat \<times>
          d \<leftarrow> mop_array_upd d n x;
          n \<leftarrow> SPECc2 ''add'' (+) n 1;
          RETURN (d, n, cap) }) })"
-
-
 
 definition dpost :: "'a list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> 'a \<Rightarrow> 'a list \<times> nat \<times> nat \<Rightarrow> bool" where
   "dpost c n cap x = (\<lambda>(c', n', cap'). n' = Suc n \<and> length c' = cap'
@@ -259,7 +251,6 @@ definition dyn_assn :: "'a list \<Rightarrow> 'c ptr \<times> 'l::len2 word \<ti
 
 text \<open>The push into a growable array: its credits and \<open>dpush_acost\<close> pay for the concrete
   push and leave the credits of the longer array.\<close>
-
 
 text \<open>An operation that changes a growable array: if the concrete program, given credits
   \<open>C n cap\<close>, turns the array into one of length \<open>N n cap\<close> and capacity \<open>CP n cap\<close> holding
@@ -446,25 +437,13 @@ proof -
   qed
 qed
 
-subsection \<open>The other operations\<close>
-
-text \<open>Reading a cell, the last cell and the length; dropping the last cell and writing a cell;
-  the empty array.\<close>
+subsection \<open>Allocation, indexing and length\<close>
 
 definition dnth :: "'a list \<times> nat \<times> nat \<Rightarrow> nat \<Rightarrow> ('a, ecost) nrest" where
   "dnth s i = (case s of (c, n, cap) \<Rightarrow> mop_array_nth c i)"
 
-definition dlast :: "'a list \<times> nat \<times> nat \<Rightarrow> ('a, ecost) nrest" where
-  "dlast s = (case s of (c, n, cap) \<Rightarrow> doN { ASSERT (0 < n); m \<leftarrow> SPECc2 ''sub'' (-) n 1; mop_array_nth c m })"
-
 definition dlen :: "'a list \<times> nat \<times> nat \<Rightarrow> (nat, ecost) nrest" where
   "dlen s = (case s of (c, n, cap) \<Rightarrow> RETURN n)"
-
-definition dpop :: "'a list \<times> nat \<times> nat \<Rightarrow> ('a list \<times> nat \<times> nat, ecost) nrest" where
-  "dpop s = (case s of (c, n, cap) \<Rightarrow> doN { ASSERT (0 < n); m \<leftarrow> SPECc2 ''sub'' (-) n 1; RETURN (c, m, cap) })"
-
-definition dset :: "'a list \<times> nat \<times> nat \<Rightarrow> nat \<Rightarrow> 'a \<Rightarrow> ('a list \<times> nat \<times> nat, ecost) nrest" where
-  "dset s i x = (case s of (c, n, cap) \<Rightarrow> doN { c \<leftarrow> mop_array_upd c i x; RETURN (c, n, cap) })"
 
 definition dempty :: "('a list \<times> nat \<times> nat, ecost) nrest" where
   "dempty = doN { c \<leftarrow> mop_array_new A z 0; RETURN (c, 0, 0) }"
@@ -472,35 +451,11 @@ definition dempty :: "('a list \<times> nat \<times> nat, ecost) nrest" where
 lemma dnth_spec: "i < length c \<Longrightarrow> dnth (c, n, cap) i \<le> SPECT (emb (\<lambda>v. v = c ! i) (lift_acost mop_array_nth_cost))"
   unfolding dnth_def prod.case by (rule array_nth_spec)
 
-lemma dlast_spec:
-  assumes "0 < n" "n \<le> length c"
-  shows "dlast (c, n, cap) \<le> SPECT (emb (\<lambda>v. v = c ! (n - 1)) (lift_acost (cost ''sub'' 1 + mop_array_nth_cost)))"
-  unfolding dlast_def SPECc2_def prod.case mop_array_nth_def mop_list_get_def
-  apply (rule gwp_specifies_I)
-  apply (refine_vcg \<open>-\<close>)
-  using assms by (auto simp: emb'_def lift_acost_propagate lift_acost_cost one_enat_def add_ac)
-
 lemma dlen_spec: "dlen (c, n, cap) \<le> SPECT (emb (\<lambda>v. v = n) (lift_acost 0))"
   unfolding dlen_def prod.case
   apply (rule gwp_specifies_I)
   apply (refine_vcg \<open>-\<close>)
   by (auto simp: emb'_def lift_acost_zero)
-
-lemma dpop_spec:
-  assumes "0 < n"
-  shows "dpop (c, n, cap) \<le> SPECT (emb (\<lambda>y. y = (c, n - 1, cap)) (lift_acost (cost ''sub'' 1)))"
-  unfolding dpop_def SPECc2_def prod.case
-  apply (rule gwp_specifies_I)
-  apply (refine_vcg \<open>-\<close>)
-  using assms by (auto simp: emb'_def lift_acost_cost one_enat_def)
-
-lemma dset_spec:
-  assumes "i < length c"
-  shows "dset (c, n, cap) i x \<le> SPECT (emb (\<lambda>y. y = (c[i := x], n, cap)) (lift_acost mop_array_upd_cost))"
-  unfolding dset_def prod.case mop_array_upd_def mop_list_set_def
-  apply (rule gwp_specifies_I)
-  apply (refine_vcg \<open>-\<close>)
-  using assms by (auto simp: emb'_def lift_acost_propagate lift_acost_cost one_enat_def add_ac)
 
 lemma dempty_spec: "dempty \<le> SPECT (emb (\<lambda>y. y = ([], 0, 0)) (lift_acost (cost'_narray_new 0)))"
   unfolding dempty_def
@@ -510,37 +465,17 @@ lemma dempty_spec: "dempty \<le> SPECT (emb (\<lambda>y. y = ([], 0, 0)) (lift_a
   apply (refine_vcg \<open>-\<close>)
   by (auto simp: emb'_def)
 
-sepref_register dnth dlast dlen dpop dset "dempty"
+sepref_register dnth dlen "dempty"
 
 sepref_def dnth_impl is "uncurry dnth"
   :: "(raw_dyn_assn :: _ \<Rightarrow> 'c ptr \<times> 'l::len2 word \<times> 'l word \<Rightarrow> _)\<^sup>k *\<^sub>a (wn_assn :: _ \<Rightarrow> 'l word \<Rightarrow> _)\<^sup>k \<rightarrow>\<^sub>a A"
   supply A_pure[safe_constraint_rules] A_free[sepref_frame_free_rules] A_array_free[sepref_frame_free_rules]
   unfolding dnth_def by sepref
 
-sepref_def dlast_impl is "dlast"
-  :: "(raw_dyn_assn :: _ \<Rightarrow> 'c ptr \<times> 'l::len2 word \<times> 'l word \<Rightarrow> _)\<^sup>k \<rightarrow>\<^sub>a A"
-  supply A_pure[safe_constraint_rules] A_free[sepref_frame_free_rules] A_array_free[sepref_frame_free_rules]
-  unfolding dlast_def
-  apply (annot_snat_const "TYPE('l)")
-  by sepref
-
 sepref_def dlen_impl is "dlen"
   :: "(raw_dyn_assn :: _ \<Rightarrow> 'c ptr \<times> 'l::len2 word \<times> 'l word \<Rightarrow> _)\<^sup>k \<rightarrow>\<^sub>a (wn_assn :: _ \<Rightarrow> 'l word \<Rightarrow> _)"
   supply A_pure[safe_constraint_rules] A_free[sepref_frame_free_rules] A_array_free[sepref_frame_free_rules]
   unfolding dlen_def by sepref
-
-sepref_def dpop_impl is "dpop"
-  :: "(raw_dyn_assn :: _ \<Rightarrow> 'c ptr \<times> 'l::len2 word \<times> 'l word \<Rightarrow> _)\<^sup>d \<rightarrow>\<^sub>a (raw_dyn_assn :: _ \<Rightarrow> 'c ptr \<times> 'l::len2 word \<times> 'l word \<Rightarrow> _)"
-  supply A_pure[safe_constraint_rules] A_free[sepref_frame_free_rules] A_array_free[sepref_frame_free_rules]
-  unfolding dpop_def
-  apply (annot_snat_const "TYPE('l)")
-  by sepref
-
-sepref_def dset_impl is "uncurry2 dset"
-  :: "(raw_dyn_assn :: _ \<Rightarrow> 'c ptr \<times> 'l::len2 word \<times> 'l word \<Rightarrow> _)\<^sup>d *\<^sub>a (wn_assn :: _ \<Rightarrow> 'l word \<Rightarrow> _)\<^sup>k *\<^sub>a A\<^sup>k
-      \<rightarrow>\<^sub>a (raw_dyn_assn :: _ \<Rightarrow> 'c ptr \<times> 'l::len2 word \<times> 'l word \<Rightarrow> _)"
-  supply A_pure[safe_constraint_rules] A_free[sepref_frame_free_rules] A_array_free[sepref_frame_free_rules]
-  unfolding dset_def by sepref
 
 sepref_def dempty_impl is "uncurry0 (PR_CONST dempty)"
   :: "unit_assn\<^sup>k \<rightarrow>\<^sub>a (raw_dyn_assn :: _ \<Rightarrow> 'c ptr \<times> 'l::len2 word \<times> 'l word \<Rightarrow> _)"
@@ -551,10 +486,7 @@ sepref_def dempty_impl is "uncurry0 (PR_CONST dempty)"
   by sepref
 
 lemmas dnth_conc = llvm_costed_refinement[OF dnth_impl.refine[to_hnr, unfolded APP_def], OF dnth_spec]
-lemmas dlast_conc = llvm_costed_refinement[OF dlast_impl.refine[to_hnr, unfolded APP_def], OF dlast_spec]
 lemmas dlen_conc = llvm_costed_refinement[OF dlen_impl.refine[to_hnr, unfolded APP_def], OF dlen_spec]
-lemmas dpop_conc = llvm_costed_refinement[OF dpop_impl.refine[to_hnr, unfolded APP_def], OF dpop_spec]
-lemmas dset_conc = llvm_costed_refinement[OF dset_impl.refine[to_hnr, unfolded APP_def], OF dset_spec]
 lemmas dempty_conc = llvm_costed_refinement[OF dempty_impl.refine[to_hnr, unfolded APP_def PR_CONST_def], OF dempty_spec]
 
 lemma dnth_triple:
@@ -570,24 +502,6 @@ proof (rule dyn_read)
     using dnth_conc[OF l, of n cap si ii] unfolding e .
 qed
 
-lemma dlast_triple0:
-  fixes si :: "'c ptr \<times> 'l::len2 word \<times> 'l word"
-  assumes ne: "xs \<noteq> []"
-  shows "llvm_htriple ($lift_acost (cost ''sub'' 1 + mop_array_nth_cost) ** hn_ctxt dyn_assn xs si ** \<box>) (dlast_impl si)
-     (\<lambda>r. (EXS v. \<up>(v = last xs) ** A v r) ** hn_ctxt dyn_assn xs si ** \<box>)"
-proof (rule dyn_read)
-  fix c n cap assume c: "length c = cap" "n \<le> cap" "xs = take n c"
-  have n: "0 < n" "n \<le> length c" using c ne by auto
-  have ne': "take n c \<noteq> []" using n by (cases c) auto
-  have "last (take n c) = take n c ! (n - 1)" using last_conv_nth[OF ne'] n by (simp add: min_def)
-  then have e: "c ! (n - 1) = last xs" using c n by simp
-  show "llvm_htriple ($lift_acost (cost ''sub'' 1 + mop_array_nth_cost) ** hn_ctxt raw_dyn_assn (c, n, cap) si ** \<box>)
-      (dlast_impl si) (\<lambda>r. (EXS v. \<up>(v = last xs) ** A v r) ** hn_ctxt raw_dyn_assn (c, n, cap) si ** \<box>)"
-    unfolding sep_conj_empty using dlast_conc[OF n, of cap si] unfolding e .
-qed
-
-lemmas dlast_triple = dlast_triple0[unfolded sep_conj_empty]
-
 lemma dlen_triple0:
   fixes si :: "'c ptr \<times> 'l::len2 word \<times> 'l word"
   shows "llvm_htriple ($lift_acost 0 ** hn_ctxt dyn_assn xs si ** \<box>) (dlen_impl si)
@@ -601,51 +515,6 @@ proof (rule dyn_read)
 qed
 
 lemmas dlen_triple = dlen_triple0[unfolded sep_conj_empty]
-
-lemma dpop_triple0:
-  fixes si :: "'c ptr \<times> 'l::len2 word \<times> 'l word"
-  assumes ne: "xs \<noteq> []"
-  shows "llvm_htriple ($lift_acost (cost ''sub'' 1) ** hn_ctxt dyn_assn xs si ** \<box>) (dpop_impl si)
-     (\<lambda>r. (EXS ys. \<up>(ys = butlast xs) ** dyn_assn ys r) ** hn_invalid dyn_assn xs si ** \<box>)"
-proof (rule dyn_modify[where C = "\<lambda>n cap. cost ''sub'' 1" and N = "\<lambda>n cap. n - 1" and CP = "\<lambda>n cap. cap"
-    and Q = "\<lambda>c n cap y. y = (c, n - 1, cap)"])
-  fix c n cap assume c: "length c = cap" "n \<le> cap" "xs = take n c"
-  have n: "0 < n" using c ne by auto
-  show "llvm_htriple ($lift_acost (cost ''sub'' 1) ** hn_ctxt raw_dyn_assn (c, n, cap) si ** \<box>) (dpop_impl si)
-      (\<lambda>r. (EXS y. \<up>(y = (c, n - 1, cap)) ** raw_dyn_assn y r) ** hn_invalid raw_dyn_assn (c, n, cap) si ** \<box>)"
-    unfolding sep_conj_empty by (rule dpop_conc[OF n])
-  have "dphi (n - 1) cap \<le> dphi n cap" unfolding dphi_def by (rule costmult_mono_nat) simp
-  then show "cost ''sub'' 1 + dphi (n - 1) cap \<le> cost ''sub'' 1 + dphi n cap"
-    by (rule acost_add_mono_nat[OF acost_le_refl])
-next
-  fix c n cap c2 n2 cap2 assume c: "length c = cap" "n \<le> cap" "xs = take n c" and q: "(c2, n2, cap2) = (c, n - 1, cap)"
-  then show "n2 = n - 1 \<and> cap2 = cap \<and> length c2 = cap2 \<and> n2 \<le> cap2 \<and> take n2 c2 = butlast xs"
-    by (auto simp: butlast_take)
-qed
-
-lemmas dpop_triple = dpop_triple0[unfolded sep_conj_empty]
-
-lemma dset_triple:
-  fixes si :: "'c ptr \<times> 'l::len2 word \<times> 'l word" and ii :: "'l word"
-  assumes i: "i < length xs"
-  shows "llvm_htriple ($lift_acost mop_array_upd_cost ** hn_ctxt dyn_assn xs si ** hn_val snat_rel i ii ** hn_ctxt A x xi)
-     (dset_impl si ii xi)
-     (\<lambda>r. (EXS ys. \<up>(ys = xs[i := x]) ** dyn_assn ys r) ** hn_invalid dyn_assn xs si ** hn_val snat_rel i ii ** hn_ctxt A x xi)"
-proof (rule dyn_modify[where C = "\<lambda>n cap. mop_array_upd_cost" and N = "\<lambda>n cap. n" and CP = "\<lambda>n cap. cap"
-    and Q = "\<lambda>c n cap y. y = (c[i := x], n, cap)"])
-  fix c n cap assume c: "length c = cap" "n \<le> cap" "xs = take n c"
-  have l: "i < length c" using c i by auto
-  show "llvm_htriple ($lift_acost mop_array_upd_cost ** hn_ctxt raw_dyn_assn (c, n, cap) si ** hn_val snat_rel i ii ** hn_ctxt A x xi)
-      (dset_impl si ii xi)
-      (\<lambda>r. (EXS y. \<up>(y = (c[i := x], n, cap)) ** raw_dyn_assn y r) ** hn_invalid raw_dyn_assn (c, n, cap) si
-        ** hn_val snat_rel i ii ** hn_ctxt A x xi)"
-    by (rule dset_conc[OF l])
-  show "mop_array_upd_cost + dphi n cap \<le> mop_array_upd_cost + dphi n cap" by (rule acost_le_refl)
-next
-  fix c n cap c2 n2 cap2 assume c: "length c = cap" "n \<le> cap" "xs = take n c" and q: "(c2, n2, cap2) = (c[i := x], n, cap)"
-  then show "n2 = n \<and> cap2 = cap \<and> length c2 = cap2 \<and> n2 \<le> cap2 \<and> take n2 c2 = xs[i := x]"
-    by (auto simp: take_update_swap)
-qed
 
 lemma dempty_triple:
   fixes r :: "'c ptr \<times> 'l::len2 word \<times> 'l word"
@@ -711,14 +580,8 @@ definition mop_dpush :: "'a list \<Rightarrow> 'a \<Rightarrow> ('a list, ecost)
 
 definition mop_dnth :: "'a list \<Rightarrow> nat \<Rightarrow> ('a, ecost) nrest" where
   "mop_dnth xs i = doN { ASSERT (i < length xs); SPECT (emb (\<lambda>v. v = xs ! i) (lift_acost mop_array_nth_cost)) }"
-definition mop_dlast :: "'a list \<Rightarrow> ('a, ecost) nrest" where
-  "mop_dlast xs = doN { ASSERT (xs \<noteq> []); SPECT (emb (\<lambda>v. v = last xs) (lift_acost (cost ''sub'' 1 + mop_array_nth_cost))) }"
 definition mop_dlen :: "'a list \<Rightarrow> (nat, ecost) nrest" where
   "mop_dlen xs = SPECT (emb (\<lambda>v. v = length xs) (lift_acost 0))"
-definition mop_dpop :: "'a list \<Rightarrow> ('a list, ecost) nrest" where
-  "mop_dpop xs = doN { ASSERT (xs \<noteq> []); SPECT (emb (\<lambda>ys. ys = butlast xs) (lift_acost (cost ''sub'' 1))) }"
-definition mop_dset :: "'a list \<Rightarrow> nat \<Rightarrow> 'a \<Rightarrow> ('a list, ecost) nrest" where
-  "mop_dset xs i x = doN { ASSERT (i < length xs); SPECT (emb (\<lambda>ys. ys = xs[i := x]) (lift_acost mop_array_upd_cost)) }"
 
 context
   fixes A :: "'a \<Rightarrow> 'c::llvm_rep \<Rightarrow> assn" and z :: 'a
@@ -751,33 +614,10 @@ lemma dnth_hfref: "(uncurry dnth_impl, uncurry mop_dnth)
   apply (rule hnr_of_htriple[OF dnth_triple[OF INIT], unfolded hn_ctxt_def])
   by assumption
 
-lemma dlast_hfref: "(dlast_impl, mop_dlast) \<in> (dyn_assn A :: _ \<Rightarrow> 'c ptr \<times> 'l::len2 word \<times> 'l word \<Rightarrow> _)\<^sup>k \<rightarrow>\<^sub>a A"
-  apply (rule hfrefI)
-  apply (simp only: keep_drop_sels mop_dlast_def)
-  apply (rule hnr_ASSERT)
-  apply (rule hnr_of_htriple[OF dlast_triple[OF INIT], unfolded hn_ctxt_def])
-  by assumption
-
 lemma dlen_hfref: "(dlen_impl, mop_dlen) \<in> (dyn_assn A :: _ \<Rightarrow> 'c ptr \<times> 'l::len2 word \<times> 'l word \<Rightarrow> _)\<^sup>k \<rightarrow>\<^sub>a snat_assn"
   apply (rule hfrefI)
   apply (simp only: keep_drop_sels mop_dlen_def)
   by (rule hnr_of_htriple[OF dlen_triple[OF INIT], unfolded hn_ctxt_def])
-
-lemma dpop_hfref: "(dpop_impl, mop_dpop) \<in> (dyn_assn A :: _ \<Rightarrow> 'c ptr \<times> 'l::len2 word \<times> 'l word \<Rightarrow> _)\<^sup>d \<rightarrow>\<^sub>a dyn_assn A"
-  apply (rule hfrefI)
-  apply (simp only: keep_drop_sels mop_dpop_def)
-  apply (rule hnr_ASSERT)
-  apply (rule hnr_of_htriple[OF dpop_triple[OF INIT], unfolded hn_ctxt_def])
-  by assumption
-
-lemma dset_hfref: "(uncurry2 dset_impl, uncurry2 mop_dset)
-    \<in> (dyn_assn A :: _ \<Rightarrow> 'c ptr \<times> 'l::len2 word \<times> 'l word \<Rightarrow> _)\<^sup>d *\<^sub>a (wn_assn :: _ \<Rightarrow> 'l word \<Rightarrow> _)\<^sup>k *\<^sub>a A\<^sup>k \<rightarrow>\<^sub>a dyn_assn A"
-  apply (rule hfrefI)
-  apply (clarsimp simp only: prod.case uncurry_apply split: prod.splits)
-  apply (simp only: hfprod_fst_snd keep_drop_sels prod_assn_def prod.case mop_dset_def sep_conj_assoc)
-  apply (rule hnr_ASSERT)
-  apply (rule hnr_of_htriple[OF dset_triple[OF INIT], unfolded hn_ctxt_def])
-  by assumption
 
 end
 
@@ -857,35 +697,11 @@ proof (rule MK_FREEI)
     done
 qed
 
-sepref_register mop_dnth mop_dlast mop_dlen mop_dpop mop_dset mop_dpush
+sepref_register mop_dnth mop_dlen mop_dpush
 context fixes A :: "'a \<Rightarrow> 'c::llvm_rep \<Rightarrow> assn" begin
   sepref_register "mop_dempty A TYPE('l::len2)"
 end
 
-lemmas [sepref_fr_rules] = dnth_hfref dlast_hfref dlen_hfref dpop_hfref dset_hfref dpush_hfref dempty_hfref
-
-subsection \<open>A client\<close>
-
-text \<open>Sepref builds a program on growable arrays of pairs of words from the rules above.\<close>
-
-abbreviation "w64 \<equiv> snat_assn' TYPE(64)"
-
-definition dtest :: "nat \<Rightarrow> ((nat \<times> nat) list \<times> nat \<times> nat, ecost) nrest" where
-  "dtest x = doN {
-     d \<leftarrow> mop_dempty (w64 \<times>\<^sub>a w64) TYPE(64);
-     ASSERT (length d + length d + 1 < max_snat LENGTH(64));
-     d \<leftarrow> mop_dpush d (x, x);
-     ASSERT (length d + length d + 1 < max_snat LENGTH(64));
-     d \<leftarrow> mop_dpush d (x, 0);
-     (a, b) \<leftarrow> mop_dlast d;
-     d \<leftarrow> mop_dpop d;
-     l \<leftarrow> mop_dlen d;
-     RETURN (d, a, l) }"
-
-sepref_def dtest_impl is "PR_CONST dtest"
-  :: "w64\<^sup>k \<rightarrow>\<^sub>a (dyn_assn (w64 \<times>\<^sub>a w64) :: _ \<Rightarrow> (64 word \<times> 64 word) ptr \<times> 64 word \<times> 64 word \<Rightarrow> _) \<times>\<^sub>a w64 \<times>\<^sub>a w64"
-  unfolding dtest_def PR_CONST_def
-  apply (annot_snat_const "TYPE(64)")
-  by sepref
+lemmas [sepref_fr_rules] = dnth_hfref dlen_hfref dpush_hfref dempty_hfref
 
 end

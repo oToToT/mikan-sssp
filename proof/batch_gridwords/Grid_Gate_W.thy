@@ -157,6 +157,11 @@ lemma wgrid_setup_public:
   by (rule separate_grids.wgrid_setup_spec[OF separate_grids.intro[OF band_levels_bound(2)] table
       fit(1)[unfolded band_levels_def] fit(2)])
 
+lemma fold_add: "fold (\<lambda>x a. a + g x) xs a = a + sum_list (map g xs)"
+  by (induction xs arbitrary: a) (simp_all add: add.assoc)
+
+subsection \<open>Passes over the piece\<close>
+
 definition wsumb :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> (nat, ecost) nrest" where
   "wsumb TY mass Ps i a = doN {
      v \<leftarrow> mop_array_nth Ps i;

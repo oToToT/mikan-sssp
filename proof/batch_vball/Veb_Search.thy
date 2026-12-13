@@ -46,7 +46,7 @@ definition vssettle :: "'l::len2 itself \<Rightarrow> 'q vqins \<Rightarrow> nat
 definition vsprocess :: "'l::len2 itself \<Rightarrow> 'q vqins \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> int list
     \<Rightarrow> bool list \<Rightarrow> nat list \<Rightarrow> int \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> 'q vss \<Rightarrow> ('q vss,ecost) nrest" where
   "vsprocess T ins st to eid cst ua mass cap t a v s = (case s of (lab,seen,q,pts,bud,stop,ik) \<Rightarrow> doN {
-     ai \<leftarrow> Bucket_W.wint a;
+     ai \<leftarrow> Word_Operations.wint a;
      lv \<leftarrow> mop_array_nth lab v;
      fresh \<leftarrow> SPECc2 ''icmp_eq'' (=) ai lv;
      MIf fresh (doN {
@@ -140,21 +140,9 @@ locale vsearch = bsearch N st to eid cst ok mass c cap t
           (emb (\<lambda>q'. Q q' {#} 0) (lift_acost (((size M+1)*R) *m Kq)))"
 begin
 
-text \<open>Use the heap permutation and guard lemmas of the earlier
-  search. Their parameters for representing radix keys appear only
-  in this interpretation and play no role in the new program.\<close>
-lemma aux_search:
-  "search_ram N st to eid cst mass c cap 1 (nat cap) (nat cap) (level_table 1 (2^nat cap))"
-  by (rule search_ram.intro[OF bsearch_axioms], rule nat_keys.intro, simp_all,
-      rule search_ram_axioms.intro, rule less_exp, rule degrees, assumption)
-
-lemmas vschoice = search_ram.root_choice[OF aux_search]
-lemmas vsperm = search_ram.binv_mset[OF aux_search]
-
 lemma vsqueue:
   "m \<le> SPECT (emb P (lift_acost (n *m Kq))) \<Longrightarrow> m \<le> vspec Kq P n"
   by (rule spec_weaken[OF _ costmult_mono_right[OF Kvs_ops(1)]])
-
 
 definition vslink :: "nat \<Rightarrow> 'q vsrx \<Rightarrow> int list \<times> nat list \<times> helem list \<Rightarrow> bool" where
   "vslink m s h \<longleftrightarrow> (case s of (lab,seen,q) \<Rightarrow>
@@ -177,9 +165,9 @@ proof -
   have v: "?v < N" using heads[OF e] by simp
   have k: "0 \<le> ?k" using blen_nonneg[of e] by simp
   have ks: "?k \<in> sints LENGTH('l)"
-    by (rule wsints) (use k ac search_ram.blen_mag[OF aux_search e] fit(3) in linarith)
+    by (rule wsints) (use k ac blen_mag[OF e] fit(3) in linarith)
   have guard: "wrguard TYPE('l) to eid cst ua cap t a e lab seen \<le> vspec Kq (\<lambda>r. r=(?g,?k,?v)) 1"
-    by (rule spec_postK[OF spec_oneK[OF search_ram.wrguard_spec[OF aux_search e active len ks] Kvs_ops(2)]])
+    by (rule spec_postK[OF spec_oneK[OF wrguard_spec[OF e active len ks] Kvs_ops(2)]])
        (auto split: prod.splits)
   have upd: "vslink (Suc m) (lab[?v:=?k],seen[?v:=t],q') (brelax (int a) e h)"
     if g: "?g" and q': "Q q' (M + {#(nat ?k,?v)#}) (Suc u)" for q'
@@ -211,7 +199,6 @@ proof -
      apply (rule spec_retK, rule skip, assumption)
     by simp
 qed
-
 
 lemma vsrow:
   assumes v: "v<N" and ac: "int a \<le> cap" and space: "m + deg st v \<le> C"
@@ -251,7 +238,6 @@ proof -
     by (rule spec_weaken[OF raw[unfolded sum_list_const_acost length_upt] linear_cost[OF one exit]])
 qed
 
-
 text \<open>Every successful relaxation appends one record. Even if the
   budget exceeds the volume of the graph, the search processes each
   vertex's outgoing interval at most once.\<close>
@@ -282,7 +268,6 @@ definition vsinv :: "nat \<Rightarrow> nat \<Rightarrow> 'q vss \<Rightarrow> bo
     Q q M u \<and> size M + 2*bud \<le> n \<and> u \<le> vslots pts \<and>
       (if stop then ball_post b (map hrec pts) (Some (int ik)) \<and> b < layer_volume (int ik)
        else \<exists>h. binv b (lab,seen,h,map hrec pts,bud,None) \<and> mset h = image_mset hrec M)))"
-
 
 lemma vssettle_step:
   assumes I: "binv b (lab,seen,h,map hrec pts,bud,None)" and marks: "\<forall>x<N. seen!x \<le> t"
@@ -347,7 +332,6 @@ proof -
     by simp
 qed
 
-
 lemma vsprocess_step:
   assumes I: "binv b (lab,seen,h,map hrec pts,bud,None)" and marks: "\<forall>x<N. seen!x \<le> t"
     and pop: "h \<noteq> []" "h!0 = (int a,v)" "mset h = image_mset hrec (L + {#(a,v)#})"
@@ -382,7 +366,7 @@ proof -
     have d: "d=deg st v" using delta eq enough by simp
     show ?thesis unfolding d by (rule vssettle_step[OF I marks pop data space v eq enough fuel[unfolded d]])
   qed
-  show ?thesis unfolding vsprocess_def prod.case Bucket_W.wint_def nres_bind_left_identity
+  show ?thesis unfolding vsprocess_def prod.case Word_Operations.wint_def nres_bind_left_identity
     apply (rule spec_moreK)
      apply (rule spec_bindK[OF vsnth[OF len(1)]], hypsubst)
      apply (rule spec_bindK[OF vscmp], hypsubst)
@@ -395,7 +379,6 @@ proof -
      apply (rule spec_retK, rule skip, assumption)
     by simp
 qed
-
 
 abbreviation "vsanswer b lab seen pts stop ik \<equiv>
     length lab=N \<and> length seen=N \<and> (\<forall>v<N. seen!v \<le> t) \<and>
@@ -467,8 +450,8 @@ proof (induction n arbitrary: s rule: less_induct)
         using ret unfolding r prod.case fst_conv by blast
       have mem: "(a,v) \<in># M" by (simp add: L(1))
       obtain h' where good: "heap_ok h'" "mset h'=mset h" "h' \<noteq> []" "h'!0 = hrec (a,v)"
-        by (rule vschoice[OF binv_facts(4)[OF I] mh mem L(2)])
-      note I' = vsperm[OF I good(1,2)]
+        by (rule root_choice[OF binv_facts(4)[OF I] mh mem L(2)])
+      note I' = binv_mset[OF I good(1,2)]
       have m': "mset h' = image_mset hrec (L+{#(a,v)#})" using mh good(2) L(1) by simp
       have mem': "(int a,v) \<in> set h'" using good(3,4)[unfolded hrec_simp] by (metis length_greater_0_conv nth_mem)
       have v: "v<N" using mem' binv_facts(5)[OF I'] by auto

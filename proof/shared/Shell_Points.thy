@@ -1,7 +1,10 @@
 section \<open>Prefix masses and the cost of advancing through sorted points\<close>
 theory Shell_Points
-  imports Heap "Mikan_Math.Shell_Model"
+  imports NREST_Loops "Mikan_Math.Shell_Model"
 begin
+
+definition hlist :: "int list \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> helem list" where
+  "hlist ks vs n = take n (zip ks vs)"
 
 text \<open>The decomposition proofs need the cursor's exact credit vector
 and the mass of each prefix. The array implementation and its refinement

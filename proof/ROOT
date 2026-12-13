@@ -19,13 +19,9 @@ session Mikan_Math in math = HOL +
   theories Solver Split_Budget
 
 session Mikan_Shared in shared = Isabelle_LLVM_Time +
-  description "
-    Shared heap operations, cursor accounting, Dijkstra program and refinement rules.
-    The band and deep solvers do not need the fixed-width library export.
-  "
-  options [browser_info = false]
-  sessions Mikan_Spec Mikan_Math
-  theories Shell_Points Solver_Refinement
+  description "Instruction costs and the mass of a prefix."
+  sessions Mikan_Math
+  theories Shell_Points
 
 session Mikan_Staged in staged = Mikan_Shared +
   description "
@@ -60,18 +56,14 @@ session Mikan_Band in band = Mikan_Adaptive +
     Band_Cost
     Band_Cursor
 
-session Mikan_RAM in ram = Mikan_Band +
+session Mikan_RAM in ram = Isabelle_LLVM_Time +
   description "Counted operations for searches, readers, collection and heavy cuts."
-  sessions Mikan_Math Mikan_Staged "HOL-Data_Structures"
-  theories Heavy_Mag Audit
+  sessions Mikan_Band Mikan_Math Mikan_Staged "HOL-Data_Structures"
+  theories Heavy_RAM Audit Search_Mag
 
 session Mikan_Word_Ops in ram_llvm = Mikan_RAM +
-  description "
-    Refinement of the counted RAM operations to LLVM.
-    Each operation returns the same value within a fixed cost per counted step.
-  "
-  options [browser_info = false]
-  theories Word_Operations
+  description "Timed LLVM refinement of the counted operations."
+  theories Trial_W
 
 session Mikan_Deep in deep = Mikan_Band +
   description "Wide restart cuts, residual division and cost of the deep split."
