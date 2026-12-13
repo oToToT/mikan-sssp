@@ -449,7 +449,15 @@ session Mikan_Batch_RAM in batch_ram = Mikan_Deep_RAM +
     Batch_Slices
     Batch_Target
 
-session Mikan_Batch_LLVM in batch_llvm = Mikan_Deep_LLVM +
+session Mikan_Batch_Local in batch_local = Mikan_Deep_LLVM +
+  description "Computing the peel width for a local split of the residual tree."
+  options [browser_info = false]
+  theories
+    Local_Grid_W
+    Local_Tail_W
+    Local_Split_W
+
+session Mikan_Batch_LLVM in batch_llvm = Mikan_Batch_Local +
   description "Timed LLVM refinements for the batched split."
   options [browser_info = false]
   sessions Mikan_Batch_RAM Mikan_Batch Mikan_Deep_RAM
@@ -524,10 +532,3 @@ session Mikan_Batch_Wide in batch_wide = Mikan_Batch_Driver +
     Batch_Arrays_W
     Batch_Wide_W
     Batch_Dispatch
-
-session Mikan_Batch_Local in batch_local = Mikan_Deep_LLVM +
-  description "Computing the peel width for a local split of the residual tree."
-  options [browser_info = false]
-  theories
-    Local_Grid_W
-    Local_Tail_W
