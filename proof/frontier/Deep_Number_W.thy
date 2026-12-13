@@ -3,6 +3,8 @@ theory Deep_Number_W
   imports "Mikan_Walk.Walk_Bill"
 begin
 
+hide_const (open) Correctness.cost
+
 text \<open>Between two consecutive exact leaves there is one band. Keep
   each such band, even if it is empty. A leaf position consumes one
   padded child and is replaced by that child's own list of pieces.

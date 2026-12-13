@@ -8,20 +8,6 @@ text \<open>A light cut has a nonempty pad and leaves a nonempty
   belongs to the middle child and that child is terminal. Reserve two
   slots there. Thus empty leaves cost no factor of the division depth.\<close>
 
-fun nonempty_pads where
-  "nonempty_pads (Band_Center s) = True"
-| "nonempty_pads (Band_Side side xs R) = ({} \<notin> set (side_kids side xs R))"
-
-lemma keep_nonempty_pads:
-  assumes "K \<noteq> {}" "nonempty_pads y"
-  shows "nonempty_pads (join_cut out (A,K,Z) y)"
-proof (cases y)
-  case Band_Center then show ?thesis by simp
-next
-  case (Band_Side side xs R)
-  then show ?thesis using assms by (cases side; cases out; auto)
-qed
-
 definition vacant :: "'v set \<Rightarrow> nat" where "vacant A = (if A={} then 1 else 0)"
 definition reserved :: "'v set \<Rightarrow> 'v option \<Rightarrow> nat" where
   "reserved A q = (if q = None \<or> A={} then 0 else 2)"
@@ -29,85 +15,79 @@ definition reserved :: "'v set \<Rightarrow> 'v option \<Rightarrow> nat" where
 context grid_csr
 begin
 
-lemma collected_nonempty:
-  assumes P: "P \<subseteq> V" and sub: "U \<subseteq> P" "W \<subseteq> P" and ne: "U \<noteq> {}" "W \<noteq> {}"
-    and run: "band_collect G.vol P (cap_budget_trial P) cs U W = Some y"
-  shows "nonempty_pads y"
-  using sub ne run
-proof (induction cs arbitrary: U W y)
-  case Nil then show ?case by (auto split: if_splits)
+definition sweep_children where "sweep_children P R tr =
+   map (\<lambda>(K,j). (K,if j<d then chain_tag tr else None)) (chain_kids P R tr)"
+
+abbreviation "balances_slots ys \<equiv> sum_list (map (vacant \<circ> fst) ys) \<le>
+   sum_list (map (\<lambda>p. reserved (fst p) (snd p)) ys)"
+
+lemma sweep_vacancies:
+  assumes P: "P\<subseteq>V" and sub: "R\<subseteq>P" and ne: "R\<noteq>{}"
+  shows "balances_slots (sweep_children P R (cap_sweep P ss R))"
+  using sub ne
+proof (induction ss arbitrary: R)
+  case Nil then show ?case by (simp add: sweep_children_def vacant_def)
 next
   case (Cons s ss)
   show ?case
-  proof (cases "4*G.vol U \<le> 3*G.vol P \<or> 4*G.vol W \<le> 3*G.vol P")
-    case True then show ?thesis using Cons.prems by (auto split: if_splits)
+  proof (cases "4*G.vol R \<le> 3*G.vol P")
+    case True then show ?thesis using Cons.prems by (simp add: sweep_children_def vacant_def)
   next
     case False
-    then have big: "3*G.vol P < 4*G.vol U" "3*G.vol P < 4*G.vol W" by simp_all
+    then have big: "3*G.vol P < 4*G.vol R" by simp
     show ?thesis
-    proof (cases "s \<in> U \<inter> W")
-      case False
-      show ?thesis by (rule Cons.IH[OF Cons.prems(1-4)]) (use Cons.prems(5) big False in simp)
+    proof (cases "s\<in>R")
+      case False then show ?thesis using big Cons.IH[OF Cons.prems] by simp
     next
       case hit: True
       show ?thesis
-      proof (cases "cap_budget_trial P U W s")
-        case Band_Heavy then show ?thesis using big hit Cons.prems(5) by auto
+      proof (cases "cap_budget_trial P R R s")
+        case Band_Heavy
+        note rv = subset_trans[OF Cons.prems(1) P]
+        note large = common_heavy[OF P Cons.prems(1) hit Band_Heavy]
+        have half: "d div 2 < d" using diam by simp
+        have center: "Inner.outer_ball R {s} True \<inter> Inner.outer_ball R {s} False \<noteq> {}"
+          using cap_middle(1)[OF rv hit large] by blast
+        have run: "cap_sweep P (s#ss) R = Local_Stop R (Some s)"
+          using big hit by (simp add: Band_Heavy)
+        show ?thesis unfolding run sweep_children_def
+          by (simp add: Inner.thin_plan_children(2)[OF rv cap_big[OF large]]
+               half center vacant_def reserved_def; arith)
       next
         case (Band_Cut out A K Z)
-        let ?U = "if out then U-A else U" and ?W = "if out then W else W-A"
-        have cut: "s \<in> A" "A \<subseteq> K" "K \<subseteq> (if out then U else W)" "G.vol A < (G.vol P+7) div 8"
-          using cap_ok_cases(2)[OF cap_budget_ok[OF P] Cons.prems(1,2) hit Band_Cut] by blast+
-        have K: "K \<noteq> {}" using cut(1,2) by blast
-        have Q: "(if out then U else W) \<subseteq> P" using Cons.prems(1,2) by simp
-        have Av: "A \<subseteq> V" by (rule subset_trans[OF cut(2) subset_trans[OF cut(3) subset_trans[OF Q P]]])
-        have rest: "Q-A \<noteq> {}" if "3*G.vol P < 4*G.vol Q" for Q
+        note cut = light_data[OF P Cons.prems(1) hit Band_Cut]
+        have K: "K\<noteq>{}" using cut(1,2) by blast
+        have Av: "A\<subseteq>V" using cut(2,3) Cons.prems P by blast
+        have rest: "R-A\<noteq>{}"
         proof
-          assume "Q-A = {}"
-          then have "Q \<subseteq> A" by blast
+          assume "R-A={}"
+          then have "R\<subseteq>A" by blast
           note le = G.vol_mono[OF this Av]
           have "Suc (G.vol A) * 8 \<le> ((G.vol P + 7) div 8) * 8"
             by (rule mult_le_mono1) (use cut(4) in simp)
           also have "\<dots> \<le> G.vol P+7" by (rule div_times_less_eq_dividend)
           finally have "G.vol A*8+8 \<le> G.vol P+7" by simp
-          then show False using that le by linarith
+          then show False using big le by linarith
         qed
-        have sub: "?U \<subseteq> P" "?W \<subseteq> P" "?U \<noteq> {}" "?W \<noteq> {}"
-          using Cons.prems(1-4) rest[OF big(1)] rest[OF big(2)] by auto
-        obtain z where tail: "band_collect G.vol P (cap_budget_trial P) ss ?U ?W = Some z"
-          "y = join_cut out (A,K,Z) z"
-          using Cons.prems(5) big hit by (cases out; auto simp: Band_Cut split: option.splits)
-        show ?thesis unfolding tail(2) by (rule keep_nonempty_pads[OF K Cons.IH[OF sub tail(1)]])
+        have sub: "R-A\<subseteq>P" using Cons.prems(1) by blast
+        note rec = Cons.IH[OF sub rest]
+        note step = chain_cut(2)[OF P Cons.prems(1) hit Band_Cut, where tr="cap_sweep P ss (R-A)"]
+        have run: "cap_sweep P (s#ss) R = Local_Cut s out A K Z (cap_sweep P ss (R-A))"
+          using big hit by (simp add: Band_Cut)
+        have ext: "sweep_children P R (cap_sweep P (s#ss) R) =
+             (if out then (K,None)#sweep_children P (R-A) (cap_sweep P ss (R-A))
+              else sweep_children P (R-A) (cap_sweep P ss (R-A)) @ [(K,None)])"
+          unfolding run sweep_children_def step chain_tag.simps by (cases out) (simp_all add: case_prod_unfold)
+        show ?thesis unfolding ext by (cases out; insert rec; simp add: K vacant_def reserved_def)
       qed
     qed
   qed
 qed
 
 lemma local_vacancies:
-  assumes P: "P \<subseteq> V" and inv: "call_inv E c P d" and ne: "P \<noteq> {}"
-  shows "sum_list (map (vacant \<circ> fst) (cap_children P)) \<le>
-    sum_list (map (\<lambda>p. reserved (fst p) (snd p)) (cap_children P))"
-proof (cases rule: cap_cases[OF P inv, case_names center side])
-  case (center s)
-  have half: "d div 2 < d" using diam by simp
-  have "\<exists>A M C. cap_kids P = [(A,d),(M,d div 2),(C,d)]"
-    by (simp add: cap_center_plan(1)[OF center(1)] Inner.thin_plan_children(2)[OF P cap_big[OF center(3)]])
-  then obtain A M C where ch: "cap_kids P = [(A,d),(M,d div 2),(C,d)]" by blast
-  have tag: "B.band_center cap_budget_trial P = Some s" by (simp add: B.band_center_def center(1))
-  have hit: "(M,d div 2) \<in> set (cap_kids P)" by (simp add: ch)
-  have "M \<noteq> {}" using cap_plan_post[OF P inv grid_scale]
-    hit half by fastforce
-  then show ?thesis by (simp add: cap_children_def ch tag half reserved_def vacant_def; arith)
-next
-  case (side out xs R)
-  have good: "{} \<notin> set (side_kids out xs R)"
-    using collected_nonempty[OF P subset_refl subset_refl ne ne side(1)] by simp
-  have zero: "sum_list (map vacant (side_kids out xs R)) = 0"
-    using good by (induction "side_kids out xs R") (auto simp: vacant_def)
-  have eq: "sum_list (map (vacant \<circ> fst) (cap_children P)) = 0"
-    by (simp add: cap_children_def cap_side_plan[OF P side(1), THEN conjunct2, THEN conjunct1] comp_def zero)
-  show ?thesis by (simp only: eq zero_le)
-qed
+  assumes P: "P\<subseteq>V" and ne: "P\<noteq>{}"
+  shows "balances_slots (cap_children P)"
+  unfolding cap_children_def cap_plan_def by (rule sweep_vacancies[OF P subset_refl ne, unfolded sweep_children_def])
 
 lemma terminal_slot:
   assumes A: "A \<subseteq> V"
@@ -146,7 +126,6 @@ proof -
       case False
       then have big: "G.vol X < 2^depth_bits*G.vol R" and tag: "s = None" by simp_all
       have ne: "R \<noteq> {}" using big by (auto simp: G.vol_def)
-      have call: "call_inv E c R d" by (rule call_inv_mono[OF inv Suc.prems G.finite_sub[OF X] order_refl])
       let ?cs = "cap_children R"
       let ?t = "\<lambda>p. tree k (fst p) (snd p)"
       have sub: "fst p \<subseteq> X" if "p \<in> set ?cs" for p
@@ -158,7 +137,7 @@ proof -
           (\<Sum>p\<leftarrow>?cs. 3*frontier_mass G.vol (?t p) + vacant (fst p))"
         by (rule sum_list_mono) (rule Suc.IH[OF sub], assumption)
       have slots: "(\<Sum>p\<leftarrow>?cs. length (frontier (?t p))) \<le> 3*(\<Sum>p\<leftarrow>?cs. frontier_mass G.vol (?t p))"
-        using sum local_vacancies[OF RV call ne]
+        using sum local_vacancies[OF RV ne]
         by (simp only: sum_list_addf sum_list_const_mult comp_def; linarith)
       have len: "length (concat ys) = sum_list (map length ys)" for ys :: "'a list list"
         by (induction ys) simp_all

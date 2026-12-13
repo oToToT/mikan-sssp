@@ -56,7 +56,7 @@ context grid_word_ram
 begin
 
 abbreviation "build_memory X t \<equiv> walk_memory (G.vol X) t"
-abbreviation "build_rate t \<equiv> 2 * traversal_rate (8 * t) + 78"
+abbreviation "build_rate t \<equiv> 2 * traversal_rate (8 * max t Gr.tn) + 78"
 abbreviation "build_price t A \<equiv> build_rate t * G.vol A + 47"
 abbreviation "run_depth t \<equiv> 8 * t"
 
