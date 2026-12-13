@@ -591,9 +591,6 @@ proof -
 qed
 
 
-abbreviation czs :: "nat \<Rightarrow> wcut option list \<Rightarrow> rtrial list" where
-  "czs k cs \<equiv> map (cutab \<circ> the) (take k cs)"
-
 lemma wdmk_spec:
   assumes k: "k \<le> length cs" and S: "\<forall>q<k. cs ! q \<noteq> None" and Nn: "\<forall>q. k \<le> q \<longrightarrow> q < length cs \<longrightarrow> cs ! q = None"
     and G: "\<forall>z \<in> set (czs k cs). rgood P z" and PN: "P \<subseteq> {..<length bk}" and e: "\<forall>v<length bk. bk ! v = []"

@@ -1,17 +1,16 @@
-section \<open>Collecting the capped trials in order\<close>
+section \<open>Collecting both directions in order\<close>
 theory Veb_Collection
-  imports "Mikan_Batch_Vside.Veb_Pair_W" "Mikan_Batch_Grids.Capped_Geometry"
+  imports "Mikan_Batch_Vside.Veb_Pair_W" "Mikan_Batch_Grids.Common_Chain"
 begin
 
 hide_const (open) Correctness.cost
 
 sepref_register mop_oarray_upd
 
-text \<open>The state stores the next position in the list of centres, two masks with
-  their volumes, the reusable search workspace and the cuts in chronological
-  order. The final two fields use the result codes of Trial_W. Testing the
-  two volumes before the end of the list matters when the very last trial
-  supplies the cut that finishes a side.\<close>
+text \<open>Both search directions use the same live vertices. The paired
+  search primitive takes separate buffers, so a successful trial removes
+  the same prefix from each. The ownership array stores every cut in
+  chronological order, including cuts before a heavy ending.\<close>
 
 type_synonym vregions = "bool list \<times> bool list \<times> nat \<times> nat"
 type_synonym vcstate = "nat \<times> vregions \<times> vworkspace \<times> wcut option list \<times> nat \<times> nat \<times> nat"
@@ -34,12 +33,13 @@ definition wvcgate :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> nat \<Rig
     e \<leftarrow> SPECc2 ''icmp_sle'' (\<le>) np i;
     MIf su (RETURN 3) (MIf sw (RETURN 4) (MIf e (RETURN 1) (RETURN 0))) }"
 
-definition wvcmark :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> vparams \<Rightarrow> bool \<Rightarrow> (nat \<times> nat) list \<Rightarrow> nat
+definition wvcmark :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> vparams \<Rightarrow> (nat \<times> nat) list \<Rightarrow> nat
     \<Rightarrow> vregions \<Rightarrow> (vregions,ecost) nrest" where
-  "wvcmark TY n cfg out pts a regs = (case cfg of (z,w,c,mass,bt,L,D,cap,g) \<Rightarrow>
-    case regs of (ua,wa,vU,vW) \<Rightarrow> MIf out
-      (doN { (ua,vU) \<leftarrow> wunmark TY n mass pts a ua vU; RETURN (ua,wa,vU,vW) })
-      (doN { (wa,vW) \<leftarrow> wunmark TY n mass pts a wa vW; RETURN (ua,wa,vU,vW) }))"
+  "wvcmark TY n cfg pts a regs = (case cfg of (z,w,c,mass,bt,L,D,cap,g) \<Rightarrow>
+    case regs of (ua,wa,vU,vW) \<Rightarrow> doN {
+      (ua,vU) \<leftarrow> wunmark TY n mass pts a ua vU;
+      (wa,vW) \<leftarrow> wunmark TY n mass pts a wa vW;
+      RETURN (ua,wa,vU,vW) })"
 
 definition wvcput :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> vparams \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> vregions \<Rightarrow> wcut option list
    \<Rightarrow> nat \<Rightarrow> vdecision \<Rightarrow> (vcstate,ecost) nrest" where
@@ -47,7 +47,7 @@ definition wvcput :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> vparams \<
     ASSERT (2 < max_snat LENGTH('l));
     MIf h (doN { wforget pts; RETURN (i,regs,X,cs,k,2,s) })
       (doN {
-        regs \<leftarrow> wvcmark TY n cfg out pts a regs;
+        regs \<leftarrow> wvcmark TY n cfg pts a regs;
         cs \<leftarrow> mop_oarray_upd cs k (out,pts,a,b,c,d);
         ASSERT (k+1 < max_snat LENGTH('l));
         j \<leftarrow> SPECc2 ''add'' (+) k 1;
@@ -87,8 +87,8 @@ sepref_def wvcgate_impl is "uncurry4 (PR_CONST (wvcgate TYPE('l::len2)))"
   apply (annot_snat_const "TYPE('l)")
   by sepref_solver
 
-sepref_def wvcmark_impl is "uncurry5 (PR_CONST (wvcmark TYPE('l::len2)))"
-  :: "(snat_assn' TYPE('l))\<^sup>k *\<^sub>a (vparams_assn TYPE('l))\<^sup>k *\<^sub>a bool1_assn\<^sup>k
+sepref_def wvcmark_impl is "uncurry4 (PR_CONST (wvcmark TYPE('l::len2)))"
+  :: "(snat_assn' TYPE('l))\<^sup>k *\<^sub>a (vparams_assn TYPE('l))\<^sup>k
       *\<^sub>a (bkt_assn TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (vregions_assn TYPE('l))\<^sup>d
        \<rightarrow>\<^sub>a vregions_assn TYPE('l)"
   unfolding PR_CONST_def wvcmark_def by sepref_solver
@@ -180,52 +180,30 @@ definition vcreg :: "nat set \<Rightarrow> nat set \<Rightarrow> vregions \<Righ
   "vcreg U W rr \<longleftrightarrow> (case rr of (ua,wa,vU,vW) \<Rightarrow>
      marked ua = U \<and> marked wa = W \<and> length ua=N \<and> length wa=N \<and> vU=G.vol U \<and> vW=G.vol W)"
 
-abbreviation "vcU out U A \<equiv> if out then U-A else U"
-abbreviation "vcW out W A \<equiv> if out then W else W-A"
-
 lemma wvcmark_spec:
   assumes rr: "vcreg U W regs" and a: "A=rslice (map hrec pts) j"
     and pay: "length pts \<le> p" "p < max_snat LENGTH('l)"
-  shows "wvcmark TYPE('l) N side_params out pts j regs \<le>
-    vc_spec C (vcreg (vcU out U A) (vcW out W A)) (10*p+2)"
+  shows "wvcmark TYPE('l) N side_params pts j regs \<le>
+    vc_spec C (vcreg (U-A) (W-A)) (20*p+2)"
 proof -
   obtain ua wa where r: "regs=(ua,wa,G.vol U,G.vol W)" "marked ua=U" "marked wa=W"
     "length ua=N" "length wa=N" using rr by (cases regs) (auto simp: vcreg_def)
   have m: "min j (length pts) < max_snat LENGTH('l)" using pay by arith
-  have eq: "10*p+2 = (10*p+1+0)+1" by simp
+  note h = unmark_spec[OF r(4), of "G.vol U" j "map hrec pts", unfolded r(2), OF refl]
+  note l = unmark_spec[OF r(5), of "G.vol W" j "map hrec pts", unfolded r(3), OF refl]
+  note u = wunmark_spec[OF refl mass_len r(4) m, where v="G.vol U"]
+  note v = wunmark_spec[OF refl mass_len r(5) m, where v="G.vol W"]
+  have cost: "ttime (unmark ua (G.vol U) j (map hrec pts)) \<le> 10*p+1"
+    "ttime (unmark wa (G.vol W) j (map hrec pts)) \<le> 10*p+1" using h l pay(1) by simp_all
+  have eq: "20*p+2 = (10*p+1)+((10*p+1)+0)" by simp
+  note paid = costmult_mono_right[OF vccost[OF vccost_parts(2)]]
   show ?thesis unfolding r(1) wvcmark_def prod.case eq
-    apply (rule vsif)
-    subgoal premises out
-    proof -
-    note h = unmark_spec[OF r(4), of "G.vol U" j "map hrec pts", unfolded r(2), OF refl]
-    note u = wunmark_spec[OF refl mass_len r(4) m, where v="G.vol U"]
-    have cost: "ttime (unmark ua (G.vol U) j (map hrec pts)) \<le> 10*p+1" using h pay(1) by simp
-    show ?thesis
-      apply (rule spec_bindK[OF spec_moreK[OF spec_weaken[OF u costmult_mono_right[OF vccost[OF vccost_parts(2)]]] cost]])
-      apply hypsubst
-      apply (simp only: case_prod_unfold)
-      apply (rule spec_retK)
-      using h r a out by (auto simp: vcreg_def rslice_def)
-    qed
-    subgoal premises out
-    proof -
-    note h = unmark_spec[OF r(5), of "G.vol W" j "map hrec pts", unfolded r(3), OF refl]
-    note u = wunmark_spec[OF refl mass_len r(5) m, where v="G.vol W"]
-    have cost: "ttime (unmark wa (G.vol W) j (map hrec pts)) \<le> 10*p+1" using h pay(1) by simp
-    show ?thesis
-      apply (rule spec_bindK[OF spec_moreK[OF spec_weaken[OF u costmult_mono_right[OF vccost[OF vccost_parts(2)]]] cost]])
-      apply hypsubst
-      apply (simp only: case_prod_unfold)
-      apply (rule spec_retK)
-      using h r a out by (auto simp: vcreg_def rslice_def)
-    qed
-    done
+    apply (rule spec_bindK[OF spec_moreK[OF spec_weaken[OF u paid] cost(1)]], hypsubst)
+    apply (simp only: case_prod_unfold)
+    apply (rule spec_bindK[OF spec_moreK[OF spec_weaken[OF v paid] cost(2)]], hypsubst)
+    apply (rule spec_retK)
+    using h l r a by (auto simp: vcreg_def rslice_def)
 qed
-
-end
-
-context local_grid_ram
-begin
 
 lemma wvcput_heavy:
   assumes ans: "vdecision_ok P p (Some Band_Heavy) x"
@@ -245,7 +223,7 @@ qed
 
 definition stored where
   "stored P p out A B Z U W i nc cs zs X (y::vcstate) \<longleftrightarrow>
-    (\<exists>rr cs' z. y=(i,rr,X,cs',Suc nc,0,0) \<and> vcreg (vcU out U A) (vcW out W A) rr \<and>
+    (\<exists>rr cs' z. y=(i,rr,X,cs',Suc nc,0,0) \<and> vcreg (U-A) (W-A) rr \<and>
       length cs'=length cs \<and> cuts_ok (Suc nc) cs' (z#zs) \<and> rgood P z \<and>
       rsize z \<le> p \<and> z \<noteq> RTHeavy \<and> rtabs z = Band_Cut out A B Z)"
 
@@ -254,7 +232,7 @@ lemma wvcput_cut:
     and rr: "vcreg U W regs" and cs: "cuts_ok nc cuts zs" "nc < length cuts"
       "length cuts < max_snat LENGTH('l)" and pay: "p < max_snat LENGTH('l)"
   shows "wvcput TYPE('l) N side_params i s regs cuts nc (x,X) \<le>
-    vc_spec C (stored P p out A B Z U W i nc cuts zs X) (10*p+5)"
+    vc_spec C (stored P p out A B Z U W i nc cuts zs X) (20*p+5)"
 proof -
   obtain f h d0 pts a b0 c1 c2 where x: "x=(f,h,d0,pts,a,b0,c1,c2)" by (metis prod.exhaust)
   let ?z = "RTCut out (map hrec pts) a b0 c1 c2"
@@ -264,10 +242,10 @@ proof -
     by (simp_all add: id(1,2))
   have A: "A=rslice (map hrec pts) a" using id(4) by (simp add: rtabs_def)
   have len: "length pts \<le> p" using facts(1) by simp
-  note mark = wvcmark_spec[OF rr A len pay, where out=out]
+  note mark = wvcmark_spec[OF rr A len pay]
   note add = cuts_ok_add(2)[OF cs(1,2), where c="(out,pts,a,b0,c1,c2)", unfolded cutab_def prod.case]
   have plus: "nc+1 = Suc nc" by simp
-  have eq: "10*p+5 = ((10*p+2)+(1+(1+0)))+1" by arith
+  have eq: "20*p+5 = ((20*p+2)+(1+(1+0)))+1" by arith
   show ?thesis unfolding wvcput_def x prod.case id(3) eq
     apply (rule spec_assertK, use cube_fit(1)[OF word(1)] in arith)
     apply (rule vsif, use id(2) in blast)
@@ -369,77 +347,38 @@ qed
 
 end
 
-subsection \<open>The retained side of the collection\<close>
+subsection \<open>The saved rows and final remainder\<close>
 
-text \<open>The ownership array grows at the back. In the invariant its contents
-  appear in reverse, so folding the saved cuts onto the remaining answer
-  agrees with the order in which the recursive specification joins them.\<close>
+definition chain_item where
+  "chain_item z = (case rtabs z of Band_Heavy \<Rightarrow> (False,{},{},{})
+     | Band_Cut out A B Z \<Rightarrow> (out,A,B,Z))"
 
-fun vcjoin :: "rtrial \<Rightarrow> nat band_cover \<Rightarrow> nat band_cover" where
-  "vcjoin RTHeavy c = c"
-| "vcjoin (RTCut out ps a b c d) y = join_cut out (rcut (RTCut out ps a b c d)) y"
-
-lemma vcjoin_cut:
-  "rtabs z = Band_Cut out A B Z \<Longrightarrow> vcjoin z y = join_cut out (A,B,Z) y"
-  by (cases z) (auto simp: rtabs_def)
+abbreviation "vc_acc zs tr \<equiv> (map chain_item (rev zs) @ chain_rows tr, chain_tail tr, chain_tag tr)"
 
 lemma vcmap_cut:
   assumes cut: "rtabs z = Band_Cut out A B Z"
-  shows "map_option (fold vcjoin (z#zs)) y =
-    map_option (fold vcjoin zs) (map_option (join_cut out (A,B,Z)) y)"
-  by (cases y) (simp_all add: vcjoin_cut[OF cut])
-
-lemma vcf_sums:
-  "sum_list (map rsize (filter f (rev zs))) \<le> sum_list (map rsize zs)"
-proof -
-  have "sum_list (map rsize (filter f xs)) \<le> sum_list (map rsize xs)" for xs
-    by (induction xs) auto
-  then show ?thesis by (metis rev_map sum_list_rev)
-qed
+  shows "vc_acc zs (Local_Cut s out A B Z tr) = vc_acc (z#zs) tr"
+  using cut by (simp add: chain_item_def)
 
 context local_grid_ram
 begin
 
-lemma vc_fold:
-  "map_option (rcabs ua wa) (map_option (fold rj zs) y) =
-    map_option (fold vcjoin zs) (map_option (rcabs ua wa) y)"
-proof (induction zs arbitrary: y)
-  case Nil then show ?case by (cases y) simp_all
-next
-  case (Cons z zs)
-  have a: "rcabs ua wa (rj z u) = vcjoin z (rcabs ua wa u)" for u
-    by (cases z) (simp_all add: rcabs_join)
-  show ?case using Cons.IH[of "map_option (rj z) y"] by (cases y) (simp_all add: a)
-qed
-
-abbreviation "vc_answer P ss U W \<equiv> band_collect G.vol P (cap_budget_trial P) ss U W"
 abbreviation "vc_price ss pay \<equiv> 40*(length ss+1) + (8000+10)*pay"
 
 definition vc_final where
   "vc_final P al n cap t ans (state::vcstate) \<longleftrightarrow>
-    (\<exists>i ua wa X cs nc fk sc u zs base. state=(i,(ua,wa,G.vol (marked ua),G.vol (marked wa)),X,cs,nc,fk,sc) \<and>
-       length ua=N \<and> length wa=N \<and> marked ua\<subseteq>P \<and> marked wa\<subseteq>P \<and>
+    (\<exists>i ua wa X cs nc fk sc u zs. state=(i,(ua,wa,G.vol (marked ua),G.vol (marked wa)),X,cs,nc,fk,sc) \<and>
+       length ua=N \<and> length wa=N \<and> marked ua\<subseteq>P \<and> marked wa=marked ua \<and>
        t \<le> u \<and> u \<le> t+al \<and> vq_local m u X \<and>
-       length cs=cap \<and> cuts_ok nc cs zs \<and> nc\<le>n \<and> fkab fk sc=Some base \<and> fk\<le>4 \<and>
+       length cs=cap \<and> cuts_ok nc cs zs \<and> nc\<le>n \<and> fk\<le>4 \<and>
        (\<forall>z\<in>set zs. rgood P z) \<and> 2*sum_list (map rsize zs) \<le> al \<and>
-       map_option (rcabs ua wa) (map_option (fold rj zs) base) = ans \<and>
-       collect_more P al n P P (map_option (fold rj zs) base))"
-
-lemma vc_more:
-  assumes good: "\<forall>z\<in>set zs. rgood P z" and pay: "2*sum_list (map rsize zs) \<le> al" and len: "length zs \<le> n"
-  shows "collect_more P al n P P (map_option (fold rj zs) (Some (RSide sd [])))"
-proof -
-  have sum: "2*sum_list (map rsize (filter (con sd) (rev zs))) \<le> al"
-    by (rule order_trans[OF mult_le_mono2[OF vcf_sums] pay])
-  have "length (filter (con sd) (rev zs)) \<le> n"
-    by (rule order_trans[OF length_filter_le]) (simp add: len)
-  then show ?thesis using good sum unfolding collect_more_def by (auto simp: fold_rj_side)
-qed
+       (fk=2 \<longrightarrow> sc\<in>marked ua \<and> 2*G.vol P \<le> al) \<and>
+       (map chain_item (rev zs), marked ua, if fk=2 then Some sc else None) = ans)"
 
 end
 
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms local_grid_ram.wvcbody_spec local_grid_ram.vc_more})
+  if null (Thm_Deps.all_oracles @{thms local_grid_ram.wvcbody_spec vcmap_cut})
   then () else error "Unexpected oracle in Veb_Collection"
 \<close>
 
