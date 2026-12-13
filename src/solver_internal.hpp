@@ -10,7 +10,7 @@ namespace mikan::detail {
 // Exercise the first peeling stage at accessible graph sizes.
 SparseSolverResult local_sparse(const DirectedGraph& graph, Vertex source);
 SparseSolverResult staged_sparse(const DirectedGraph& graph, Vertex source);
-// The band split and two-level merge of Mikan (Sections 6 and 7 of paper/paper.tex), without the FIFO
+// The local split with a peel and its two merges (Section 5.4 of paper/paper.tex), without the FIFO
 // repair of the reference entry, for paired comparisons with the two above.
 SparseSolverResult band_sparse(const DirectedGraph& graph, Vertex source);
 // Force the deep split to gain two bits per long merge for regression tests.
