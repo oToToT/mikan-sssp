@@ -2902,9 +2902,10 @@ we need, including the cost of stopping a search early.
 
 \begin{lemma}[Queue cost]
 \label[lemma]{lem:fastqueue}
-After $O(n')$ initialization, the time for a sequence of ball
-searches is $O(b)$ per inserted record, including all deletions
-and drains, in addition to the time spent scanning the graph.
+Initializing the set and the list heads takes $O(n')$ time.
+For a sequence of ball searches, the queue costs $O(b)$ per
+inserted record, including all deletions and drains. Preallocating
+all the record slots adds $O(n'+m')$ once.
 \end{lemma}
 \begin{proof}
 Take $w=\bits(n')$ bits for a key. A node for $w\ge2$ bits has a
@@ -2941,8 +2942,11 @@ once. Each insertion of a record pushes it onto its key's list.
 An extraction takes one record at the minimum and deletes the key
 only on emptying its list. To drain an interrupted search, repeat
 extraction until empty. Each record is removed once, and the empty
-queue is ready for the next search. The record array can be reused
-as well, since one trial inserts at most $n'+m'$ records.
+queue is ready for the next search. The record array can also be
+reused. Each seed contributes one record, and scanning an edge can
+insert at most one. Since each vertex is settled at most once,
+$n'+m'$ slots suffice. One can either grow the array by doubling
+or allocate the slots in advance.
 \end{proof}
 
 \subsection{Putting the costs together}
@@ -3075,10 +3079,42 @@ The second term covers trial leaves and the small band subtrees.
 The theorem \isa{grid\_all\_scale\_bills} sums this bound over the
 visited scales. Finally, \isa{grid\_input\_correction\_charges}
 uses $V\le 3\min\{m,n^2\}+1$ and $x^{12}=L\sqrt L$ to express the
-bound in the original input size. The search charge allows $O(b)$
-per unit of explored mass. \Cref{lem:fastqueue} analyzes how the
-integer queue meets this allowance. The timed LLVM theorems for the
-common width below use a different queue.
+bound in the original input size.
+
+\paragraph{The integer queue and a ball search in LLVM.}
+The two-grid analysis allows $O(b)$ time per unit of search budget.
+For a single source and budget $B$, \isa{bsearch.wvsball\_llvm}
+proves an instruction bound of $394\,532\,b(B+1)$ credits
+(\isa{veb\_search\_total}). This includes the final drain. The caller
+supplies a graph in compressed sparse row form, an admissibility mask,
+the label and timestamp arrays, and an empty queue. The degree of
+each vertex must be below its mass. The key cap must be below $2^w$
+and $w\le 2^{8b}$. The theorem also checks the arithmetic under
+bounds on the word size. On the compact graph $w=\bits(n')$ suffices.
+The LLVM implementation allocates the record array in advance,
+including room for the temporary row of seed edges. The one-time
+cost is $O(n'+m')$ (\isa{wvqsetup\_public\_llvm}).
+
+Here is how the proof handles ties. The invariant for the integer
+set relates a slice of the array in \cref{lem:fastqueue} to a set
+of keys. The queue invariant relates that set and the lists at its
+keys to a multiset of records. A successful relaxation adds a record
+and may leave an older one in the queue. On extraction we know only
+that the distance is minimum. The search proof chooses a heap with
+the same multiset and that record at the root. This lets us apply
+the earlier heap invariant, including its guarantee for a layer
+interrupted by the budget. No agreement on the order of tied records
+is needed.
+
+For the time bound, let $r$ be the remaining budget and $q$ the
+number of records left in the queue. A stale extraction decreases
+$q+2r$ by one. Settling a vertex of mass $\mu$ removes one record,
+spends $\mu$ and adds fewer than $\mu$ records. The decrease pays
+for the scan and the new insertions. Separately, each vertex is
+settled at most once, which bounds the space used even when $B$ is
+large. The remaining verification task is to compose the two-grid
+operations through the recursive solver and the scaling rounds.
+The timed results for the common width below use the radix queue.
 
 \paragraph{The common-width batched split.}
 The session \isa{Mikan\_Batch} reuses the division from
@@ -3131,7 +3167,8 @@ Algorithm & Public specification & Cost proved in Isabelle\\
 \midrule
 Separate widths & Unbounded integers, \isa{grid\_public} &
 Correction charges on the original input, including discarded
-divisions and the band fallback.\\[3pt]
+divisions and the band fallback. LLVM credits for the grids
+and a ball search with the integer queue.\\[3pt]
 Common width & Unbounded integers, \isa{batch\_public} &
 Charges over the visited scales, including the band fallback.
 LLVM credits for constructing both nodes and executing their
@@ -4200,6 +4237,8 @@ Radix queue (\cref{sec:radix}) & \isa{rq\_push\_spec}, \isa{rq\_pop\_spec} & \is
 \midrule
 \Cref{thm:deepformal} & \isa{deep\_public\_correct}, \isa{deep\_all\_scale\_bills} & \isa{Mikan\_Deep}\\
 \Cref{thm:gridformal} & \isa{grid\_public\_correct}, \isa{grid\_all\_scale\_bills}, \isa{grid\_input\_correction\_charges} & \begin{tabular}[t]{@{}l@{}}\isa{Mikan\_Batch\_Signed}\\\isa{Mikan\_Batch\_Total}\end{tabular}\\
+Integer queue & \isa{wvqpush\_llvm}, \isa{wvqpop\_llvm}, \isa{wvqclear\_llvm} & \isa{Mikan\_Batch\_Vqword}\\
+Ball search & \isa{wvsball\_llvm}, \isa{veb\_search\_total} & \isa{Mikan\_Batch\_Vball}\\
 Band LLVM & \isa{mikan\_public\_llvm}, \isa{mikan\_public\_observe}, \isa{mikan\_public\_credit\_bound}, \isa{mikan\_export\_llvm} & \isa{Mikan\_LLVM}\\
 \Cref{thm:verified} & \isa{mikan\_sparse\_correct}, \isa{mikan\_dense\_correct} & \isa{Mikan\_Entry\_Checks}\\
 \Cref{thm:ordered} & \isa{mikan\_sparse\_ordered\_correct} & \isa{Mikan\_Entry\_Checks}\\

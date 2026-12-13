@@ -35,7 +35,10 @@ two grids and the integer queue used by the [C++ reference](src/mikan.cpp).
 correctness on the original edge list and bounds the total correction
 charges by $O((m+1)\log^{3/2}n\log\log n\log(nW))$. The proof of
 the word-RAM cost of implementing those charges is in the paper.
-The end-to-end LLVM instruction bound for this solver remains open.
+Isabelle-LLVM with Time now covers the [grid computations](proof/batch_gridwords/Separate_Grids_W.thy)
+and a [budgeted ball search](proof/batch_vball/Veb_Budget_W.thy) using
+the integer queue. The end-to-end LLVM instruction bound for this solver
+remains open.
 
 For the **common-width** version in [Section 10](paper/paper.pdf#page=31),
 [Isabelle](proof/README.md#batched-split) proves correctness from the original
@@ -46,7 +49,7 @@ and initialized workspaces. It covers all divisions and retries.
 [`execute_pair_llvm`](proof/batch_join/Join_Run_W.thy) proves that the
 two nodes merge the child solutions correctly, given a timed solver
 for the recursive calls. It reuses the inner answer once in the wide
-merge. [Section 12](paper/paper.pdf#page=45) explains how the proof
+merge. [Section 12](paper/paper.pdf#page=46) explains how the proof
 accounts for that slot and for early failure. The end-to-end LLVM
 bound for the batched solver remains open. The band solver has an
 end-to-end LLVM instruction bound.
@@ -155,8 +158,14 @@ Let $V$ be the mass after compaction, $x=2^b$ and $L=x^8$. The
 $3(25\,283\,682b+7\cdot2^{25})Vx^{12}$. Here $x^{12}=L\sqrt L$.
 The charge includes discarded divisions, all four merges and the band
 fallback on small calls. The search term assigns $O(b)$ per unit of
-explored mass. The [integer queue](src/ball_veb_queue.hpp) is tested in
-C++ and its operation count is analyzed in Section 11.3.
+explored mass. For a ball search with budget $B$, the
+[LLVM proof](proof/batch_vball/Veb_Budget_W.thy) gives a bound of
+$394\,532\,b(B+1)$ instruction credits. It includes draining a stopped
+search and covers every order of equal-distance vertices. The caller
+supplies the graph, mask and initialized workspace.
+[Queue setup](proof/batch_vqsetup/Veb_Setup_W.thy) is linear in the
+compact input size. [Section 12](paper/paper.pdf#page=39) explains how
+the queue and search proofs fit together.
 
 ### Batched split with a common width
 

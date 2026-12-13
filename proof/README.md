@@ -35,9 +35,30 @@ proof/build.sh Mikan_Batch_Total
   input bound grows as $(1+\min(m,n^2))k\sqrt{k}(1+\mathrm{bits}(k))\log(nW)$.
 
 The charge includes a budget of $O(b)$ per unit of search volume.
-An LLVM instruction theorem for the two-grid solver still needs to
-implement the searches within this budget and account for the full
-recursive program. The LLVM results below use the common width.
+Check the corresponding LLVM components with
+
+```sh
+proof/build.sh Mikan_Batch_Gridwords Mikan_Batch_Vqsetup Mikan_Batch_Vball
+```
+
+* [Grid_Gate_W](batch_gridwords/Grid_Gate_W.thy) tests the bit length of
+  the total volume before shifting. [Separate_Grids_W](batch_gridwords/Separate_Grids_W.thy)
+  computes the four grids for the light and heavy cases.
+* [Veb_Operations_W](batch_vops/Veb_Operations_W.thy) gives timed LLVM
+  rules for the set of occupied keys. [Veb_Queue](batch_vqueue/Veb_Queue.thy)
+  relates the tree, list heads and records to a multiset. The
+  [setup proof](batch_vqsetup/Veb_Setup_W.thy) allows space for a
+  temporary row of seed edges.
+* [Veb_Drain_W](batch_vqword/Veb_Drain_W.thy) covers the leftover
+  records when a search stops during a layer. For a budget $B$,
+  `bsearch.wvsball_llvm` and `veb_search_total` in
+  [Veb_Budget_W](batch_vball/Veb_Budget_W.thy) give a total of at most
+  $394\,532\,b(B+1)$ instruction credits from an empty queue. The postcondition
+  includes the layer guarantee and the restored empty queue.
+
+The end-to-end LLVM proof still needs to account for the two-grid
+recursion and the surrounding scaling algorithm. The older batched
+LLVM results below use the common width.
 
 ## Batched split
 
@@ -957,6 +978,8 @@ fit. The standalone C++ computation of the proposal has a separate cost.
 | `batch/` | `Mikan_Batch` | Public HOL correctness and charges over all visited scales for Section 10. |
 | `batch_grids/`, `batch_capped/`, `batch_thin/` | `Mikan_Batch_Grids` through `Mikan_Batch_Thin` | Separate grid parameters, capped local searches and heavy cuts. |
 | `batch_plan/`, `batch_charge/`, `batch_retry/`, `batch_shape/` | `Mikan_Batch_Plan` through `Mikan_Batch_Shape` | Division, retries and merge charges for Section 11. |
+| `batch_gridwords/` | `Mikan_Batch_Gridwords` | Word computations of the grid parameters and cutoff. |
+| `batch_veb/` through `batch_vball/` | `Mikan_Batch_Veb` through `Mikan_Batch_Vball` | Integer set, reusable multiset queue and timed ball search. |
 | `batch_signed/`, `batch_total/` | `Mikan_Batch_Signed`, `Mikan_Batch_Total` | Public HOL correctness and total correction charges for Section 11. |
 | `batch_ram/` | `Mikan_Batch_RAM` | Batched charges in the original input size and counted seeded searches. |
 | `batch_local/` | `Mikan_Batch_Local` | Local splits with the peel width of the residual merge. |
