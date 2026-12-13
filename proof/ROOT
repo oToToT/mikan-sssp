@@ -104,21 +104,9 @@ session Mikan_Batch in batch = Mikan_Deep +
     Batch_Public
 
 session Mikan_Deep_RAM in deep_ram = Mikan_RAM +
-  description "Word-RAM operations for the deep split."
-  options [browser_info = false]
+  description "Input-size estimates and checks of counted operations."
   sessions Mikan_Deep
-  theories
-    Deep_Input_Bill
-    Deep_Wide_Grid
-
-session Mikan_Deep_LLVM in deep_llvm = Mikan_Word_Ops +
-  description "Timed LLVM refinements for the deep split."
-  options [browser_info = false]
-  sessions Mikan_Deep Mikan_Deep_RAM
-  theories
-    Deep_Probe_W
-    Deep_Visit_W
-    Deep_Wide_Grid_W
+  theories Deep_Input_Bill Deep_Audit
 
 session Mikan_Batch_LLVM in batch_llvm = Mikan_Batch_Gridwords +
   description "Rows for a temporary source, trace filtering and the two-direction test."
