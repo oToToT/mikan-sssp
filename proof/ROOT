@@ -542,3 +542,9 @@ session Mikan_Batch_Splice in batch_splice = Mikan_Batch_Wide +
     Clip_Set_W
     Split_Mass
     Expand_W
+
+session Mikan_Batch_Traverse in batch_traverse = Mikan_Batch_Splice +
+  description "Depth-first traversal of a residual division."
+  options [browser_info = false]
+  theories
+    Emit_W
