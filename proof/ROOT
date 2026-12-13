@@ -458,3 +458,15 @@ session Mikan_Cycle_Threshold in cycle_threshold = Mikan_Cycle_Walks +
 session Mikan_Cycle_Price in cycle_price = Mikan_Cycle_Threshold +
   description "Word lengths for prices and near-critical costs."
   theories Cycle_Price
+
+session Mikan_Cycle_Probe in cycle_probe = Mikan_Cycle_Price +
+  description "Timed row transformations for testing a smaller threshold."
+  theories Cycle_Probe_W
+
+session Mikan_Cycle_Attempt in cycle_attempt = Mikan_Cycle_Probe +
+  description "One correction attempt with a variable distance threshold."
+  theories Cycle_Attempt_W
+
+session Mikan_Cycle_Loop in cycle_loop = Mikan_Cycle_Attempt +
+  description "Two correction attempts per bit in a timed LLVM loop."
+  theories Cycle_Loop_W
