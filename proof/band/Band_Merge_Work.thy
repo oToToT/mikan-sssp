@@ -1,7 +1,24 @@
 section \<open>Volume and work of the two merges\<close>
 theory Band_Merge_Work
-  imports Band_Block_Bound Band_Levels "Mikan_Adaptive.Adaptive_Driver"
+  imports Band_Block_Bound Band_Levels "Mikan_Staged.Stage_Conservation"
 begin
+
+lemma padded_covers_mass:
+  fixes mass :: "'v\<Rightarrow>nat"
+  assumes ref: "padded_refinement E c w P cs" and f: "finite P"
+  shows "sum mass P\<le>sum_list (map (sum mass) cs)"
+  using ref f
+proof (induction rule: padded_refinement.induct)
+  case (split E c w P A B ls rs)
+  have eq: "A\<union>B=P" using split.hyps(1) by (simp add: padded_split_def)
+  have ab: "finite A" "finite B" using split.prems eq by auto
+  have le: "sum mass P\<le>sum mass A+sum mass B" using sum_Un_nat[OF ab, of mass] by (simp only: eq; arith)
+  show ?case using split.IH(1)[OF ab(1)] split.IH(2)[OF ab(2)] le by simp
+qed simp
+
+lemma adaptive_padded_union:
+  "padded_refinement E c t P cs \<Longrightarrow> \<Union>(set cs)=P"
+  by (induction rule: padded_refinement.induct) (auto simp: padded_split_def)
 
 text \<open>The next radius can coincide with the previous one. The first
   integer height strictly beyond the pad still costs one extra unit.\<close>
@@ -67,35 +84,6 @@ proof -
     by (rule mult_left_mono) (use region inner nn in linarith)+
   moreover have "1*D \<le> G*D" by (rule mult_right_mono[OF G nn(1)])
   ultimately show ?thesis using band extra parent by (simp only: algebra_simps; linarith)
-qed
-
-theorem band_tree_work:
-  fixes L N b A :: real and mass diam work :: "'v call \<Rightarrow> real"
-  assumes L: "1 \<le> L" and N: "0 \<le> N" and b: "0 < b" and A: "0 \<le> A"
-    and blocks: "b*N \<le> 87*L"
-    and sizes: "\<And>s. s\<in>subtrees tree \<Longrightarrow> 1\<le>mass s \<and> log 2 (mass s)\<le>L \<and>
-      1\<le>diam s \<and> log 2 (diam s)\<le>3*L"
-    and smaller: "\<And>s i. s\<in>subtrees tree \<Longrightarrow> i\<in>set (children s) \<Longrightarrow>
-      mass i\<le>mass s \<and> diam i\<le>diam s"
-    and cover: "\<And>s. s\<in>subtrees tree \<Longrightarrow> children s\<noteq>[] \<Longrightarrow> mass s\<le> sum_list (map mass (children s))"
-    and conserve: "\<And>s. s\<in>subtrees tree \<Longrightarrow> children s\<noteq>[] \<Longrightarrow>
-      (\<Sum>i\<leftarrow>children s. Phi L (mass i) (diam i)) \<le> Phi L (mass s) (diam s)"
-    and leaf: "\<And>s. s\<in>subtrees tree \<Longrightarrow> children s=[] \<Longrightarrow> work s\<le>A*N * mass s"
-    and merge: "\<And>s. s\<in>subtrees tree \<Longrightarrow> children s\<noteq>[] \<Longrightarrow>
-      work s\<le>A*N*(\<Sum>i\<leftarrow>children s. size_diameter_credit (mass s) (diam s) (mass i) (diam i))"
-  shows "tsum work tree \<le> 261*A * mass tree*L^2/b"
-proof -
-  let ?K = "A*N/L"
-  have pos: "0 < L" using L by simp
-  have cost: "tsum work tree \<le> 3*?K * mass tree*L^2"
-    by (rule product_tree_budget[OF L _ sizes smaller cover conserve])
-       (use A N pos leaf merge in simp_all)
-  have root: "0 \<le> mass tree" using sizes[OF subtrees_self] by linarith
-  have "b*N*(3*A * mass tree*L) \<le> 87*L*(3*A * mass tree*L)"
-    by (rule mult_right_mono[OF blocks]) (use A root pos in simp)
-  then have "3*?K * mass tree*L^2 \<le> 261*A * mass tree*L^2/b"
-    using pos b by (simp add: le_divide_eq power2_eq_square field_simps; algebra)
-  with cost show ?thesis by linarith
 qed
 
 end

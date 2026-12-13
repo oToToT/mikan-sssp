@@ -40,16 +40,13 @@ session Mikan_Residue in residue = Mikan_Math +
     Residue_Scan
 
 session Mikan_Adaptive in adaptive = Mikan_Staged +
-  description "Public unbounded staged SSSP, reconstruction from computed restarts and aggregate stage charges."
-  options [browser_info = false]
+  description "Signed rows, label recovery and compaction for public inputs."
   sessions Mikan_Math Mikan_Residue
-  theories
-    Staged_Public
+  theories Staged_Public
 
 session Mikan_Band in band = Mikan_Adaptive +
-  description "Band splits, budgeted band searches, two-level merging, the bill of one scale and the public band SSSP solver."
-  options [browser_info = false]
-  sessions Mikan_Math Mikan_Staged
+  description "Fallback recursion, correctness and the charge for a band subtree."
+  sessions Mikan_Math Mikan_Staged "List-Index"
   theories Band_Bill
 
 session Mikan_RAM in ram = Isabelle_LLVM_Time +

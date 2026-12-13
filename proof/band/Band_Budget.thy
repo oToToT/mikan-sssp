@@ -1,7 +1,34 @@
 section \<open>Budgeted band searches\<close>
 theory Band_Budget
-  imports Band_Split "Mikan_Staged.Budgeted_Divider"
+  imports Band_Split
 begin
+
+lemma integer_light_pad:
+  fixes T L core pad :: nat
+  assumes fit: "T\<le>2^L" "1\<le>L"
+    and gain: "pad-core \<le> fraction core (bits (T div core)-1) (24*L)"
+  shows "24*pad\<le>25*core"
+proof -
+  let ?q="T div core"
+  have exp: "bits ?q-1\<le>L"
+  proof (cases "?q=0")
+    case True then show ?thesis by simp
+  next
+    case False
+    have "(2::nat)^(bits ?q-1)\<le>?q" by (rule two_power_bits_le) (use False in simp)
+    also have "\<dots>\<le>T" by simp
+    also have "\<dots>\<le>2^L" by (rule fit)
+    finally show ?thesis by simp
+  qed
+  have num: "core*(bits ?q-1)\<le>core*L" by (rule mult_left_mono[OF exp]) simp
+  have "(pad-core)*(24*L)\<le>(core*(bits ?q-1) div (24*L))*(24*L)"
+    by (rule mult_right_mono[OF gain[unfolded fraction_eq]]) simp
+  also have "\<dots>\<le>core*(bits ?q-1)" by (rule div_times_less_eq_dividend)
+  also have "\<dots>\<le>core*L" by (rule num)
+  finally have "(24*(pad-core))*L\<le>core*L" by (simp add: mult_ac)
+  then have "24*(pad-core)\<le>core" using fit(2) by simp
+  then show ?thesis by arith
+qed
 
 text \<open>
   The band trial of a center reads its two directed searches under doubling budgets, as the

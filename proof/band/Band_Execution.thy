@@ -1,6 +1,6 @@
 section \<open>Executing a two-level band merge with concrete labels\<close>
 theory Band_Execution
-  imports Band_Levels "Mikan_Adaptive.Region_Execution"
+  imports Band_Levels "Mikan_Adaptive.Region_Trial" "List-Index.List_Index"
 begin
 
 text \<open>

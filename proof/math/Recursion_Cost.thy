@@ -1413,6 +1413,101 @@ proof -
     by (simp add: V_def lam_def)
 qed
 
+subsection \<open>Three children of a heavy split\<close>
+
+lemma heavy_children:
+  assumes P: "P \<subseteq> U" "P \<noteq> {}" and d: "2 \<le> d" "d \<le> 4 * card U"
+    and sets: "oc \<subseteq> op" "op \<subseteq> P" "ic \<subseteq> ip" "ip \<subseteq> P"
+    and cores: "(vol P + 7) div 8 \<le> vol oc" "(vol P + 7) div 8 \<le> vol ic"
+    and shells: "vol op - vol oc \<le> vol P div h" "vol ip - vol ic \<le> vol P div h"
+  shows "8 * vol (op - ic) \<le> 7 * vol P" "8 * vol (P - oc) \<le> 7 * vol P"
+    "Phi L (vol (op - ic)) d + Phi L (vol (op \<inter> ip)) (d div 2) + Phi L (vol (P - oc)) d
+      \<le> Phi L (vol P) d"
+proof -
+  define x where "x = real (vol P)"
+  have x1: "1 \<le> x"
+    using vol_pos[OF P] by (simp add: x_def)
+  have xL: "log 2 x \<le> L"
+    using log_vol_le[OF P] by (simp add: x_def)
+  have dL: "log 2 (real d) \<le> 3 * real L"
+    using d by (intro log_d_le) auto
+  have U: "op \<subseteq> U" "ip \<subseteq> U" "oc \<subseteq> U" "ic \<subseteq> U"
+    using sets P by auto
+  have big: "vol P \<le> 8 * vol oc" "vol P \<le> 8 * vol ic"
+    using cores by linarith+
+  have g0: "8 * vol (op - ic) \<le> 7 * vol P"
+  proof -
+    have "vol (op - ic) \<le> vol (P - ic)"
+      using sets P by (intro vol_mono) auto
+    also have "\<dots> = vol P - vol ic"
+      using sets P by (intro vol_diff) auto
+    finally show ?thesis
+      using big by linarith
+  qed
+  have g2: "8 * vol (P - oc) \<le> 7 * vol P"
+    using vol_diff[of oc P] sets P big by auto
+  have g1: "vol (op \<inter> ip) \<le> vol P"
+    using sets P by (intro vol_mono) auto
+  have total: "vol (op - ic) + vol (op \<inter> ip) + vol (P - oc) \<le> vol P + 2 * (vol P div h)"
+  proof -
+    have "vol (op - ic) + vol (op \<inter> ip) = vol op + vol (op \<inter> ip - ic)"
+    proof -
+      have "(op - ic) \<union> (op \<inter> ip) = op" "(op - ic) \<inter> (op \<inter> ip) = op \<inter> ip - ic"
+        using sets by auto
+      moreover have "finite (op - ic)" "finite (op \<inter> ip)"
+        using U finite_sub by auto
+      ultimately show ?thesis
+        unfolding vol_def by (metis sum.union_inter)
+    qed
+    also have "vol (op \<inter> ip - ic) \<le> vol (ip - ic)"
+      using U by (intro vol_mono) auto
+    also have "vol (ip - ic) = vol ip - vol ic"
+      using sets U by (intro vol_diff) auto
+    finally have "vol (op - ic) + vol (op \<inter> ip) \<le> vol op + (vol ip - vol ic)"
+      by simp
+    moreover have "vol (P - oc) = vol P - vol oc"
+      using sets P by (intro vol_diff) auto
+    moreover have "vol oc \<le> vol op" "vol oc \<le> vol P"
+      using sets P vol_mono by auto
+    ultimately show ?thesis
+      using shells by linarith
+  qed
+  have total': "real (vol (op - ic)) + real (vol (op \<inter> ip)) + real (vol (P - oc))
+                  \<le> x + 2 * x / (384 * real L)"
+  proof -
+    have "real (vol (op - ic) + vol (op \<inter> ip) + vol (P - oc)) \<le> real (vol P + 2 * (vol P div h))"
+      using total by (simp only: of_nat_le_iff)
+    then have "real (vol (op - ic)) + real (vol (op \<inter> ip)) + real (vol (P - oc))
+                 \<le> real (vol P) + 2 * real (vol P div h)"
+      by (simp only: of_nat_add of_nat_mult of_nat_numeral)
+    moreover have "real (vol P div h) \<le> x / (384 * real L)"
+      using of_nat_div_le_of_nat[of "vol P" h] by (simp add: x_def h_def)
+    ultimately show ?thesis
+      unfolding x_def by linarith
+  qed
+  show "8 * vol (op - ic) \<le> 7 * vol P" by (rule g0)
+  show "8 * vol (P - oc) \<le> 7 * vol P" by (rule g2)
+  show "Phi L (vol (op - ic)) d + Phi L (vol (op \<inter> ip)) (d div 2) + Phi L (vol (P - oc)) d
+      \<le> Phi L (vol P) d"
+    unfolding x_def[symmetric]
+  proof (rule heavy_arith)
+    show "1 \<le> real L" using L_pos by simp
+    show "1 \<le> x" by (rule x1)
+    show "log 2 x \<le> real L" by (rule xL)
+    show "1 \<le> real d" using d by simp
+    show "log 2 (real d) \<le> 3 * real L" by (rule dL)
+    show "8 * real (vol (op - ic)) \<le> 7 * x" using g0 unfolding x_def by linarith
+    show "real (vol (op \<inter> ip)) \<le> x" using g1 unfolding x_def by simp
+    show "8 * real (vol (P - oc)) \<le> 7 * x" using g2 unfolding x_def by linarith
+    show "real (vol (op - ic)) + real (vol (op \<inter> ip)) + real (vol (P - oc)) \<le> x + 2 * x / (384 * real L)"
+      by (rule total')
+    have half: "1 \<le> d div 2" "2 * (d div 2) \<le> d" using d by arith+
+    show "1 \<le> real d" "real d \<le> real d" "1 \<le> real (d div 2)"
+        "2 * real (d div 2) \<le> real d" "1 \<le> real d" "real d \<le> real d"
+      using d half by linarith+
+  qed auto
+qed
+
 end
 
 text \<open>The code's \<open>log_mass\<close> satisfies the locale's assumption on \<open>L\<close>.\<close>

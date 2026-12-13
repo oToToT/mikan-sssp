@@ -1,6 +1,6 @@
 section \<open>Shell tests on blocks\<close>
 theory Band_Search
-  imports "Mikan_Math.Shell_Model"
+  imports "Mikan_Math.Ball_Budget"
 begin
 
 text \<open>

@@ -1,6 +1,6 @@
 section \<open>The band correction oracle on word rows\<close>
 theory Band_Rows
-  imports Band_Budget "Mikan_Adaptive.Word_Row_Data"
+  imports Band_Budget "Mikan_Adaptive.Staged_SSSP"
 begin
 
 text \<open>
@@ -39,12 +39,6 @@ text \<open>The shape reads its searches under doubling budgets (\<open>Band_Bud
 definition band_shape_at :: "(nat\<Rightarrow>nat\<Rightarrow>int) \<Rightarrow> nat set \<Rightarrow> nat \<Rightarrow> band_node" where
   "band_shape_at c X d = band_divider.band_shape masses bandL (d div 64) d (band_points c (d div 64)) bandb
      (band_csr.budget_trial masses bandL N st to eid (costs c) (d div 64) (\<lambda>_ h. h) bandb) X"
-
-abbreviation "band_solve c \<equiv> band_regions sorted_list_of_set (trial_region N (st True) (to True) (eid True) (costs c))
-   (band_shape_at c) (signed_rows.combine N (st True) (to True) (eid True) (costs c)) (Suc(volume+4*N)) V (4*N)"
-
-definition band_correct where
-  "band_correct c=(if list_all (\<lambda>z. -2\<le>z) (costs c) then map_option (!) (done_labels(band_solve c)) else None)"
 
 lemma band_recursion: "recursion V ((!) masses) bandL"
 proof
@@ -109,53 +103,7 @@ proof -
   show ?thesis unfolding shape using sc each by blast
 qed
 
-interpretation Bs: band_region_solver V masses bandL N "st True" "to True" "eid True" "st False" "to False" "eid False"
-    "costs c" edges c "band_shape_at c"
-proof (rule band_region_solver.intro)
-  show "recursion V ((!) masses) bandL" by (rule band_recursion)
-  show "pot_ctx N (st True) (to True) (eid True) (st False) (to False) (eid False) (costs c) masses 1 384 edges c"
-    by (rule signed_context[OF low])
-  show "band_region_solver_axioms V masses N edges c (band_shape_at c)"
-  proof (rule band_region_solver_axioms.intro)
-  show "V\<subseteq>{..<N}" by simp
-  fix X d assume "X\<subseteq>V" "X\<noteq>{}" "call_inv edges c X d" "2\<le>d" "d\<le>4*card X"
-  then show "node_domain(band_shape_at c X d)=X \<and> band_lawful edges c d (band_shape_at c X d) \<and>
-      (\<forall>(B,e)\<in>set(node_kids(band_shape_at c X d)). call_inv edges c B e \<and> B\<subseteq>X \<and> 1\<le>e \<and>
-        recursion.vol ((!) masses) B+e<recursion.vol ((!) masses) X+d)"
-    using band_layout by (simp add: recursion.vol_def[OF band_recursion])
-  qed
-qed
-
-lemma band_root_answer: "region_answer edges c V [0..<N] (band_solve c)"
-proof -
-  have four: "1\<le>4*N" using npos by arith
-  have inv: "call_inv edges c V (4*N)" by (simp add: call_inv_def; arith)
-  have o: "sorted_list_of_set V=[0..<N]" by (simp add: lessThan_atLeast0)
-  have fuel: "Bs.R.vol V+4*N<Suc(volume+4*N)" by (simp add: Bs.R.vol_def)
-  show ?thesis using Bs.band_region_answer[OF subset_refl four inv fuel] by (simp only: o)
-qed
 end
-
-lemma band_oracle_sound: "band_correct c=Some p \<Longrightarrow> feasible edges c V p"
-proof -
-  assume got: "band_correct c=Some p"
-  then have low: "\<And>u v. (u,v)\<in>edges \<Longrightarrow> -2\<le>c u v" using checked_costs by (auto simp: band_correct_def split: if_splits)
-  obtain ys where a: "band_solve c=Return ys" "p=(!) ys"
-    using got by (cases "band_solve c"; auto simp: band_correct_def split: if_splits)
-  have ans: "region_answer edges c V [0..<N] (band_solve c)" by (rule band_root_answer; rule low; assumption)
-  have "valid_region edges c V [0..<N] ys" using ans by (simp only: region_answer_def a mresult.case)
-  then show ?thesis by (auto simp: feasible_def valid_region_def a)
-qed
-
-lemma band_oracle_complete:
-  assumes r: "restricted edges c" and low: "\<And>u v. (u,v)\<in>edges \<Longrightarrow> -2\<le>c u v"
-  shows "band_correct c\<noteq>None"
-proof -
-  have ok: "list_all (\<lambda>z. -2\<le>z) (costs c)" unfolding checked_costs by (auto intro: low)
-  have ans: "region_answer edges c V [0..<N] (band_solve c)" by (rule band_root_answer; rule low; assumption)
-  show ?thesis using ans r unfolding band_correct_def
-    by (cases "band_solve c"; simp only: ok if_True region_answer_def mresult.case done_labels.simps option.map option.distinct; blast)
-qed
 
 end
 

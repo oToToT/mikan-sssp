@@ -1040,7 +1040,7 @@ next
     let ?A = "map (\<lambda>(K,e). snd (band_trace c k K e)) ?ks"
     let ?B = "map (\<lambda>(K,e). band_calls c k K e) ?ne"
     have tr: "snd (band_trace c (Suc k) X inc) = Call X ?d ?A"
-      using vs gm big two by (simp add: Let_def potential_ops.gres.case)
+      by (simp add: vs gm big not_less[THEN iffD2, OF two] Let_def potential_ops.gres.case)
     have bc: "band_calls c (Suc k) X inc = Call X ?d ?B" using False by (simp add: Let_def)
     have inv: "call_inv edges c X ?d" by (rule call_inv_clip[OF Suc.prems(3)])
     note lay = band_layout[OF low Suc.prems(1) ne inv two min.cobounded2]
@@ -1244,56 +1244,6 @@ proof -
     finally show "call_work c s \<le> (?rate*?L) * ?S" .
   qed
   show ?thesis using tw unfolding band_calls_top m_def d_def by (simp only: mult_ac divide_inverse)
-qed
-
-theorem band_scale_bill:
-  "tsum (call_work c) (band_calls c (Suc(volume+4*N)) V (4*N)) \<le> 3 * 2^25 * real volume * real bandL^2 / real bandb"
-proof -
-  let ?L = "real bandL" and ?M = "real volume" and ?d = "real (min (4*N) (4*card V))"
-  let ?rate = "2^25*?L/real bandb"
-  let ?price = "(143/128)*reconstruction_price ?L ?M ?d + Phi ?L ?M ?d"
-  interpret R: recursion V "(!) masses" bandL by (rule band_recursion)
-  have inv: "call_inv edges c V (4*N)" by (simp add: call_inv_def; arith)
-  have four: "1 \<le> 4*N" and Vn: "V \<noteq> {}" using npos by auto
-  have L1: "1 \<le> ?L" by (simp add: band_levels_def)
-  have rate: "0 \<le> ?rate" using L1 by simp
-  have mn: "1 \<le> volume" using R.vol_pos[OF subset_refl Vn] by (simp only: R.vol_def)
-  have M: "1 \<le> ?M" "log 2 ?M \<le> ?L"
-    using of_nat_mono[OF mn, where 'a=real] R.log_vol_le[OF subset_refl Vn]
-    by (simp_all only: of_nat_1 R.vol_def)
-  have d: "1 \<le> ?d" using four by simp
-  have "?d \<le> 4*real (card V)" by simp
-  also have "\<dots> \<le> 4*?M"
-    using of_nat_mono[OF R.card_le_vol[OF subset_refl], where 'a=real, unfolded R.vol_def]
-    by (rule mult_left_mono) simp
-  finally have "?d \<le> 4*?M" .
-  then have "log 2 ?d \<le> log 2 (4*?M)" using d M by simp
-  also have "\<dots> = 2 + log 2 ?M"
-  proof -
-    have l4: "log 2 (4::real) = 2" using log_pow_cancel[of "2::real" 2] by simp
-    show ?thesis using M by (simp add: log_mult l4)
-  qed
-  also have "\<dots> \<le> 3*?L" using M L1 by linarith
-  finally have ld: "log 2 ?d \<le> 3*?L" .
-  have price: "?price \<le> (3*?M)*?L"
-    by (rule reconstruction_root_price[OF L1]) (use M d ld in simp)
-  have "tsum (call_work c) (band_calls c (Suc(volume+4*N)) V (4*N)) \<le> ?rate*?price"
-    by (rule band_subtree_bill[OF subset_refl Vn inv four])
-  also have "\<dots> \<le> ?rate*((3*?M)*?L)" by (rule mult_left_mono[OF price rate])
-  finally show ?thesis by (simp only: mult_ac power2_eq_square divide_inverse)
-qed
-
-text \<open>The bound holds for the calls that \<open>band_solve c\<close> makes.\<close>
-
-theorem band_trace_scale_bill:
-  "fst (band_trace c (Suc(volume+4*N)) V (4*N)) = band_solve c"
-  "tsum (call_work c) (snd (band_trace c (Suc(volume+4*N)) V (4*N))) \<le> 3 * 2^25 * real volume * real bandL^2 / real bandb"
-proof -
-  show "fst (band_trace c (Suc(volume+4*N)) V (4*N)) = band_solve c" by (rule band_traced_answer)
-  have inv: "call_inv edges c V (4*N)" by (simp add: call_inv_def; arith)
-  have four: "1 \<le> 4*N" using npos by arith
-  show "tsum (call_work c) (snd (band_trace c (Suc(volume+4*N)) V (4*N))) \<le> 3 * 2^25 * real volume * real bandL^2 / real bandb"
-    unfolding band_trace_bill[OF subset_refl four inv] by (rule band_scale_bill)
 qed
 
 end

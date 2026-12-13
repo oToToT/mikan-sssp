@@ -1,6 +1,6 @@
 section \<open>The band split on settled traces\<close>
 theory Band_Split
-  imports Band_Execution Band_Block_Bound "Mikan_Staged.Queue_Traces"
+  imports Band_Execution Band_Block_Bound "Mikan_Staged.Budgeted_Divider"
 begin
 
 text \<open>
@@ -772,6 +772,26 @@ abbreviation kids_ok :: "nat set \<Rightarrow> (nat set \<times> nat) list \<Rig
       call_inv E c B e) \<and> G.vol P \<le> (\<Sum>(B,e)\<leftarrow>ks. G.vol B) \<and>
     (\<Sum>(B,e)\<leftarrow>ks. Phi (real L) (real (G.vol B)) (real e)) \<le> Phi (real L) (real (G.vol P)) (real d)"
 
+lemma seeded_kids:
+  assumes P: "P \<subseteq> V" and P_ne: "P \<noteq> {}" and inv: "call_inv E c P d"
+    and nests: "oc \<subseteq> opad" "ic \<subseteq> ipad" and subs: "opad \<subseteq> P" "ipad \<subseteq> P"
+    and big_o: "(G.vol P + 7) div 8 \<le> G.vol oc"
+    and big_i: "(G.vol P + 7) div 8 \<le> G.vol ic"
+    and thin: "G.vol opad - G.vol oc \<le> G.vol P div (384*L)" "G.vol ipad - G.vol ic \<le> G.vol P div (384*L)"
+    and mid: "call_inv E c (opad \<inter> ipad) (d div 2)"
+    and ref: "padded_refinement E c ht P [opad-ic,opad \<inter> ipad,P-oc]"
+  shows "kids_ok P [(opad-ic,d),(opad \<inter> ipad,d div 2),(P-oc,d)]"
+proof -
+  let ?A = "opad - ic" and ?B = "opad \<inter> ipad" and ?C = "P - oc"
+  note dv = diam
+  note cost = G.heavy_children[unfolded G.h_def, OF P P_ne diam nests(1) subs(1) nests(2) subs(2) big_o big_i thin]
+  have cover: "G.vol P \<le> G.vol ?A + G.vol ?B + G.vol ?C" using padded_mass[OF ref P] by simp
+  have ordinary: "call_inv E c X d" if "X \<subseteq> P" for X
+    by (rule call_inv_mono[OF inv that G.finite_sub[OF P] order_refl])
+  show ?thesis using subs cost(1,2) mid ordinary[of ?A] ordinary[of ?C] dv cover cost(3)
+    by (auto simp: Diff_subset_conv)
+qed
+
 lemma band_heavy_post_at:
   fixes R :: nat and rad :: "nat \<Rightarrow> nat"
   assumes P: "P\<subseteq>V" and s: "s\<in>P" and inv: "call_inv E c P d"
@@ -886,32 +906,7 @@ proof -
     show "G.vol ?Ip - G.vol ?I \<le> ?T div (384*L)" using ki(4) q w radii unfolding j_def by simp
   qed
   let ?A = "?Op - ?I" and ?B = "?Op \<inter> ?Ip" and ?C = "P - ?O"
-  have diffs: "G.vol (P-?O)=G.vol P-G.vol ?O" "G.vol (P-?I)=G.vol P-G.vol ?I"
-    by (rule G.vol_diff, use subs in blast, rule P, rule G.vol_diff, use subs in blast, rule P)
-  have side1: "G.vol ?A\<le>G.vol (P-?I)" by (rule G.vol_mono) (use P subs in auto)
-  have compl: "8*(x-z)\<le>7*x" if "x\<le>8*z" for x z :: nat using that by arith
-  have bo: "?T\<le>8*G.vol ?O" "?T\<le>8*G.vol ?I" using big_o big_i by presburger+
-  have small_o: "8*(?T-G.vol ?O)\<le>7*?T" by (rule compl[OF bo(1)])
-  have small_i: "8*(?T-G.vol ?I)\<le>7*?T" by (rule compl[OF bo(2)])
-  have side: "8*G.vol ?A\<le>7*?T" "8*G.vol ?C\<le>7*?T"
-    using side1[unfolded diffs(2)] small_i small_o by (simp only: diffs; linarith)+
-  let ?kids = "[Call ?A d [], Call ?B (d div 2) [], Call ?C d []]"
-  have hv: "G.heavy_split P d ?kids"
-    unfolding G.heavy_split_def
-    apply (rule exI[of _ ?O], rule exI[of _ ?Op], rule exI[of _ ?I], rule exI[of _ ?Ip],
-      rule exI[of _ "Call ?A d []"], rule exI[of _ "Call ?B (d div 2) []"], rule exI[of _ "Call ?C d []"])
-    using nests subs big_o big_i thin by (simp add: G.h_def)
-  have subpieces: "?A\<subseteq>V" "?B\<subseteq>V" "?C\<subseteq>V" using P subs by blast+
-  have dv: "2 \<le> d" "d \<le> 4*card V" using diam by simp_all
-  have leaf: "G.wf (Call X j [])" if "X\<subseteq>V" "1\<le>j" "j\<le>4*card V" for X j
-    by (rule G.wf.intros) (use that in auto)
-  have child: "\<forall>k\<in>set ?kids. G.wf k" using subpieces dv by (auto intro!: leaf)
-  have wf: "G.wf (Call P d ?kids)" by (rule G.wf.intros) (use P dv hv child s in auto)
-  have price: "Phi L (G.vol ?A) d + Phi L (G.vol ?B) (d div 2) + Phi L (G.vol ?C) d \<le> Phi L (G.vol P) d"
-    using G.children_phi[OF wf] by (simp add: G.phi_def add.assoc)
-  \<comment> \<open>Children.\<close>
   have ref: "padded_refinement E c ht P [?A, ?B, ?C]" using div(1) by simp
-  have cover: "G.vol P \<le> G.vol ?A + G.vol ?B + G.vol ?C" using padded_mass[OF ref P] by simp
   have mid: "call_inv E c ?B (d div 2)"
   proof -
     interpret Balls: directed_balls "walk_radius E c P" by (rule walk_radius_directed)
@@ -928,9 +923,8 @@ proof -
     qed
     then show ?thesis by (simp add: call_inv_def)
   qed
-  have ordinary: "call_inv E c X d" if "X \<subseteq> P" for X by (rule call_inv_mono[OF inv that fin order_refl])
   have kids: "kids_ok P [(?A, d), (?B, d div 2), (?C, d)]"
-    using subs side mid ordinary[of ?A] ordinary[of ?C] dv cover price by (auto simp: Diff_subset_conv)
+    by (rule seeded_kids[OF P _ inv nests subs(1,2) big_o big_i thin mid ref]) (use s in auto)
   have lawful: "band_lawful E c d (band_heavy_node_at P rad ps qs)"
     unfolding node band_lawful_def band_node.case
   proof (intro conjI)
@@ -950,7 +944,9 @@ proof -
   have compact: "\<forall>(B,e)\<in>set (node_kids (band_heavy_node_at P rad ps qs)).
       e < d \<longrightarrow> s \<in> B \<and> directed_balls.compact_at (walk_radius E c P) R s B"
     using div(2) center by (simp add: node)
-  show ?thesis using lawful kids compact side by (simp add: node)
+  show ?thesis
+    by (rule conjI, simp only: node band_node.sel, rule conjI[OF lawful],
+        rule conjI[OF _ compact], unfold node band_node.sel, rule kids)
 qed
 
 lemma band_heavy_post_compact:
@@ -1073,53 +1069,6 @@ theorem band_shape_correct:
   shows "node_domain (band_shape btr P) = P \<and> band_lawful E c d (band_shape btr P) \<and>
     kids_ok P (node_kids (band_shape btr P))"
   using band_shape_geometry[where btr=btr, OF assms] by blast
-
-end
-
-context band_divider
-begin
-
-lemma seeded_kids:
-  assumes P: "P \<subseteq> V" and P_ne: "P \<noteq> {}" and inv: "call_inv E c P d"
-    and nests: "oc \<subseteq> opad" "ic \<subseteq> ipad" and subs: "opad \<subseteq> P" "ipad \<subseteq> P"
-    and big_o: "(G.vol P + 7) div 8 \<le> G.vol oc"
-    and big_i: "(G.vol P + 7) div 8 \<le> G.vol ic"
-    and thin: "G.vol opad - G.vol oc \<le> G.vol P div (384*L)" "G.vol ipad - G.vol ic \<le> G.vol P div (384*L)"
-    and mid: "call_inv E c (opad \<inter> ipad) (d div 2)"
-    and ref: "padded_refinement E c ht P [opad-ic,opad \<inter> ipad,P-oc]"
-  shows "kids_ok P [(opad-ic,d),(opad \<inter> ipad,d div 2),(P-oc,d)]"
-proof -
-  let ?A = "opad - ic" and ?B = "opad \<inter> ipad" and ?C = "P - oc"
-  have diffs: "G.vol (P-oc)=G.vol P-G.vol oc" "G.vol (P-ic)=G.vol P-G.vol ic"
-    by (rule G.vol_diff, use nests subs in blast, rule P, rule G.vol_diff, use nests subs in blast, rule P)
-  have side1: "G.vol ?A\<le>G.vol (P-ic)" by (rule G.vol_mono) (use P subs in auto)
-  have compl: "8*(x-z)\<le>7*x" if "x\<le>8*z" for x z :: nat using that by arith
-  have bo: "G.vol P\<le>8*G.vol oc" "G.vol P\<le>8*G.vol ic" using big_o big_i by presburger+
-  have small_o: "8*(G.vol P-G.vol oc)\<le>7*G.vol P" by (rule compl[OF bo(1)])
-  have small_i: "8*(G.vol P-G.vol ic)\<le>7*G.vol P" by (rule compl[OF bo(2)])
-  have side: "8*G.vol ?A\<le>7*G.vol P" "8*G.vol ?C\<le>7*G.vol P"
-    using side1[unfolded diffs(2)] small_i small_o by (simp only: diffs; linarith)+
-  let ?kids = "[Call ?A d [], Call ?B (d div 2) [], Call ?C d []]"
-  have hv: "G.heavy_split P d ?kids"
-    unfolding G.heavy_split_def
-    apply (rule exI[of _ oc], rule exI[of _ opad], rule exI[of _ ic], rule exI[of _ ipad],
-      rule exI[of _ "Call ?A d []"], rule exI[of _ "Call ?B (d div 2) []"], rule exI[of _ "Call ?C d []"])
-    using nests subs big_o big_i thin by (simp add: G.h_def)
-  have subpieces: "?A\<subseteq>V" "?B\<subseteq>V" "?C\<subseteq>V" using P subs by blast+
-  have dv: "2 \<le> d" "d \<le> 4*card V" using diam by simp_all
-  have leaf: "G.wf (Call X j [])" if "X\<subseteq>V" "1\<le>j" "j\<le>4*card V" for X j
-    by (rule G.wf.intros) (use that in auto)
-  have child: "\<forall>k\<in>set ?kids. G.wf k" using subpieces dv by (auto intro!: leaf)
-  have wf: "G.wf (Call P d ?kids)" by (rule G.wf.intros) (use P dv hv child P_ne in auto)
-  have price: "Phi L (G.vol ?A) d + Phi L (G.vol ?B) (d div 2) + Phi L (G.vol ?C) d \<le> Phi L (G.vol P) d"
-    using G.children_phi[OF wf] by (simp add: G.phi_def add.assoc)
-  \<comment> \<open>Children.\<close>
-  have cover: "G.vol P \<le> G.vol ?A + G.vol ?B + G.vol ?C" using padded_mass[OF ref P] by simp
-  have ordinary: "call_inv E c X d" if "X \<subseteq> P" for X
-    by (rule call_inv_mono[OF inv that G.finite_sub[OF P] order_refl])
-  show ?thesis using subs side mid ordinary[of ?A] ordinary[of ?C] dv cover price
-    by (auto simp: Diff_subset_conv)
-qed
 
 end
 
