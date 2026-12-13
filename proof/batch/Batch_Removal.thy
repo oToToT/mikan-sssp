@@ -208,13 +208,13 @@ begin
 
 lemma seed_diameter:
   assumes Z: "compact_at D u Z"
-    and inward: "a \<in> Z" "reaches_in x (2*D) a"
-    and outward: "b \<in> Z" "reaches_in b (2*D) y"
-  shows "reaches_in x (8*D) y"
+    and inward: "a \<in> Z" "reaches_in x (4*D) a"
+    and outward: "b \<in> Z" "reaches_in b (4*D) y"
+  shows "reaches_in x (16*D) y"
 proof -
-  have mid: "reaches_in a (2*D) u" "reaches_in u (2*D) b"
+  have mid: "reaches_in a (4*D) u" "reaches_in u (4*D) b"
     using Z inward(1) outward(1) by (auto simp: compact_at_def)
-  have eq: "2*D+2*D+(2*D+2*D) = 8*D" by arith
+  have eq: "4*D+4*D+(4*D+4*D) = 16*D" by arith
   show ?thesis using compose[OF compose[OF inward(2) mid(1)] compose[OF mid(2) outward(2)]]
     unfolding eq .
 qed

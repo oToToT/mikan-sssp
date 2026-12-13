@@ -6,24 +6,28 @@ begin
 context grid_csr
 begin
 
+abbreviation "grid_count e \<equiv> capped_count (2*L) Gr.Go (Suc e)"
+abbreviation "grid_k e \<equiv> 4 * Gr.Go * grid_count e"
+abbreviation "grid_mid_count e \<equiv> Gr.G0 * grid_count e"
+abbreviation "grid_mid_width e \<equiv> D div (4*grid_mid_count e)"
+
 theorem grid_target_decision:
   assumes X: "X \<subseteq> V" and inv: "call_inv E c X d" and A: "A \<subseteq> X" and P: "P \<subseteq> A"
     and M: "0 < G.vol X" and e: "2 \<le> (2::nat)^e"
     and hit: "Z \<in> set (grid_targets X (2^e) A)" and go: "G.vol Z < 2 * G.vol (Z \<inter> P)"
   shows "case grid_search X e (Z \<inter> P) P of
      None \<Rightarrow> (\<forall>out. G.vol X < 4 * G.vol (seeded_balls.ball E c P (Z \<inter> P) out D))
-   | Some z \<Rightarrow> (\<exists>q. wide_receipt E c P (Z \<inter> P) G.vol (G.vol X) D Gr.G1
-           (capped_count L Gr.G1 (Suc e)) L z q)"
+   | Some z \<Rightarrow> (\<exists>q. wide_receipt E c P (Z \<inter> P) G.vol (G.vol X) D Gr.Go (grid_count e) L z q \<and>
+      wide_receipt E c P (Z \<inter> P) G.vol (G.vol X) D Gr.Gi (grid_mid_count e) L z q)"
 proof -
   have large: "G.vol X < 2^(2^e+1) * G.vol Z" using grid_target_compact[OF X inv A hit] by blast
   have fin: "finite P" by (rule G.finite_sub) (use X A P in blast)
   have v: "G.vol = sum ((!) mass)" by (simp add: G.vol_def[abs_def])
-  show ?thesis by (rule seed_search_post[OF fin v Int_lower2 _ _ M
-      seed_deficit[OF e large go] order_refl]) (use B.params_pos in auto)
+  show ?thesis unfolding Gr.nested_widths(1)
+    by (rule nested_search_post[OF fin v Int_lower2 _ _ M _ Gr.nested_widths(2)
+        seed_deficit[OF e large go] order_refl]) (use B.params_pos in auto)
 qed
 
-abbreviation "grid_count e \<equiv> capped_count L Gr.G1 (Suc e)"
-abbreviation "grid_k e \<equiv> 4 * Gr.G1 * grid_count e"
 abbreviation "grid_accepts X e A \<equiv>
   tolerate (G.vol X) (2^e) (G.vol A) (sum_list (map G.vol (grid_targets X (2^e) A)))"
 
@@ -39,8 +43,11 @@ definition grid_cuts where "grid_cuts X e = concat (map (grid_pass_cuts X e) (gr
 definition grid_rest where "grid_rest X e = grid_pass_rest X e (last (grid_pass_list X e))"
 definition grid_end where "grid_end X e = grid_pass_end X e (last (grid_pass_list X e))"
 
+abbreviation "grid_plan_wide X e \<equiv> path_plan (grid_cuts X e) X d"
+
 definition grid_recorded where
-  "grid_recorded X e P z \<longleftrightarrow> (\<exists>T q. wide_receipt E c P T G.vol (G.vol X) D Gr.G1 (grid_count e) L z q)"
+  "grid_recorded X e P z \<longleftrightarrow> (\<exists>T q. wide_receipt E c P T G.vol (G.vol X) D Gr.Go (grid_count e) L z q \<and>
+    wide_receipt E c P T G.vol (G.vol X) D Gr.Gi (grid_mid_count e) L z q)"
 
 theorem grid_round_post:
   assumes X: "X \<subseteq> V" and inv: "call_inv E c X d" and A: "A \<subseteq> X"
@@ -156,6 +163,22 @@ proof -
     by (rule deep_band_lawful[OF grid_wide_plan(1)[OF X inv M e] _ round_cap[OF k B.D_lower] lim]) simp
 qed
 
+abbreviation "grid_middle X e \<equiv> middle_layer (grid_wide X e) (grid_plan_wide X e)
+    (grid_mid_width e) (512*grid_mid_count e)"
+
+theorem grid_middle_lawful:
+  assumes X: "X \<subseteq> V" and inv: "call_inv E c X d"
+    and M: "0 < G.vol X" and e: "2 \<le> (2::nat)^e"
+  shows "layers_ok E c d (node_kids (grid_wide X e))
+    (band_union (node_outer (grid_wide X e))) [grid_middle X e]"
+proof -
+  have n: "0 < 4*grid_mid_count e" by (simp add: capped_count_def)
+  have lim: "2*d \<le> Suc (512*grid_mid_count e) * Suc (grid_mid_width e)"
+    using round_cap[OF n B.D_lower] by simp
+  show ?thesis unfolding middle_layer_def grid_wide_def deep_band_node_def band_node.sel
+    by (rule deep_layer_lawful[OF grid_wide_plan(1)[OF X inv M e] layer_pieces_sub lim]) simp
+qed
+
 end
 
 subsection \<open>Charging the sequence of wide cuts\<close>
@@ -163,28 +186,33 @@ subsection \<open>Charging the sequence of wide cuts\<close>
 context grid_csr
 begin
 
-abbreviation "grid_w e \<equiv> D div (4*grid_count e)"
+abbreviation "peel_scale mid \<equiv> if mid then Gr.Gi else Gr.Go"
+abbreviation "peel_blocks e mid \<equiv> if mid then grid_mid_count e else grid_count e"
+abbreviation "grid_w e mid \<equiv> D div (4*peel_blocks e mid)"
 
 lemma grid_cut_payment:
   fixes K R :: "nat set"
   assumes X: "X \<subseteq> V" and P: "P \<subseteq> X" and M: "0 < G.vol X" and hit: "grid_recorded X e P z"
   defines "K \<equiv> batch_pad P z" and "R \<equiv> after_wide_cut P (Some z)"
   shows "K \<subseteq> P" "8*G.vol K \<le> 7*G.vol X" "\<not> K \<subseteq> R"
-    "batch_v (batch_band P (grid_w e) z) \<le> real Gr.G1 * pad_credit X K/(6*real L)"
+    "batch_v (batch_band P (grid_w e mid) z) \<le> real (peel_scale mid) * pad_credit X K/(6*real L)"
     "batch_v K + batch_v R - batch_v P \<le> pad_credit X K/(12*real L)"
     "batch_phi K + batch_v R * batch_density X \<le> batch_v P * batch_density X"
 proof -
   let ?a = "G.vol (P-R)" and ?p = "G.vol K" and ?M = "G.vol X"
   have PV: "P \<subseteq> V" using P X by blast
-  have W: "D * Gr.G1 div grid_k e = grid_w e"
+  let ?g = "peel_scale mid" and ?n = "peel_blocks e mid"
+  have taken: "\<exists>T q. wide_receipt E c P T G.vol (G.vol X) D ?g ?n L z q"
+    using hit by (cases mid) (auto simp: grid_recorded_def)
+  have W: "D * ?g div (4*?g*?n) = grid_w e mid"
   proof -
-    have "grid_k e = (4 * grid_count e) * Gr.G1" by (simp add: mult_ac)
-    then show ?thesis using B.params_pos by simp
+    have "4*?g*?n = (4*?n)*?g" by (simp only: mult_ac)
+    then show ?thesis by (cases mid) simp_all
   qed
   have data: "P-R \<subseteq> K" "K \<subseteq> P" "0 < ?a" "4*?a \<le> ?M"
     "?p-?a \<le> ?a * deficit ?M ?a div (24*L)"
-    "G.vol (batch_band P (grid_w e) z) \<le> ?a * (deficit ?M ?a * Gr.G1) div (12*L)"
-    using hit unfolding grid_recorded_def wide_receipt_def Let_def K_def R_def W by blast+
+    "G.vol (batch_band P (grid_w e mid) z) \<le> ?a * (deficit ?M ?a * ?g) div (12*L)"
+    using taken unfolding wide_receipt_def Let_def K_def R_def W by blast+
   show "K \<subseteq> P" by (rule data(2))
   have nonempty: "P - R \<noteq> {}" using data(3) by (metis G.vol_def sum.empty not_less0)
   show "\<not> K \<subseteq> R" using nonempty data(1) by blast
@@ -204,7 +232,7 @@ proof -
   have eq: "pad_credit X K = real ?p * (log 2 (real ?M) - log 2 (real ?p))"
     by (simp add: size_diameter_credit_def)
   note paid = thin_nat_cut_charges[OF data(3) ap skin data(4) B.params_pos(6) data(6,5)]
-  show "batch_v (batch_band P (grid_w e) z) \<le> real Gr.G1 * pad_credit X K/(6*real L)"
+  show "batch_v (batch_band P (grid_w e mid) z) \<le> real (peel_scale mid) * pad_credit X K/(6*real L)"
     unfolding eq by (rule paid(1))
   show "batch_v K + batch_v R - batch_v P \<le> pad_credit X K/(12*real L)"
     using paid(2) unfolding loss eq by linarith
@@ -220,8 +248,8 @@ theorem grid_path_payments:
   assumes X: "X \<subseteq> V" and M: "0 < G.vol X" and A: "A \<subseteq> X"
     and path: "cut_path (grid_recorded X e) A cs R"
   shows "(\<forall>K\<in>set (path_pads cs A). K \<subseteq> A \<and> 8*G.vol K \<le> 7*G.vol X \<and> \<not> K \<subseteq> R) \<and>
-    (\<Sum>K\<leftarrow>exact_peels (grid_w e) (deep_exact A (path_plan cs A d)). batch_v K)
-         \<le> (\<Sum>K\<leftarrow>path_pads cs A. real Gr.G1 * pad_credit X K/(6*real L)) \<and>
+    (\<Sum>K\<leftarrow>exact_peels (grid_w e mid) (deep_exact A (path_plan cs A d)). batch_v K)
+         \<le> (\<Sum>K\<leftarrow>path_pads cs A. real (peel_scale mid) * pad_credit X K/(6*real L)) \<and>
     (\<Sum>K\<leftarrow>path_pads cs A. batch_v K) + batch_v R - batch_v A
          \<le> (\<Sum>K\<leftarrow>path_pads cs A. pad_credit X K/(12*real L)) \<and>
     (\<Sum>K\<leftarrow>path_pads cs A. batch_phi K) + batch_v R * batch_density X
@@ -240,9 +268,9 @@ next
   note ih = Cons.IH[OF subset_trans[OF sub Cons.prems(1)] tail]
   have pads: "path_pads (z#cs) A = ?K # path_pads cs ?P"
     by (cases z) (auto split: prod.splits)
-  have peel: "(\<Sum>K\<leftarrow>exact_peels (grid_w e) (deep_exact A (path_plan (z#cs) A d)). batch_v K) =
-    batch_v (batch_band A (grid_w e) z) +
-    (\<Sum>K\<leftarrow>exact_peels (grid_w e) (deep_exact ?P (path_plan cs ?P d)). batch_v K)"
+  have peel: "(\<Sum>K\<leftarrow>exact_peels (grid_w e mid) (deep_exact A (path_plan (z#cs) A d)). batch_v K) =
+    batch_v (batch_band A (grid_w e mid) z) +
+    (\<Sum>K\<leftarrow>exact_peels (grid_w e mid) (deep_exact ?P (path_plan cs ?P d)). batch_v K)"
   proof -
     obtain h r out p where z: "z = (h,r,out,p)" by (cases z) auto
     show ?thesis unfolding z batch_band.simps by (rule wide_peels_step[where select=read_cut]) simp
@@ -268,7 +296,7 @@ next
   show ?case
     apply (rule conjI[OF kids])
     unfolding peel pads list.map sum_list.Cons
-    using pay(4-6) conjunct2[OF ih] by (elim conjE; intro conjI; linarith)
+    using pay(4)[where mid=mid] pay(5,6) conjunct2[OF ih] by (elim conjE; intro conjI; linarith)
 qed
 
 abbreviation "grid_pads X e \<equiv> path_pads (grid_cuts X e) X"
@@ -279,17 +307,18 @@ theorem grid_wide_bill:
   assumes X: "X \<subseteq> V" and inv: "call_inv E c X d"
     and M: "0 < G.vol X" and e: "2 \<le> (2::nat)^e"
   defines "nd \<equiv> grid_wide X e" and "C \<equiv> grid_wide_credit X e"
-  shows "real (merge_bill G.vol nd) \<le>
-    real (Suc (inner_limit nd))*(2*(real Gr.G1*C/(6*real L))+C/(12*real L)) +
-    real (Suc (outer_limit nd))*(2*batch_v X+real Gr.G1*C/(6*real L))"
+  shows "real (frontier_bill G.vol nd [grid_middle X e]) \<le>
+     real (Suc (128*grid_k e))*(2*(real Gr.Gi*C/(6*real L))+C/(12*real L)) +
+     real (Suc (512*grid_mid_count e))*(2*(real Gr.Go*C/(6*real L))+real Gr.Gi*C/(6*real L)) +
+     real (Suc (512*grid_count e))*(2*batch_v X+real Gr.Go*C/(6*real L))"
 proof -
   let ?cs = "grid_cuts X e" and ?R = "grid_rest X e"
-  let ?plan = "path_plan ?cs X d"
+  let ?plan = "grid_plan_wide X e"
   note plan = grid_wide_plan(1)[OF X inv M e]
   note path = grid_output(1)[OF X inv M e]
   note pay = grid_path_payments[OF X M subset_refl path]
-  have peel: "real (B.peel_mass (grid_w e) X ?plan) \<le> real Gr.G1*C/(6*real L)"
-    using conjunct1[OF conjunct2[OF pay]] unfolding C_def
+  have peel: "real (B.peel_mass (grid_w e mid) X ?plan) \<le> real (peel_scale mid)*C/(6*real L)" for mid
+    using conjunct1[OF conjunct2[OF pay[where mid=mid]]] unfolding C_def
     by (simp only: real_sum_list divide_inverse sum_list_mult_const sum_list_const_mult)
   have sum: "(\<Sum>x\<leftarrow>deep_children X ?plan. batch_v (fst x)) =
         batch_v ?R + sum_list (map (\<lambda>K. batch_v K) (grid_pads X e))"
@@ -298,11 +327,9 @@ proof -
   have pad: "(\<Sum>x\<leftarrow>deep_children X ?plan. batch_v (fst x))-batch_v X \<le> C/(12*real L)"
     unfolding sum C_def using conjunct1[OF conjunct2[OF conjunct2[OF pay]]]
     by (simp only: divide_inverse sum_list_mult_const add.commute)
-  have limits: "inner_limit nd = 128*grid_k e" "outer_limit nd = 512*grid_count e"
-    by (simp_all add: nd_def grid_wide_def deep_band_node_def)
-  show ?thesis
-    apply (subst limits(1), subst limits(2))
-    unfolding nd_def grid_wide_def by (rule B.deep_merge_bill_real_bound[OF X plan peel pad])
+  show ?thesis unfolding nd_def grid_wide_def
+    by (rule B.nested_bill[OF X plan peel[of True, unfolded if_True]
+          peel[of False, unfolded if_False] pad])
 qed
 
 end

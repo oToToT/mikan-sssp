@@ -4,7 +4,7 @@ theory Grid_Input
 begin
 
 definition grid_bill where
-  "grid_bill v = 3*(25283682*real (band_bits v)+7*2^25)*real v*real ((2::nat)^band_bits v)^12"
+  "grid_bill v = 3*(48000000+7*2^25)*real v*real ((2::nat)^band_bits v)^12"
 
 context word_rows
 begin
@@ -101,7 +101,7 @@ text \<open>The total charge uses the logarithm of the number of vertices
 
 definition grid_input_rate :: "nat \<Rightarrow> real" where
   "grid_input_rate n = (let k = 2 * bits n + 4 in
-    3 * (25283682 * real (Suc (bits k)) + 7*2^25) * (256*real k) * sqrt (256*real k))"
+    3 * (48000000 + 7*2^25) * (256*real k) * sqrt (256*real k))"
 
 lemma grid_volume_input:
   assumes n: "1 \<le> n" and vol: "v \<le> 3 * min m (n*n) + 1"
@@ -113,8 +113,6 @@ proof -
   have b4: "bits 4 \<le> 3" by (rule bits_le_of_less) simp
   have "bits ?u \<le> bits 4 + (bits n + bits n)" using bits_mult[of 4 "n * n"] bits_mult[of n n] by linarith
   then have bits: "Suc (bits v) \<le> ?k" using b4 bits_mono[OF vu] by linarith
-  have m: "bits (bits v - 1) \<le> bits ?k" by (rule bits_mono) (use bits in arith)
-  have b: "?b \<le> Suc (bits ?k)" using m unfolding band_bits_def by arith
   have l: "real ?L \<le> 256*real ?k"
     using of_nat_mono[OF order_trans[OF band_levels_le[of v] mult_le_mono2[OF bits]], where 'a=real] by simp
   have eq: "real ((2::nat)^?b)^12 = real ?L * sqrt (real ?L)"
@@ -125,11 +123,11 @@ proof -
   qed
   have le: "real ?L * sqrt (real ?L) \<le> 256*real ?k * sqrt (256*real ?k)"
     by (intro mult_mono l real_sqrt_le_mono) simp_all
-  have r: "3 * (25283682*real ?b+7*2^25) * real v \<le>
-           3 * (25283682*real (Suc (bits ?k))+7*2^25) * real (3 * min m (n*n) + 1)"
-    by (intro mult_mono add_mono order_refl) (use b vol in simp_all)
+  have r: "3 * (48000000+7*2^25) * real v \<le>
+           3 * (48000000+7*2^25) * real (3 * min m (n*n) + 1)"
+    by (intro mult_left_mono) (use vol in simp_all)
   show ?thesis unfolding grid_bill_def eq grid_input_rate_def Let_def
-    using mult_mono[OF r le] by (simp add: mult_ac)
+    using mult_mono[OF r le] by (simp only: mult_ac; simp)
 qed
 
 definition grid_log :: "real \<Rightarrow> real" where
@@ -137,27 +135,20 @@ definition grid_log :: "real \<Rightarrow> real" where
 
 lemma grid_input_rate_log:
   assumes n: "0 < n"
-  shows "grid_input_rate n \<le> 2^48 * grid_log (real n) powr (3/2) * grid_log (grid_log (real n))"
+  shows "grid_input_rate n \<le> 2^48 * grid_log (real n) powr (3/2)"
 proof -
   let ?k = "2 * bits n + 4" and ?l = "grid_log (real n)"
   have l: "1 \<le> ?l" "log 2 (real n) \<le> ?l" by (simp_all add: grid_log_def)
-  have ll: "1 \<le> grid_log ?l" "log 2 ?l \<le> grid_log ?l" by (simp_all add: grid_log_def)
   have k: "real ?k \<le> 8 * ?l" using bits_le_log_plus_one[OF n] l by (simp only: of_nat_add of_nat_mult of_nat_numeral; linarith)
-  have log8: "log 2 (8::real) = 3" by (simp add: log_nat_power[of 2 2 3, simplified] numeral_eq_Suc)
-  have "log 2 (real ?k) \<le> log 2 (8 * ?l)" using k by simp
-  also have "\<dots> = 3 + log 2 ?l" using l by (simp add: log_mult log8)
-  finally have b: "real (Suc (bits ?k)) \<le> 6 * grid_log ?l"
-    using bits_le_log_plus_one[of ?k] ll by linarith
-  have c: "25283682 * real (Suc (bits ?k)) + 7*2^25 \<le> 2^29 * grid_log ?l"
-    using b ll by (simp; linarith)
+  have c: "48000000 + 7*2^25 \<le> (2^29::real)" by simp
   have x: "256*real ?k \<le> 2^11 * ?l" using k by (simp; linarith)
   have y0: "256*real ?k \<le> (2^6)^2 * ?l" using k l by (simp; linarith)
   have y: "sqrt (256*real ?k) \<le> 2^6 * sqrt ?l"
     using real_sqrt_le_mono[OF y0] by (simp only: real_sqrt_mult real_sqrt_abs abs_of_nonneg zero_le_power zero_le_numeral)
-  have "grid_input_rate n \<le> 4 * (2^29 * grid_log ?l) * (2^11 * ?l) * (2^6 * sqrt ?l)"
+  have "grid_input_rate n \<le> 4 * 2^29 * (2^11 * ?l) * (2^6 * sqrt ?l)"
     unfolding grid_input_rate_def Let_def
-    by (intro mult_mono c x y) (use l ll in simp_all)
-  also have "\<dots> = 2^48 * ?l powr (3/2) * grid_log ?l"
+    by (intro mult_mono c x y) (use l in simp_all)
+  also have "\<dots> = 2^48 * ?l powr (3/2)"
   proof -
     have half: "(3/2::real) = 1 + 1/2" by simp
     have nn: "0 \<le> ?l" using l by simp
@@ -232,7 +223,7 @@ qed
 theorem grid_log_correction_charges:
   "sum_list (map Gs.grid_scale_charge Gs.grid_scales) \<le>
      2^52 * real (length A) * grid_log (real n) powr (3/2) *
-     grid_log (grid_log (real n)) * grid_log (real n * real (weight_bound A))"
+     grid_log (real n * real (weight_bound A))"
 proof -
   let ?z = "real n * real (weight_bound A)" and ?l = "grid_log (real n)"
   have n: "0 < n" using valid by arith
@@ -240,7 +231,7 @@ proof -
     unfolding grid_log_def by (simp add: max_def; split if_splits; linarith)
   have edges: "real (4 * min (length A) (n*n)) \<le> 4 * real (length A)" by simp
   have "sum_list (map Gs.grid_scale_charge Gs.grid_scales) \<le>
-      4 * grid_log ?z * (4 * real (length A) * (2^48 * ?l powr (3/2) * grid_log ?l))"
+      4 * grid_log ?z * (4 * real (length A) * (2^48 * ?l powr (3/2)))"
     by (rule order_trans[OF grid_edge_correction_charges], rule mult_mono[OF rounds],
         rule mult_mono[OF edges grid_input_rate_log[OF n]]) (simp_all add: grid_input_rate_def grid_log_def)
   then show ?thesis by (simp add: algebra_simps)

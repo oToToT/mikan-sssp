@@ -1,6 +1,6 @@
 section \<open>Accepting a capped frontier or removing its compact leaves\<close>
 theory Grid_Frontier
-  imports Capped_Charge
+  imports Capped_Charge Nested_Grid
 begin
 
 context grid_csr
@@ -314,7 +314,8 @@ proof -
   finally show ?thesis by (simp only: of_nat_mult of_nat_numeral mult_ac)
 qed
 
-abbreviation "grid_search X e \<equiv> seed_search E c D G.vol (G.vol X) L Gr.G1 (capped_count L Gr.G1 (Suc e))"
+abbreviation "grid_search X e \<equiv> nested_search E c D G.vol (G.vol X) L Gr.Go Gr.Gi
+    (capped_count (2*L) Gr.Go (Suc e))"
 
 theorem grid_divisions:
   fixes e :: nat
@@ -325,10 +326,10 @@ theorem grid_divisions:
     "real (sum_list (map (grid_division_searches X (2^e)) As))
        \<le> 4 * real 60 * real (8*2^e) * (143/128) * real (G.vol X)"
   unfolding As_def
-  by (rule grid_division_trace_bound(1)[OF X inv], rule seed_search_removes, assumption, assumption,
-      rule grid_division_trace_bound(2)[OF X inv], rule seed_search_removes, assumption, assumption,
-      rule grid_division_trace_bound(3)[OF X inv], rule seed_search_removes, assumption, assumption,
-      rule grid_all_division_searches[OF X inv], rule seed_search_removes, assumption, assumption)
+  by (rule grid_division_trace_bound(1)[OF X inv], rule nested_search_removes, assumption, assumption,
+      rule grid_division_trace_bound(2)[OF X inv], rule nested_search_removes, assumption, assumption,
+      rule grid_division_trace_bound(3)[OF X inv], rule nested_search_removes, assumption, assumption,
+      rule grid_all_division_searches[OF X inv], rule nested_search_removes, assumption, assumption)
 
 end
 end

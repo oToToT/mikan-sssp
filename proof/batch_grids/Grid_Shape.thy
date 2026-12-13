@@ -67,7 +67,7 @@ definition grid_inner where
     | Some T \<Rightarrow> Wide.thin_node (grid_rest X e) T)"
 
 definition grid_shape where
-  "grid_shape X e = Deep_Frontier (grid_inner X e) (grid_wide X e)"
+  "grid_shape X e = Deep_Frontier (grid_inner X e) (grid_wide X e) [grid_middle X e]"
 
 abbreviation "grid_child X K k \<equiv>
    K \<subseteq> X \<and> 1 \<le> k \<and> k \<le> d \<and> call_inv E c K k \<and>
@@ -192,7 +192,7 @@ proof (rule conjI)
   have dom: "node_domain (grid_wide X e) = X" by (simp add: grid_wide_def deep_band_node_def)
   show "deep_shape_ok E c X d (grid_shape X e)"
     using grid_inner_post(1,2)[OF X inv M e] grid_wide_plan(2)[OF X inv M e]
-      grid_wide_lawful[OF X inv M e] dom by (simp add: grid_shape_def)
+      grid_wide_lawful[OF X inv M e] grid_middle_lawful[OF X inv M e] dom by (simp add: grid_shape_def)
   have each: "call_inv E c K k \<and> K \<subseteq> X \<and> 1 \<le> k \<and> G.vol K+k < G.vol X+d"
     if h: "(K,k) \<in> set (deep_requests (grid_shape X e))" for K k
   proof -

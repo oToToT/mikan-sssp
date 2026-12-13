@@ -187,7 +187,7 @@ theorem thin_post:
   assumes X: "X \<subseteq> V" and P: "P \<subseteq> X" and ne: "P \<noteq> {}"
     and big: "\<And>ori. G.vol P \<le> 8 * G.vol (set_ball P T ori D)"
     and compact_seed: "directed_balls.compact_at (walk_radius E c X) D u T"
-    and inv: "call_inv E c X d" and scale: "16*D \<le> d"
+    and inv: "call_inv E c X d" and scale: "32*D \<le> d"
   shows "node_domain (thin_node P T) = P"
     "band_lawful E c d (thin_node P T)"
     "B.kids_ok P (node_kids (thin_node P T))"

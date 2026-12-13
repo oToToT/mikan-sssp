@@ -1,4 +1,4 @@
-section \<open>The two-grid correction tree with band subtrees collapsed\<close>
+section \<open>The two-grid correction tree with small subtrees collapsed\<close>
 theory Grid_Correction
   imports "Mikan_Batch_Signed.Grid_Public"
 begin
@@ -6,7 +6,7 @@ begin
 context word_rows
 begin
 
-abbreviation "grid_tau \<equiv> ((2::nat)^grid_exponent bandb)"
+abbreviation "grid_tau \<equiv> ((2::nat)^nested_exponent bandb)"
 
 abbreviation "grid_factor \<equiv> ((2::nat)^bandb)^4"
 
@@ -90,14 +90,13 @@ qed
 lemma grid_fallback_bill:
   assumes small: "\<not> grid_enabled X"
     and X: "X \<subseteq> V" "X \<noteq> {}" and incoming: "call_inv edges c X incoming" "1 \<le> incoming"
-  shows "Recursion_Cost.tsum (call_work c) (band_calls c k X incoming) \<le> (7*2^25)*real grid_tau*real bandL*real (sum ((!) masses) X)"
+  shows "Recursion_Cost.tsum (small_work c) (small_calls c k X incoming) \<le> (7*2^25)*real grid_tau*real bandL*real (sum ((!) masses) X)"
 proof -
   interpret R: recursion V "(!) masses" bandL by (rule band_recursion)
   let ?m = "real (R.vol X)" and ?d = "real (min incoming (4*card X))"
-  let ?b = "real bandb" and ?L = "real bandL"
+  let ?L = "real bandL"
   let ?price = "(143/128)*reconstruction_price ?L ?m ?d + Phi ?L ?m ?d"
   have L: "1 \<le> ?L" by (simp add: band_levels_def)
-  have bp: "1 \<le> ?b" by (simp add: band_bits_def)
   have mn: "1 \<le> R.vol X" by (rule R.vol_pos[OF X])
   have m: "1 \<le> ?m" "log 2 ?m \<le> ?L"
     using of_nat_mono[OF mn, where 'a=real] R.log_vol_le[OF X] by (simp_all only: of_nat_1)
@@ -132,15 +131,11 @@ proof -
   qed
   have price: "?price \<le> 7*?t*?m"
     by (rule small_subtree_price[OF _ tp m(1) logm m(2) d logd]) (use L in simp)
-  have "Recursion_Cost.tsum (call_work c) (band_calls c k X incoming) \<le> (2^25*?L/?b)*?price"
-    using band_subtree_bill[OF low X incoming, where k=k] unfolding R.vol_def .
-  also have "\<dots> \<le> (2^25*?L/?b)*(7*?t*?m)"
-    by (rule mult_left_mono[OF price]) (use L bp in simp)
-  also have "\<dots> = (7*2^25)*?t*?L*?m/?b" by (simp add: divide_inverse mult_ac)
-  also have "\<dots> \<le> (7*2^25)*?t*?L*?m" proof -
-    have "0 < ?b" using bp by linarith
-    then show ?thesis by (subst pos_divide_le_eq, assumption) (use mult_left_mono[OF bp, of "(7*2^25)*?t*?L*?m"] in simp)
-  qed
+  have "Recursion_Cost.tsum (small_work c) (small_calls c k X incoming) \<le> (2^25*?L)*?price"
+    using small_subtree_bill[OF low X incoming, where k=k] unfolding R.vol_def by simp
+  also have "\<dots> \<le> (2^25*?L)*(7*?t*?m)"
+    by (rule mult_left_mono[OF price]) (use L in simp)
+  also have "\<dots> = (7*2^25)*?t*?L*?m" by (simp only: mult_ac)
   finally show ?thesis unfolding R.vol_def .
 qed
 
@@ -155,7 +150,7 @@ begin
 
 definition grid_node_bill where
   "grid_node_bill c X d = grid_csr.grid_work masses bandL N st to eid (costs c)
-    edges c (d div 32) d (\<lambda>_ h. h) bandb X (grid_exponent bandb)"
+    edges c (d div 32) d (\<lambda>_ h. h) bandb X (nested_exponent bandb)"
 
 definition grid_call_work where
   "grid_call_work c s = (if children s \<noteq> [] then grid_node_bill c (piece s) (dpar s)
@@ -170,14 +165,14 @@ begin
 lemma grid_fallback_trace_paid:
   assumes small: "\<not> grid_enabled X"
     and X: "X \<subseteq> V" "X \<noteq> {}" and incoming: "call_inv edges c X incoming" "1 \<le> incoming"
-  shows "Recursion_Cost.tsum (call_work c) (snd (band_trace c k X incoming)) \<le>
+  shows "Recursion_Cost.tsum (small_work c) (snd (small_trace c k X incoming)) \<le>
     grid_call_work c (Call X (min incoming (4*card X)) [])"
 proof -
-  have actual: "Recursion_Cost.tsum (call_work c) (band_calls c k X incoming) \<le>
+  have actual: "Recursion_Cost.tsum (small_work c) (small_calls c k X incoming) \<le>
       (7*2^25)*real grid_tau*real bandL*real (region_mass X)"
     by (rule grid_fallback_bill[where c=c, OF _ small X incoming]) (rule low)
-  have eq: "Recursion_Cost.tsum (call_work c) (snd (band_trace c k X incoming)) = Recursion_Cost.tsum (call_work c) (band_calls c k X incoming)"
-    by (rule band_trace_bill[where c=c, OF _ X(1) incoming(2,1)]) (rule low)
+  have eq: "Recursion_Cost.tsum (small_work c) (snd (small_trace c k X incoming)) = Recursion_Cost.tsum (small_work c) (small_calls c k X incoming)"
+    by (rule small_trace_bill[where c=c, OF _ X(1) incoming(2,1)]) (rule low)
   show ?thesis unfolding eq grid_call_work_def using actual small by (simp del: of_nat_sum)
 qed
 
@@ -186,7 +181,7 @@ lemma grid_node_facts:
     and d: "2 \<le> d" "d \<le> 4*card X" and active: "grid_enabled X"
   defines "ks \<equiv> deep_requests (grid_shape_at c X d)"
   shows "grid_node_bill c X d \<le>
-      25283682*real bandb*real grid_factor*node_credit (region_mass X) d region_mass ks"
+      (48000000::real)*real grid_factor*node_credit (region_mass X) d region_mass ks"
     "\<forall>(K,k)\<in>set ks. K \<subseteq> X \<and> 1 \<le> k \<and> k \<le> d"
     "region_mass X \<le> (\<Sum>(K,k)\<leftarrow>ks. region_mass K)"
     "(\<Sum>(K,k)\<leftarrow>ks. Phi (real bandL) (real (region_mass K)) (real k)) \<le> Phi (real bandL) (real (region_mass X)) (real d)"
@@ -198,10 +193,10 @@ proof -
   have vol: "recursion.vol ((!) masses) = region_mass"
     by (simp add: recursion.vol_def[OF band_recursion, abs_def])
   have M: "0 < B.G.vol X" using B.G.vol_pos[OF X] by simp
-  have e: "2 \<le> grid_tau" using B.Gr.depth(2) by arith
+  have e: "2 \<le> grid_tau" using B.Gr.nested_balance(1) by arith
   note kids = B.grid_kids_ok[OF X(1) inv M e]
   show "grid_node_bill c X d \<le>
-      25283682*real bandb*real grid_factor*node_credit (region_mass X) d region_mass ks"
+      (48000000::real)*real grid_factor*node_credit (region_mass X) d region_mass ks"
     unfolding grid_node_bill_def
     by (rule B.grid_work_bound[OF X(1) inv M, unfolded vol, folded shape ks_def])
   show "real (region_mass X) \<le> 8 * node_credit (region_mass X) d region_mass ks"
@@ -375,7 +370,7 @@ proof -
   qed
   have price: "3*(U*?g+T*?t)*?mass ?tree*?L^2/(1*?L) = 3*(U*?g+T*?t)*real volume*?L"
     using L1(2) by (simp add: grid_calls_top power2_eq_square mult.assoc del: grid_calls.simps)
-  have small: "?t \<le> ?g" using K.depth(1) by (simp only: of_nat_le_iff; arith)
+  have small: "?t \<le> ?g" using K.nested_depth(1) by (simp only: of_nat_le_iff; arith)
   have "3*(U*?g+T*?t)*real volume*?L \<le> 3*(U*?g+T*?g)*real volume*?L"
     by (intro mult_left_mono mult_right_mono add_mono pos small order_refl; simp del: of_nat_sum)
   also have "\<dots> = 3*(U+T)*real volume*real ((2::nat)^bandb)^12"
@@ -388,9 +383,9 @@ qed
 
 theorem grid_correction_bill:
   shows "Recursion_Cost.tsum (grid_call_work c) (grid_calls c (Suc (volume+4*N)) V (4*N)) \<le>
-    3*(25283682*real bandb+7*2^25)*real volume*real ((2::nat)^bandb)^12"
-proof (rule grid_tree_budget[where U="25283682*real bandb" and T="7*2^25"])
-  show "0 \<le> 25283682*real bandb" "0 \<le> (7*2^25::real)" by simp_all
+    3*((48000000::real)+7*2^25)*real volume*real ((2::nat)^bandb)^12"
+proof (rule grid_tree_budget[where U="(48000000::real)" and T="7*2^25"])
+  show "0 \<le> (48000000::real)" "0 \<le> (7*2^25::real)" by simp_all
 next
   fix s :: "nat call" assume leaf: "children s = []"
   let ?L = "real bandL" and ?m = "real (region_mass (piece s))"
@@ -406,7 +401,7 @@ next
   fix s :: "nat call" assume ne: "children s \<noteq> []"
   show "piece s \<subseteq> V \<Longrightarrow> piece s \<noteq> {} \<Longrightarrow> call_inv edges c (piece s) (dpar s) \<Longrightarrow>
       2 \<le> dpar s \<Longrightarrow> dpar s \<le> 4*card (piece s) \<Longrightarrow> grid_enabled (piece s) \<Longrightarrow>
-      grid_call_work c s \<le> 25283682*real bandb*real grid_factor *
+      grid_call_work c s \<le> (48000000::real)*real grid_factor *
         node_credit (region_mass (piece s)) (dpar s) region_mass
           (deep_requests (grid_shape_at c (piece s) (dpar s)))"
     unfolding grid_call_work_def if_P[OF ne] by (rule grid_node_facts(1)[OF low], assumption+)

@@ -221,12 +221,15 @@ proof -
   have bound: "Inner.outer_ball P {s} out \<subseteq> set_ball P {s} out (2*D)" for out
     by (rule seeded_balls.ball_mono[OF Inner.direction_post(2)[OF P cap_big[OF large]]])
   interpret Balls: directed_balls "walk_radius E c P" by (rule walk_radius_directed)
-  show "Balls.compact_at D s K" using bound[of True] bound[of False]
-    unfolding K_def Balls.compact_at_def seeded_balls.ball_def oriented_ball_def by auto
+  have vert: "v \<in> oriented_ball E c P s out (2*D)" if "v\<in>K" for v out
+    using that bound[of out] unfolding K_def seeded_balls.ball_def by (cases out) auto
+  show "Balls.compact_at D s K" unfolding Balls.compact_at_def
+    using oriented_stretch[OF vert, where z="4*D" and out=True]
+      oriented_stretch[OF vert, where z="4*D" and out=False] by simp
 qed
 
 theorem cap_plan_post:
-  assumes P: "P \<subseteq> V" and inv: "call_inv E c P d" and scale: "16*D \<le> d"
+  assumes P: "P \<subseteq> V" and inv: "call_inv E c P d" and scale: "32*D \<le> d"
   shows "deep_plan_ok E c cap_skin P (cap_plan P) \<and>
     B.kids_ok P (deep_children P (cap_plan P)) \<and>
     (\<forall>(K,j)\<in>set (deep_children P (cap_plan P)). j < d \<longrightarrow>
@@ -243,7 +246,7 @@ next
     by (rule deep_plan_ok_weaken[OF thin(1) cap_width(1)])
   have ne: "P \<noteq> {}" using center(2) by blast
   interpret Balls: directed_balls "walk_radius E c P" by (rule walk_radius_directed)
-  have one: "walk_radius E c P s (2*D) s" unfolding walk_radius_def
+  have one: "walk_radius E c P s (4*D) s" unfolding walk_radius_def
     by (intro exI[of _ "[s]"]) (use center(2) in simp)
   have seed: "Balls.compact_at D s {s}" by (simp add: Balls.compact_at_def one)
   have kids: "B.kids_ok P (deep_children P (Inner.thin_plan P {s}))"
@@ -258,7 +261,7 @@ end
 subsection \<open>Following the capped cuts down to the cutoff\<close>
 
 locale grid_csr = band_csr +
-  assumes grid_scale: "16*D \<le> d"
+  assumes grid_scale: "32*D \<le> d"
 begin
 
 abbreviation "cap_kids P \<equiv> deep_children P (cap_plan P)"

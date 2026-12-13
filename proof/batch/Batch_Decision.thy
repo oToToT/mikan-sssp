@@ -61,7 +61,7 @@ theorem seeded_middle:
     and Z: "directed_balls.compact_at (walk_radius E c X) D u Z"
     and middle: "K \<subseteq> seeded_balls.ball E c R T True (2*D) \<inter>
       seeded_balls.ball E c R T False (2*D)"
-    and scale: "16*D \<le> d"
+    and scale: "32*D \<le> d"
   shows "call_inv E c K (d div 2)"
 proof -
   interpret B: directed_balls "walk_radius E c X" by (rule walk_radius_directed)
@@ -70,13 +70,16 @@ proof -
   have "wd_le E c K (d div 2)" unfolding wd_le_def
   proof (intro ballI)
     fix x y assume x: "x \<in> K" and y: "y \<in> K"
-    obtain a where a: "a \<in> T" "walk_radius E c R x (2*D) a"
-      using middle x by (auto simp: seeded_balls.ball_def oriented_ball_def)
-    obtain b where b: "b \<in> T" "walk_radius E c R b (2*D) y"
-      using middle y by (auto simp: seeded_balls.ball_def oriented_ball_def)
-    have xy: "walk_radius E c X x (8*D) y"
-      by (rule B.seed_diameter[OF Z _ lift[OF a(2)] _ lift[OF b(2)]]) (use a b T in blast)+
-    have le: "8*D \<le> d div 2" using scale by presburger
+    obtain a where ta: "a \<in> T" "x \<in> oriented_ball E c R a False (2*D)"
+      using middle x unfolding seeded_balls.ball_def by blast
+    obtain b where tb: "b \<in> T" "y \<in> oriented_ball E c R b True (2*D)"
+      using middle y unfolding seeded_balls.ball_def by blast
+    have len: "2*(2*D) \<le> 4*D" by simp
+    have ax: "walk_radius E c R x (4*D) a" using oriented_stretch[OF ta(2) len] by simp
+    have by': "walk_radius E c R b (4*D) y" using oriented_stretch[OF tb(2) len] by simp
+    have xy: "walk_radius E c X x (16*D) y"
+      by (rule B.seed_diameter[OF Z _ lift[OF ax] _ lift[OF by']]) (use ta tb T in blast)+
+    have le: "16*D \<le> d div 2" using scale by presburger
     show "\<exists>p. Correctness.walk E p \<and> hd p=x \<and> last p=y \<and> posc c p\<le>d div 2"
       using radius_mono[OF xy le] unfolding walk_radius_def by blast
   qed
@@ -236,20 +239,20 @@ definition wide_receipt where
 context seeded_balls
 begin
 
-lemma direction_receipt:
+lemma tested_receipt:
   fixes vol :: "nat set \<Rightarrow> nat" and G L M n :: nat
   assumes F: "finite U" and v: "vol = sum m" and S: "S \<subseteq> U"
     and pos: "0 < L" "0 < G" "0 < M"
-    and start: "M < vol S * 2^(2^e)" and n: "capped_count L G e \<le> n"
-    and hit: "direction vol M L G n = Some (z,q)"
+    and start: "M < vol S * 2^(2^e)"
+    and i: "i+G \<le> 4*G*n" "G \<le> i"
+      "z = as_cut (grid D (4*G*n) i) (grid D (4*G*n) (Suc i))"
+      "band_cut_test L M G (vol \<circ> ball \<circ> grid D (4*G*n)) i"
+      "4 * (vol \<circ> ball \<circ> grid D (4*G*n)) i \<le> M"
+      "q \<le> 2 * (vol \<circ> ball \<circ> grid D (4*G*n)) i"
   shows "wide_receipt E c U S vol M D G n L z q"
 proof -
   let ?k = "4*G*n" and ?w = "D*G div (4*G*n)"
   let ?r = "grid D ?k"
-  let ?s = "vol \<circ> ball \<circ> ?r"
-  obtain i where i: "i+G \<le> ?k" "G \<le> i" "z = as_cut (?r i) (?r (Suc i))"
-      "band_cut_test L M G ?s i" "4 * ?s i \<le> M" "q \<le> 2 * ?s i"
-    using direction_decides[OF F v S pos start n] unfolding hit by (simp only: option.case prod.case; blast)
   let ?C = "ball (?r i)" and ?K = "ball (?r (Suc i))"
   have step: "?r i + D div ?k \<le> ?r (Suc i)" using grid_step[of D ?k i 1] by simp
   have le: "?r i \<le> ?r (Suc i)" by (rule grid_mono) simp
@@ -280,6 +283,23 @@ proof -
     using i(4) by (simp add: band_cut_test_def dy_shell_def)
   show ?thesis unfolding wide_receipt_def Let_def C K
     using law seed ball_mono[OF le] ball_sub[of "?r (Suc i)"] positive i(5,6) skin peel by simp
+qed
+
+lemma direction_receipt:
+  fixes vol :: "nat set \<Rightarrow> nat" and G L M n :: nat
+  assumes F: "finite U" and v: "vol = sum m" and S: "S \<subseteq> U"
+    and pos: "0 < L" "0 < G" "0 < M"
+    and start: "M < vol S * 2^(2^e)" and n: "capped_count L G e \<le> n"
+    and hit: "direction vol M L G n = Some (z,q)"
+  shows "wide_receipt E c U S vol M D G n L z q"
+proof -
+  let ?k = "4*G*n" and ?w = "D*G div (4*G*n)"
+  let ?r = "grid D ?k"
+  let ?s = "vol \<circ> ball \<circ> ?r"
+  obtain i where i: "i+G \<le> ?k" "G \<le> i" "z = as_cut (?r i) (?r (Suc i))"
+      "band_cut_test L M G ?s i" "4 * ?s i \<le> M" "q \<le> 2 * ?s i"
+    using direction_decides[OF F v S pos start n] unfolding hit by (simp only: option.case prod.case; blast)
+  show ?thesis by (rule tested_receipt[OF F v S pos start i])
 qed
 
 end

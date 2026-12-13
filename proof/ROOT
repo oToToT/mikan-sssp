@@ -32,7 +32,7 @@ session Mikan_Deep in deep = Mikan_Band +
 
 session Mikan_Batch in batch = Mikan_Deep +
   description "Seeded balls, removal traces and the charge for a cut."
-  theories Batch_Merges
+  theories Batch_Merges Nested_Decision
 
 session Mikan_Batch_Grids in batch_grids = Mikan_Batch +
   description "Two widths, local and seeded searches, discarded attempts and merge bounds."
@@ -45,6 +45,10 @@ session Mikan_Batch_Signed in batch_signed = Mikan_Batch_Grids +
 session Mikan_Batch_Total in batch_total = Mikan_Batch_Signed +
   description "All correction charges in the original input parameters."
   theories Grid_Input
+
+session Mikan_Region_Clock in region_clock = Mikan_Batch_Total +
+  description "Integer budgets for recursive calls in both grid regimes."
+  theories Region_Clock
 
 session Mikan_RAM in ram = Isabelle_LLVM_Time +
   description "Counted operations for searches, readers, collection and heavy cuts."

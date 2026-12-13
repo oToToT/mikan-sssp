@@ -1,6 +1,6 @@
-section \<open>Pricing the two pairs of merges on different grids\<close>
+section \<open>Pricing the residual and the three wide merges\<close>
 theory Grid_Work
-  imports Grid_Shape
+  imports Grid_Shape Nested_Price
 begin
 
 context grid_csr
@@ -34,7 +34,8 @@ qed
 
 abbreviation "grid_credit X e \<equiv> node_credit (G.vol X) d G.vol (grid_requests X e)"
 abbreviation "grid_inner_credit X e \<equiv> node_credit (G.vol X) d G.vol (grid_inner_requests X e)"
-abbreviation "grid_merges X e \<equiv> merge_bill G.vol (grid_inner X e) + merge_bill G.vol (grid_wide X e)"
+abbreviation "grid_merges X e \<equiv> merge_bill G.vol (grid_inner X e) +
+    frontier_bill G.vol (grid_wide X e) [grid_middle X e]"
 
 lemma grid_credit_parts:
   assumes X: "X \<subseteq> V" and inv: "call_inv E c X d" and M: "0 < G.vol X"
@@ -94,8 +95,8 @@ theorem grid_merges_bill:
   shows "real (grid_merges X e) \<le>
     513 * (merge_units (real Gr.G0) (real Gr.N0) (grid_accepted_mass X e)
        (real Gr.G0*C/(4*real L)) (C/(9*real L)) +
-       merge_units (real Gr.G1) (real (grid_count e + Gr.H1)) (batch_v X)
-       (real Gr.G1*C/(6*real L)) (C/(12*real L)))"
+       merge_units (real Gr.G1) (real Gr.H1) (batch_v X)
+       (real Gr.G1*C/(6*real L)) (C/(12*real L))) + 513*25*real (grid_count e)*C"
 proof -
   let ?R = "grid_rest X e"
   let ?G = "real Gr.G1" and ?J = "grid_count e" and ?N = "Gr.N0" and ?H = "Gr.H1"
@@ -108,12 +109,10 @@ proof -
     unfolding C_def cp(1) using cp(2,3) by linarith+
   have nn: "0 \<le> ?Y" "0 \<le> ?Z" "0 \<le> ?P" "0 \<le> ?Q" using pos by simp_all
   have j: "0 < ?J" by (simp add: capped_count_def)
-  have lim: "inner_limit (grid_wide X e) = 128*(4*Gr.G1*?J)" "outer_limit (grid_wide X e) = 512*?J"
-    by (simp_all add: grid_wide_def deep_band_node_def)
-  have wide: "real (merge_bill G.vol (grid_wide X e)) \<le> 513 * merge_units ?G (real ?J) (batch_v X) ?P ?Q"
-    by (rule priced_merge[OF j grid_counts_pos(3) grid_wide_bill[OF X inv M e, unfolded lim] nn(3,4)])
-       (simp, rule divide_right_mono[OF mult_left_mono[OF cw]], simp_all,
-        rule divide_right_mono[OF cw], simp)
+  have mass: "batch_v X \<le> 8*C" unfolding C_def
+    by (rule B.kids_credit[OF X grid_kids_ok[OF X inv M e]])
+  have wide: "real (frontier_bill G.vol (grid_wide X e) [grid_middle X e]) \<le> 513*25*real ?J*C"
+    by (rule Gr.nested_wide_price[folded L_band, OF j _ cp(3) cw mass]) (simp, rule grid_wide_bill[OF X inv M e])
   have RX: "?R \<subseteq> X" by (rule grid_wide_plan(2)[OF X inv M e])
   have bill: "real (merge_bill G.vol (grid_inner X e)) \<le> 513*?r + 513*?h"
   proof (cases "grid_end X e")
@@ -134,8 +133,6 @@ proof -
     case (Some T)
     have heavy: "heavy_seed X ?R T" using grid_output(2)[OF X inv M e] unfolding Some option.case .
     have le: "batch_v ?R \<le> batch_v X" using G.vol_mono[OF RX X] by simp
-    have mass: "batch_v X \<le> 8*C" unfolding C_def
-      by (rule B.kids_credit[OF X grid_kids_ok[OF X inv M e]])
     have price: "real (merge_bill G.vol (Wide.thin_node ?R T)) \<le> 513*?h"
       by (rule priced_merge[OF grid_counts_pos(4,3)
           Wide.thin_node_bill[OF subset_trans[OF RX X] grid_heavy[OF X RX heavy] order_trans[OF le mass]]
@@ -143,10 +140,7 @@ proof -
     have "0 \<le> 513*?r" unfolding merge_units_def by (intro mult_nonneg_nonneg add_nonneg_nonneg nn; simp add: Some)
     then show ?thesis using price by (simp only: grid_inner_def Some option.case; linarith)
   qed
-  have eq: "merge_units ?G (real (?J+?H)) (batch_v X) ?P ?Q =
-      ?h + merge_units ?G (real ?J) (batch_v X) ?P ?Q"
-    by (simp only: of_nat_add merge_units_def algebra_simps)
-  show ?thesis unfolding of_nat_add[of "merge_bill G.vol (grid_inner X e)"] eq
+  show ?thesis unfolding of_nat_add[of "merge_bill G.vol (grid_inner X e)"]
     using wide bill by (simp only: distrib_left; linarith)
 qed
 
@@ -167,32 +161,32 @@ into an instruction count requires a timed refinement of the searches.\<close>
 
 definition grid_work where
   "grid_work X e = real (grid_merges X e) +
-     2 * real b * (real (grid_division_work X e) + 32*batch_v X)"
+     2 * (real (grid_division_work X e) + 32*batch_v X + real ((2::nat)^e)*batch_v X)"
 
 theorem grid_work_bound:
   assumes X: "X \<subseteq> V" and inv: "call_inv E c X d" and M: "0 < G.vol X"
-  shows "grid_work X Gr.e \<le> 25283682 * real b * real Gr.G1 * grid_credit X Gr.e"
+  shows "grid_work X Gr.en \<le> 48000000 * real Gr.G1 * grid_credit X Gr.en"
 proof -
-  let ?C = "grid_credit X Gr.e"
-  let ?R = "grid_accepted_mass X Gr.e"
-  let ?D = "real (grid_division_work X Gr.e)"
-  have e: "2 \<le> Gr.tau" using Gr.depth(2) by arith
-  have cap: "Gr.tau \<le> L" unfolding L_band by (rule Gr.depth(3))
+  let ?C = "grid_credit X Gr.en"
+  let ?R = "grid_accepted_mass X Gr.en"
+  let ?D = "real (grid_division_work X Gr.en)"
+  have e: "2 \<le> Gr.tn" using Gr.nested_balance(1) by arith
+  have cap: "Gr.tn \<le> L" unfolding L_band by (rule Gr.nested_depth(2))
   have nn: "0 \<le> batch_v X" by simp
   have size: "batch_v X \<le> 8*?C" by (rule B.kids_credit[OF X grid_kids_ok[OF X inv M e]])
-  have tol: "real Gr.tau * ?R \<le> 4*?C + batch_v X" by (rule grid_accepted_price[OF X inv M e cap])
-  have spent: "?D \<le> 4*128*(8*real Gr.tau)*(143/128)*batch_v X"
+  have tol: "real Gr.tn * ?R \<le> 4*?C + batch_v X" by (rule grid_accepted_price[OF X inv M e cap])
+  have spent: "?D \<le> 4*128*(8*real Gr.tn)*(143/128)*batch_v X"
   proof -
-    have "?D \<le> 4 * real 60 * real (8*Gr.tau) * (143/128) * batch_v X"
+    have "?D \<le> 4 * real 60 * real (8*Gr.tn) * (143/128) * batch_v X"
       by (rule grid_divisions(4)[OF X inv])
-    also have "\<dots> \<le> 4*128*(8*real Gr.tau)*(143/128)*batch_v X"
+    also have "\<dots> \<le> 4*128*(8*real Gr.tn)*(143/128)*batch_v X"
       by (simp only: of_nat_mult of_nat_numeral; intro mult_right_mono; simp)
     finally show ?thesis .
   qed
-  have count: "grid_count Gr.e = Gr.J1" by (simp only: L_band)
-  note merges = grid_merges_bill[OF X inv M e, unfolded count]
+  have count: "grid_count Gr.en = Gr.J2" by (simp only: L_band)
+  note merges = grid_merges_bill[OF X inv M e]
   show ?thesis unfolding grid_work_def
-    by (rule order_trans[OF add_right_mono[OF merges] Gr.grid_call_price[OF nn size tol _ _ _ _ spent]])
+    by (rule order_trans[OF add_right_mono[OF merges] Gr.nested_call_price[folded count, OF nn size tol _ _ _ _ spent]])
        (simp_all only: L_band order_refl)
 qed
 
