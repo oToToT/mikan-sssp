@@ -836,3 +836,10 @@ session Mikan_Batch_Vlocal in batch_vlocal = Mikan_Batch_Vball +
   theories
     Veb_Local_W
     Local_Grid_W
+
+session Mikan_Batch_Vdecision in batch_vdecision = Mikan_Batch_Gridwords +
+  description "Choosing one capped side from two searches."
+  options [browser_info = false]
+  sessions Mikan_Batch_Capped
+  theories
+    Veb_Decision_W
