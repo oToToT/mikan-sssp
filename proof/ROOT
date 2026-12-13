@@ -681,3 +681,10 @@ session Mikan_Batch_Plan in batch_plan = Mikan_Batch_Thin +
   theories
     Capped_Plan
     Capped_Division
+
+session Mikan_Batch_Charge in batch_charge = Mikan_Batch_Plan +
+  description "Accounting for all capped cuts on the way to the frontier."
+  options [browser_info = false]
+  theories
+    Capped_Charge
+    Flat_Charge
