@@ -828,6 +828,8 @@ session Mikan_Batch_Vseed in batch_vseed = Mikan_Batch_Vball +
   sessions Mikan_Batch_Vqsetup Mikan_Batch_Vtrace Mikan_Batch_LLVM Mikan_Batch_RAM
   theories
     Veb_Workspace
+    Veb_Probe_W
+    Veb_Rows_W
 
 session Mikan_Batch_Vlocal in batch_vlocal = Mikan_Batch_Vball +
   description "Reusing a workspace for a local capped search."
