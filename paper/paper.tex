@@ -183,7 +183,7 @@ priority queue run in constant time per edge.
 We formalize the edge-list algorithm in Isabelle/HOL and refine it
 to Isabelle-LLVM with time. The proof covers input validation, the
 recursive solver, the final distance computation and the return of
-distances or a negative-cycle report. It bounds the instruction cost
+distances or a minimum-mean negative cycle. It bounds the instruction cost
 and the word width in terms of the original input.
 \end{abstract}
 
@@ -419,41 +419,33 @@ figure of the paper.}
 \subsection{A formal proof}
 \label{sec:intro-formal}
 
-Mikan was developed together with a formal proof in
-Isabelle/HOL~\cite{NipkowPW02}, a proof assistant: a program that
-checks every step of a proof against the rules of logic. The statement
-of its correctness theorem refers to one small theory, a specification
-of shortest paths in 77 lines that imports only Isabelle's basic library
-(\cref{app:spec}). Today the theorem reads as follows.
+The proof in Isabelle/HOL~\cite{NipkowPW02} starts with a 77-line
+specification of shortest paths and ends with a program in the
+semantics of Isabelle-LLVM with Time~\cite{HaslbeckL22}. Here is the
+statement in mathematical notation. Let $\ell(x)=\max(1,\log_2 x)$ and
+let $A$ be the list of input edges. Set
+\[
+  R(n,m,W)=1+n+m+\min(m,n^2)
+    \frac{\ell(n)^{3/2}\ell(nW)}{\sqrt{\ell(\ell(n))}} .
+\]
+The formal definition takes $W=\max(\{1\}\cup\{-w(e):e\in A\})$.
 
-\begin{center}
-\begin{minipage}[t]{0.56\linewidth}
-\small\ttfamily
-theorem grid\_public\_correct:\\
-\hspace*{1em}"($\exists$r. grid\_public n A s = Some r)\\
-\hspace*{3em}$\longleftrightarrow$ valid\_unbounded\_input n A s"\\
-\hspace*{1em}"grid\_public n A s = Some r $\Longrightarrow$\\
-\hspace*{3em}correct\_unbounded\_shortest\_paths n A s r"
-\end{minipage}\hfill
-\begin{minipage}[t]{0.40\linewidth}
-\small
-For every number $n$ of vertices, list $A$ of weighted edges and source
-$s$: the solver returns a result exactly when the input is well formed,
-and every result it returns is correct, that is, it is the list of
-distances from $s$ or the report of a negative cycle that $s$ reaches.
-\end{minipage}
-\end{center}
+\paragraph{Verified guarantee.}
+Give the program the vertex count, edge count, source and an array
+representing $A$. For sufficiently wide words, it terminates and
+rejects exactly the malformed inputs. On valid inputs its answer
+satisfies \cref{thm:intro}, including a sized array of original edges
+in the negative case. The sum of the supplied instruction credits is
+at most $2^{95}K R(n,m,W)$ for a fixed finite $K$. For a fixed memory
+layout, $C+9\log_2(n+m+W_{\max}+8)$ bits suffice, rounded up, with
+$C$ independent of the graph.
 
-\noindent
-The function \isa{grid\_public} is defined in the logic by the steps of
-this paper, with the differences listed in \cref{sec:gap}, and the proof
-depends on no unproved statement. A second theorem bounds by
-$2^{52}m\lg^{3/2}n\lg(nW)$ the total work charged by a tree of calls
-defined next to \isa{grid\_public}. \Cref{sec:verification} states both
-theorems, the trusted base and every difference between the formal
-solver and Mikan.
-\todo{replace the theorem above by the final one, about Mikan and its
-running time, when the formal proof is complete}
+These are the conclusions of \isa{witness\_ram\_llvm},
+\isa{reachable\_cycle\_report}, \isa{witness\_instruction\_bound}
+and \isa{witness\_width\_log}, with the definitions printed from
+the theories in \cref{app:spec}. \Cref{sec:verification} explains the
+cost semantics, the connection to the word RAM and the scope of the
+checks. The C++ implementation is a separate test of the algorithm.
 
 \subsection{How this result was obtained}
 \label{sec:obtained}
@@ -4769,16 +4761,11 @@ adding $O(m)$ edges after an $O(n+m)$ scan.
 \section{A machine-checked proof}
 \label{sec:verification}
 
-Mikan was developed together with a formal proof in
-Isabelle/HOL~\cite{NipkowPW02}. This section states what the formal
-development proves today, how its statements relate to the theorems of
-this paper, and what has to be trusted. The development was being
-extended while this was written. The statements, names and constants
-below are those of the working tree of the repository on 14 December
-2026, after its sessions were last built.
-\todo{re-check every formal claim of this section against a frozen
-commit before posting, name that commit here, and print the statements
-from the theories by a script}
+We describe the development at commit \texttt{749a6d5d6fed} of the
+repository. \Cref{app:spec} prints the specification and the principal
+statements directly from the Isabelle theories. We distinguish a
+\emph{credit} of recursive progress (\cref{lem:pricing}) from an
+\emph{instruction credit} in the cost semantics.
 
 \subsection{Three questions}
 \label{sec:levels}
@@ -4795,38 +4782,40 @@ questions, and it is easy to blur them.
   concrete program, with arrays and machine words, stay within the
   charges?
 \end{enumerate}
-For the formal solver, which is Mikan with the residue test of
-\cref{sec:gap}, Isabelle answers the first question in full. It answers
-the second for a tree of calls that is defined next to the solver
-(\cref{sec:formalcharge}), and the third for the individual operations,
-for all cuts of one call and for one node of the recursion with the
-calls to its children as parameters (\cref{fig:stack}). The composition
-into one bound on the instructions of the whole program is open.
+Isabelle checks all three for the implementation in its LLVM
+semantics. The last check includes the construction of a minimum-mean
+witness in \cref{thm:cycle}. There is also a smaller public entry point
+for callers who only require detection. \Cref{fig:stack} shows how
+the results fit together.
 
 \begin{figure}[!ht]
 \centering
 \begin{tikzpicture}[x=1cm,y=1cm,
-  st/.style={draw,rounded corners=2pt,minimum height=10mm,minimum width=6.6cm,align=center,font=\small,inner sep=4pt,fill=black!4},
-  td/.style={st,densely dashed,draw=DarkRed,fill=DarkRed!6,text=DarkRed},
-  sd/.style={draw,rounded corners=2pt,minimum height=10mm,minimum width=4.6cm,align=center,font=\small,inner sep=4pt}]
-\node[st] (spec) at (0,0) {\textbf{specification}: 77 lines (\cref{app:spec})};
-\node[st] (fun) at (0,-1.6) {\textbf{HOL function} \isa{grid\_public}\\ correct on every input (\cref{sec:formalcorrect})};
-\node[st] (chg) at (0,-3.2) {\textbf{charges} of its recursion\\ bounded with explicit constants (\cref{sec:formalcharge})};
-\node[st] (ops) at (0,-4.8) {\textbf{timed LLVM programs}: operations,\\ all cuts of one call, one node (\cref{tab:timed})};
-\node[td] (e2e) at (0,-6.4) {\textbf{timed LLVM program} of the whole solver:\\ the recursion, the scaling loop (open)};
-\draw[<-] (spec)--node[right,font=\footnotesize]{meets}(fun);
-\draw[<-,densely dashed,DarkRed] (fun)--node[right,font=\footnotesize]{charges its recursion (open)}(chg);
-\draw[<-,densely dashed] (chg)--node[right,font=\footnotesize]{price the same operations}(ops);
-\draw[<-,densely dashed,DarkRed] (ops)--node[right,font=\footnotesize]{composed into}(e2e);
-\node[sd,densely dashed,draw=DarkRed,fill=DarkRed!6,text=DarkRed] (gap) at (6.4,-2.4) {\textbf{Mikan}: the same without\\ the residue test (\cref{sec:gap})};
-\draw[densely dashed,DarkRed] (gap.west)--(fun.east);
-\draw[densely dashed,DarkRed] (gap.west)--(chg.east);
-\node[sd,densely dashed,draw=black!50] (cpp) at (6.4,-5.6) {C++ reference solver\\ tested, not verified (\cref{sec:implementation})};
-\draw[densely dashed,black!50] (cpp.west)--(ops.east);
+  st/.style={draw,rounded corners=2pt,minimum height=10mm,minimum width=6.9cm,
+             align=center,font=\small,inner sep=4pt,fill=black!4},
+  sd/.style={st,minimum width=6.3cm}]
+\node[st] (spec) at (0,0) {\textbf{Shortest paths on an edge list}\\\isa{SSSP\_Spec} (\cref{sec:spec})};
+\node[sd] (cost) at (7.2,0) {\textbf{Progress in the recursion}\\
+  \isa{grid\_correction\_bill} (\cref{sec:formalcharge})};
+\node[st] (fun) at (0,-1.6) {\textbf{Mathematical solver}\\\isa{grid\_public\_correct}};
+\node[sd] (clock) at (7.2,-1.6) {\textbf{Budget for the children and merges}\\\isa{clock\_pay}, \isa{clock\_root}};
+\node[st] (entry) at (0,-3.2) {\textbf{Timed edge-list program}\\\isa{word\_ram\_llvm}};
+\node[sd] (ops) at (7.2,-3.2) {\textbf{Timed recursion and correction}\\\isa{solver\_llvm}, \isa{correction\_llvm}};
+\node[st,fill=Mikan!16] (cert) at (0,-4.8) {\textbf{Timed program with cycle output}\\\isa{witness\_ram\_llvm}};
+\node[sd,fill=Mikan!16] (bound) at (7.2,-4.8) {\textbf{Time and word width}\\
+  \isa{witness\_instruction\_bound}, \isa{witness\_fits}};
+\draw[->] (spec)--(fun);
+\draw[->] (fun)--(entry);
+\draw[->] (entry)--(cert);
+\draw[->] (cost)--(clock);
+\draw[->] (clock)--(ops);
+\draw[->] (ops)--(entry);
+\draw[->] (ops)--(bound);
+\draw[-] (cert)--(bound);
 \end{tikzpicture}
-\caption{The chain of formal results. Solid arrows are theorems of
-Isabelle. Dashed arrows are informal links, and red ones are open, as
-are the red boxes.}
+\caption{The correctness argument on the left and the budget argument
+on the right meet in the timed program. The bottom results refer to
+the same vector of instruction credits.}
 \label{fig:stack}
 \end{figure}
 
@@ -4884,27 +4873,27 @@ with the answer written out by hand.)
 
 \paragraph{The correctness theorem.}
 \label{sec:formalcorrect}
-The theorem printed in \cref{sec:intro-formal} is stated in the theory
-\isa{Grid\_Public}. Three things are worth knowing when reading it.
+The theorem \isa{grid\_public\_correct} in \isa{Grid\_Public} has no
+premises. For every $n,A,s$ the function \isa{grid\_public} returns
+a result exactly when \isa{valid\_unbounded\_input} holds, and every
+returned result satisfies the shortest path specification. It uses
+depth-first search, compaction to the reachable vertices with the
+cheapest parallel edge, adjacency rows, scaling with endpoint residues,
+the two grids with aligned searches and a final heap-based Dijkstra
+pass (\cref{fig:layers}). Its numbers are unbounded integers.
 
-\emph{What \isa{grid\_public} is.} It is a function in the logic, not a
-program in a programming language. It is defined by the same steps as
-Mikan, with the differences of \cref{sec:gap}: a depth-first search from
-the source, compaction to the reachable vertices with the cheapest parallel
-edge, adjacency rows, the scaling loop of \cref{alg:solve} with the
-residue test of \cref{app:residue}, the recursion of
-\cref{alg:potential} with the split of \cref{sec:call}, and a final
-heap-based Dijkstra pass (\cref{fig:layers}). Its ball searches use
-aligned labels (\cref{sec:aligned}). Numbers are unbounded integers, so
-there is no overflow case.
-
-\emph{What the theorem does not say.} It says nothing about running
-time, about memory, or about the C++ code. Those are separate claims
-(\cref{fig:stack}).
-
-\emph{What it assumes.} Nothing beyond the logic. The theory ends with a
-check that the proof of this theorem depends on no unproved statement
-(no \textup{\texttt{sorry}} and no oracle).
+The function returns only a tag on detecting a negative cycle. The
+public witness program additionally returns $(k,Z)$, with $Z$ an
+array of $k$ input triples. The predicate \isa{cycle\_witness}
+requires that $Z$ be closed, of negative weight, with a reachable
+starting vertex and distinct heads. Thus a self-loop is allowed but
+the empty walk is excluded. The predicate \isa{minimum\_cycle\_mean}
+compares $Z$ by cross multiplication to every reachable closed walk.
+The proof uses the simple cycle found in the critical rows, then maps
+indices back to the original names. The reverse comparison projects
+any input walk to the compact graph without changing the number of
+edges (\isa{mean\_project}). In the other cases the witness array
+has length zero.
 
 \begin{figure}[!ht]
 \centering
@@ -4928,191 +4917,239 @@ vector is feasible, and on restricted costs a vector is returned.}
 \label{fig:layers}
 \end{figure}
 
-\subsection{The charge theorem}
+\subsection{Recording and bounding the recursion}
 \label{sec:formalcharge}
 
-The second theorem bounds the work that the recursion generates.
+The proof has to connect the tree used in the analysis to the
+function that computes the answer. Consider one correction on the
+compact graph and put $k=1+V+4n'$. The evaluator \isa{grid\_trace}
+returns a pair. Its only recursive step makes a list of the requested
+regions and their parameters, and maps the evaluator with fuel $k-1$
+over the list. The merges read the answers from this list. The tree is
+assembled from the second components of the same results. Requests
+with identical arguments have equal answers, but their costs are
+counted with multiplicity. The wide chain takes the already computed
+value on the remainder. It does not request that region again.
 
-\begin{center}
-\begin{minipage}[t]{0.58\linewidth}
-\small\ttfamily
-theorem grid\_log\_correction\_charges:\\
-\hspace*{1em}"sum\_list (map Gs.grid\_scale\_charge Gs.grid\_scales)\\
-\hspace*{2em}$\le$ 2\^{}52 * real (length A)\\
-\hspace*{3em}* grid\_log (real n) powr (3/2)\\
-\hspace*{3em}* grid\_log (real n * real (weight\_bound A))"
-\end{minipage}\hfill
-\begin{minipage}[t]{0.38\linewidth}
-\small
-Summed over the scales that the solver actually visits, the charges are
-at most $2^{52}\,m\,\lg^{3/2}n\,\lg(nW)$, where $m$ is the length of
-the edge list and each logarithm is taken to be at least one. This is
-the bound of \cref{thm:main} with an explicit constant.
-\end{minipage}
-\end{center}
+The recorded tree omits empty children and stops at the first small
+region in each branch. Empty requests return immediately and the parent
+pays their constant overhead. A small region is passed to the
+depth-one solver and the leaf pays for its entire subtree
+(\isa{grid\_fallback\_trace\_paid}). With these conventions the
+two projections are exactly \isa{grid\_solve} and \isa{grid\_calls},
+by \isa{grid\_trace\_coupled}. The distinguishing property is
+\isa{matching\_deep}. The result of a merge plan depends on the
+recursive function only at arguments on its request list. This also
+lets the analysis charge every scheduled child if an implementation
+exits early on failure.
 
-The theorem is stated in a context that fixes a valid input and the list
-of its reachable vertices. The charge of a scale is the sum of a charge
-per call over a tree of calls, \isa{grid\_calls}, that is defined next
-to the solver by the same case distinctions as its recursion.
-\todo{prove that this tree is the recursion tree of \isa{grid\_solve};
-today the two are related only through their definitions} For a call
-that splits, the charge is the bill of \cref{sec:cost}: for every merge,
-including the three merges of the wide chain, its round limit plus one
-times the mass of its pieces, and for the searches, twice the sum of
-their budgets, including the searches of discarded divisions. The
-factor is a constant because every search uses aligned labels and their
-queue. For a call that returns from its trial passes it is $17$
-times its mass, and for a small call it covers the whole subtree. The
-theorem therefore checks the combinatorial heart of the running time:
-the block counts for one and for two peels, the conservation of the
-potential, the tolerance rule, the bound on the number of divisions,
-the depth $\tau=\sqrt L/4$ (\isa{nested\_balance}) and the telescoping
-sum. Its intermediate statements have explicit constants. A splitting
-call is charged at most $48\,000\,000\,\sqrt L$ per unit of credit
-(\isa{grid\_work\_bound}), and one correction at most
-$3\,(48\,000\,000+7\cdot2^{25})\,V L^{3/2}$
-(\isa{grid\_correction\_bill}). The second term covers the calls that
-return from their trial passes and the small subtrees, which are split
-by divisions of depth one (\cref{sec:small}, \isa{small\_node\_price}). The charges are definitions: the price of a
-merge or of a search is written down, not derived from a cost semantics.
-What connects them to instructions are the timed programs of
-\cref{sec:llvm}.
+For the explicit constants, write $r=\min(2^{4b},16\tau)$ for
+\isa{grid\_factor}. The depth satisfies
+$16b\tau^2\le L<64b\tau^2$ and $4\tau\le r\le16\tau$
+(\isa{nested\_balance}, \isa{rate\_bounds}). On an internal node
+the charge includes the trial, discarded divisions, searches and
+the actual lists of pieces in the merge chains.
+The theorem \isa{grid\_work\_bound} bounds it by
+$48\,000\,000\,r\Psi$. A large leaf costs $17$ times its mass and a
+small leaf is charged $7\cdot2^{25}\tau L$ times its mass. The theorem
+\isa{grid\_correction\_bill} bounds the sum by
+\[
+             H(V)=3(48\,000\,000+7\cdot2^{25})V r L .
+\]
+In particular these estimates use the shared local remainder and both
+layers at a heavy ending. The list \isa{grid\_scales} stops at the
+first failure and is empty at the feasibility shortcut.
+The theorem \isa{traced\_correction\_bound} bounds the sum of the
+recorded charges over this list by
+\[
+       2^{56}\,m\,\ell(n)^{3/2}\ell(nW)/\sqrt{\ell(\ell(n))},
+\]
+where $\ell$ is as in \cref{sec:intro-formal}. This estimate concerns
+ordinary scaling. The witness loop has its own bound below.
 
-Two details of the formal proof differ from the proofs of this paper.
-For the existence of a cut with two light peels, \isa{nested\_middle}
-divides the middle $2\gout$ shells of a block into disjoint runs of
-$4\gin$ shells and finds one with small growth, where
-\cref{lem:goodcut} counts overlapping windows. The solver takes the
-first index that passes in either case. And the soundness of a chain of
-merges, \isa{merge\_layers\_correct}, is proved by induction on a list
-of peel widths of any length, of which the algorithm uses the lengths
-one and two.
-
-The charges are real numbers attached to a mathematical function. They
-are not instruction counts. Turning them into a running time needs the
-word-RAM arguments of \cref{sec:cost} on paper, or the timed refinements
-described next.
+Two proofs differ in presentation from the arguments above. For the
+existence of a cut with two light peels, \isa{nested\_middle} partitions
+the middle $2\gout$ shells into disjoint runs of $4\gin$ shells, whereas
+\cref{lem:goodcut} counts overlapping windows. The reader takes the
+first passing index. The proof of \isa{merge\_layers\_correct}
+uses induction on a list of any number of peel widths.
 
 \subsection{Timed operations in Isabelle-LLVM}
 \label{sec:llvm}
 
-Isabelle-LLVM with Time~\cite{HaslbeckL22} gives a semantics to a
-fragment of LLVM in which every instruction consumes resources, called
-time credits in that line of work, and a refinement calculus that
-carries a cost bound from an abstract program down to LLVM
-code~\cite{Lammich19,HaslbeckL19,HaslbeckL21}. To keep one meaning per
-word, we call these resources \emph{cost units}. We use the calculus for
-the operations of the solver that the charges of \cref{sec:formalcharge}
-take as units, and for larger and larger compositions of them
-(\cref{tab:timed}). For example, the theorem \isa{wvsball\_llvm} states
-that a ball search with aligned labels and a budget $B$, on a graph in
-compressed sparse row form with an admissibility mask, runs within
-$481\,(B+1)$ cost units and establishes the postcondition of the
-abstract search, including the guarantee for a layer interrupted by the
-budget. The count includes draining the queue, which is that of
-\cref{lem:alignedqueue}; each of its operations takes at most $64$ cost
-units.
+Isabelle-LLVM with Time~\cite{HaslbeckL22} equips a fragment of LLVM
+with a semantics and a refinement calculus
+\cite{Lammich19,HaslbeckL19,HaslbeckL21}. A budget is a vector of
+natural numbers indexed by instruction names. For a fixed vector $K$,
+write $u(K)$ for the sum of its entries. The proof establishes that
+the vectors have finite support. It bounds the cost componentwise, so
+a bound of $tK$ permits at most $t\,u(K)$ instruction credits. One
+credit pays for an operation of the indicated kind. Allocating an
+array of $j$ elements costs $j$ allocation credits. Deallocation costs
+one. The vectors differ between subroutines. \Cref{tab:timed} gives
+their sums in the same unit.
 
 \begin{table}[!ht]
 \centering\small
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{6.0cm}>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}p{5.0cm}@{}}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{4.7cm}>{\raggedright\arraybackslash}p{6.0cm}@{}}
 \toprule
-Program & Formal result & Bound proved, in cost units\\
+Operation & Formal result & Instruction credits, at most\\
 \midrule
-\multicolumn{3}{@{}l}{\emph{Operations}}\\
-Queue of \cref{lem:queue}: insert a key, delete the minimum & \isa{wvput\_spec}, \isa{wvdel\_spec} & $40(i+1)$ and $56(i+1)$ for keys of at most $2^i$ bits\\
-Queue of \cref{lem:alignedqueue}: insert, delete the minimum & \isa{waqpush\_llvm}, \isa{waqpop\_llvm} & $64$ and $42$\\
-Queue and record setup & \isa{wvqsetup\_public\_llvm} & $17\min\{m,n^2\}+21$\\
-Ball search with a budget $B$ & \isa{wvsball\_llvm} & $481\,(B+1)$\\
-Test of the size cutoff $2^{2\tau}$ & \isa{wgrid\_gate\_llvm} & $(2|S|+4)\cdot14$\\
-Widths of all grids & \isa{wgrid\_setup\_llvm}, \isa{wnested\_grids\_llvm} & $144$ and $180$\\
-Block reader with the growth cap & \isa{wcap\_read\_llvm} & linear in the records read\\
-Block reader for two peels, four cursors & \isa{wnested\_rank\_llvm} & $60$ per record and $74\gout+71$ more\\
-Core, pad and both peels of a wide cut & \isa{live\_offsets\_llvm} & $408z+36$, $z$ the end mass of the block\\
-One trial in both directions, with all retries & \isa{wvtrial\_llvm} & $7900\,B+7$ for budgets summing to $B$\\
-Thin cuts at a heavy center & \isa{wthin\_wide\_llvm} & linear in the mass\\
-One merge, with its bucket queue & \isa{wmmerge\_bound\_llvm} & (limit $+1$) times the mass of the domain and its pieces\\
-Transfer of labels to overlapping pieces & \isa{wmany\_llvm} & linear\\
-\midrule
-\multicolumn{3}{@{}l}{\emph{Compositions}}\\
-One local split, both outcomes & \isa{wlocal\_split\_llvm} & linear in the budgets\\
-One division, by depth-first traversal & \isa{build\_division\_llvm} & $O(\tau)$ per unit of mass\\
-The tolerance decision & \isa{examine\_llvm} & linear in the division\\
-One wide cut with its peels & \isa{find\_cut\_llvm} & linear in the budget\\
-All divisions and wide cuts of one call & \isa{wdriver\_closed\_llvm} & $80\,000\,000\,\tau M$\\
-One node of the recursion, its children as parameters & \isa{wexecute\_node\_llvm} & the children's cost plus a linear term\\
+Aligned insert, delete minimum &
+  \isa{waqpush\_llvm}, \isa{waqpop\_llvm} & $64u(K_{\rm veb})$, $42u(K_{\rm veb})$\\
+Aligned ball, budget $B$ & \isa{wvsball\_llvm} & $210\,197(B+1)$\\
+All attempts of a large split & \isa{wdriver\_closed\_llvm} &
+  $80\,000\,000\,\tau M u(K_{\rm drv})$\\
+Recursion on prepared rows & \isa{solver\_llvm} &
+  $(10^9 H(V)+64)u(K_{\rm reg})$\\
+Whole correction & \isa{correction\_llvm} &
+  $(10^9 H(V)+100D_s+264)u(K_{\rm cor})$\\
+Full solver, detection & \isa{word\_ram\_llvm} &
+  $2^{91} R(n,m,W)u(K_{\rm ent})$\\
+DFS on critical edges & \isa{find\_llvm} &
+  $100(n'+m'+1)u(K_{\rm find})$\\
+Full solver, minimum-mean cycle & \isa{witness\_ram\_llvm} &
+  $2^{95} R(n,m,W)u(K_{\rm cyc})$\\
 \bottomrule
 \end{tabular}
-\caption{Programs with a timed refinement to LLVM. The middle column
-names the final theorem. A cost unit here is a fixed vector of
-instruction costs that depends on the program and not on the input.
-Each theorem has hypotheses on the word size and the budgets, such as
-$2B+1$ fitting in a signed word, which are omitted here.
-\todo{the theorems are in the uncommitted working tree of 14 December
-2026; commit them, cite the commit, and state every row in the same
-unit}}
+\caption{Upper bounds in the timed semantics at commit
+\texttt{749a6d5d6fed}. In order the vectors are
+\isa{Kveb}, the ball vector summed by \isa{aligned\_search\_total},
+\isa{Kdriver} applied to \isa{Kbuild\_division}, \isa{Kregion},
+\isa{Kcorrection}, \isa{Kentry}, \isa{Kfind} and \isa{Kcycle\_code}.
+Here $M$ is the call mass, $D_s$ is \isa{storage\_units} on the compact
+rows, bounded by $260(n'+m'+V+1)$, and $R$ is from
+\cref{sec:intro-formal}. Each inner result assumes the input layout
+and capacity established by its caller.}
 \label{tab:timed}
 \end{table}
 
-The interesting part of the search proof is how it handles ties. The
-abstract search extracts \emph{some} record of minimum distance, while a
-concrete queue extracts a particular one. The invariant relates the
-queue to a multiset of records. At each extraction the proof chooses an
-abstract heap with the same multiset and the extracted record at its
-root, so that the abstract invariant applies. No agreement on the order
-of tied records is needed, and the guarantee for an interrupted layer
-carries over. For the reader of a wide search, \isa{nested\_rank\_prefix}
-proves that a block which ends strictly before the first incomplete
-radius gives exactly the answer of the complete search, and that the
-reader otherwise asks for a larger budget.
+\paragraph{From one search to a split.}
+The abstract search extracts some record of minimum distance. The
+implementation extracts a particular one. The invariant relates the
+queue to a multiset of records. At each extraction the proof chooses
+an abstract heap with the same multiset and the extracted record at
+its root. This handles ties even when a budget interrupts a distance
+layer. The bound includes draining the queue. The result
+\isa{nested\_rank\_prefix} allows the reader to commit a wide cut only
+on complete layers. The division proof follows the exact and padded
+sets through the depth-first traversal. The driver proof then pays for
+every division, the tolerance decisions and wide cuts, including the
+final accepted division or heavy ending.
 
-The largest composition is \isa{wdriver\_closed\_llvm}. For a call
-$(S,\Delta)$ of mass $M\ge2^{2\tau}$ it runs the phases \Divide,
-\Decide{} and \Batch{} of \cref{alg:split} to their end: every
-division, built by a depth-first traversal that carries the padded and
-the exact sets, the tolerance rule on exact masses, the wide searches
-with both peels, the removal of the cores, and either the accepted
-division or the heavy ending. It returns the cuts and the final
-remainder of the abstract function, and it takes at most
-$80\,000\,000\,\tau M$ copies of one fixed cost vector. This is the
-first two lines of \cref{tab:bill} as a theorem about a program. The
-next composition, \isa{wexecute\_node\_llvm}, runs one node of the
-recursion: it lays out the requests of the children, calls them through
-a parameter whose cost is assumed, and joins their answers.
+\paragraph{From the split to a recursive program.}
+The budget of a call with remaining charge $a$ is
+$10^9\lfloor a\rfloor+64$ copies of a fixed vector. In
+\isa{clock\_split}, the parent pays for its own work and the sum of
+the remaining charges of all children, replacing the allowance of a
+small leaf by its detailed bill. The inequality
+$\sum_i\lfloor a_i\rfloor\le\lfloor\sum_i a_i\rfloor$ for
+non-negative charges leaves room for the integer local work.
+The extra 64 for each request, even an empty one, is included in
+the hypothesis on local work in \isa{clock\_pay}.
+The timed split discharges it, and \isa{pay\_recursion} uses induction
+on the remaining fuel to discharge the child contracts. The fuel is
+for the proof. The program calls itself recursively. Its LLVM
+refinement is \isa{wregion\_hnr}. The root has enough fuel because
+mass plus incoming parameter decreases strictly down every branch.
 
-\subsection{What still separates the formal results from Mikan}
+The theorem \isa{clock\_root} now bounds the recursive budget by
+$10^9 H(V)+64$. The theorem \isa{correction\_llvm} starts with the
+packed edge rows. It allocates the tables and work arrays, runs the
+recursive solver and releases its temporary storage. Its result is
+the status and potential of \isa{grid\_solve}, including on failure.
+
+\paragraph{From corrections to a public interface.}
+The proof of \isa{compact\_llvm} includes the bit loop, its prices,
+the last heap pass and exact rounding. The theorem \isa{entry\_llvm}
+includes validation, reachability, compaction, the residue certificate
+and restoration of vertex names. The bound
+\isa{public\_instruction\_bound} pays for all of these, using
+$m'\le\min(m,n^2)$ and $V\le3m'+1$ to express it in the original
+parameters. The case $m=0$ is separate and takes $O(1+n)$.
+For detection alone the result is \isa{word\_ram\_llvm}.
+
+When the result tag indicates a negative cycle, \isa{wcycle\_entry}
+rebuilds the compact rows and runs \cref{thm:cycle}. The theorem
+\isa{threshold\_llvm} prices the bit loop with its two probes per bit.
+The proof of \isa{find\_llvm} bounds an iterative search using
+per-vertex cursors, marks and a stack. The resulting cycle is mapped
+to input triples while the table of original names is still live.
+The final pair \isa{witness\_ram\_llvm} and
+\isa{witness\_instruction\_bound} gives a separation-logic triple
+and a bound on the sum of the very same vector of credits. The triple
+preserves the input array and gives the caller the result arrays.
+In particular its precondition contains no potential, merge plan,
+precomputed logarithm table or recursion budget supplied by an oracle.
+
+\subsection{Words, addresses and the cost model}
 \label{sec:gap}
 
-The formal solver \isa{grid\_public} is Mikan with one addition, and the
-formal results stop short of a running time in two places. Each item is
-a step that the final formal theorem has to cover.
+Let $Y$ be the maximum of zero, every endpoint and every absolute
+weight in the input, including edges outside the reachable part. Put
+$U=n+m+Y+s+8$, write $T$ for the total credits in
+\isa{witness\_credits} and put $K=u(K_{\rm cyc})$. For an arbitrary
+fixed positive integer $d_0$ the sufficient width in
+\isa{witness\_ram\_llvm} is
+\[
+        w_*=202+9\bits(U)+\bits((d_0+1)(K+1)).
+\]
+Here the type parameter of the program is a word length $w\ge w_*$.
+The input consists of natural numbers represented in words with the
+high bit clear and weights represented as signed integers. The
+edge count must equal the array length. Invalid endpoints and sources
+are checked by the program. The width condition also covers their
+representation on invalid inputs.
 
-\begin{enumerate}
-\item \emph{The residue test.} The scaling layer of the formal solver
-  runs the residue test of \cref{app:residue} before the corrections,
-  which \cref{alg:solve} does not. It costs linear time and changes no
-  answer. \todo{add the residue test to \cref{alg:solve}, or remove it
-  from the formal solver}
-\item \emph{The tree of calls.} The charge theorem sums over a tree of
-  calls that is defined beside the solver rather than derived from it
-  (\cref{sec:formalcharge}). \todo{prove that this tree is the recursion
-  tree of \isa{grid\_solve}}
-\item \emph{Charges and instructions.} The charge theorem bounds the
-  work that the recursion generates, not the instructions of a
-  program. The step from charges to time on a word RAM is the part of
-  the proof of \cref{thm:main} that begins with ``Compaction'', and it
-  is on paper. \todo{compose the timed LLVM programs of
-  \cref{tab:timed} with the recursion and the scaling loop into one
-  instruction bound for the whole solver}
-\end{enumerate}
+The theorem \isa{witness\_fits} proves that the numerical envelopes
+used by the two programs and $d_0(U+T)$ are strictly below $2^{w-1}$.
+The arithmetic proofs in the refinements check the individual
+operations against their ranges, including shifts and signed rounding.
+For the address estimate the key step is the polynomial majorant
+\isa{witness\_polynomial}, which gives $T\le 2^{122}U^4K$. On a valid
+input $s<n$ and $Y\le\max(n,W_{\max})$. In particular the theorem
+\isa{witness\_width\_log} gives
+\[
+  w_* \le 238+\bits((d_0+1)(K+1))+
+                  9\log_2(n+m+W_{\max}+8).
+\]
+The constants here allow simple polynomial inequalities. They are
+quite conservative even for the detection program alone.
+
+\paragraph{Realizing these costs on a word RAM.}
+This last argument is on paper. Use the instruction set specified after
+\cref{thm:intro}. Each scalar, pointer
+and index occupies a word. Every product type, array element and
+activation record in this fixed program has a fixed number of words,
+independent of $w$. Lay out an array contiguously, allocating it by
+advancing a free pointer and initializing its elements. Each access
+then uses a constant number of arithmetic and memory operations.
+Ignore frees, so even the cumulative space for all arrays suffices.
+Each allocation has positive length and pays per element. The definitions in \path{LLVM_Shallow.thy} charge for calls and
+branches. Unfolding a loop in \path{LLVM_Shallow_RS.thy} charges a
+call and a branch at each test. Between these
+operations the amount of straight-line code for moving values, packing
+fixed products and returning from a call is bounded by a program
+constant. A chain of returns can be paid at the corresponding calls.
+The same accounting pays for an explicit stack, even with one new
+frame per call.
+
+Thus for a sufficiently large constant $d_0$ the initial representation
+and all storage ever requested occupy at most $d_0(U+T)$ addresses.
+The time is $O(1+n+m+T)$, since the input itself uses $O(1+n+m)$
+words. The $Y+s$ in $U$ only increase the address bound. There is no
+initialization of that many words. The argument uses no real arithmetic,
+unit-time operation on a set, or unbounded pointer. Together with the
+last row of \cref{tab:timed} this proves the claimed RAM bound for the
+verified algorithm.
 
 \subsection{What formalization changed}
 \label{sec:changed}
 
-The formal proof was not written after the algorithm. Several of its
-obligations changed the algorithm or the paper proof. \Cref{tab:changed}
-lists them. None of them is deep, and each would have been easy to miss.
+The formal proof developed along with the algorithm. \Cref{tab:changed}
+lists obligations that led to changes in the algorithm or in the paper
+proof.
 
 \begin{table}[!ht]
 \centering\small
@@ -5131,8 +5168,8 @@ Interrupted searches &
 A search stopped by its budget has certified only the layers below the one it stopped in. &
 Blocks are tested on completed layers only (\cref{sec:searchcost}).\\
 The growth cap &
-Charging a search to the core it removes needs $z\le2a$. On the grids of an earlier version this followed from the other test. &
-The cap became an explicit test of the block, and the phase count was proved with it (\cref{lem:phases}).\\
+Charging a wide search to the core it removes needs $z\le2a$. On the grids of an earlier version this followed from the other test. &
+The wide grid tests the cap explicitly. Local searches charge excess to progress in mass. The phase count covers both (\cref{lem:phases}).\\
 The size cutoff &
 Computing $2^{2\tau}$ by a shift can overflow a machine word. &
 The cutoff compares bit lengths.\\
@@ -5148,41 +5185,86 @@ A small call is split by a division of depth one (\cref{sec:small}). The bound h
 \label{tab:changed}
 \end{table}
 
-\subsection{What must be trusted, and the size of the development}
+\subsection{Checking the development}
 \label{sec:trust}
 
-For the correctness theorem of \cref{sec:formalcorrect}: the kernel of
-Isabelle/HOL, and that the 77 lines of \cref{app:spec} say what one
-means by shortest paths. The second point is supported by the agreement
-with the Graph Library. The charge theorem of \cref{sec:formalcharge}
-says more only to a reader who also accepts its definitions: the charge
-of a merge and of a search, the tree of calls \isa{grid\_calls}, the
-list of visited scales and the context that fixes a valid input with
-its reachable vertices. For the timed operations, in addition: the
-semantics of LLVM and its cost model in
-Isabelle-LLVM~\cite{Lammich19,HaslbeckL22}, which count instructions and
-not processor cycles, in our port of that library to Isabelle2026.
-Each top theory checks that its theorems depend on no oracle. That check
-does not see axioms, so we also checked by a search of the sources that
-the sessions declare none. Outside all proofs are the export of code, the
-compiler, the C++ reference solver and its command-line adapters. The
-running-time arguments of \cref{sec:cost} that turn charges into time on
-a word RAM are ordinary mathematics.
+\Cref{tab:proofmap} gives entry points to the mathematical proof.
+The timed results have their own index in \cref{tab:timed}.
+Some statements have different generality on the two sides. For
+example, the paper describes a particular chain of merges and the
+formal proof can apply to a chain of any length. The separate
+algorithm of \cref{thm:simple}, the exact-search variant of
+\cref{cor:exact} and the first witness method in
+\cref{lem:failed-witness} are paper results.
 
-Two small programs outside the logic belong to the development. They
-inspect the step-counting programs of the session \isa{Mikan\_RAM} for
-steps of non-constant size and for uses of lists that would prevent
-in-place updates. They are tested but not verified, and none of the
-theorems quoted in this section depends on them.
+\begin{table}[!ht]
+\centering\small
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{6cm}>{\raggedright\arraybackslash}p{9.3cm}@{}}
+\toprule
+Part of the paper & Selected Isabelle facts\\
+\midrule
+Scaling (\cref{lem:restricted,lem:recover,thm:residue}) &
+\isa{scaled\_restricted}, \isa{certified\_bits}, \isa{finish\_heap\_exact}\\
+Merges (\cref{lem:rounds,lem:squeeze,thm:chain}) &
+\isa{few\_segments}, \isa{merge\_returns}, \isa{squeeze\_labels\_feasible}, \isa{merge\_layers\_correct}\\
+Paying for overlaps (\cref{lem:pricing}) &
+\isa{product\_tree\_budget}, \isa{grid\_tree\_budget}\\
+Two peels (\cref{lem:goodcut,lem:middle}) &
+\isa{nested\_middle}, \isa{nested\_pick\_total}, \isa{nested\_search\_post}, \isa{nested\_bill}\\
+Aligned search (\cref{lem:labels,lem:alignedqueue}) &
+\isa{arrival\_lower}, \isa{arrival\_mono}, \isa{arrival\_window}, \isa{aqpush\_spec}, \isa{aqpop\_spec}\\
+Divisions (\cref{lem:divcost,lem:tolerance,lem:batchshrink}) &
+\isa{cap\_frontier\_payment}, \isa{grid\_tolerate\_frontier}, \isa{grid\_abort\_shrinks}, \isa{grid\_division\_trace\_bound}\\
+The split (\cref{alg:split,lem:children,lem:bill}) &
+\isa{grid\_shape\_post}, \isa{grid\_kids\_ok}, \isa{grid\_work\_bound}\\
+Small regions (\cref{lem:smallcalls}) &
+\isa{small\_node\_price}, \isa{grid\_fallback\_bill}\\
+Correctness (\cref{thm:sound,thm:correct}) &
+\isa{grid\_sound}, \isa{grid\_complete}, \isa{grid\_public\_correct}, \isa{grid\_public\_graph\_correct}\\
+Total cost (\cref{thm:main}) &
+\isa{traced\_correction\_bound}, \isa{pay\_recursion}, \isa{public\_instruction\_bound}, \isa{width\_log}\\
+Minimum mean (\cref{thm:cycle}) &
+\isa{threshold\_step}, \isa{critical\_cycle}, \isa{critical\_minimum\_mean}, \isa{minimum\_original\_mean}, \isa{reachable\_cycle\_report}\\
+Full result (\cref{thm:intro}) &
+\isa{witness\_ram\_llvm}, \isa{witness\_instruction\_bound}, \isa{witness\_fits}, \isa{witness\_width\_log}\\
+\bottomrule
+\end{tabular}
+\caption{Where to start reading the theories under \path{proof/}.
+The names can be searched without a locale prefix.}
+\label{tab:proofmap}
+\end{table}
 
-In the working tree of 14 December 2026 the development has about 60
-sessions with about 250 theories and 75\,000 lines, checked with
-Isabelle2026. The sources are in the folder \path{proof/} of the
-repository, and \path{proof/build.sh} rebuilds everything from pinned
-dependencies.
-\todo{restate the size for the frozen commit, give the build time of all
-sessions on a stated machine, and add a map from the statements of this
-paper to the names of the formal facts}
+\paragraph{Scope of the checks.}
+A reader must trust Isabelle's kernel and check that the specification
+in \cref{app:spec} expresses the intended problem. Agreement with the
+Graph Library is an additional check on the distance and detection
+parts. The time statement also requires reading the semantics of
+Isabelle-LLVM with Time~\cite{Lammich19,HaslbeckL22} as ported to
+Isabelle2026 in this repository. In particular the credits are a
+mathematical cost model. They do not predict processor cycles.
+
+The top theories use \isa{Thm\_Deps.all\_oracles} to reject dependencies
+on proof oracles, including admitted proofs. This test alone would
+allow new axioms. A separate source inspection found no new axiom
+declarations in the project theories. Two ML checks in
+\path{proof/ram/} inspect selected intermediate programs for steps
+of non-constant size and uses of lists that would prevent in-place
+updates. They serve as diagnostics. The refinement theorems do not
+assume their conclusions.
+
+The word-RAM layout argument in \cref{sec:gap}, printing the program
+as LLVM text, compiling it, the C++ implementation and the command-line
+adapters are outside the checked proof.
+
+\paragraph{Reproduction.}
+The development at the commit above contains 124 sessions with
+325 theories and $94\,390$ lines of theory source, excluding libraries.
+Run \path{proof/setup.sh} to obtain the pinned dependencies and
+\path{proof/build.sh} to build all sessions. An incremental build reuses
+the session heaps. The command \path{proof/replay.py} reads every
+project theory from source in one session above a heap of external
+libraries. It uses the same theory names and imports.
 
 \section{Implementation and experiments}
 \label{sec:implementation}
@@ -5552,8 +5634,8 @@ the Isabelle proofs, to run experiments, to search for prior art
 (\cref{sec:priorart}), and to write and revise this text and its
 figures. Every theorem quoted in \cref{sec:verification} is checked by
 the Isabelle kernel, whoever wrote its proof, in the state of the
-development described there; what those theorems do not cover is
-listed in \cref{sec:gap}.
+development described there. \Cref{sec:gap,sec:trust} describe the
+scope of these checks.
 \todo{author: one sentence stating that you checked the proofs of this
 paper and the originality of its claims, and how}
 
@@ -6001,7 +6083,7 @@ accepts.
 
 \emph{What only the paper proves should be read as a manuscript that
 has not been refereed.} For \cref{thm:main} this is the step from the
-checked charges to time on a word RAM (\cref{sec:gap}). For
+timed LLVM semantics to a word RAM (\cref{sec:gap}). For
 \cref{thm:simple} it is in addition the simple grid and its cost
 (\cref{lem:smallgrid,lem:simplecall}). During the work, new arguments
 were given to a fresh instance of a model with the instruction to find
