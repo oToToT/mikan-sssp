@@ -522,3 +522,5 @@ session Mikan_Batch_Wide in batch_wide = Mikan_Batch_Driver +
     Batch_Order
     Batch_Packed
     Batch_Arrays_W
+    Batch_Wide_W
+    Batch_Dispatch
