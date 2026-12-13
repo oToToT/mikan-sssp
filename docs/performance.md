@@ -1,7 +1,7 @@
 # Measurements
 
-All times are medians on arm64 macOS with Apple Clang 21. Section 13 and
-Appendix E of the [paper](../paper/paper.pdf) discuss them. Every benchmark checks its answers
+All times are medians on arm64 macOS with Apple Clang 21. Section 10 and
+Appendix F of the [paper](../paper/paper.pdf) discuss them. Every benchmark checks its answers
 outside the timed region.
 
 ## Band constructor
