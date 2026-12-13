@@ -13,6 +13,7 @@
 
 namespace mikan::detail {
 void verify_integer_overlap_for_testing();
+void verify_cycle_reconstruction_for_testing();
 void verify_stages_for_testing();
 void verify_band_for_testing();
 void verify_deep_for_testing();
@@ -26,10 +27,36 @@ void check(bool ok, const char *message) {
   if (!ok) throw std::runtime_error(message);
 }
 
+template<class Result>
+void check_witness(const DirectedGraph &g, Vertex source, const Result &result) {
+  const auto &w = result.witness;
+  if (result.sssp.status == SsspStatus::success) {
+    check(w.path.empty() && w.cycle.empty(), "unexpected witness on success");
+    return;
+  }
+  check(!w.cycle.empty(), "missing negative-cycle witness");
+  Vertex current = source;
+  std::set<Vertex> tails;
+  const auto follow = [&](EdgeId id) {
+    const auto &e = g.edge(id);
+    check(e.from == current, "witness edge IDs are not consecutive");
+    check(tails.insert(current).second, "repeated vertex in witness");
+    current = e.to;
+    return e.weight;
+  };
+  for (auto id : w.path) follow(id);
+  const Vertex entry = current;
+  __int128_t weight = 0;
+  for (auto id : w.cycle) weight += follow(id);
+  check(current == entry && weight < 0, "witness is not a negative closed walk");
+}
+
 SolverStats compare(const DirectedGraph &g, Vertex source) {
   auto result = reference::shortest_paths(g, source);
   const auto reference = bellman_ford(g, source);
   const auto aligned = reference::aligned_shortest_paths(g, source);
+  check_witness(g, source, result);
+  check_witness(g, source, aligned);
   check(aligned.sssp.status == reference.status &&
         aligned.sssp.distance.size() == (reference.status == SsspStatus::success ? g.vertex_count() : 0), "aligned result differs");
   for (Vertex v = 0; v < aligned.sssp.distance.size(); ++v) {
@@ -50,6 +77,7 @@ SolverStats compare(const DirectedGraph &g, Vertex source) {
     }
   }
   const auto sparse = reference::shortest_paths_sparse(g, source);
+  check_witness(g, source, sparse);
   check(result.sssp.status == reference.status && sparse.sssp.status == reference.status,
         "cycle status differs");
   check(sparse.stats.alternating_passes == result.stats.alternating_passes &&
@@ -101,7 +129,9 @@ void differential() {
     // Each constructor without the FIFO repair of the reference entry.
     for (auto solver : {detail::staged_sparse, detail::local_sparse, detail::band_sparse,
                         detail::deep_sparse}) {
-      const auto other = solver(g, source).sssp;
+      const auto result = solver(g, source);
+      check_witness(g, source, result);
+      const auto &other = result.sssp;
       check(other.status == oracle.status, "constructor cycle status differs");
       std::size_t i = 0;
       if (oracle.status == SsspStatus::success)
@@ -381,6 +411,7 @@ void wide_and_sparse() {
           recovered.sssp.distance[v].distance == exact.sssp.distance[v].value,
           "sparse recovery returned the wrong full-width label");
   g.add_edge(3, 0, 0);
+  check_witness(g, 0, reference::aligned_shortest_paths(g, 0));
   check(reference::shortest_paths(g, 0).sssp.status == SsspStatus::reachable_negative_cycle,
         "missed full-width negative cycle");
   const auto with_cycle = reference::shortest_paths_sparse(g, 0).sssp;
@@ -396,6 +427,11 @@ void wide_and_sparse() {
   check(labels.size() == 2 && labels[0].vertex == 5 && labels[0].distance == -7 &&
         labels[1].vertex == last && labels[1].distance == 0, "sparse labels or order");
   sparse.add_edge(5, 1, 0);
+  const auto self_loop = reference::aligned_shortest_paths_sparse(sparse, last);
+  check_witness(sparse, last, self_loop);
+  check(self_loop.witness.path == std::vector<EdgeId>{1, 3} &&
+        self_loop.witness.cycle == std::vector<EdgeId>{2},
+        "wrong input-edge IDs for a reachable self-loop");
   check(reference::shortest_paths_sparse(sparse, last).sssp.status ==
         SsspStatus::reachable_negative_cycle, "missed minimum-weight self-loop");
 
@@ -413,11 +449,33 @@ void wide_and_sparse() {
     check(rejected, "unrepresentable sparse output accepted");
   }
 }
+
+void parallel_witness() {
+  DirectedGraph g(9);
+  g.add_edge(7, 7, -100); // Unreachable.
+  g.add_edge(0, 3, 9);
+  g.add_edge(3, 2, 123);
+  g.add_edge(2, 4, 10);
+  g.add_edge(4, 2, 11);
+  g.add_edge(2, 4, -11);
+  check(reference::aligned_shortest_paths(g, 0).sssp.status == SsspStatus::success,
+        "zero-weight cycle or unreachable cycle produced a false report");
+  const auto incoming = g.add_edge(0, 3, 5);
+  const auto cheap = g.add_edge(2, 4, -12);
+  g.add_edge(2, 4, -12);
+  g.add_edge(4, 2, 200);
+  const auto result = reference::aligned_shortest_paths(g, 0);
+  check_witness(g, 0, result);
+  check(result.witness.path == std::vector<EdgeId>{incoming, 2} &&
+        result.witness.cycle == std::vector<EdgeId>{cheap, 4},
+        "parallel arcs lost their original edge IDs");
+}
 } // namespace
 
 int main() {
   try {
     mikan::detail::verify_integer_overlap_for_testing();
+    mikan::detail::verify_cycle_reconstruction_for_testing();
     mikan::detail::verify_stages_for_testing();
     mikan::detail::verify_band_for_testing();
     mikan::detail::verify_deep_for_testing();
@@ -432,6 +490,7 @@ int main() {
     differential();
     rounding_and_recursion();
     wide_and_sparse();
+    parallel_witness();
   } catch (const std::exception &e) {
     std::cerr << e.what() << '\n';
     return 1;

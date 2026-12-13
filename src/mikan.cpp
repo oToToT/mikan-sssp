@@ -90,6 +90,7 @@ struct Graph {
   std::map<V, V> ids;
   Vertices order;
   std::vector<Edge> edges;
+  std::vector<EdgeId> input_id;
   std::array<Adjacency, 2> adj;
   Graph(const DirectedGraph &input, V source) {
     struct Frame { V vertex; EdgeIdRange row; std::size_t next; };
@@ -119,12 +120,16 @@ struct Graph {
         const V v = ids.at(e.to);
         const auto old = last[v];
         if (old != missing && edges[old].from == u) {
-          edges[old].weight = std::min(edges[old].weight, e.weight);
+          if (e.weight < edges[old].weight) {
+            edges[old].weight = e.weight;
+            input_id[old] = id;
+          }
         } else {
           last[v] = edges.size();
           adj[0][u].emplace_back(v, edges.size());
           adj[1][v].emplace_back(u, edges.size());
           edges.push_back({u, v, e.weight});
+          input_id.push_back(id);
         }
       }
     }
@@ -154,7 +159,108 @@ struct Graph {
   }
 };
 
-struct NegativeCycle {};
+struct NegativeCycle { NegativeCycleWitness witness; };
+
+// A failed merge may give a simple path rather than a predecessor cycle.
+// In that case the diameter invariant gives a return walk with positive
+// length at most the number of edges of the path (see the witness lemma).
+// Look in the whole reachable graph, including vertices outside the merge.
+void close_path(const Graph &g, const Labels &cost, SolverStats &stats, Vertices &walk) {
+  const V start = walk.back(), goal = walk.front(), limit = walk.size() - 1;
+  Vertices dist(g.order.size(), missing), parent(g.order.size(), missing);
+  std::vector<Vertices> buckets(limit + 1);
+  dist[start] = 0;
+  buckets[0].push_back(start);
+  for (V d = 0; d <= limit; ++d) {
+    auto &bucket = buckets[d];
+    while (!bucket.empty()) {
+      const V u = bucket.back();
+      bucket.pop_back();
+      if (dist[u] != d) continue;
+      if (u == goal) {
+        const auto base = walk.size();
+        for (V x = goal; x != start; x = parent[x]) walk.push_back(x);
+        std::reverse(walk.begin() + base, walk.end());
+        return;
+      }
+      for (auto [v, e] : g.adj[0][u]) {
+        ++stats.edge_scans;
+        const auto length = static_cast<V>(std::max<Weight>(0, cost[e]));
+        if (length > limit - d || d + length >= dist[v]) continue;
+        dist[v] = d + length;
+        parent[v] = u;
+        buckets[dist[v]].push_back(v);
+      }
+    }
+  }
+  throw std::logic_error("missing return walk for failed correction");
+}
+
+// Erasing each simple cycle pays for scanning its edges once. The closed
+// walk has correction cost below its edge count, so some simple cycle has
+// that property too and must be negative under the original weights.
+std::vector<EdgeId> extract_cycle(const Graph &g, SolverStats &stats, const Vertices &walk) {
+  Vertices position(g.order.size(), missing);
+  std::vector<EdgeId> path;
+  position[walk.front()] = 0;
+  for (V i = 1; i < walk.size(); ++i) {
+    const V u = walk[i - 1], v = walk[i];
+    // Each of the two simple paths visits a tail at most once. There is
+    // exactly one compact arc for this ordered pair.
+    EdgeId id = missing;
+    for (auto [head, e] : g.adj[0][u]) {
+      ++stats.edge_scans;
+      if (head == v) {
+        id = e;
+        break;
+      }
+    }
+    if (id == missing) throw std::logic_error("missing predecessor edge");
+    path.push_back(id);
+    const V first = position[v];
+    if (first == missing) {
+      position[v] = path.size();
+      continue;
+    }
+    Wide weight = 0;
+    for (V j = first; j < path.size(); ++j) {
+      ++stats.edge_scans;
+      const auto &e = g.edges[path[j]];
+      weight = add_wide(weight, e.weight);
+      if (j != first) position[e.from] = missing;
+    }
+    if (weight < 0) return {path.begin() + first, path.end()};
+    path.resize(first);
+  }
+  throw std::logic_error("failed correction has no negative simple cycle");
+}
+
+// Enter at the first cycle vertex reached by BFS. Rotate the cycle there
+// and translate both lists back to the actual minimum-weight input arcs.
+NegativeCycleWitness connect_cycle(const Graph &g, SolverStats &stats, std::vector<EdgeId> cycle) {
+  Vertices entry(g.order.size(), missing), parent(g.order.size(), missing), queue{0};
+  for (V i = 0; i < cycle.size(); ++i) entry[g.edges[cycle[i]].from] = i;
+  for (V i = 0; i < queue.size(); ++i) {
+    const V u = queue[i];
+    if (entry[u] != missing) {
+      NegativeCycleWitness result;
+      for (V v = u; v != 0; v = g.edges[parent[v]].from)
+        result.path.push_back(g.input_id[parent[v]]);
+      std::reverse(result.path.begin(), result.path.end());
+      std::rotate(cycle.begin(), cycle.begin() + entry[u], cycle.end());
+      for (auto &id : cycle) id = g.input_id[id];
+      result.cycle = std::move(cycle);
+      return result;
+    }
+    for (auto [v, e] : g.adj[0][u]) {
+      ++stats.edge_scans;
+      if (v == 0 || parent[v] != missing) continue;
+      parent[v] = e;
+      queue.push_back(v);
+    }
+  }
+  throw std::logic_error("compact cycle is unreachable");
+}
 struct Piece { Vertices vertices; bool half = false; V center = missing; };
 struct Solved { Vertices vertices; Labels values; };
 using Cover = std::vector<Piece>;
@@ -228,6 +334,35 @@ class Scaling {
     std::size_t sum = 0;
     for (V v : vs) sum += mass[v];
     return sum;
+  }
+
+  // The last improvement at v used an edge u -> v. Later decreases at
+  // u preserve label[u] + cost(u,v) <= label[v]. Find any such edge in
+  // the current region only on failure, with one scan per visited row.
+  [[noreturn]] void failed(const Vertices &vs, const Labels &labels, V v) {
+    Vertices position(vs.size(), missing), walk;
+    while (position[v] == missing) {
+      position[v] = walk.size();
+      walk.push_back(vs[v]);
+      if (labels[v] == 0) break;
+      V pred = missing;
+      for (auto [u, e] : g.adj[1][vs[v]]) {
+        ++stats.edge_scans;
+        if (member[u] == region_epoch && labels[index[u]] + cost[e] <= labels[v]) {
+          pred = index[u];
+          break;
+        }
+      }
+      if (pred == missing) throw std::logic_error("negative label has no predecessor");
+      v = pred;
+    }
+    if (labels[v] != 0) {
+      walk.erase(walk.begin(), walk.begin() + position[v]);
+      walk.push_back(vs[v]);
+    }
+    std::reverse(walk.begin(), walk.end());
+    if (labels[v] == 0) close_path(g, cost, stats, walk);
+    throw NegativeCycle{connect_cycle(g, stats, extract_cycle(g, stats, walk))};
   }
 
   struct Ball {
@@ -486,6 +621,7 @@ class Scaling {
     const Weight floor = -2 * static_cast<Weight>(vs.size());
     const Weight low = floor - shift;
     Labels labels(vs.size(), 0), key(original.size());
+    V changed = missing;
     // Each closure traverses a descending segment. The synchronous physical
     // sweep can then cross one cut before the next closure.
     for (V round = 0; round <= std::min(bound, vs.size() - 1); ++round) {
@@ -511,24 +647,34 @@ class Scaling {
           }
         }
       }
+      // Finish the projection before following a predecessor. Its tail
+      // may belong to a copy whose improved label is still to be read.
+      V below = missing;
       for (V i = 0; i < key.size(); ++i) {
         auto &out = labels[original[i]];
-        out = std::min(out, key[i] + offsets[i]);
-        if (out < floor) throw NegativeCycle{};
+        if (key[i] + offsets[i] < out) {
+          out = key[i] + offsets[i];
+          if (out < floor) below = original[i];
+        }
       }
+      if (below != missing) failed(vs, labels, below);
       Labels next = labels;
+      changed = missing;
       for (const auto &e : edges) {
         ++stats.edge_scans;
-        next[e.to] = std::min(next[e.to], labels[e.from] + e.weight);
-        if (next[e.to] < floor) throw NegativeCycle{};
+        if (labels[e.from] + e.weight < next[e.to]) {
+          next[e.to] = labels[e.from] + e.weight;
+          changed = e.to;
+          if (next[e.to] < floor) failed(vs, next, e.to);
+        }
       }
-      if (next == labels) {
+      if (changed == missing) {
         merge_rounds = round + 1;
         return labels;
       }
       labels.swap(next);
     }
-    throw NegativeCycle{};
+    failed(vs, labels, changed);
   }
 
   // Residual nodes inherit one radius so their covers can be flattened.
@@ -676,8 +822,9 @@ class Scaling {
     d = std::min(d, 4 * n);
     Labels labels(n, 0);
     const Weight floor = -2 * static_cast<Weight>(n);
+    V changed = missing;
     for (V pass = 0; pass < (n <= 16 ? n : 2); ++pass) {
-      bool changed = false;
+      changed = missing;
       for (V i = 0; i < n; ++i) {
         for (auto [v, e] : g.adj[0][vs[i]]) {
           ++stats.edge_scans;
@@ -685,15 +832,15 @@ class Scaling {
           Weight next = labels[i] + cost[e];
           auto &target = labels[index[v]];
           if (next < target) {
-            if (next < floor) throw NegativeCycle{};
             target = next;
-            changed = true;
+            changed = index[v];
+            if (next < floor) failed(vs, labels, changed);
           }
         }
       }
-      if (!changed) return labels;
+      if (changed == missing) return labels;
     }
-    if (n <= 16 || d < 2) throw NegativeCycle{};
+    if (n <= 16 || d < 2) failed(vs, labels, changed);
     if (constructor == Constructor::staged) return staged(vs, d, depth);
     if (constructor == Constructor::band) return band(vs, d, depth);
     if (constructor == Constructor::deep) return deep(vs, d, depth);
@@ -1726,9 +1873,14 @@ public:
         throw std::runtime_error("staged reconstruction returned an infeasible potential");
   }
 
-  Labels merge_for_testing(const Vertices &vertices, const std::vector<Solved> &children) {
+  Labels merge_for_testing(const Vertices &vertices, const std::vector<Solved> &children, V bound = 0) {
     for (V i = 0; i < cost.size(); ++i) cost[i] = g.edges[i].weight;
-    return merge(vertices, children, 0);
+    return merge(vertices, children, bound);
+  }
+
+  Labels trial_for_testing(const Vertices &vertices, V d) {
+    for (V i = 0; i < cost.size(); ++i) cost[i] = g.edges[i].weight;
+    return potential(vertices, d, 0);
   }
 #endif
 
@@ -2262,6 +2414,64 @@ void verify_residue_scaling_for_testing() {
   }
 }
 
+void verify_cycle_reconstruction_for_testing() {
+  // The failed set is acyclic. Its weak diameter is one via vertex 0,
+  // which is not in the set. All chain edges ascend in the singleton cover.
+  constexpr V n = 18;
+  DirectedGraph input(n);
+  for (V v = 1; v < n; ++v) {
+    input.add_edge(0, v, 0);
+    input.add_edge(v, 0, 1);
+    if (v + 1 < n) input.add_edge(v, v + 1, -1);
+  }
+  Graph graph(input, 0);
+  SolverStats stats;
+  Scaling instance(graph, stats, 0, Constructor::aligned);
+  Vertices vertices;
+  std::vector<Solved> singletons;
+  for (V v = 1; v < n; ++v) {
+    vertices.push_back(graph.ids.at(v));
+    singletons.push_back({{graph.ids.at(v)}, {0}});
+  }
+  std::reverse(vertices.begin(), vertices.end());
+  for (bool trial : {false, true}) {
+    try {
+      if (trial) instance.trial_for_testing(vertices, 1);
+      else instance.merge_for_testing(vertices, singletons, 2);
+      throw std::runtime_error("expected an exhausted correction");
+    } catch (const NegativeCycle &failure) {
+      V x = 0;
+      Weight total = 0;
+      for (auto id : failure.witness.cycle) {
+        const auto &e = input.edge(id);
+        if (e.from != x) throw std::runtime_error("return walk is disconnected");
+        total += e.weight;
+        x = e.to;
+      }
+      if (x != 0 || total >= 0 || !failure.witness.path.empty())
+        throw std::runtime_error("missing negative cycle through the outside vertex");
+    }
+  }
+
+  // The first simple cycle of this walk is nonnegative. Erasing it
+  // leaves the negative cycle 0 -> 1 -> 2 -> 3 -> 0.
+  DirectedGraph overlap(5);
+  overlap.add_edge(0, 1, 0);
+  overlap.add_edge(1, 2, -1);
+  overlap.add_edge(2, 3, -1);
+  overlap.add_edge(3, 4, 1);
+  overlap.add_edge(4, 3, 0);
+  overlap.add_edge(3, 0, 0);
+  Graph compact(overlap, 0);
+  Labels costs;
+  for (const auto &e : compact.edges) costs.push_back(e.weight);
+  Vertices walk{1, 2, 3, 4};
+  close_path(compact, costs, stats, walk);
+  const auto witness = connect_cycle(compact, stats, extract_cycle(compact, stats, walk));
+  if (witness.cycle != std::vector<EdgeId>{0, 1, 2, 5})
+    throw std::runtime_error("nonnegative loop was not erased");
+}
+
 void verify_integer_overlap_for_testing() {
   DirectedGraph input(5);
   for (V i = 0; i < 4; ++i) input.add_edge(i, i + 1, -2);
@@ -2296,8 +2506,9 @@ static SparseSolverResult compact_distances(const DirectedGraph &input, Vertex s
   if (!values) {
     try {
       values = Scaling(graph, stats, cutoff, constructor).solve();
-    } catch (const NegativeCycle &) {
+    } catch (NegativeCycle &failure) {
       result.sssp.status = SsspStatus::reachable_negative_cycle;
+      result.witness = std::move(failure.witness);
       return result;
     }
   }
@@ -2406,6 +2617,7 @@ static SolverResult expand_result(const DirectedGraph &graph, SparseSolverResult
       std::max(output.stats.peak_edges, graph.edge_count());
   output.sssp.status = sparse.sssp.status;
   if (sparse.sssp.status == SsspStatus::reachable_negative_cycle) {
+    output.witness = std::move(sparse.witness);
     return output;
   }
 

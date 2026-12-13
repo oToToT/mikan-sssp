@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 namespace mikan {
 
@@ -49,14 +50,24 @@ struct SolverStats {
   std::uint64_t deep_checked_merges = 0;
 };
 
+// Original edge IDs in traversal order. On a negative answer from either
+// reference solver, path leads from the source to the start of cycle.
+// Both are simple and meet only there. The path may be empty.
+struct NegativeCycleWitness {
+  std::vector<EdgeId> path;
+  std::vector<EdgeId> cycle;
+};
+
 struct SolverResult {
   SsspResult sssp;
   SolverStats stats;
+  NegativeCycleWitness witness;
 };
 
 struct SparseSolverResult {
   SparseSsspResult sssp;
   SolverStats stats;
+  NegativeCycleWitness witness;
 };
 
 // Both entry points return empty labels for a source-reachable negative cycle.
@@ -67,7 +78,8 @@ struct SparseSolverResult {
 // Isabelle-generated baseline solver, with one merge per split. Its proof
 // sources are identified in proof/README.md.
 // Graphs with 2^50 or more edges and dense answers with 2^63 or more vertices
-// raise std::length_error. The statistics record only the sizes.
+// raise std::length_error. The statistics record only the sizes and the
+// baseline leaves both witness lists empty.
 // Without MIKAN_VERIFIED both entry points run mikan::reference.
 [[nodiscard]] SolverResult
 shortest_paths(const DirectedGraph &graph, Vertex source);
@@ -80,7 +92,8 @@ shortest_paths_sparse(const DirectedGraph &graph, Vertex source);
 // The hand-written C++ solver, with full statistics. It runs Mikan. It is the
 // reference in tests and benchmarks; with MIKAN_VERIFIED it is in the separate
 // mikan_reference library target.
-// It requires compiler support for signed 128-bit integers and throws
+// Each entry returns a witness on a negative-cycle answer and leaves
+// both lists empty on success. It requires signed 128-bit integers and throws
 // std::range_error if an intermediate exceeds that range.
 namespace reference {
 [[nodiscard]] SolverResult
