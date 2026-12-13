@@ -643,3 +643,10 @@ session Mikan_Batch_Fallback in batch_fallback = Mikan_Batch_Clock +
   theories
     Batch_Leaf
     Batch_Gate_W
+
+session Mikan_Batch_Test in batch_test = Mikan_Batch_Fallback +
+  description "The bounded trial passes preceding a batched split."
+  options [browser_info = false]
+  theories
+    Batch_Test
+    Batch_Test_W
