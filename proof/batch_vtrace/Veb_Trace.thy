@@ -1,6 +1,6 @@
 section \<open>Connecting the ball search to the two readers\<close>
 theory Veb_Trace
-  imports "Mikan_Batch_Vsearch.Veb_Search_W" "Mikan_Batch_Gridreader.Capped_Reader"
+  imports "Mikan_Batch_Vball.Veb_Search" "Mikan_Batch_Gridreader.Capped_Reader"
     "Mikan_Batch_RAM.Batch_Trace" "Mikan_Batch_LLVM.Batch_Reader_W"
 begin
 

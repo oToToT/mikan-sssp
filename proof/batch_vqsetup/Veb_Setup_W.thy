@@ -1,6 +1,6 @@
 section \<open>Setting up the queue on the compact graph\<close>
 theory Veb_Setup_W
-  imports Veb_Parameters
+  imports Veb_Init_W
 begin
 
 type_synonym vqconfig = "nat \<times> nat \<times> nat \<times> vqueue"

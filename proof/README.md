@@ -49,7 +49,7 @@ refinement theorems state their word-width and workspace hypotheses.
 
 * [Grid widths](batch_gridwords/Separate_Grids_W.thy) and the
   [region test](batch_gridwords/Grid_Gate_W.thy) select the two grids.
-* The [van Emde Boas queue](batch_vqueue/Veb_Queue.thy) has timed
+* The [van Emde Boas queue](batch_veb/Veb_Queue.thy) has timed
   [operations](batch_vops/Veb_Operations_W.thy) and [setup](batch_vqsetup/Veb_Setup_W.thy).
   [`bsearch.wvsball_llvm` and `veb_search_total`](batch_vball/Veb_Budget_W.thy)
   give $394\,532\,b(B+1)$ instruction credits for a search with budget $B$,
