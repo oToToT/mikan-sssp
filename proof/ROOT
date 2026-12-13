@@ -397,3 +397,27 @@ session Mikan_Front_Prepare in front_prepare = Mikan_Front_DFS +
 session Mikan_Front_Restore in front_restore = Mikan_Front_Prepare +
   description "Returning distance labels to their original indices."
   theories Front_Restore_W
+
+session Mikan_Front_Rows in front_rows = Mikan_Front_Restore +
+  description "Building forward and reverse rows and permuting the arc costs."
+  theories Front_Rows_W
+
+session Mikan_Front_Pack in front_pack = Mikan_Front_Rows +
+  description "Stable adjacency rows with original edge indices."
+  theories Front_Pack_W
+
+session Mikan_Front_Arcs in front_arcs = Mikan_Front_Pack +
+  description "Writing certificate records in row order."
+  theories Front_Arcs_W
+
+session Mikan_Front_Trim in front_trim = Mikan_Front_Arcs +
+  description "Signed and unsigned arithmetic for the adaptive shift."
+  theories Front_Trim_W
+
+session Mikan_Front_Cert in front_cert = Mikan_Front_Trim +
+  description "A single pass over the edge list to find a valid bit shift."
+  theories Front_Cert_W
+
+session Mikan_Front_Volume in front_volume = Mikan_Front_Cert +
+  description "Input weight, row degrees and total volume."
+  theories Front_Volume_W
