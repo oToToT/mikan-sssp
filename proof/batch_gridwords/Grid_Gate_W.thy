@@ -1,24 +1,25 @@
 section \<open>Testing when the two-grid split applies\<close>
 theory Grid_Gate_W
-  imports Separate_Grids_W "Mikan_Deep_RAM.Deep_Input_Bill"
+  imports Separate_Grids_W
 begin
 
-hide_const (open) Correctness.cost
+primrec btab_dp :: "nat \<Rightarrow> nat list" where
+  "btab_dp 0 = []"
+| "btab_dp (Suc y) = (let a = btab_dp y in a @ [if y = 0 then 0 else Suc (a ! (y div 2))])"
 
-context word_rows
-begin
-
-lemma deep_region_mass:
-  assumes dis: "distinct vs" and sub: "set vs \<subseteq> V"
-  shows "sum_list (map ((!) masses) vs) \<le> volume" "length vs \<le> N"
-proof -
-  show "sum_list (map ((!) masses) vs) \<le> volume"
-    unfolding sum_list_distinct_conv_sum_set[OF dis]
-    by (rule sum_mono2[OF _ sub]) simp_all
-  show "length vs \<le> N" using card_mono[OF _ sub] distinct_card[OF dis] by simp
+lemma btab_dp: "length (btab_dp y) = y \<and> (\<forall>x<y. btab_dp y ! x = bits x)"
+proof (induction y)
+  case 0 then show ?case by simp
+next
+  case (Suc y)
+  have b: "bits y = (if y = 0 then 0 else Suc (bits (y div 2)))" by (rule bits.simps)
+  have h: "y \<noteq> 0 \<Longrightarrow> btab_dp y ! (y div 2) = bits (y div 2)" using Suc by simp
+  have l: "length (btab_dp (Suc y)) = Suc y" using Suc by (simp add: Let_def)
+  have last: "btab_dp (Suc y) ! y = bits y" using Suc h b by (simp add: Let_def nth_append)
+  have prev: "\<forall>x<y. btab_dp (Suc y) ! x = bits x" using Suc by (simp add: Let_def nth_append)
+  have "\<forall>x<Suc y. btab_dp (Suc y) ! x = bits x" using last prev less_Suc_eq by auto
+  then show ?case using l by simp
 qed
-
-end
 
 text \<open>The cutoff is a power of two. A direct shift can overflow
   when the graph is too small for any region to qualify. Look up the

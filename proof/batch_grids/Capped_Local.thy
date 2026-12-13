@@ -1,6 +1,6 @@
 section \<open>Capping growth in a single-center search\<close>
 theory Capped_Local
-  imports Separate_Grids "Mikan_Deep_RAM.Deep_Input_Bill"
+  imports Separate_Grids
 begin
 
 text \<open>The cap on growth is essential in the charging argument. On a

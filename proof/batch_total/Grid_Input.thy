@@ -1,6 +1,6 @@
 section \<open>Summing the correction charges at the scales visited\<close>
 theory Grid_Input
-  imports Grid_Correction "Mikan_Deep_RAM.Deep_Input_Bill"
+  imports Grid_Correction
 begin
 
 definition grid_bill where

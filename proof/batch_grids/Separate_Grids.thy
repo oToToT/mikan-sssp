@@ -1,6 +1,6 @@
 section \<open>Two grids for a batched split\<close>
 theory Separate_Grids
-  imports "Mikan_Batch.Batch_Merges"
+  imports "Mikan_Batch.Batch_Merges" Input_Size
 begin
 
 definition grid_exponent :: "nat \<Rightarrow> nat" where

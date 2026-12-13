@@ -1,6 +1,6 @@
 section \<open>Reading the block fixed by a partial search trace\<close>
 theory Batch_Reader_W
-  imports "Mikan_Batch_Gridwords.Separate_Grids_W" "Mikan_Batch_Grids.Capped_Local" "Mikan_Deep_RAM.Deep_Audit"
+  imports "Mikan_Batch_Gridwords.Separate_Grids_W" "Mikan_Batch_Grids.Capped_Local" "Mikan_RAM.Audit"
 begin
 
 hide_const (open) Correctness.cost
@@ -90,7 +90,7 @@ qed
 end
 
 ML_val \<open>
-  val _ = Deep_Audit.check @{context} @{const_name rreader.tbatch_rank};
+  val _ = RAM_Audit.check @{context} @{const_name rreader.tbatch_rank};
   val _ = if null (Thm_Deps.all_oracles @{thms batch_pick_local rreader.batch_choice
       rreader.tbatch_rank_mag rreader.tbatch_rank_time rreader.tbatch_rank_value})
     then () else error "Unexpected oracle in the batched reader";

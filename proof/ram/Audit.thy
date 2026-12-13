@@ -2,7 +2,7 @@ theory Audit
   imports Tick
 begin
 
-text \<open>Two audits of programs in \<open>Tick\<close>, applied to the whole solver in \<open>Flat_Steps\<close>.
+text \<open>Two audits of programs in \<open>Tick\<close>, used for the counted search and seed operations.
   \<open>Flat_Audit\<close> checks that every step charges at least the work of its value on a word RAM;
   \<open>Own_Audit\<close> checks that every list may be kept as one array changed in place. Both read the
   defining equations of the programs and fail on anything they do not recognise. The programs
@@ -33,7 +33,6 @@ definition fbad_callee :: "nat list \<Rightarrow> nat tick" where
   "fbad_callee xs = do { a \<leftarrow> fbad_walk xs; step 1 (a + 1) }"
 definition fgood :: "nat list \<Rightarrow> nat tick" where
   "fgood xs = do { a \<leftarrow> step 1 (xs ! 0 + 1); b \<leftarrow> step (length xs + 1) (replicate (length xs) a); tfoldl 2 (\<lambda>x s. s + x) b 0 }"
-
 
 ML \<open>
   fun audit_flat expect n =
@@ -100,6 +99,25 @@ ML \<open>
     @{const_name bad_same_step}, @{const_name bad_cons}, @{const_name bad_nested}, @{const_name bad_loop}];
   val _ = List.app (audit_own true) [@{const_name good_update}, @{const_name good_callee}, @{const_name good_refill},
     @{const_name good_loop}];
+\<close>
+
+ML \<open>
+  structure RAM_Audit =
+  struct
+    local
+      val lock = Synchronized.var "RAM audits" ()
+    in
+      fun check ctxt name = Synchronized.change lock (fn () =>
+        let
+          val ctxt = Flat_Audit.indexed_axioms ctxt
+          val (_, offences) = Flat_Audit.check ctxt name
+          val (_, _, conflicts) = Own_Audit.check ctxt name
+        in
+          if null offences andalso null conflicts then ()
+          else error (cat_lines (name :: offences @ conflicts))
+        end)
+    end
+  end
 \<close>
 
 end

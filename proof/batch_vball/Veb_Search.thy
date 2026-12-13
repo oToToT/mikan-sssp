@@ -1,6 +1,6 @@
 section \<open>Ball search with an abstract minimum queue\<close>
 theory Veb_Search
-  imports "Mikan_Word_Ops.Bucket_W" "Mikan_RAM.Public_RAM"
+  imports "Mikan_Batch_Gridwords.Separate_Grids_W"
 begin
 
 text \<open>The queue exposes a multiset and a count of all insertions

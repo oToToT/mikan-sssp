@@ -1,9 +1,7 @@
 section \<open>Array storage for the ball queue\<close>
 theory Veb_Init_W
-  imports "Mikan_Batch_Vops.Veb_Address_W" "Mikan_Deep_RAM.Deep_Input_Bill"
+  imports "Mikan_Batch_Vops.Veb_Address_W"
 begin
-
-hide_const (open) Correctness.cost
 
 definition Kflat_copy :: "(char list, nat) acost" where
   "Kflat_copy = (mop_array_nth_cost + mop_array_upd_cost + for_it_cost) + (cost'_narray_new 1 + for_exit_cost)"
@@ -227,7 +225,7 @@ qed
 lemma vq_depth_bound:
   assumes n: "N \<le> V"
   shows "bits N \<le> 2^(8 * band_bits V)"
-  unfolding band_levels_pow[symmetric] by (rule order_trans[OF Public_RAM.bits_mono[OF n] bits_le_levels])
+  unfolding band_levels_pow[symmetric] by (rule order_trans[OF Band_Search.bits_mono[OF n] bits_le_levels])
 
 lemma vq_capacity_rows:
   assumes size: "length row \<le> m"

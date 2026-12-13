@@ -56,6 +56,9 @@ lemma light_selected:
 definition live_records :: "bool list \<Rightarrow> helem list \<Rightarrow> helem list" where
   "live_records a ps = filter (\<lambda>p. a ! snd p) ps"
 
+lemma sum_list_filter_le_nat: "sum_list (map (f :: 'a \<Rightarrow> nat) (filter P xs)) \<le> sum_list (map f xs)"
+  by (induction xs) auto
+
 lemma live_records_bounds:
   "length (live_records a ps) \<le> length ps"
   "vol_pts mass (live_records a ps) \<le> vol_pts mass ps"
@@ -148,7 +151,7 @@ lemma tbatch_live_time:
   unfolding tbatch_live_def twide_filter_eq tick_simps by arith
 
 ML_val \<open>
-  val _ = Deep_Audit.check @{context} @{const_name tbatch_live};
+  val _ = RAM_Audit.check @{context} @{const_name tbatch_live};
   val _ = if null (Thm_Deps.all_oracles @{thms tbatch_live_val tbatch_live_time})
     then () else error "Unexpected oracle in the counted trace reader";
 \<close>

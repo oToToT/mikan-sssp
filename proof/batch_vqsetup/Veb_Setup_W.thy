@@ -1,7 +1,31 @@
-section \<open>Setting up the queue on the compact graph\<close>
+section \<open>The bit length of the queue key\<close>
 theory Veb_Setup_W
   imports Veb_Init_W
 begin
+
+text \<open>\<open>tbits\<close> halves in a step of its own and recurses on the half.\<close>
+
+declare tbind_cong [fundef_cong]
+
+fun tbits :: "nat \<Rightarrow> nat tick" where
+  "tbits 0 = step 1 0"
+| "tbits (Suc x) = do { h \<leftarrow> step 1 (Suc x div 2); b \<leftarrow> tbits h; tret (Suc b) }"
+
+declare tbind_cong [fundef_cong del]
+
+lemma tbits_val: "tval (tbits x) = bits x"
+proof (induction x rule: tbits.induct)
+  case (2 x)
+  have "tval (tbits (Suc x div 2)) = bits (Suc x div 2)" by (rule 2) simp
+  then show ?case using bits_pos[of "Suc x"] by simp
+qed simp
+
+lemma tbits_time: "ttime (tbits x) = bits x + 1"
+proof (induction x rule: tbits.induct)
+  case (2 x)
+  have "ttime (tbits (Suc x div 2)) = bits (Suc x div 2) + 1" by (rule 2) simp
+  then show ?case using bits_pos[of "Suc x"] by simp
+qed simp
 
 definition wpub_bits_guard :: "nat \<times> nat \<Rightarrow> (bool,ecost) nrest" where
   "wpub_bits_guard s = (case s of (x,c) \<Rightarrow> SPECc2 ''icmp_slt'' (<) 0 x)"
@@ -129,6 +153,8 @@ lemmas wpub_bits_llvm =
 
 lemma wfR2_wpub_bits: "wfR2 (3 *m Kpub_bits)"
   by (rule wfR2_costmult[OF wfR2_Kpub_bits])
+
+subsection \<open>Setting up the queue on the compact graph\<close>
 
 type_synonym vqconfig = "nat \<times> nat \<times> nat \<times> vqueue"
 abbreviation "vqconfig_assn TY \<equiv>
