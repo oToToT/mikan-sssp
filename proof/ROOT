@@ -341,3 +341,11 @@ session Mikan_Correction in correction = Mikan_Correction_Rows +
 session Mikan_Correction_Time in correction_time = Mikan_Correction +
   description "A time bound for a correction beginning with packed arrays."
   theories Correction_Time
+
+session Mikan_Final_Heap in finish_heap = Mikan_Correction_Time +
+  description "The binary heap for the final shortest-path pass at arbitrary word width."
+  theories Final_Heap_W
+
+session Mikan_Final_Dijkstra in final_dijkstra = Mikan_Final_Heap +
+  description "A timed final heap pass on nonnegative reduced costs."
+  theories Final_Dijkstra_W
