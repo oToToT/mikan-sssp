@@ -29,6 +29,9 @@ text \<open>
   \<^item> The library needs at least one vertex, and its vertices are the endpoints of its arcs.
     So the source needs an outgoing arc (locale \<open>source_graph\<close>). Without one, the source
     reaches only itself.
+
+  \<open>graph_answer_iff\<close> extends this comparison to complete answers, including
+  the source and vertices outside the library's graph.
 \<close>
 
 subsection \<open>The library's view of the input\<close>
@@ -484,6 +487,82 @@ theorem contract_matches_library:
            is_shortest_distance es s v d \<longleftrightarrow> bf_label v = ereal (of_int d)"
   using negative_cycle_iff reachable_iff distance_exists bf_label_iff by blast+
 
+subsection \<open>Whole answers, including the source and unreachable vertices\<close>
+
+definition library_answer where
+  "library_answer n r \<longleftrightarrow> (case r of
+     Negative_Cycle \<Rightarrow> (\<exists>C. lib.weight C < 0 \<and> hd C = last C)
+   | Overflow \<Rightarrow> False
+   | Distances ds \<Rightarrow> (\<nexists>C. lib.weight C < 0 \<and> hd C = last C) \<and> length ds = n \<and>
+       (\<forall>v<n. case ds ! v of
+          None \<Rightarrow> v \<notin> set V
+        | Some d \<Rightarrow> v \<in> set V \<and> (if v = s then d = 0 else bf_label v = ereal (of_int d))))"
+
+lemma library_label:
+  assumes nc: "\<not> reachable_negative_cycle es s"
+  shows "correct_distance_label (\<lambda>_. True) es s v x \<longleftrightarrow>
+    (case x of None \<Rightarrow> v \<notin> set V
+     | Some d \<Rightarrow> v \<in> set V \<and> (if v = s then d = 0 else bf_label v = ereal (of_int d)))"
+proof (cases "v = s")
+  case True
+  have low: "is_arc_walk es s p s \<Longrightarrow> 0 \<le> walk_weight p" for p
+    using nc reachable_source[of es s] unfolding reachable_negative_cycle_def by force
+  have zero: "is_shortest_distance es s s d \<longleftrightarrow> d = 0" for d
+    using low is_arc_walk.simps(1)[of es s s] weight_Nil
+    unfolding is_shortest_distance_def by (metis order_antisym)
+  show ?thesis using True source_in_V by (cases x) (simp_all add: correct_distance_label_def zero reachable_source)
+next
+  case False
+  have reach: "SSSP_Spec.reachable es s v \<longleftrightarrow> v \<in> set V" by (rule reachable_iff[OF False])
+  have distance: "is_shortest_distance es s v d \<longleftrightarrow> v \<in> set V \<and> bf_label v = ereal (of_int d)" for d
+  proof (cases "v \<in> set V")
+    case True then show ?thesis using bf_label_iff[OF nc True False] by simp
+  next
+    case False then show ?thesis using reach unfolding SSSP_Spec.reachable_def is_shortest_distance_def by blast
+  qed
+  show ?thesis by (cases x) (simp_all add: correct_distance_label_def reach distance False)
+qed
+
+theorem library_answer_iff:
+  "correct_unbounded_shortest_paths n es s r \<longleftrightarrow> library_answer n r"
+  by (cases r; cases "reachable_negative_cycle es s")
+    (simp_all add: correct_shortest_paths_def library_answer_def negative_cycle_iff[symmetric] library_label)
+
 end
+
+text \<open>The library takes its vertices from the edge endpoints. If the source
+  has no outgoing arc, the only walk from it is the empty walk.\<close>
+
+definition graph_answer where
+  "graph_answer n es s r \<longleftrightarrow>
+    (if \<exists>v w. (s,v,w) \<in> set es then source_graph.library_answer es s n r
+     else \<exists>ds. r = Distances ds \<and> length ds = n \<and>
+       (\<forall>v<n. ds ! v = (if v = s then Some 0 else None)))"
+
+theorem graph_answer_iff:
+  "correct_unbounded_shortest_paths n es s r \<longleftrightarrow> graph_answer n es s r"
+proof (cases "\<exists>v w. (s,v,w) \<in> set es")
+  case True
+  interpret G: source_graph es s by unfold_locales (rule True)
+  show ?thesis by (simp add: graph_answer_def True G.library_answer_iff)
+next
+  case False
+  have walk: "is_arc_walk es s p v \<longleftrightarrow> p = [] \<and> s = v" for p v
+  proof (cases p)
+    case (Cons a ps) then show ?thesis using False by (cases a) auto
+  qed simp
+  have reach: "SSSP_Spec.reachable es s v \<longleftrightarrow> s = v" for v
+    by (simp add: SSSP_Spec.reachable_def walk)
+  have nc: "\<not> reachable_negative_cycle es s"
+    by (auto simp: reachable_negative_cycle_def reach walk)
+  have label: "correct_distance_label (\<lambda>_. True) es s v x \<longleftrightarrow> x = (if v = s then Some 0 else None)" for v x
+    by (cases x) (auto simp: correct_distance_label_def is_shortest_distance_def reach walk)
+  show ?thesis by (cases r) (simp_all add: correct_shortest_paths_def graph_answer_def False nc label)
+qed
+
+ML_val \<open>
+  if null (Thm_Deps.all_oracles @{thms source_graph.contract_matches_library graph_answer_iff})
+  then () else error "Unexpected oracle in the Graph Library comparison"
+\<close>
 
 end

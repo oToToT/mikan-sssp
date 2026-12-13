@@ -77,8 +77,8 @@ limit when proving correctness.
 
 [`grid_public_correct`](proof/batch_signed/Grid_Public.thy) proves correctness
 for signed edge lists with unbounded integer weights.
-The [Graph Library comparison](proof/graph_library/Library_Agreement.thy)
-checks the specification against reachable negative cycles and Bellman–Ford
+[`grid_public_graph_correct`](proof/graph_library/Grid_Library.thy) checks the
+answers against the Isabelle Graph Library's negative cycles and Bellman–Ford
 distances. Isabelle/HOL also
 [bounds the total correction charges](proof/batch_total/Grid_Input.thy)
 by $O(m\log^{3/2}n\log\log n\log(nW))$, including failed attempts,

@@ -19,7 +19,7 @@ Run from the repository root with Git and Nix installed.
 proof/setup.sh                     # pinned Isabelle2026, AFP, Graph Library and LLVM with Time
 proof/build.sh                     # all proofs in ROOT
 proof/build.sh Mikan_Batch_Total   # just HOL correctness and correction charges
-proof/graph_library/build.sh       # compare the contract with Bellman–Ford
+proof/graph_library/build.sh       # both correctness specifications
 proof/build.sh Mikan_Batch_Vball   # timed ball search and its dependencies
 ```
 
@@ -33,8 +33,13 @@ under `tools/home`. The defaults are `MIKAN_ISABELLE_JOBS=2` and
   returns an answer exactly for valid signed edge lists. The [contract](spec/SSSP_Spec.thy)
   requires a reachable negative cycle or the shortest distances, including
   unreachable vertices. Parallel edges and self-loops are allowed.
-* [The Graph Library check](graph_library/Library_Agreement.thy) compares the
-  contract with Bellman–Ford. The default Isabelle2026 build includes this check.
+* [`grid_public_graph_correct`](graph_library/Grid_Library.thy) checks the same
+  answers against the [Isabelle Graph Library](https://github.com/mabdula/Isabelle-Graph-Library).
+  [`graph_answer_iff`](graph_library/Library_Agreement.thy) uses the cheapest
+  parallel arc for each pair reachable from the source. It compares negative
+  cycles and Bellman–Ford labels, and handles isolated sources directly.
+  [The Nix package](../flake.nix) hides Isabelle2026's conflicting set-difference
+  notation where the library introduces vertex removal.
 * [`grid_correction_bill`](batch_total/Grid_Correction.thy) bounds one
   correction tree, including the band fallback, discarded attempts and
   merges on the [two grids](batch_grids/Grid_Work.thy).
