@@ -11,7 +11,7 @@ session Mikan_Math in math = Mikan_Spec +
 
 session Mikan_Residue in residue = Mikan_Math +
   description "Scaling on unbounded integers and the final heap pass."
-  theories Adaptive_Heap Residue_Scan
+  theories Adaptive_Heap
 
 session Mikan_Staged in staged = Mikan_Residue +
   description "Budgeted searches, padded covers and the reconstruction potential."

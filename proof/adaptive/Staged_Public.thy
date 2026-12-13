@@ -149,6 +149,21 @@ definition row_ids where "row_ids n A out=concat(edge_rows n (if out then tails 
 definition row_offsets where "row_offsets n A out=offsets(edge_rows n (if out then tails A else targets A))"
 definition row_heads where "row_heads n A out=map ((!) (if out then targets A else tails A)) (row_ids n A out)"
 
+text \<open>Fix a representative the first time its vertex occurs. A new head
+  inherits the tail's walk sum. Both endpoints are fixed before the next
+  edge. The width bounds only the residue held in one register.\<close>
+fun residue_scan :: "nat \<Rightarrow> nat \<Rightarrow> arc list \<Rightarrow> (nat\<Rightarrow>bool) \<Rightarrow> (nat\<Rightarrow>int)
+    \<Rightarrow> nat \<times> (nat\<Rightarrow>int)" where
+  "residue_scan b h [] seen T=(h,T)"
+| "residue_scan b h ((u,v,z)#es) seen T=
+    (if h=0 then (0,T) else
+     let seen'=seen(u:=True) in
+     if seen' v then residue_scan b (fst(trim_bits h (z+T u-T v))) es seen' T
+     else residue_scan b h es (seen'(v:=True)) (T(v:=take_bit b (z+T u))))"
+
+definition row_certificate where
+  "row_certificate b h es = residue_scan b h es (\<lambda>v. v=0) (\<lambda>_.0)"
+
 definition solve_from_rows where
   "solve_from_rows solver compact_edges vertex_count edge_cost =
      (let offsets = row_offsets vertex_count compact_edges;

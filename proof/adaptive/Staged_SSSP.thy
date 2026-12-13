@@ -1,6 +1,6 @@
 section \<open>Shortest paths on compact signed rows\<close>
 theory Staged_SSSP
-  imports Region_Trial "Mikan_Residue.Adaptive_Heap" "Mikan_Residue.Residue_Scan"
+  imports Region_Trial "Mikan_Residue.Adaptive_Heap"
 begin
 
 locale word_rows =
