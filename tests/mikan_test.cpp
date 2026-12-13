@@ -1,5 +1,6 @@
 #include "mikan/mikan.hpp"
 #include "ball_radix_queue.hpp"
+#include "ball_veb_queue.hpp"
 #include "solver_internal.hpp"
 #include "three_vertex_inputs.hpp"
 
@@ -164,6 +165,33 @@ void radix_records() {
   }
 }
 
+void veb_records() {
+  using Queue = detail::BallVebQueue;
+  std::mt19937 rng(20261213);
+  for (std::size_t cap : {0, 1, 2, 3, 4, 7, 15, 16, 127, 256, 4095, 65536}) {
+    Queue queue(cap);
+    for (unsigned trial = 0; trial < 6; ++trial) {
+      std::multiset<Queue::Entry> live;
+      auto extract = [&] {
+        const auto entry = queue.pop();
+        check(entry.first == live.begin()->first && live.count(entry), "wrong integer queue minimum");
+        live.erase(live.find(entry));
+        check(queue.empty() == live.empty(), "integer queue lost a bucket");
+      };
+      for (unsigned i = 0; i < 2000; ++i) {
+        // Force repeated changes to the minimum, ties and duplicate records.
+        Queue::Entry entry{i % 7 == 0 ? cap : rng() % (cap + 1), rng() % 8};
+        queue.push(entry);
+        live.insert(entry);
+        if (i % 3 == 0) extract();
+      }
+      if (trial % 2 == 0) while (!live.empty()) extract();
+      queue.clear();
+      check(queue.empty(), "integer queue retained a key on drain");
+    }
+  }
+}
+
 void baseline_schedules() {
   constexpr Vertex n = 32;
   DirectedGraph g(n);
@@ -306,6 +334,7 @@ int main() {
     mikan::detail::verify_deep_for_testing();
     mikan::detail::verify_residue_scaling_for_testing();
     radix_records();
+    veb_records();
     baseline_schedules();
     bounded_scans();
     index_order(3);
