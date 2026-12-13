@@ -1,7 +1,61 @@
 section \<open>A linear scan of the capped local grid on words\<close>
 theory Capped_Reader_W
-  imports Capped_Reader "Mikan_Batch_LLVM.Batch_Slices_W"
+  imports "Mikan_Batch_LLVM.Batch_Reader_W" "Mikan_Batch_LLVM.Batch_Slices_W"
 begin
+
+text \<open>For the local grid, check the cap explicitly. A rejected
+  block must contain a new record. This pays for moving the block
+  cursor even when many shells are empty.\<close>
+
+context rreader
+begin
+
+abbreviation "cap_index k \<equiv> 4*G*k"
+abbreviation "cap_heavy k \<equiv> (T+7) div 8 \<le> wt (cap_index (Suc k))"
+abbreviation "cap_accept k \<equiv> cap_heavy k \<or> capped_block L T G wt k"
+abbreviation "cap_find k \<equiv> List.find (\<lambda>j. cap_accept j) [k..<n]"
+abbreviation "cap_start k \<equiv> (k,ct (cap_index k),wt (cap_index k),False)"
+abbreviation "cap_found k \<equiv> (k,ct (cap_index (Suc k)),wt (cap_index (Suc k)),True)"
+abbreviation "cap_result k \<equiv> (case cap_find k of None \<Rightarrow> cap_start n | Some j \<Rightarrow> cap_found j)"
+
+lemma cap_skip:
+  assumes fail: "\<not> cap_accept k"
+  shows "ct (cap_index k) < ct (cap_index (Suc k))"
+proof -
+  have "wt (cap_index k) < wt (cap_index (Suc k))"
+    using fail unfolding capped_block_def dy_block_def by arith
+  then show ?thesis by (rule grow_ct) simp
+qed
+
+lemma cap_choice_rule:
+  "local_pick L T G wt n = (case cap_find 0 of None \<Rightarrow> None
+     | Some k \<Rightarrow> if cap_heavy k then Some (Heavy_Block k)
+       else map_option (Light_Cut k) (List.find (dy_shell L T wt) [4*G*k+G..<4*G*k+3*G]))"
+proof (cases "cap_find 0")
+  case None then show ?thesis by (simp add: capped_pick_def)
+next
+  case (Some k)
+  have hit: "cap_accept k" using Some by (auto simp: find_Some_iff)
+  show ?thesis
+  proof (cases "cap_heavy k")
+    case True
+    then show ?thesis by (simp add: capped_pick_def Some True del: mult_Suc_right)
+  next
+    case False
+    have dy: "dy_block L T G wt k" using hit False unfolding capped_block_def by blast
+    have same: "List.find (band_cut_test L T G wt) [4*G*k+G..<4*G*k+3*G] =
+        List.find (dy_shell L T wt) [4*G*k+G..<4*G*k+3*G]"
+    proof (rule find_cong)
+      fix i assume "i \<in> set [4*G*k+G..<4*G*k+3*G]"
+      then have i: "4*G*k+G \<le> i" "i < 4*G*k+3*G" by simp_all
+      show "band_cut_test L T G wt i = dy_shell L T wt i"
+        by (rule light_block_cut[OF _ dy i]) (rule wt_mono)
+    qed simp
+    show ?thesis by (simp add: capped_pick_def Some same del: mult_Suc_right)
+  qed
+qed
+
+end
 
 text \<open>The shell search and extraction need no changes. For the block
   pass, test whether the increment exceeds the old mass. Subtracting

@@ -9,7 +9,7 @@ context rreader
 begin
 
 lemma batch_choice:
-  assumes budget: "2^e * G^2 \<le> L" and G: "0 < G" and start: "T < wt 0 * 2^(2^Suc e)"
+  assumes budget: "2^e * G \<le> L" and G: "0 < G" and start: "T < wt 0 * 2^(2^Suc e)"
   shows "tval (rchoose (2*T+1)) = capped_pick L T G wt (\<lambda>z. T < 4*z) n"
   unfolding rchoose_spec(1) guarded_choice_def capped_pick_def
   by (simp only: batch_heavy_test batch_cap_free[where s="\<lambda>j. wt j", OF budget G wt_mono start])
@@ -113,7 +113,7 @@ text \<open>Only completed radii have to agree with the full search.
 
 lemma tbatch_rank_prefix:
   fixes s :: "nat \<Rightarrow> nat"
-  assumes budget: "2^e * G^2 \<le> L" and G: "0 < G"
+  assumes budget: "2^e * G \<le> L" and G: "0 < G"
     and start: "T < s 0 * 2^(2^Suc e)"
     and same: "\<And>i. i \<le> 4*G*n \<Longrightarrow> \<not> inc_le stop_at (int (rad i)) \<Longrightarrow> wt i = s i"
     and ch: "capped_pick L T G s (\<lambda>z. T < 4*z) n = Some z"
@@ -152,6 +152,34 @@ proof -
     qed
     show ?thesis unfolding tbatch_rank_value using False by (cases ?read) (simp_all add: cut)
   qed
+qed
+
+end
+
+context separate_grids
+begin
+
+lemma wide_growth: "tau * G1 \<le> L"
+proof -
+  have "tau \<le> G1" using depth(1) by arith
+  then have "tau * G1 \<le> G1 * G1" by (rule mult_le_mono1)
+  then show ?thesis by (simp only: power2_eq_square[symmetric] balances)
+qed
+
+lemma wide_rank_spec:
+  fixes s :: "nat \<Rightarrow> nat"
+  assumes table: "\<And>t. t \<le> M \<Longrightarrow> bt!t = bits t"
+    and start: "M < s 0 * 2^(2^Suc e)"
+    and same: "\<And>i. i \<le> 4*G1*J1 \<Longrightarrow> \<not> inc_le stop_at (int (grid D (4*G1*J1) i)) \<Longrightarrow>
+       prefix_weight mass ps (grid D (4*G1*J1) i) = s i"
+    and ch: "capped_pick L M G1 s (\<lambda>z. M < 4*z) J1 = Some z"
+  shows "tval (rreader.tbatch_rank mass ps bt L M G1 J1 D (4*G1*J1) (2*M+1) stop_at) =
+    (if inc_le stop_at (int (grid D (4*G1*J1) (block_end G1 z))) then None else Some (z,s (block_end G1 z)))"
+proof -
+  interpret R: rreader mass ps bt L M G1 J1 D "4*G1*J1" "D div (4*J1)"
+    by unfold_locales (rule table)
+  show ?thesis unfolding grid_def
+    by (rule R.tbatch_rank_prefix[OF wide_growth _ start same[unfolded grid_def] ch]) simp
 qed
 
 end

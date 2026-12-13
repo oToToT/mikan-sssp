@@ -10,7 +10,7 @@ text \<open>The cap on growth is essential in the charging argument. On a
 
 lemma batch_cap_free:
   fixes s :: "nat \<Rightarrow> nat"
-  assumes budget: "2^e * G^2 \<le> L" and G: "0 < G"
+  assumes budget: "2^e * G \<le> L" and G: "0 < G"
     and mono: "\<And>i j. i \<le> j \<Longrightarrow> s i \<le> s j"
     and start: "T < s 0 * 2^(2^Suc e)"
   shows "capped_block L T G s k = dy_block L T G s k"
@@ -20,11 +20,9 @@ proof -
   have y: "0 < ?y" using ty by (cases ?y) simp_all
   have d: "bits (T div ?y) \<le> 2^Suc e"
     by (rule bits_le_of_less) (use ty y in \<open>simp add: div_less_iff_less_mult mult_ac\<close>)
-  have small: "(2::nat)^e * G \<le> L"
-    by (rule order_trans[OF mult_le_mono2 budget]) (use G in \<open>simp add: power2_eq_square\<close>)
   have scale: "deficit T ?y * G \<le> 2^Suc e * G"
     by (rule mult_le_mono1) (use d in \<open>simp add: deficit_def\<close>)
-  also have "\<dots> \<le> 12*L" using small by (simp only: power_Suc mult.assoc; arith)
+  also have "\<dots> \<le> 12*L" using budget by (simp only: power_Suc mult.assoc; arith)
   finally have "?x * (deficit T ?y * G) div (12*L) \<le> ?x * (12*L) div (12*L)"
     by (intro div_le_mono mult_le_mono2)
   also have "\<dots> \<le> ?x" by (cases "L=0") simp_all
