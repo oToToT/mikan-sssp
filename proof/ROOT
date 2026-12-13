@@ -494,3 +494,10 @@ session Mikan_Batch_Pass in batch_pass = Mikan_Batch_Division +
     Batch_Table_W
     Batch_Table_Bill
     Batch_Stage_W
+
+session Mikan_Batch_Layout in batch_layout = Mikan_Batch_Pass +
+  description "Linking the timed batch pass to residual and wide nodes."
+  options [browser_info = false]
+  theories
+    Batch_Pairing
+    Batch_Node_W
