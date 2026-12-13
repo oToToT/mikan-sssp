@@ -209,3 +209,24 @@ session Mikan_Wide_Order in wide_order = Mikan_Driver +
 session Mikan_Wide_Build in wide_build = Mikan_Wide_Order +
   description "Constructing and charging the two wide layouts."
   theories Assemble_W
+
+session Mikan_Layer_Ops in layer_ops = Mikan_Transfer_LLVM +
+  description "Computing the active band, target intersections and source indices."
+  theories Prepare_Layer_W Route_Layer_W
+
+session Mikan_Layer_Join in layer_join = Mikan_Layer_Ops +
+  description "A merge with explicit charges that preserves its sources."
+  theories Keep_Join_W Pop_Source_W
+
+session Mikan_Layer_Step in layer_step = Mikan_Layer_Join +
+  description "Descending to the bottom band and returning through its enclosing layers."
+  theories Descend_W
+
+session Mikan_Layer_Chain in layer_chain = Mikan_Layer_Step +
+  description "Two and three merges on a shared table of child potentials."
+  theories Close_Levels_W
+
+session Mikan_Layer_Model in layer_model = Mikan_Layer_Chain +
+  description "The timed merge sequence realizes the mathematical chain of peels."
+  sessions Mikan_Deep
+  theories Layer_Bill
