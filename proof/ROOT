@@ -604,3 +604,11 @@ session Mikan_Batch_Merge in batch_merge = Mikan_Batch_Credits +
     Merge_Rows
     Merge_Finish_W
     Execute_Node_W
+
+session Mikan_Batch_Reuse in batch_reuse = Mikan_Batch_Merge +
+  description "Reusing the solution of the inner node at its unique wide slot."
+  options [browser_info = false]
+  theories
+    Reuse_W
+    Reuse_Slot
+    Reuse_Node_W
