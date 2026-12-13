@@ -290,9 +290,10 @@ abbreviation all_layers :: "band_node \<Rightarrow> merge_layer list \<Rightarro
   "all_layers wide ls \<equiv> (node_outer wide,band_width wide,outer_limit wide)#ls"
 
 definition execute_deep where
-  "execute_deep order join solve residual wide ls =
+  "execute_deep order join solve residual more wide ls =
     (let A = node_domain residual;
-         label_A = execute_band order join solve residual
+         label_A = execute_layers order join solve (node_domain residual) (node_kids residual)
+           (inner_limit residual) (all_layers residual more)
      in execute_layers order join (\<lambda>K e. if K = A then label_A else solve K e)
         (node_domain wide) (node_kids wide) (inner_limit wide) (all_layers wide ls))"
 
@@ -303,6 +304,7 @@ theorem execute_deep_correct:
   fixes order :: "nat set \<Rightarrow> nat list"
   assumes ok: "band_lawful E c d residual" "band_lawful E c d wide"
     and extra: "layers_ok E c d (node_kids wide) (band_union (node_outer wide)) ls"
+    and res: "layers_ok E c d (node_kids residual) (band_union (node_outer residual)) more"
     and sub: "node_domain residual \<subseteq> X" "node_domain wide \<subseteq> X"
     and X: "X \<subseteq> {..<N}" "finite X" "call_inv E c X d" and d: "1 \<le> d"
     and enum: "\<And>A. A \<subseteq> X \<Longrightarrow> distinct (order A) \<and> set (order A) = A"
@@ -310,9 +312,13 @@ theorem execute_deep_correct:
       "\<And>K e. (K,e) \<in> set (node_kids wide) \<Longrightarrow> K \<noteq> node_domain residual \<Longrightarrow>
          region_answer E c K (order K) (solve K e)"
   shows "region_answer E c (node_domain wide) (order (node_domain wide))
-    (execute_deep order combine solve residual wide ls)"
+    (execute_deep order combine solve residual more wide ls)"
 proof -
-  note A = execute_band_correct[OF ok(1) sub(1) X d enum kids_ready(1)]
+  have re: "padded_refinement E c (pad_width residual) (node_domain residual) (map fst (node_kids residual))"
+    "1 \<le> pad_width residual" "2*d \<le> Suc (inner_limit residual) * pad_width residual"
+    "layers_ok E c d (node_kids residual) (node_domain residual) (all_layers residual more)"
+    using ok(1) res by (cases residual; simp add: band_lawful_def)+
+  note A = execute_layers_correct[OF re sub(1) X d enum kids_ready(1)]
   have ref: "padded_refinement E c (pad_width wide) (node_domain wide) (map fst (node_kids wide))"
     and t: "1 \<le> pad_width wide" "2*d \<le> Suc (inner_limit wide) * pad_width wide"
     and layers: "layers_ok E c d (node_kids wide) (node_domain wide) (all_layers wide ls)"

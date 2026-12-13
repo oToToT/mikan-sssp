@@ -210,24 +210,25 @@ subsection \<open>Using the deep split in the potential recursion\<close>
 
 datatype deep_shape =
     Deep_Heavy band_node
-  | Deep_Frontier band_node band_node "merge_layer list"
+  | Deep_Frontier band_node "merge_layer list" band_node "merge_layer list"
 
 fun deep_requests where
   "deep_requests (Deep_Heavy node) = node_kids node"
-| "deep_requests (Deep_Frontier residual wide ls) =
+| "deep_requests (Deep_Frontier residual more wide ls) =
      node_kids residual @ filter (\<lambda>K. fst K \<noteq> node_domain residual) (node_kids wide)"
 
 fun deep_shape_ok where
   "deep_shape_ok E c P d (Deep_Heavy node) =
     (node_domain node = P \<and> band_lawful E c d node)"
-| "deep_shape_ok E c P d (Deep_Frontier residual wide ls) =
+| "deep_shape_ok E c P d (Deep_Frontier residual more wide ls) =
     (node_domain wide = P \<and> node_domain residual \<subseteq> P \<and>
       band_lawful E c d residual \<and> band_lawful E c d wide \<and>
-      layers_ok E c d (node_kids wide) (band_union (node_outer wide)) ls)"
+      layers_ok E c d (node_kids wide) (band_union (node_outer wide)) ls \<and>
+      layers_ok E c d (node_kids residual) (band_union (node_outer residual)) more)"
 
 fun execute_deep_shape where
   "execute_deep_shape order join solve (Deep_Heavy node) = execute_band order join solve node"
-| "execute_deep_shape order join solve (Deep_Frontier residual wide ls) = execute_deep order join solve residual wide ls"
+| "execute_deep_shape order join solve (Deep_Frontier residual more wide ls) = execute_deep order join solve residual more wide ls"
 
 context signed_rows
 begin
@@ -245,13 +246,14 @@ proof (cases shape)
     by (rule execute_band_correct[OF node(2) _ P d order]) (use node(1) kids in \<open>auto simp: Deep_Heavy\<close>)
   then show ?thesis by (simp add: Deep_Heavy node(1))
 next
-  case (Deep_Frontier residual wide ls)
+  case (Deep_Frontier residual more wide ls)
   have node: "node_domain wide = P" "node_domain residual \<subseteq> P"
       "band_lawful E c d residual" "band_lawful E c d wide"
       "layers_ok E c d (node_kids wide) (band_union (node_outer wide)) ls"
+      "layers_ok E c d (node_kids residual) (band_union (node_outer residual)) more"
     using ok by (simp_all add: Deep_Frontier)
-  have run: "region_answer E c (node_domain wide) (order (node_domain wide)) (execute_deep order combine solve residual wide ls)"
-    by (rule execute_deep_correct[OF node(3,4,5,2) _ P d order]) (use node(1) kids in \<open>auto simp: Deep_Frontier\<close>)
+  have run: "region_answer E c (node_domain wide) (order (node_domain wide)) (execute_deep order combine solve residual more wide ls)"
+    by (rule execute_deep_correct[OF node(3,4,5,6,2) _ P d order]) (use node(1) kids in \<open>auto simp: Deep_Frontier\<close>)
   then show ?thesis by (simp add: Deep_Frontier node(1))
 qed
 
