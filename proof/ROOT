@@ -308,3 +308,20 @@ session Mikan_Region_Rec in region_rec = Mikan_Region_Program +
 session Mikan_Region_Solver in region_solver = Mikan_Region_Rec +
   description "Correctness and time of the recursive solver with shared working memory."
   theories Region_Solver
+
+session Mikan_Scratch_Alloc in scratch_alloc = Mikan_Region_Solver +
+  description "Allocation and disposal of scratch storage for one correction."
+  sessions Mikan_Aligned_Init
+  theories Scratch_Alloc_W
+
+session Mikan_Scratch_Time in scratch_time = Mikan_Scratch_Alloc +
+  description "Linear allocation and disposal of all three workspaces."
+  theories Scratch_Time
+
+session Mikan_Level_Table in level_table = Mikan_Scratch_Time +
+  description "Computing the table of bit lengths and the grid size."
+  theories Level_Table_W
+
+session Mikan_Pad_Rows in pad_rows = Mikan_Level_Table +
+  description "Padded copies of the compact rows."
+  theories Pad_Rows_W
