@@ -667,3 +667,10 @@ session Mikan_Batch_Capped in batch_capped = Mikan_Batch_RAM +
     Capped_Local
     Capped_Geometry
     Capped_Budget
+
+session Mikan_Batch_Thin in batch_thin = Mikan_Batch_Capped +
+  description "A common heavy shell grid for the local and wide plans."
+  options [browser_info = false]
+  theories
+    Thin_Grid
+    Thin_Price
