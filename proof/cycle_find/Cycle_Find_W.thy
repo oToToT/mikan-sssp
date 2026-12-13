@@ -21,7 +21,7 @@ definition wseek_map :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> na
       e \<leftarrow> mop_array_nth cur u;
       mop_array_nth ids e })"
 
-definition wseek_emit :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> search_state \<Rightarrow> (nat list,ecost) nrest" where
+definition wseek_emit :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> search_state \<Rightarrow> (nat \<times> nat list,ecost) nrest" where
   "wseek_emit TY ids state = (case state of (j,s,xs,tags,cur) \<Rightarrow> doN {
      ASSERT (1\<le>j);
      b \<leftarrow> SPECc2 ''sub'' (-) j 1;
@@ -32,9 +32,9 @@ definition wseek_emit :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> s
      vforget xs;
      mop_free tags;
      mop_free cur;
-     RETURN out })"
+     RETURN (d,out) })"
 
-definition wseek_find :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat list \<Rightarrow> scan_rows \<Rightarrow> (nat list,ecost) nrest" where
+definition wseek_find :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat list \<Rightarrow> scan_rows \<Rightarrow> (nat \<times> nat list,ecost) nrest" where
   "wseek_find TY n m start rows = doN {
      ASSERT (3<max_snat LENGTH('l) \<and> 3*n+m+1 < max_snat LENGTH('l));
      sent \<leftarrow> SPECc2 ''add'' (+) n 1;
@@ -67,14 +67,14 @@ sepref_def wseek_map_impl is "uncurry4 (PR_CONST (wseek_map TYPE('l::len2)))"
   by sepref_solver
 
 sepref_def wseek_emit_impl is "uncurry (PR_CONST (wseek_emit TYPE('l::len2)))"
-  :: "(wbcv TYPE('l))\<^sup>k *\<^sub>a (search_state_assn TYPE('l))\<^sup>d \<rightarrow>\<^sub>a wbcv TYPE('l)"
+  :: "(wbcv TYPE('l))\<^sup>k *\<^sub>a (search_state_assn TYPE('l))\<^sup>d \<rightarrow>\<^sub>a wbcw TYPE('l) \<times>\<^sub>a wbcv TYPE('l)"
   unfolding PR_CONST_def wseek_emit_def
   apply (annot_snat_const "TYPE('l)")
   by sepref_solver
 
 sepref_def wseek_find_impl is "uncurry3 (PR_CONST (wseek_find TYPE('l::len2)))"
   :: "(wbcw TYPE('l))\<^sup>k *\<^sub>a (wbcw TYPE('l))\<^sup>k *\<^sub>a (wbcv TYPE('l))\<^sup>k *\<^sub>a
-      (scan_rows_assn TYPE('l))\<^sup>k \<rightarrow>\<^sub>a wbcv TYPE('l)"
+      (scan_rows_assn TYPE('l))\<^sup>k \<rightarrow>\<^sub>a wbcw TYPE('l) \<times>\<^sub>a wbcv TYPE('l)"
   unfolding PR_CONST_def wseek_find_def
   apply (annot_snat_const "TYPE('l)")
   by sepref_solver
@@ -131,7 +131,7 @@ qed
 lemma seek_map:
   assumes out: "cycle_output j xs cur"
   shows "wseek_map TYPE('l) (eid True) xs cur (j-1) (length xs-(j-1)) \<le>
-    SPECT (emb id_cycle (lift_acost ((2*N+1) *m Kfind)))"
+    SPECT (emb (\<lambda>ys. id_cycle ys \<and> length ys=length xs-(j-1)) (lift_acost ((2*N+1) *m Kfind)))"
 proof -
   note f = output_facts[OF out]
   let ?b = "j-1" and ?len = "length xs-(j-1)"
@@ -164,14 +164,14 @@ proof -
   qed
   show ?thesis
     apply (rule spec_moreK, rule spec_postK[OF spec_weaken[OF raw costmult_mono_right[OF find_parts(2)]]])
-     apply (hypsubst, unfold eq, rule f(6))
+     apply (hypsubst, rule conjI, unfold eq, rule f(6), simp)
     using m(1) by arith
 qed
 
 lemma seek_emit:
   assumes inv: "search_inv fuel state"
   shows "wseek_emit TYPE('l) (eid True) state \<le>
-    SPECT (emb id_cycle (lift_acost ((1+(1+(2*N+1))) *m Kfind)))"
+    SPECT (emb (\<lambda>(d,ys). id_cycle ys \<and> length ys=d) (lift_acost ((1+(1+(2*N+1))) *m Kfind)))"
 proof -
   obtain j s xs a cur where eq: "state=(j,s,xs,a,cur)" by (cases state)
   note out = inv_finished[OF inv[unfolded eq]]
@@ -182,13 +182,14 @@ proof -
     apply (rule spec_bindK[OF find_sub], hypsubst)
     apply (rule spec_assertK[OF k(2)])
     apply (rule spec_bindK[OF find_sub], hypsubst)
-    by (rule seek_map[OF out])
+    apply (rule spec_bindK[OF seek_map[OF out], where b=0, unfolded add_0_right])
+    by (rule spec_retK, simp only: prod.case)
 qed
 
 theorem find_bound:
   assumes limit: "cut=3*int N-2"
   shows "wseek_find TYPE('l) N arc_count (st True) search_rows \<le>
-    SPECT (emb id_cycle (lift_acost ((100*(N+arc_count+1)) *m Kfind)))"
+    SPECT (emb (\<lambda>(d,ys). id_cycle ys \<and> length ys=d) (lift_acost ((100*(N+arc_count+1)) *m Kfind)))"
 proof -
   have a: "3<max_snat LENGTH('l) \<and> fuel < max_snat LENGTH('l)" using seek_limits(3) seek_room by simp
   have b: "2\<le>3*N" using npos by arith
