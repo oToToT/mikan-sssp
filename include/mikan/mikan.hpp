@@ -37,6 +37,10 @@ struct SolverStats {
   std::uint64_t deep_wide_cuts = 0, deep_wide_bands = 0, deep_levels = 0, deep_band_levels = 0;
   // Final merges with two or more wide cuts outward, and inward.
   std::uint64_t deep_out_chains = 0, deep_in_chains = 0;
+  // Batched split (Section 11). A rejected division either shrinks the
+  // remainder or ends with two heavy searches from the same seed set.
+  std::uint64_t batch_divisions = 0, batch_retries = 0, batch_heavy = 0;
+  std::uint64_t batch_tolerated = 0, batch_wide_cuts = 0, batch_skipped = 0;
   // Test builds: merges whose bound on the cost of an ascent was checked.
   std::uint64_t deep_checked_merges = 0;
 };
