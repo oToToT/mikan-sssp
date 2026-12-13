@@ -3,47 +3,6 @@ theory Region_Trial
   imports "Mikan_Staged.Staged_Merge" "Mikan_Math.Potential_Model"
 begin
 
-context merge_graph
-begin
-theorem padded_nonempty_potential:
-  assumes R: "restricted E cw" and parent: "finite X" "call_inv E cw X d" "P \<subseteq> X"
-    and size: "1 \<le> n" "1 \<le> d" and t: "1 \<le> t" "2*d \<le> Suc bound*t"
-    and ref: "padded_refinement E cw t P raw" "cs' = nonempty raw"
-  obtains lab where "merge = Return lab" "length lab = n"
-    "\<forall>u<n. -2 * int n \<le> lab!u \<and> lab!u \<le> 0" "feasible E cw P (lf lab)"
-proof -
-  have lower: "\<forall>(u,v)\<in>E. -2 \<le> cw u v" using lowc by auto
-  have fin: "finite P" by (simp add: P_def)
-  have ne: "P \<noteq> {}" using card_P size by auto
-  have padded: "segment cs' Q" if "Correctness.walk E Q" "set Q \<subseteq> P" "posc cw Q < t" for Q
-    unfolding ref(2) segment_nonempty by (rule padded_refinement_segment[OF ref(1) that])
-  have cov: "covers P cs'"
-  proof (unfold covers_def, intro ballI)
-    fix x assume "x \<in> P"
-    then have "segment cs' [x]" using padded[of "[x]"] t(1) by simp
-    then show "\<exists>j<length cs'. x \<in> cs' ! j" by (auto simp: segment_def)
-  qed
-  show thesis
-  proof (cases merge)
-    case (Return lab) then show thesis using merge_valid(1)[OF size(1) Return] that by blast
-  next
-    case NegCycle
-    have nf: "\<not> below_floor"
-      using walk_floor[OF R lower fin] unfolding below_floor_iff by fastforce
-    let ?k = "min (Suc bound) n"
-    obtain l f where run: "rounds E cw P cs' ?k l f"
-      and changing: "\<forall>r<?k. \<exists>v\<in>P. l (Suc r) v \<noteq> f r v"
-      using merge_valid(2)[OF size(1) NegCycle] nf by blast
-    have settled: "\<forall>v\<in>P. l ?k v = f (?k-1) v"
-      by (rule stage_merge_returns[OF R lower parent ne size(2) t(1) cov _ t(2), unfolded card_P];
-          fact)
-    have k: "Suc (?k-1) = ?k" using size(1) by simp
-    have "?k-1 < ?k" using k by (metis lessI)
-    with changing settled k show thesis by metis
-  qed
-qed
-end
-
 type_synonym region_labels = "nat list \<times> int list"
 definition valid_region where
   "valid_region E c P vs ys \<longleftrightarrow> distinct vs \<and> set vs=P \<and> length ys=length vs \<and>
@@ -65,12 +24,19 @@ definition combine where
     merge_ctx.merge st to eid cst vs (potential_ops.region vs (replicate N 0))
        (filter (\<lambda>z. fst z\<noteq>[]) ks) bound)"
 
-theorem combine_labels:
+text \<open>Both merges use the same indexing and validity argument. Their
+  covers differ in how they force the final round to leave all labels
+  unchanged. Only that step depends on the shape of the cover.\<close>
+
+lemma edge_lower: "\<forall>(u,v)\<in>E. -2 \<le> c u v" using lower by auto
+
+lemma combine_settled:
   assumes vs: "distinct vs" "set vs\<subseteq>{..<N}"
     and kids: "list_all2 (\<lambda>A (us,ys). valid_region E c A us ys) As ks"
-    and ref: "padded_refinement E c t (set vs) As"
-    and parent: "set vs\<subseteq>X" "finite X" "call_inv E c X d"
-    and cap: "1\<le>d" "1\<le>t" "2*d\<le>Suc b*t"
+    and un: "\<Union>(set As) = set vs"
+    and settled: "\<And>l f. restricted E c \<Longrightarrow> set vs \<noteq> {} \<Longrightarrow>
+      rounds E c (set vs) (nonempty As) (min (Suc b) (card (set vs))) l f \<Longrightarrow>
+      (\<forall>v\<in>set vs. l (min (Suc b) (card (set vs))) v = f (min (Suc b) (card (set vs)) - 1) v)"
   shows "(\<forall>ys. combine vs ks b=Return ys \<longrightarrow> valid_region E c (set vs) vs ys) \<and>
     (restricted E c \<longrightarrow> (\<exists>ys. combine vs ks b=Return ys))"
 proof (cases "vs=[]")
@@ -85,7 +51,6 @@ next
     by (induction rule: list_all2_induct) (auto simp: valid_region_def split: prod.splits)
   have sets: "map (set o fst) ks=As" using kids
     by (induction rule: list_all2_induct) (auto simp: valid_region_def split: prod.splits)
-  have un: "\<Union>(set As)=set vs" using ref by (induction rule: padded_refinement.induct) (auto simp: padded_split_def)
   have sub: "set us\<subseteq>set vs" if "(us,ys)\<in>set ks" for us ys
   proof -
     have "set us\<in>set As" using imageI[OF that, of "set o fst"] by (simp only: sets[symmetric] set_map comp_apply fst_conv)
@@ -120,10 +85,48 @@ next
     by (induction ks) auto
   have cs: "M.cs'=nonempty As" unfolding prune[symmetric] M.cs'_def M.cvs_def M.m_def
     by (rule nth_equalityI) simp_all
-  have solved: "\<exists>ys. M.merge=Return ys" if "restricted E c"
-    by (rule M.padded_nonempty_potential[OF that parent(2,3) parent(1)[folded M.P_def] n cap
-           ref[folded M.P_def] cs]) blast
+  have solved: "\<exists>ys. M.merge=Return ys" if R: "restricted E c"
+  proof (cases M.merge)
+    case (Return lab) then show ?thesis by blast
+  next
+    case NegCycle
+    have fin: "finite M.P" and nonempty: "M.P \<noteq> {}" using ne by (simp_all add: M.P_def)
+    have nf: "\<not> M.below_floor"
+      using walk_floor[OF R edge_lower fin] unfolding M.below_floor_iff by fastforce
+    let ?k = "min (Suc b) M.n"
+    obtain l f where rounds: "rounds E c M.P M.cs' ?k l f"
+      and changing: "\<forall>r<?k. \<exists>v\<in>M.P. l (Suc r) v \<noteq> f r v"
+      using M.merge_valid(2)[OF n NegCycle] nf by blast
+    have stable: "\<forall>v\<in>M.P. l ?k v = f (?k-1) v"
+      by (rule settled[folded M.P_def, unfolded M.card_P, OF R nonempty rounds[unfolded cs]])
+    have k: "Suc (?k-1) = ?k" using n by simp
+    have "?k-1 < ?k" using k by (metis lessI)
+    with changing stable k show ?thesis by metis
+  qed
   show ?thesis unfolding run using valid solved by blast
+qed
+
+theorem combine_labels:
+  assumes vs: "distinct vs" "set vs\<subseteq>{..<N}"
+    and kids: "list_all2 (\<lambda>A (us,ys). valid_region E c A us ys) As ks"
+    and ref: "padded_refinement E c t (set vs) As"
+    and parent: "set vs\<subseteq>X" "finite X" "call_inv E c X d"
+    and cap: "1\<le>d" "1\<le>t" "2*d\<le>Suc b*t"
+  shows "(\<forall>ys. combine vs ks b=Return ys \<longrightarrow> valid_region E c (set vs) vs ys) \<and>
+    (restricted E c \<longrightarrow> (\<exists>ys. combine vs ks b=Return ys))"
+proof -
+  have un: "\<Union>(set As)=set vs" using ref by (induction rule: padded_refinement.induct) (auto simp: padded_split_def)
+  have padded: "segment (nonempty As) Q" if "Correctness.walk E Q" "set Q \<subseteq> set vs" "posc c Q < t" for Q
+    unfolding segment_nonempty by (rule padded_refinement_segment[OF ref that])
+  have cov: "covers (set vs) (nonempty As)"
+  proof (unfold covers_def, intro ballI)
+    fix x assume "x \<in> set vs"
+    then have "segment (nonempty As) [x]" using padded[of "[x]"] cap(2) by simp
+    then show "\<exists>j<length (nonempty As). x \<in> (nonempty As) ! j" by (auto simp: segment_def)
+  qed
+  show ?thesis
+    by (rule combine_settled[OF vs kids un],
+        rule stage_merge_returns[OF _ edge_lower parent(2,3,1) _ cap(1,2) cov padded cap(3)]) assumption+
 qed
 end
 

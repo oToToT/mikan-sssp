@@ -10,7 +10,7 @@ text \<open>
     cut down to \<open>U\<close>, so the padded-refinement theorem bounds its rounds by \<open>2d/t\<close>.
   \<^item> The outer merge runs on the whole piece. Its pieces are the exact leaves of a tree of
     cuts and the bands around the cuts, in tree order. A leaf takes its labels from its padded
-    child and a band from the inner result. \<open>band_potential\<close> bounds its rounds by \<open>2d/(w+1)\<close>.
+    child and a band from the inner result. \<open>stage_band_returns\<close> bounds its rounds by \<open>2d/(w+1)\<close>.
 
   A label vector restricted to a subset is feasible there, but its range can exceed what a
   merge accepts. \<open>squeeze_labels\<close> sorts the labels, caps every gap at two and puts the
@@ -134,57 +134,11 @@ theorem combine_band_labels:
     and cap: "1\<le>d" "2*d \<le> Suc b * Suc w"
   shows "(\<forall>ys. combine vs ks b=Return ys \<longrightarrow> valid_region E c (set vs) vs ys) \<and>
     (restricted E c \<longrightarrow> (\<exists>ys. combine vs ks b=Return ys))"
-proof (cases "vs=[]")
-  case True then show ?thesis by (simp add: combine_def valid_region_def)
-next
-  case ne: False
-  let ?ks="filter (\<lambda>z. fst z\<noteq>[]) ks"
-  let ?ix="potential_ops.region vs (replicate N 0)"
-  have ix: "length ?ix=N" "\<And>i. i<length vs \<Longrightarrow> ?ix!(vs!i)=i"
-    by (rule potential_ops.region_props[OF vs]; simp)+
-  have labels: "\<forall>(us,ys)\<in>set ks. valid_region E c (set us) us ys" using kids
-    by (induction rule: list_all2_induct) (auto simp: valid_region_def split: prod.splits)
-  have sets: "map (set o fst) ks=As" using kids
-    by (induction rule: list_all2_induct) (auto simp: valid_region_def split: prod.splits)
+proof -
   have un: "\<Union>(set As)=set vs" using pieces_union[of w tr] tree(2,3) by simp
-  have sub: "set us\<subseteq>set vs" if "(us,ys)\<in>set ks" for us ys
-  proof -
-    have "set us\<in>set As" using imageI[OF that, of "set o fst"] by (simp only: sets[symmetric] set_map comp_apply fst_conv)
-    then show ?thesis using un by blast
-  qed
-  have inside: "fst (?ks!j)\<noteq>[] \<and> set(fst(?ks!j))\<subseteq>set vs \<and>
-      valid_region E c (set(fst(?ks!j))) (fst(?ks!j)) (snd(?ks!j))" if j: "j<length ?ks" for j
-  proof -
-    have mem: "?ks!j\<in>set ?ks" by (rule nth_mem[OF j])
-    obtain us ys where pair: "?ks!j=(us,ys)" by (cases "?ks!j")
-    from mem have k: "us\<noteq>[]" "(us,ys)\<in>set ks" by (simp_all add: pair)
-    show ?thesis using k(1) bspec[OF labels k(2)] sub[OF k(2)] by (simp add: pair)
-  qed
-  interpret M: merge_graph N st to eid cst vs ?ix ?ks b E c
-    apply unfold_locales
-    apply (rule csr | rule heads | rule edge | rule incident | rule lower | rule vs | rule ix | assumption)+
-    by (use inside in \<open>auto simp: merge_ctx.n_def merge_ctx.m_def merge_ctx.cvs_def merge_ctx.cys_def valid_region_def\<close>)
-  have run: "combine vs ks b=M.merge" by (simp add: combine_def ne)
-  have n: "1\<le>M.n" unfolding M.n_def using ne by (cases vs) auto
-  have valid: "valid_region E c (set vs) vs ys" if "M.merge=Return ys" for ys
-  proof -
-    note labels=M.merge_valid(1)[OF n that]
-    have feas: "ys!j\<le>ys!i+c (vs!i) (vs!j)" if ij: "i<length vs" "j<length vs" and arc: "(vs!i,vs!j)\<in>E" for i j
-    proof -
-      have "M.lf ys (vs!j)\<le>M.lf ys (vs!i)+c (vs!i) (vs!j)"
-        using labels nth_mem[OF ij(1)] nth_mem[OF ij(2)] arc unfolding feasible_def M.P_def by blast
-      then show ?thesis by (simp only: M.lf_def ix(2)[OF ij(1)] ix(2)[OF ij(2)])
-    qed
-    show ?thesis using labels vs(1) feas by (auto simp: valid_region_def M.n_def)
-  qed
-  have prune: "map (set o fst) ?ks = nonempty As" unfolding sets[symmetric] nonempty_def
-    by (induction ks) auto
-  have cs: "M.cs'=nonempty (pieces w tr)" unfolding tree(3)[symmetric] prune[symmetric] M.cs'_def M.cvs_def M.m_def
-    by (rule nth_equalityI) simp_all
-  have returns: "\<exists>ys. M.merge=Return ys" if "restricted E c"
-    by (rule M.band_potential[OF that parent(2,3) parent(1)[folded M.P_def] n cap tree(1)
-           tree(2)[folded M.P_def] cs]) blast
-  show ?thesis unfolding run using valid returns by blast
+  note stable = stage_band_returns[OF _ edge_lower parent(2,3) _ _ cap(1) tree(1) cap(2),
+      unfolded tree(2) tree(3)[symmetric]]
+  show ?thesis by (rule combine_settled[OF vs kids un], rule stable) (use parent(1) in blast)+
 qed
 
 end

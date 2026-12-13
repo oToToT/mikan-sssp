@@ -561,44 +561,4 @@ proof -
   show ?thesis by (rule merge_returns[OF R lower fin A(2) inv d cov bc _ cap B run]) simp
 qed
 
-context merge_graph
-begin
-
-theorem band_potential:
-  assumes R: "restricted E cw" and parent: "finite X" "call_inv E cw X d" "P \<subseteq> X"
-    and size: "1 \<le> n" "1 \<le> d" and cap: "2*d \<le> Suc bound * Suc w"
-    and tree: "cut_ok E cw t" "verts t = P" "cs' = nonempty (pieces w t)"
-  obtains lab where "merge = Return lab" "length lab = n"
-    "\<forall>u<n. -2 * int n \<le> lab!u \<and> lab!u \<le> 0" "feasible E cw P (lf lab)"
-proof -
-  have lower: "\<forall>(u,v)\<in>E. -2 \<le> cw u v" using lowc by auto
-  have fin: "finite P" by (simp add: P_def)
-  have ne: "P \<noteq> {}" using card_P size by auto
-  show thesis
-  proof (cases merge)
-    case (Return lab) then show thesis using merge_valid(1)[OF size(1) Return] that by blast
-  next
-    case NegCycle
-    have nf: "\<not> below_floor"
-      using walk_floor[OF R lower fin] unfolding below_floor_iff by fastforce
-    let ?k = "min (Suc bound) n"
-    obtain l f where run: "rounds E cw P cs' ?k l f"
-      and changing: "\<forall>r<?k. \<exists>v\<in>P. l (Suc r) v \<noteq> f r v"
-      using merge_valid(2)[OF size(1) NegCycle] nf by blast
-    have run': "rounds E cw (verts t) (nonempty (pieces w t))
-        (min (Suc bound) (card (verts t))) l f"
-      using run tree(2,3) card_P by simp
-    have "\<forall>v\<in>verts t. l (min (Suc bound) (card (verts t))) v
-        = f (min (Suc bound) (card (verts t)) - 1) v"
-      by (rule stage_band_returns[OF R lower parent(1,2) _ _ size(2) tree(1) cap run'])
-        (use tree(2) parent(3) ne in simp_all)
-    then have settled: "\<forall>v\<in>P. l ?k v = f (?k-1) v" using tree(2) card_P by simp
-    have k: "Suc (?k-1) = ?k" using size(1) by simp
-    have "?k-1 < ?k" using k by (metis lessI)
-    with changing settled k show thesis by metis
-  qed
-qed
-
-end
-
 end
