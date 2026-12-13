@@ -130,7 +130,7 @@ proof -
   have VP: "\<forall>z\<in>set Ps. z < length pa \<and> z < length qa" unfolding pa(1) qa(1) Ps(2) using P region by blast
   have fit_radius: "radius \<le> D" using narrow by (rule order_trans) simp
   note W = whsets_full_simr[where T="G.vol P", OF refl refl v(1,2) order_trans[OF a(1) H(1)] order_trans[OF a(2) H(1)]
-    order_trans[OF b(1) H(1)] order_trans[OF b(2) H(1)] HM thin_fit[OF H(2,3) fit] fit_radius length pos v(3,4) refl f VP Khs_parts wfR2_Khs]
+    order_trans[OF b(1) H(1)] order_trans[OF b(2) H(1)] HM thin_fit[OF H(2,3) fit] fit_radius length pos v(3,4) refl f VP Khs_parts Run.peel_widths_axioms]
   note r = record_node_spec[OF narrow P Ps big tr pa qa]
   have lim: "68*length Ps + 124*length (map hrec pts) + 124*length (map hrec qts) + 280 \<le> 316*G.vol P + 280"
     using np a(1) b(1) by arith
@@ -208,7 +208,7 @@ theorem wthin_wide_spec:
     and m: "length mass = N"
     and scratch: "zeroed pa" "zeroed qa" and H: "bconst H"
     and fit: "(H+8)*(H+8)*(H+8) < max_snat LENGTH('l::len2)"
-  shows "wthin_end TYPE('l) mass D d (grid_words D Gr.G1 Gr.H1) Ps (length Ps) (G.vol P) pts qts pa qa \<le>
+  shows "wthin_end TYPE('l) mass D d (grid_words D Gr.Go Gr.He) Ps (length Ps) (G.vol P) pts qts pa qa \<le>
      SPECT (emb (Wide.thin_result Ps P S pa qa) (lift_acost ((316 * G.vol P + 280) *m Kthin)))"
   by (rule Wide.wthin_end_spec[OF order_refl P Ps big tr m _ _ _ _ thin_parameters[OF P H] fit])
      (use scratch in \<open>simp_all add: zeroed_def\<close>)

@@ -60,90 +60,21 @@ end
 context thin_grid
 begin
 
-text \<open>The two passes in @{const gpick} search blocks and then the
-  middle half of the chosen block. Each failed test advances the cursor
-  by at least one record. The time bound therefore depends on the trace
-  length, even when there are many more shells than vertices.\<close>
+text \<open>Three monotone scans pick an outer block, a run, and a shell.
+  Every failed test advances at least one record, independent of
+  the number of empty shells in the chosen interval.\<close>
 
 abbreviation "record_pick T ps \<equiv> gpick mass ps D width blocks B.hS T"
 
 lemma shell_grid: "hvr D B.hS = B.hvrad" by (rule ext) (simp add: hvr_def B.hvrad_def)
 
 lemma record_pick_spec: "tval (record_pick T ps) = thin_pick T (\<lambda>i. prefix_weight mass ps (B.hvrad i))" "ttime (record_pick T ps) \<le> 92 * length ps + 110"
-proof -
-  let ?r1 = "\<lambda>i. B.hvrad (4*width*i)"
-  have m1: "?r1 i \<le> ?r1 (Suc i)" for i by (rule B.hvrad_mono) simp
-  have m2: "B.hvrad i \<le> B.hvrad (Suc i)" for i by (rule B.hvrad_mono) simp
-  obtain p0 s0 where c0: "tval (adv mass ps (B.hvrad 0) (0, 0)) = (p0, s0)" by (metis prod.exhaust)
-  have ps0: "p0 = cnt ps (?r1 0)" "s0 = prefix_weight mass ps (?r1 0)" using adv0(1)[of mass ps "B.hvrad 0"] c0 by simp_all
-  have t0: "ttime (adv mass ps (B.hvrad 0) (0, 0)) \<le> 6 * length ps + 3"
-    using adv0(2)[of mass ps "B.hvrad 0"] cnt_le[of ps "B.hvrad 0"] by linarith
-  note G1 = gpass_spec[where \<rho> = ?r1 and a = 0 and e = blocks and \<theta> = "T div blocks", OF m1 le0 ps0]
-  let ?f1 = "List.find (\<lambda>i. prefix_weight mass ps (?r1 (Suc i)) - prefix_weight mass ps (?r1 i) \<le> T div blocks) [0..<blocks]"
-  let ?g1 = "gpass mass ps ?r1 (T div blocks) blocks (0, p0, s0, None)"
-  have "tval (record_pick T ps) = thin_pick T (\<lambda>i. prefix_weight mass ps (B.hvrad i)) \<and> ttime (record_pick T ps) \<le> 92 * length ps + 110"
-  proof (cases ?f1)
-    case None
-    have v: "tval (record_pick T ps) = 0" and t: "ttime (record_pick T ps) = ttime (adv mass ps (B.hvrad 0) (0, 0)) + ttime ?g1 + 3"
-      using G1(1) None by (simp_all add: gpick_def gab_def shell_grid c0)
-    have "thin_pick T (\<lambda>i. prefix_weight mass ps (B.hvrad i)) = 0" using None by (simp add: thin_pick_def)
-    then show ?thesis using v t t0 G1(2) by simp
-  next
-    case (Some k0)
-    have k0: "k0 < blocks" using Some by (auto simp: find_Some_iff)
-    obtain p1 s1 where c1: "tval (adv mass ps (B.hvrad (4*width*k0+width)) (0, 0)) = (p1, s1)" by (metis prod.exhaust)
-    have ps1: "p1 = cnt ps (B.hvrad (4*width*k0+width))" "s1 = prefix_weight mass ps (B.hvrad (4*width*k0+width))"
-      using adv0(1)[of mass ps "B.hvrad (4*width*k0+width)"] c1 by simp_all
-    have t1: "ttime (adv mass ps (B.hvrad (4*width*k0+width)) (0, 0)) \<le> 6 * length ps + 3"
-      using adv0(2)[of mass ps "B.hvrad (4*width*k0+width)"] cnt_le[of ps "B.hvrad (4*width*k0+width)"] by linarith
-    have ae: "4*width*k0+width \<le> 4*width*k0+3*width" by simp
-    note G2 = gpass_spec[where \<rho> = B.hvrad and \<theta> = "T div blocks div (2*width)", OF m2 ae ps1]
-    let ?g2 = "gpass mass ps B.hvrad (T div blocks div (2*width)) (4*width*k0+3*width) (4*width*k0+width, p1, s1, None)"
-    let ?f2 = "List.find (\<lambda>i. prefix_weight mass ps (B.hvrad (Suc i)) - prefix_weight mass ps (B.hvrad i)
-        \<le> T div blocks div (2*width)) [4*width*k0+width..<4*width*k0+3*width]"
-    have v: "tval (record_pick T ps) = (case ?f2 of None \<Rightarrow> 0 | Some j \<Rightarrow> j)"
-      and t: "ttime (record_pick T ps) = ttime (adv mass ps (B.hvrad 0) (0, 0)) + ttime ?g1 +
-         (ttime (adv mass ps (B.hvrad (4*width*k0+width)) (0, 0)) + ttime ?g2 + 7)"
-      using G1(1) G2(1) Some by (simp_all add: gpick_def gab_def shell_grid c0 c1)
-    have "thin_pick T (\<lambda>i. prefix_weight mass ps (B.hvrad i)) = (case ?f2 of None \<Rightarrow> 0 | Some j \<Rightarrow> j)"
-      using Some by (simp add: thin_pick_def)
-    then show ?thesis using v t t0 t1 G1(2) G2(2) by simp
-  qed
-  then show "tval (record_pick T ps) = thin_pick T (\<lambda>i. prefix_weight mass ps (B.hvrad i))" "ttime (record_pick T ps) \<le> 92 * length ps + 110" by blast+
-qed
+  by (simp_all only: gpick_def thin_pick_def tick_simps shell_grid order_refl)
 
 lemma thin_pick_on_prefix:
   assumes same: "\<And>j. j \<le> B.hS \<Longrightarrow> u j = v j"
   shows "thin_pick T u = thin_pick T v"
-proof -
-  have f1: "List.find (\<lambda>k. u (4*width*Suc k) - u (4*width*k) \<le> T div blocks) [0..<blocks] =
-      List.find (\<lambda>k. v (4*width*Suc k) - v (4*width*k) \<le> T div blocks) [0..<blocks]"
-  proof (rule find_cong[OF refl])
-    fix k assume "k \<in> set [0..<blocks]"
-    then have k: "k < blocks" by simp
-    have top: "4*width*Suc k \<le> B.hS" unfolding length by (rule mult_le_mono2) (use k in simp)
-    have low: "4*width*k \<le> B.hS" using top by simp
-    show "(u (4*width*Suc k) - u (4*width*k) \<le> T div blocks) = (v (4*width*Suc k) - v (4*width*k) \<le> T div blocks)"
-      using same[OF top] same[OF low] by simp
-  qed
-  show ?thesis
-  proof (cases "List.find (\<lambda>k. v (4*width*Suc k) - v (4*width*k) \<le> T div blocks) [0..<blocks]")
-    case None then show ?thesis using f1 by (simp add: thin_pick_def)
-  next
-    case (Some k)
-    have k: "k < blocks" using Some by (auto simp: find_Some_iff)
-    have top: "4*width*Suc k \<le> B.hS" unfolding length by (rule mult_le_mono2) (use k in simp)
-    have f2: "List.find (\<lambda>j. u (Suc j) - u j \<le> T div blocks div (2*width)) [4*width*k+width..<4*width*k+3*width] =
-        List.find (\<lambda>j. v (Suc j) - v j \<le> T div blocks div (2*width)) [4*width*k+width..<4*width*k+3*width]"
-    proof (rule find_cong[OF refl])
-      fix j assume "j \<in> set [4*width*k+width..<4*width*k+3*width]"
-      then have j: "Suc j \<le> B.hS" "j \<le> B.hS" using top by simp_all
-      show "(u (Suc j) - u j \<le> T div blocks div (2*width)) = (v (Suc j) - v j \<le> T div blocks div (2*width))"
-        using same[OF j(1)] same[OF j(2)] by simp
-    qed
-    show ?thesis using f1 f2 Some by (simp add: thin_pick_def)
-  qed
-qed
+  unfolding thin_pick_def by (rule Run.fine_local[OF same[unfolded length]])
 
 lemma record_index:
   assumes tr: "thin_trace U S out ps"
