@@ -287,12 +287,15 @@ definition cut_bill_ok :: "nat set \<Rightarrow> nat set \<times> nat set \<time
 
 text \<open>The cores of the winning side are disjoint and leave the remainder, so their masses and
   the remainder add up to the piece.\<close>
-lemma collect_ledger:
+lemma collect_mass:
+  fixes cut_paid :: "nat set \<times> nat set \<times> nat set \<Rightarrow> bool"
   assumes run: "band_collect G.vol P btr cs U W = Some (Band_Side side xs R)"
-    and sub: "U \<subseteq> P" "W \<subseteq> P" and P: "P \<subseteq> V" and ok: "trial_ok P btr" and thin: "trial_thin P btr"
+    and sub: "U \<subseteq> P" "W \<subseteq> P" and P: "P \<subseteq> V"
+    and charge: "\<And>U W s out A B Z. U \<subseteq> P \<Longrightarrow> W \<subseteq> P \<Longrightarrow> s \<in> U \<inter> W \<Longrightarrow>
+      btr U W s = Band_Cut out A B Z \<Longrightarrow> A \<subseteq> (if out then U else W) \<and> cut_paid (A,B,Z)"
   shows "R \<subseteq> (if side then U else W) \<and>
     G.vol (if side then U else W) = G.vol R + sum_list (map (G.vol \<circ> fst) xs) \<and>
-    (\<forall>x\<in>set xs. cut_bill_ok P x)"
+    (\<forall>x\<in>set xs. cut_paid x)"
 using run sub proof (induction cs arbitrary: U W xs)
   case Nil
   then have "xs = [] \<and> R = (if side then U else W)" by (auto split: if_splits)
@@ -319,18 +322,9 @@ next
         case Band_Heavy then show ?thesis using run big su by simp
       next
         case (Band_Cut out A B Z)
-        note cs = trial_ok_cases(2)[OF ok Cons.prems(2,3) su Band_Cut]
-        have th: "G.vol Z \<le> G.vol A * (deficit (G.vol P) (G.vol A) * bG) div (12*L)" "8 * G.vol A < G.vol P"
-          using thin Cons.prems(2,3) su Band_Cut unfolding trial_thin_def by blast+
         let ?S = "if out then U else W"
-        have AS: "A \<subseteq> B" "B \<subseteq> ?S" "?S \<subseteq> P" using cs Cons.prems(2,3) by auto
-        have gain: "G.vol B - G.vol A \<le> fraction (G.vol A) (bits (G.vol P div G.vol A) - 1) (24*L)"
-          using cs by blast
-        have pad: "24*G.vol B \<le> 25*G.vol A" by (rule integer_light_pad[OF G.vol_le[OF P] G.L_pos gain])
-        have ZS: "Z \<subseteq> P" using cs AS(3) unfolding band_def by auto
-        have "1 \<le> G.vol A" by (rule G.vol_pos) (use cs AS P in blast)+
-        then have Apos: "0 < G.vol A" by simp
-        have cut_ok: "cut_bill_ok P (A,B,Z)" unfolding cut_bill_ok_def using AS gain pad th ZS Apos by auto
+        have cut: "A \<subseteq> ?S \<and> cut_paid (A,B,Z)" by (rule charge[OF Cons.prems(2,3) su Band_Cut])
+        have AS: "A \<subseteq> ?S" "?S \<subseteq> P" using cut Cons.prems(2,3) by auto
         have split: "G.vol ?S = G.vol A + G.vol (?S - A)"
         proof -
           have "G.vol (?S - A) = G.vol ?S - G.vol A" by (rule G.vol_diff) (use AS P in blast)+
@@ -342,27 +336,38 @@ next
           using run big su Band_Cut by (auto split: if_splits)
         obtain xs' where r': "r' = Band_Side side xs' R" and xs: "xs = (if out = side then (A,B,Z)#xs' else xs')"
           using j by (cases r') auto
-        show ?thesis
-        proof (cases out)
-          case True
-          have rec1: "band_collect G.vol P btr ss (U-A) W = Some (Band_Side side xs' R)" using rec r' True by simp
-          have ih: "R \<subseteq> (if side then U-A else W) \<and>
-              G.vol (if side then U-A else W) = G.vol R + sum_list (map (G.vol \<circ> fst) xs') \<and>
-              (\<forall>x\<in>set xs'. cut_bill_ok P x)"
-            by (rule Cons.IH[OF rec1 _ Cons.prems(3)]) (use Cons.prems(2) in blast)
-          show ?thesis using ih xs True split cut_ok by (cases side) (auto simp: comp_def)
-        next
-          case False
-          have rec1: "band_collect G.vol P btr ss U (W-A) = Some (Band_Side side xs' R)" using rec r' False by simp
-          have ih: "R \<subseteq> (if side then U else W-A) \<and>
-              G.vol (if side then U else W-A) = G.vol R + sum_list (map (G.vol \<circ> fst) xs') \<and>
-              (\<forall>x\<in>set xs'. cut_bill_ok P x)"
-            by (rule Cons.IH[OF rec1 Cons.prems(2)]) (use Cons.prems(3) in blast)
-          show ?thesis using ih xs False split cut_ok by (cases side) (auto simp: comp_def)
-        qed
+        let ?U = "if out then U-A else U"
+        let ?W = "if out then W else W-A"
+        have rec1: "band_collect G.vol P btr ss ?U ?W = Some (Band_Side side xs' R)"
+          using rec r' by (cases out) simp_all
+        have sub: "?U \<subseteq> P" "?W \<subseteq> P" using Cons.prems(2,3) by auto
+        show ?thesis using Cons.IH[OF rec1 sub] xs split cut by (cases out; cases side) (auto simp: comp_def)
       qed
     qed
   qed
+qed
+
+lemma collect_ledger:
+  assumes run: "band_collect G.vol P btr cs U W = Some (Band_Side side xs R)"
+    and sub: "U \<subseteq> P" "W \<subseteq> P" and P: "P \<subseteq> V" and ok: "trial_ok P btr" and thin: "trial_thin P btr"
+  shows "R \<subseteq> (if side then U else W) \<and>
+    G.vol (if side then U else W) = G.vol R + sum_list (map (G.vol \<circ> fst) xs) \<and>
+    (\<forall>x\<in>set xs. cut_bill_ok P x)"
+proof (rule collect_mass[OF run sub P])
+  fix U W s out A B Z
+  assume sub: "U \<subseteq> P" "W \<subseteq> P" and su: "s \<in> U \<inter> W" and cut: "btr U W s = Band_Cut out A B Z"
+  note cs = trial_ok_cases(2)[OF ok sub su cut]
+  have th: "G.vol Z \<le> G.vol A * (deficit (G.vol P) (G.vol A) * bG) div (12*L)" "8 * G.vol A < G.vol P"
+    using thin sub su cut unfolding trial_thin_def by blast+
+  let ?S = "if out then U else W"
+  have AS: "A \<subseteq> B" "B \<subseteq> ?S" "?S \<subseteq> P" using cs sub by auto
+  have gain: "G.vol B - G.vol A \<le> fraction (G.vol A) (bits (G.vol P div G.vol A) - 1) (24*L)"
+    using cs by blast
+  have pad: "24*G.vol B \<le> 25*G.vol A" by (rule integer_light_pad[OF G.vol_le[OF P] G.L_pos gain])
+  have ZS: "Z \<subseteq> P" using cs AS(3) unfolding band_def by auto
+  have "1 \<le> G.vol A" by (rule G.vol_pos) (use cs AS P in blast)+
+  then have Apos: "0 < G.vol A" by simp
+  show "A \<subseteq> ?S \<and> cut_bill_ok P (A,B,Z)" unfolding cut_bill_ok_def using AS gain pad th ZS Apos by auto
 qed
 
 subsection \<open>The merge bill of a node\<close>

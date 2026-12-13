@@ -86,68 +86,11 @@ lemma cap_ledger:
   shows "R \<subseteq> (if side then U else W) \<and>
     G.vol (if side then U else W) = G.vol R + sum_list (map (G.vol \<circ> fst) xs) \<and>
     (\<forall>x\<in>set xs. cap_paid P x)"
-using run sub proof (induction cs arbitrary: U W xs)
-  case Nil
-  then have "xs = [] \<and> R = (if side then U else W)" by (auto split: if_splits)
-  then show ?case by simp
-next
-  case (Cons s ss)
-  note run = Cons.prems(1)
-  show ?case
-  proof (cases "4*G.vol U\<le>3*G.vol P \<or> 4*G.vol W\<le>3*G.vol P")
-    case True
-    then have "xs = [] \<and> R = (if side then U else W)" using run by (auto split: if_splits)
-    then show ?thesis by simp
-  next
-    case big: False
-    show ?thesis
-    proof (cases "s\<in>U\<inter>W")
-      case False
-      then have "band_collect G.vol P (cap_budget_trial P) ss U W = Some (Band_Side side xs R)" using run big by simp
-      then show ?thesis by (rule Cons.IH[OF _ Cons.prems(2,3)])
-    next
-      case su: True
-      show ?thesis
-      proof (cases "cap_budget_trial P U W s")
-        case Band_Heavy then show ?thesis using run big su by simp
-      next
-        case (Band_Cut out A B Z)
-        note pay = cap_charge[OF P Cons.prems(2,3) su Band_Cut]
-        let ?S = "if out then U else W"
-        have AS: "A \<subseteq> ?S" "?S \<subseteq> P" using pay(1) Cons.prems(2,3) by auto
-        have cut_ok: "cap_paid P (A,B,Z)" using pay(2) by (simp add: cap_paid_def)
-        have split: "G.vol ?S = G.vol A + G.vol (?S - A)"
-        proof -
-          have "G.vol (?S - A) = G.vol ?S - G.vol A" by (rule G.vol_diff) (use AS P in blast)+
-          moreover have "G.vol A \<le> G.vol ?S" by (rule G.vol_mono) (use AS P in blast)+
-          ultimately show ?thesis by simp
-        qed
-        let ?rec = "if out then band_collect G.vol P (cap_budget_trial P) ss (U-A) W else band_collect G.vol P (cap_budget_trial P) ss U (W-A)"
-        obtain r' where rec: "?rec = Some r'" and j: "join_cut out (A,B,Z) r' = Band_Side side xs R"
-          using run big su Band_Cut by (auto split: if_splits)
-        obtain xs' where r': "r' = Band_Side side xs' R" and xs: "xs = (if out = side then (A,B,Z)#xs' else xs')"
-          using j by (cases r') auto
-        show ?thesis
-        proof (cases out)
-          case True
-          have rec1: "band_collect G.vol P (cap_budget_trial P) ss (U-A) W = Some (Band_Side side xs' R)" using rec r' True by simp
-          have ih: "R \<subseteq> (if side then U-A else W) \<and>
-              G.vol (if side then U-A else W) = G.vol R + sum_list (map (G.vol \<circ> fst) xs') \<and>
-              (\<forall>x\<in>set xs'. cap_paid P x)"
-            by (rule Cons.IH[OF rec1 _ Cons.prems(3)]) (use Cons.prems(2) in blast)
-          show ?thesis using ih xs True split cut_ok by (cases side) (auto simp: comp_def)
-        next
-          case False
-          have rec1: "band_collect G.vol P (cap_budget_trial P) ss U (W-A) = Some (Band_Side side xs' R)" using rec r' False by simp
-          have ih: "R \<subseteq> (if side then U else W-A) \<and>
-              G.vol (if side then U else W-A) = G.vol R + sum_list (map (G.vol \<circ> fst) xs') \<and>
-              (\<forall>x\<in>set xs'. cap_paid P x)"
-            by (rule Cons.IH[OF rec1 Cons.prems(2)]) (use Cons.prems(3) in blast)
-          show ?thesis using ih xs False split cut_ok by (cases side) (auto simp: comp_def)
-        qed
-      qed
-    qed
-  qed
+proof (rule B.collect_mass[OF run sub P])
+  fix U W s out A B Z
+  assume sub: "U \<subseteq> P" "W \<subseteq> P" and su: "s \<in> U \<inter> W" and cut: "cap_budget_trial P U W s = Band_Cut out A B Z"
+  show "A \<subseteq> (if out then U else W) \<and> cap_paid P (A,B,Z)"
+    using cap_charge[OF P sub su cut] by (simp add: cap_paid_def)
 qed
 
 lemma cap_side_charge:
