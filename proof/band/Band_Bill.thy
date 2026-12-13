@@ -887,12 +887,342 @@ text \<open>The call tree follows \<open>band_regions\<close>. A trial that asks
   a split only for regions with over sixteen vertices and \<open>d \<ge> 2\<close>.
   Empty children return at once and are omitted.\<close>
 
-fun band_calls :: "(nat\<Rightarrow>nat\<Rightarrow>int) \<Rightarrow> nat \<Rightarrow> nat set \<Rightarrow> nat \<Rightarrow> nat call" where
-  "band_calls c 0 X inc = Call X (min inc (4*card X)) []"
-| "band_calls c (Suc k) X inc = (let d = min inc (4*card X) in
+fun region_calls :: "(nat set \<Rightarrow> nat \<Rightarrow> band_node) \<Rightarrow> (nat\<Rightarrow>nat\<Rightarrow>int) \<Rightarrow> nat \<Rightarrow> nat set \<Rightarrow> nat \<Rightarrow> nat call" where
+  "region_calls layout c 0 X inc = Call X (min inc (4*card X)) []"
+| "region_calls layout c (Suc k) X inc = (let d = min inc (4*card X) in
      if X = {} \<or> trial_region N (st True) (to True) (eid True) (costs c) (sorted_list_of_set X) \<noteq> potential_ops.GMore
        \<or> card X \<le> 16 \<or> d < 2 then Call X d []
-     else Call X d (map (\<lambda>(K,e). band_calls c k K e) (filter (\<lambda>(K,e). K \<noteq> {}) (node_kids (band_shape_at c X d)))))"
+     else Call X d (map (\<lambda>(K,e). region_calls layout c k K e) (filter (\<lambda>(K,e). K \<noteq> {}) (node_kids (layout X d)))))"
+
+definition region_work :: "(nat set \<Rightarrow> nat \<Rightarrow> nat) \<Rightarrow> nat call \<Rightarrow> real" where
+  "region_work account s = 17 * real (sum ((!) masses) (piece s)) +
+     (if children s = [] then 0 else real (account (piece s) (dpar s)))"
+
+lemma region_calls_top: "piece (region_calls layout c k X inc) = X" "dpar (region_calls layout c k X inc) = min inc (4*card X)"
+  by (cases k; simp add: Let_def)+
+
+abbreviation "region_trace layout c k \<equiv> band_traced sorted_list_of_set (trial_region N (st True) (to True) (eid True) (costs c))
+   layout (signed_rows.combine N (st True) (to True) (eid True) (costs c)) k"
+
+lemma empty_region_call: "tsum (region_work account) (region_calls layout c k {} e) = 0"
+  by (cases k) (simp_all add: tsum.simps region_work_def Let_def)
+
+context
+  fixes c :: "nat \<Rightarrow> nat \<Rightarrow> int"
+    and layout :: "nat set \<Rightarrow> nat \<Rightarrow> band_node"
+    and account :: "nat set \<Rightarrow> nat \<Rightarrow> nat"
+    and unit_price :: nat
+  assumes factor: "1 \<le> unit_price" "unit_price \<le> bandL"
+    and layout_ok: "\<And>X d. X \<subseteq> V \<Longrightarrow> X \<noteq> {} \<Longrightarrow> call_inv edges c X d \<Longrightarrow>
+      2 \<le> d \<Longrightarrow> d \<le> 4*card X \<Longrightarrow>
+      node_domain (layout X d) = X \<and> band_lawful edges c d (layout X d) \<and>
+      (\<forall>(B,e)\<in>set(node_kids(layout X d)). call_inv edges c B e \<and> B\<subseteq>X \<and> 1\<le>e \<and>
+        sum ((!) masses) B+e < sum ((!) masses) X+d)"
+    and price_ok: "\<And>X d. X \<subseteq> V \<Longrightarrow> X \<noteq> {} \<Longrightarrow> call_inv edges c X d \<Longrightarrow>
+      2 \<le> d \<Longrightarrow> d \<le> 4*card X \<Longrightarrow>
+      real unit_price * (real (account X d) + 17 * real (sum ((!) masses) X))
+        \<le> 2^25 * real bandL * node_credit (sum ((!) masses) X) d (sum ((!) masses)) (node_kids (layout X d))"
+    and shape_ok: "\<And>X d. X \<subseteq> V \<Longrightarrow> X \<noteq> {} \<Longrightarrow> call_inv edges c X d \<Longrightarrow>
+      2 \<le> d \<Longrightarrow> d \<le> 4*card X \<Longrightarrow>
+      (\<forall>(B,e)\<in>set (node_kids (layout X d)). B \<subseteq> X \<and> 1 \<le> e \<and> e \<le> d \<and> call_inv edges c B e) \<and>
+      sum ((!) masses) X \<le> (\<Sum>(B,e)\<leftarrow>node_kids (layout X d). sum ((!) masses) B) \<and>
+      (\<Sum>(B,e)\<leftarrow>node_kids (layout X d). Phi (real bandL) (real (sum ((!) masses) B)) (real e))
+        \<le> Phi (real bandL) (real (sum ((!) masses) X)) (real d)"
+begin
+
+lemma region_calls_ok:
+  assumes "X \<subseteq> V" "1 \<le> inc" "call_inv edges c X inc" "X \<noteq> {}" "s \<in> subtrees (region_calls layout c k X inc)"
+  shows "piece s \<subseteq> V \<and> piece s \<noteq> {} \<and> 1 \<le> dpar s \<and> dpar s \<le> 4*card (piece s) \<and> call_inv edges c (piece s) (dpar s) \<and>
+    (children s \<noteq> [] \<longrightarrow> 2 \<le> dpar s \<and>
+      map (\<lambda>i. (piece i, dpar i)) (children s) =
+        map (\<lambda>(K,e). (K, min e (4*card K))) (filter (\<lambda>(K,e). K \<noteq> {}) (node_kids (layout (piece s) (dpar s)))))"
+using assms proof (induction k arbitrary: X inc s)
+  case 0
+  have f: "finite X" using 0(1) by (rule finite_subset) simp
+  have "1 \<le> card X" using f 0(4) by (simp add: Suc_le_eq card_gt_0_iff)
+  then show ?case using 0 call_inv_clip[OF 0(3)] by (simp add: subtrees.simps)
+next
+  case (Suc k)
+  let ?d = "min inc (4*card X)"
+  let ?ks = "filter (\<lambda>(K,e). K \<noteq> {}) (node_kids (layout X ?d))"
+  have f: "finite X" using Suc.prems(1) by (rule finite_subset) simp
+  have c1: "1 \<le> card X" using f Suc.prems(4) by (simp add: Suc_le_eq card_gt_0_iff)
+  have inv: "call_inv edges c X ?d" by (rule call_inv_clip[OF Suc.prems(3)])
+  have top: "1 \<le> ?d" "?d \<le> 4*card X" using c1 Suc.prems(2) by simp_all
+  show ?case
+  proof (cases "X = {} \<or> trial_region N (st True) (to True) (eid True) (costs c) (sorted_list_of_set X) \<noteq> potential_ops.GMore
+       \<or> card X \<le> 16 \<or> ?d < 2")
+    case True
+    then have t: "region_calls layout c (Suc k) X inc = Call X ?d []" by (simp add: Let_def)
+    show ?thesis using Suc.prems(5) Suc.prems(1,4) top inv unfolding t by (simp add: subtrees.simps)
+  next
+    case False
+    have "\<not> ?d < 2" using False by blast
+    then have two: "2 \<le> ?d" by linarith
+    have t: "region_calls layout c (Suc k) X inc = Call X ?d (map (\<lambda>(K,e). region_calls layout c k K e) ?ks)"
+      using False by (simp add: Let_def)
+    note nf = shape_ok[OF Suc.prems(1,4) inv two top(2)]
+    have kid: "K \<subseteq> V \<and> 1 \<le> e \<and> call_inv edges c K e \<and> K \<noteq> {}" if m: "(K,e) \<in> set ?ks" for K e
+    proof -
+      have m': "(K,e) \<in> set (node_kids (layout X ?d))" "K \<noteq> {}" using m by auto
+      have "K \<subseteq> X \<and> 1 \<le> e \<and> call_inv edges c K e" using nf m'(1) by blast
+      then show ?thesis using Suc.prems(1) m'(2) by blast
+    qed
+    have mp: "map (\<lambda>i. (piece i, dpar i)) (map (\<lambda>(K,e). region_calls layout c k K e) ?ks) = map (\<lambda>(K,e). (K, min e (4*card K))) ?ks"
+      by (simp add: region_calls_top case_prod_unfold)
+    from Suc.prems(5) consider "s = Call X ?d (map (\<lambda>(K,e). region_calls layout c k K e) ?ks)"
+      | K e where "(K,e) \<in> set ?ks" "s \<in> subtrees (region_calls layout c k K e)"
+      unfolding t by (auto simp: subtrees.simps)
+    then show ?thesis
+    proof cases
+      case 1
+      have ch: "children s \<noteq> [] \<longrightarrow> 2 \<le> dpar s \<and> map (\<lambda>i. (piece i, dpar i)) (children s) =
+          map (\<lambda>(K,e). (K, min e (4*card K))) (filter (\<lambda>(K,e). K \<noteq> {}) (node_kids (layout (piece s) (dpar s))))"
+        unfolding 1 call.sel using two mp by simp
+      show ?thesis using ch Suc.prems(1,4) top inv unfolding 1 call.sel by simp
+    next
+      case 2
+      show ?thesis using Suc.IH[of K e s] kid[OF 2(1)] 2(2) by blast
+    qed
+  qed
+qed
+
+text \<open>The recorded calls have the bill of \<open>region_calls\<close>. They add only the calls on empty
+  children, which cost nothing; a node always has a nonempty child, because its children
+  cover its region.\<close>
+
+lemma region_trace_bill:
+  assumes "X \<subseteq> V" "1 \<le> inc" "call_inv edges c X inc"
+  shows "tsum (region_work account) (snd (region_trace layout c k X inc)) = tsum (region_work account) (region_calls layout c k X inc)"
+using assms proof (induction k arbitrary: X inc)
+  case 0 then show ?case by (simp add: tsum.simps region_work_def)
+next
+  case (Suc k)
+  let ?d = "min inc (4*card X)"
+  let ?ks = "node_kids (layout X ?d)"
+  let ?ne = "filter (\<lambda>(K,e). K \<noteq> {}) ?ks"
+  have f: "finite X" using Suc.prems(1) by (rule finite_subset) simp
+  show ?case
+  proof (cases "X = {} \<or> trial_region N (st True) (to True) (eid True) (costs c) (sorted_list_of_set X) \<noteq> potential_ops.GMore
+       \<or> card X \<le> 16 \<or> ?d < 2")
+    case True
+    have tr: "snd (region_trace layout c (Suc k) X inc) = Call X ?d []"
+      using True f by (cases "trial_region N (st True) (to True) (eid True) (costs c) (sorted_list_of_set X)" rule: potential_ops.gres.exhaust)
+        (auto simp: Let_def potential_ops.gres.case)
+    have bc: "region_calls layout c (Suc k) X inc = Call X ?d []" using True by (simp add: Let_def)
+    show ?thesis unfolding tr bc ..
+  next
+    case False
+    have ne: "X \<noteq> {}" and gm: "trial_region N (st True) (to True) (eid True) (costs c) (sorted_list_of_set X) = potential_ops.GMore"
+      and big: "\<not> card X \<le> 16" using False by blast+
+    have "\<not> ?d < 2" using False by blast
+    then have two: "2 \<le> ?d" by linarith
+    have vs: "sorted_list_of_set X \<noteq> []" using f ne by simp
+    let ?A = "map (\<lambda>(K,e). snd (region_trace layout c k K e)) ?ks"
+    let ?B = "map (\<lambda>(K,e). region_calls layout c k K e) ?ne"
+    have tr: "snd (region_trace layout c (Suc k) X inc) = Call X ?d ?A"
+      by (simp add: vs gm big not_less[THEN iffD2, OF two] Let_def potential_ops.gres.case)
+    have bc: "region_calls layout c (Suc k) X inc = Call X ?d ?B" using False by (simp add: Let_def)
+    have inv: "call_inv edges c X ?d" by (rule call_inv_clip[OF Suc.prems(3)])
+    note lay = layout_ok[OF Suc.prems(1) ne inv two min.cobounded2]
+    have kid: "K \<subseteq> V \<and> 1 \<le> e \<and> call_inv edges c K e" if m: "(K,e) \<in> set ?ks" for K e
+    proof -
+      have "K \<subseteq> X \<and> 1 \<le> e \<and> call_inv edges c K e" using lay m by blast
+      then show ?thesis using Suc.prems(1) by blast
+    qed
+    have cover: "\<Union>(set (map fst ?ks)) = X"
+    proof -
+      obtain P ks t bi outs w bo where nd: "layout X ?d = Band_Node P ks t bi outs w bo"
+        by (cases "layout X ?d")
+      have r: "padded_refinement edges c t P (map fst ks)" and p: "P = X" using lay unfolding nd band_lawful_def by auto
+      have "\<Union>(set (map fst ks)) = P" by (rule refinement_union[OF r])
+      then show ?thesis using p nd by simp
+    qed
+    have some: "?ne \<noteq> []"
+    proof
+      assume "?ne = []"
+      then have "\<forall>z\<in>set ?ks. fst z = {}" by (auto simp: filter_empty_conv)
+      then have "\<Union>(set (map fst ?ks)) = {}" by auto
+      then show False using cover ne by simp
+    qed
+    then have ks: "?ks \<noteq> []" by auto
+    have w: "region_work account (Call X ?d ?A) = region_work account (Call X ?d ?B)"
+      using some ks by (simp add: region_work_def)
+    have each: "tsum (region_work account) (snd (region_trace layout c k K e)) = tsum (region_work account) (region_calls layout c k K e)"
+      if "(K,e) \<in> set ?ks" for K e
+      using kid[OF that] Suc.IH by blast
+    have "sum_list (map (tsum (region_work account)) ?A) = sum_list (map (\<lambda>(K,e). tsum (region_work account) (region_calls layout c k K e)) ?ks)"
+      by (simp only: map_map comp_def case_prod_unfold) (rule arg_cong[where f=sum_list], rule map_cong, rule refl, use each in auto)
+    also have "\<dots> = sum_list (map (\<lambda>(K,e). tsum (region_work account) (region_calls layout c k K e)) ?ne)"
+      by (rule sum_list_filter_zero[symmetric]) (auto simp: empty_region_call)
+    also have "\<dots> = sum_list (map (tsum (region_work account)) ?B)"
+      by (simp only: map_map comp_def case_prod_unfold)
+    finally have kids_eq: "sum_list (map (tsum (region_work account)) ?A) = sum_list (map (tsum (region_work account)) ?B)" .
+    show ?thesis unfolding tr bc tsum.simps w kids_eq ..
+  qed
+qed
+
+text \<open>The reconstruction potential at the root pays for the band subtree, including its
+  trials, the merges and the budgeted searches.\<close>
+theorem region_subtree_bill:
+  assumes X: "X \<subseteq> V" "X \<noteq> {}" and inc: "call_inv edges c X inc" "1 \<le> inc"
+  defines "m \<equiv> real (sum ((!) masses) X)" and "d \<equiv> real (min inc (4*card X))"
+  shows "tsum (region_work account) (region_calls layout c k X inc) \<le>
+    (2^25*real bandL/real unit_price)*((143/128)*reconstruction_price (real bandL) m d + Phi (real bandL) m d)"
+proof -
+  interpret R: recursion V "(!) masses" bandL by (rule band_recursion)
+  let ?tree = "region_calls layout c k X inc"
+  let ?mass = "\<lambda>s. real (sum ((!) masses) (piece s))" and ?diam = "\<lambda>s. real (dpar s)"
+  let ?L = "real bandL" and ?b = "real unit_price"
+  have vol: "R.vol = sum ((!) masses)" by (simp add: R.vol_def[abs_def])
+  note ok = region_calls_ok[OF X(1) inc(2,1) X(2)]
+  have hyp: "piece s \<subseteq> V" "piece s \<noteq> {}" "call_inv edges c (piece s) (dpar s)" "2 \<le> dpar s" "dpar s \<le> 4*card (piece s)"
+    if "s \<in> subtrees (region_calls layout c k X inc)" "children s \<noteq> []" for s
+    using ok[OF that(1)] that(2) by blast+
+  have L1: "1 \<le> ?L" by (simp add: band_levels_def)
+  have b1: "1 \<le> ?b" using factor(1) by simp
+  have bL: "?b \<le> ?L" using factor(2) by simp
+  \<comment> \<open>Sums over the children are sums over the nonempty kids.\<close>
+  have kidsum: "sum_list (map f (children s)) = sum_list (map (\<lambda>(K,e). g K (min e (4*card K))) (filter (\<lambda>(K,e). K \<noteq> {}) (node_kids (layout (piece s) (dpar s)))))"
+    if s: "s \<in> subtrees ?tree" "children s \<noteq> []" and fg: "\<And>i. f i = g (piece i) (dpar i)" for s and f :: "nat call \<Rightarrow> real" and g
+  proof -
+    have "map f (children s) = map (\<lambda>(K,e). g K e) (map (\<lambda>i. (piece i, dpar i)) (children s))"
+      by (simp add: fg comp_def)
+    also have "\<dots> = map (\<lambda>(K,e). g K e) (map (\<lambda>(K,e). (K, min e (4*card K))) (filter (\<lambda>(K,e). K \<noteq> {}) (node_kids (layout (piece s) (dpar s)))))"
+      using ok[OF s(1)] s(2) by simp
+    finally show ?thesis by (simp add: comp_def case_prod_unfold)
+  qed
+  let ?rate = "2^25/?b"
+  let ?price = "\<lambda>s. (143/128)*reconstruction_price ?L (?mass s) (?diam s) + Phi ?L (?mass s) (?diam s)"
+  have rate: "0 \<le> ?rate" using b1 by simp
+  have tw: "tsum (region_work account) ?tree \<le> (?rate*?L) * ?price ?tree"
+  proof (rule product_tree_price[where L="?L" and K="?rate" and mass="?mass" and diam="?diam", OF L1 rate])
+    fix s assume s: "s \<in> subtrees ?tree"
+    note o = ok[OF s]
+    have pos: "1 \<le> R.vol (piece s)" by (rule R.vol_pos) (use o in blast)+
+    have lv: "log 2 (real (R.vol (piece s))) \<le> ?L" by (rule R.log_vol_le) (use o in blast)+
+    have cv: "card (piece s) \<le> R.vol (piece s)" by (rule R.card_le_vol) (use o in blast)
+    have ld: "log 2 (?diam s) \<le> 3*?L"
+    proof -
+      have "?diam s \<le> 4 * real (R.vol (piece s))" using o cv by simp
+      then have "log 2 (?diam s) \<le> log 2 (4 * real (R.vol (piece s)))" using o by simp
+      also have "\<dots> = 2 + log 2 (real (R.vol (piece s)))"
+      proof -
+        have l4: "log 2 (4::real) = 2" using log_pow_cancel[of "2::real" 2] by simp
+        show ?thesis using pos by (simp add: log_mult l4)
+      qed
+      finally show ?thesis using lv L1 by linarith
+    qed
+    show "1 \<le> ?mass s \<and> log 2 (?mass s) \<le> ?L \<and> 1 \<le> ?diam s \<and> log 2 (?diam s) \<le> 3*?L"
+    proof (intro conjI)
+      show "1 \<le> ?mass s" using pos unfolding vol by (simp del: of_nat_sum)
+      show "log 2 (?mass s) \<le> ?L" using lv unfolding vol .
+      show "1 \<le> ?diam s" using o by simp
+    qed (rule ld)
+  next
+    fix s i assume s: "s \<in> subtrees ?tree" and i: "i \<in> set (children s)"
+    note o = ok[OF s]
+    have ne: "children s \<noteq> []" using i by auto
+    have "(piece i, dpar i) \<in> set (map (\<lambda>i. (piece i, dpar i)) (children s))" using i by simp
+    then obtain K e where k: "(K,e) \<in> set (node_kids (layout (piece s) (dpar s)))" "piece i = K" "dpar i = min e (4*card K)"
+      using o ne by auto
+    have kf: "K \<subseteq> piece s" "e \<le> dpar s"
+      using shape_ok[OF hyp[OF s ne]] k(1) by blast+
+    have "R.vol K \<le> R.vol (piece s)" by (rule R.vol_mono[OF kf(1)]) (use o in blast)
+    then show "?mass i \<le> ?mass s \<and> ?diam i \<le> ?diam s" using k kf unfolding vol by (simp del: of_nat_sum)
+  next
+    fix s assume s: "s \<in> subtrees ?tree" and ne: "children s \<noteq> []"
+    note o = ok[OF s]
+    note nf = shape_ok[OF hyp[OF s ne]]
+    let ?ks = "node_kids (layout (piece s) (dpar s))"
+    have zero: "\<And>x. x \<in> set ?ks \<Longrightarrow> \<not> (\<lambda>(K,e). K \<noteq> {}) x \<Longrightarrow> (\<lambda>(K,e). real (sum ((!) masses) K)) x = 0" by auto
+    have "?mass s \<le> (\<Sum>(B,e)\<leftarrow>?ks. real (sum ((!) masses) B))"
+    proof -
+      have "sum ((!) masses) (piece s) \<le> (\<Sum>(B,e)\<leftarrow>?ks. sum ((!) masses) B)" using nf o ne by blast
+      then have "real (sum ((!) masses) (piece s)) \<le> real (\<Sum>(B,e)\<leftarrow>?ks. sum ((!) masses) B)"
+        by (simp only: of_nat_le_iff)
+      also have "\<dots> = (\<Sum>(B,e)\<leftarrow>?ks. real (sum ((!) masses) B))"
+        unfolding case_prod_unfold by (rule real_sum_list)
+      finally show ?thesis .
+    qed
+    also have "\<dots> = sum_list (map (\<lambda>(K,e). real (sum ((!) masses) K)) (filter (\<lambda>(K,e). K \<noteq> {}) ?ks))"
+      by (rule sum_list_filter_zero[symmetric]) (rule zero)
+    also have "\<dots> = sum_list (map ?mass (children s))"
+      by (rule kidsum[OF s ne, symmetric]) simp
+    finally show "?mass s \<le> sum_list (map ?mass (children s))" .
+  next
+    fix s assume s: "s \<in> subtrees ?tree" and ne: "children s \<noteq> []"
+    note o = ok[OF s]
+    note nf = shape_ok[OF hyp[OF s ne]]
+    let ?ks = "node_kids (layout (piece s) (dpar s))"
+    let ?ph = "\<lambda>K e. Phi ?L (real (sum ((!) masses) K)) (real e)"
+    have kk: "K \<subseteq> piece s \<and> 1 \<le> e" if "(K,e) \<in> set ?ks" for K e using nf o ne that by blast
+    have "sum_list (map (\<lambda>i. Phi ?L (?mass i) (?diam i)) (children s)) = sum_list (map (\<lambda>(K,e). ?ph K (min e (4*card K))) (filter (\<lambda>(K,e). K \<noteq> {}) ?ks))"
+      by (rule kidsum[OF s ne]) simp
+    also have "\<dots> \<le> sum_list (map (\<lambda>(K,e). ?ph K e) (filter (\<lambda>(K,e). K \<noteq> {}) ?ks))"
+    proof (rule sum_list_mono, clarify)
+      fix K e assume m: "(K,e) \<in> set (filter (\<lambda>(K,e). K \<noteq> {}) ?ks)"
+      have k: "K \<subseteq> piece s" "1 \<le> e" "K \<noteq> {}" using kk m by auto
+      have fK: "finite K" using finite_subset[OF k(1)] o by (meson finite_lessThan finite_subset)
+      have "1 \<le> card K" using fK k(3) by (simp add: Suc_le_eq card_gt_0_iff)
+      then have m1: "1 \<le> real (min e (4*card K))" using k(2) by simp
+      have v1: "1 \<le> R.vol K" by (rule R.vol_pos) (use k o in blast)+
+      have g: "real (sum ((!) masses) K) = 0 \<or> 1 \<le> real (sum ((!) masses) K)"
+        using v1 unfolding vol by (simp del: of_nat_sum)
+      show "?ph K (min e (4*card K)) \<le> ?ph K e"
+        using Phi_le[OF _ g order_refl m1, of ?L "real e"] L1 by (simp add: Phi_def)
+    qed
+    also have "\<dots> = sum_list (map (\<lambda>(K,e). ?ph K e) ?ks)"
+      by (rule sum_list_filter_zero) (auto simp: Phi_def)
+    also have "\<dots> \<le> Phi ?L (?mass s) (?diam s)" using nf o ne by blast
+    finally show "(\<Sum>i\<leftarrow>children s. Phi ?L (?mass i) (?diam i)) \<le> Phi ?L (?mass s) (?diam s)" .
+  next
+    fix s assume s: "s \<in> subtrees ?tree" and leaf: "children s = []"
+    have "17 \<le> (?rate*?L)" using b1 bL by (simp add: le_divide_eq)
+    then have "17 * ?mass s \<le> (?rate*?L) * ?mass s" by (rule mult_right_mono) (simp del: of_nat_sum)
+    then show "region_work account s \<le> (?rate*?L) * ?mass s" using leaf by (simp add: region_work_def del: of_nat_sum)
+  next
+    fix s assume s: "s \<in> subtrees ?tree" and ne: "children s \<noteq> []"
+    note o = ok[OF s]
+    let ?ks = "node_kids (layout (piece s) (dpar s))"
+    let ?cr = "\<lambda>K e. size_diameter_credit (?mass s) (?diam s) (real (sum ((!) masses) K)) (real e)"
+    have nb: "?b * (real (account (piece s) (dpar s)) + 17 * ?mass s)
+        \<le> 2^25 * ?L * node_credit (sum ((!) masses) (piece s)) (dpar s) (sum ((!) masses)) ?ks"
+      by (rule price_ok[OF hyp[OF s ne]])
+    have kk: "1 \<le> e" if "(K,e) \<in> set ?ks" for K e using shape_ok[OF hyp[OF s ne]] that by blast
+    have "node_credit (sum ((!) masses) (piece s)) (dpar s) (sum ((!) masses)) ?ks
+        = sum_list (map (\<lambda>(K,e). ?cr K e) (filter (\<lambda>(K,e). K \<noteq> {}) ?ks))"
+      by (rule sum_list_filter_zero[symmetric]) (auto simp: size_diameter_credit_def)
+    also have "\<dots> \<le> sum_list (map (\<lambda>(K,e). ?cr K (min e (4*card K))) (filter (\<lambda>(K,e). K \<noteq> {}) ?ks))"
+    proof (rule sum_list_mono, clarify)
+      fix K e assume m: "(K,e) \<in> set (filter (\<lambda>(K,e). K \<noteq> {}) ?ks)"
+      have m': "(K,e) \<in> set ?ks" "K \<noteq> {}" using m by auto
+      have "K \<subseteq> piece s \<and> 1 \<le> e" using shape_ok[OF hyp[OF s ne]] m'(1) by blast
+      then have k: "1 \<le> e" "K \<noteq> {}" "K \<subseteq> V" using m'(2) hyp(1)[OF s ne] by auto
+      have fK: "finite K" using k(3) by (meson finite_lessThan finite_subset)
+      have "1 \<le> card K" using fK k(2) by (simp add: Suc_le_eq card_gt_0_iff)
+      then show "?cr K e \<le> ?cr K (min e (4*card K))" by (intro credit_anti) (use k in \<open>simp_all del: of_nat_sum\<close>)
+    qed
+    also have "\<dots> = sum_list (map (\<lambda>i. size_diameter_credit (?mass s) (?diam s) (?mass i) (?diam i)) (children s))"
+      by (rule kidsum[OF s ne, symmetric]) simp
+    finally have cr: "node_credit (sum ((!) masses) (piece s)) (dpar s) (sum ((!) masses)) ?ks
+        \<le> sum_list (map (\<lambda>i. size_diameter_credit (?mass s) (?diam s) (?mass i) (?diam i)) (children s))" .
+    let ?S = "sum_list (map (\<lambda>i. size_diameter_credit (?mass s) (?diam s) (?mass i) (?diam i)) (children s))"
+    have step: "2^25 * ?L * node_credit (sum ((!) masses) (piece s)) (dpar s) (sum ((!) masses)) ?ks \<le> 2^25 * ?L * ?S"
+      by (rule mult_left_mono[OF cr]) (use L1 in simp)
+    have cw: "region_work account s = real (account (piece s) (dpar s)) + 17 * ?mass s"
+      using ne by (simp add: region_work_def del: of_nat_sum)
+    have "?b * region_work account s \<le> 2^25 * ?L * ?S" unfolding cw by (rule order_trans[OF nb step])
+    then have "region_work account s \<le> 2^25 * ?L * ?S / ?b" using b1 by (simp add: le_divide_eq mult.commute del: of_nat_sum)
+    also have "\<dots> = (?rate*?L) * ?S" by (simp del: of_nat_sum)
+    finally show "region_work account s \<le> (?rate*?L) * ?S" .
+  qed
+  show ?thesis using tw unfolding region_calls_top m_def d_def by (simp only: mult_ac divide_inverse)
+qed
+
+end
+
+subsection \<open>Application to the band grid\<close>
 
 text \<open>A call scans its region at most seventeen times in its trial. A call that builds a node
   also pays the two merges, the budgeted searches at \<open>\<surd>L+1\<close> per unit, and one unit per vertex
@@ -903,18 +1233,20 @@ definition band_bill_at :: "(nat\<Rightarrow>nat\<Rightarrow>int) \<Rightarrow> 
      band_csr.band_allowance masses bandL N st to eid (costs c) (d div 64) (\<lambda>_ h. h) bandb X (sorted_list_of_set X) X X
        * Suc (floor_sqrt bandL) + sum ((!) masses) X"
 
-definition call_work :: "(nat\<Rightarrow>nat\<Rightarrow>int) \<Rightarrow> nat call \<Rightarrow> real" where
-  "call_work c s = 17 * real (sum ((!) masses) (piece s)) +
-     (if children s = [] then 0 else real (band_bill_at c (piece s) (dpar s)))"
+abbreviation "band_calls c \<equiv> region_calls (band_shape_at c) c"
+abbreviation "band_trace c \<equiv> region_trace (band_shape_at c) c"
+abbreviation "call_work c \<equiv> region_work (band_bill_at c)"
 
-lemma band_calls_top: "piece (band_calls c k X inc) = X" "dpar (band_calls c k X inc) = min inc (4*card X)"
-  by (cases k; simp add: Let_def)+
+lemmas band_calls_top = region_calls_top[where layout="band_shape_at c" and c=c for c]
+lemmas empty_call = empty_region_call[where layout="band_shape_at c" and c=c and account="band_bill_at c" for c]
 
-abbreviation "band_trace c k \<equiv> band_traced sorted_list_of_set (trial_region N (st True) (to True) (eid True) (costs c))
-   (band_shape_at c) (signed_rows.combine N (st True) (to True) (eid True) (costs c)) k"
-
-lemma empty_call: "tsum (call_work c) (band_calls c k {} e) = 0"
-  by (cases k) (simp_all add: tsum.simps call_work_def Let_def)
+lemma band_price_factor: "1 \<le> bandb" "bandb \<le> bandL"
+proof -
+  show "1 \<le> bandb" by (rule band_levels_bound(2))
+  have "bandb < 2^bandb" by (rule less_exp)
+  also have "(2::nat)^bandb \<le> (2^bandb)^8" by (rule self_le_power) simp_all
+  finally show "bandb \<le> bandL" by (simp add: band_levels_def)
+qed
 
 context fixes c :: "nat\<Rightarrow>nat\<Rightarrow>int" assumes low: "\<And>u v. (u,v)\<in>edges \<Longrightarrow> -2\<le>c u v"
 begin
@@ -950,302 +1282,18 @@ proof -
     using Bb.budget_shape_correct[OF X(1) inv] unfolding shape vol by blast
 qed
 
-lemma band_calls_ok:
-  assumes "X \<subseteq> V" "1 \<le> inc" "call_inv edges c X inc" "X \<noteq> {}" "s \<in> subtrees (band_calls c k X inc)"
-  shows "piece s \<subseteq> V \<and> piece s \<noteq> {} \<and> 1 \<le> dpar s \<and> dpar s \<le> 4*card (piece s) \<and> call_inv edges c (piece s) (dpar s) \<and>
-    (children s \<noteq> [] \<longrightarrow> 2 \<le> dpar s \<and>
-      map (\<lambda>i. (piece i, dpar i)) (children s) =
-        map (\<lambda>(K,e). (K, min e (4*card K))) (filter (\<lambda>(K,e). K \<noteq> {}) (node_kids (band_shape_at c (piece s) (dpar s)))))"
-using assms proof (induction k arbitrary: X inc s)
-  case 0
-  have f: "finite X" using 0(1) by (rule finite_subset) simp
-  have "1 \<le> card X" using f 0(4) by (simp add: Suc_le_eq card_gt_0_iff)
-  then show ?case using 0 call_inv_clip[OF 0(3)] by (simp add: subtrees.simps)
-next
-  case (Suc k)
-  let ?d = "min inc (4*card X)"
-  let ?ks = "filter (\<lambda>(K,e). K \<noteq> {}) (node_kids (band_shape_at c X ?d))"
-  have f: "finite X" using Suc.prems(1) by (rule finite_subset) simp
-  have c1: "1 \<le> card X" using f Suc.prems(4) by (simp add: Suc_le_eq card_gt_0_iff)
-  have inv: "call_inv edges c X ?d" by (rule call_inv_clip[OF Suc.prems(3)])
-  have top: "1 \<le> ?d" "?d \<le> 4*card X" using c1 Suc.prems(2) by simp_all
-  show ?case
-  proof (cases "X = {} \<or> trial_region N (st True) (to True) (eid True) (costs c) (sorted_list_of_set X) \<noteq> potential_ops.GMore
-       \<or> card X \<le> 16 \<or> ?d < 2")
-    case True
-    then have t: "band_calls c (Suc k) X inc = Call X ?d []" by (simp add: Let_def)
-    show ?thesis using Suc.prems(5) Suc.prems(1,4) top inv unfolding t by (simp add: subtrees.simps)
-  next
-    case False
-    have "\<not> ?d < 2" using False by blast
-    then have two: "2 \<le> ?d" by linarith
-    have t: "band_calls c (Suc k) X inc = Call X ?d (map (\<lambda>(K,e). band_calls c k K e) ?ks)"
-      using False by (simp add: Let_def)
-    note nf = node_facts(2)[OF Suc.prems(1,4) inv two top(2)]
-    have kid: "K \<subseteq> V \<and> 1 \<le> e \<and> call_inv edges c K e \<and> K \<noteq> {}" if m: "(K,e) \<in> set ?ks" for K e
-    proof -
-      have m': "(K,e) \<in> set (node_kids (band_shape_at c X ?d))" "K \<noteq> {}" using m by auto
-      have "K \<subseteq> X \<and> 1 \<le> e \<and> call_inv edges c K e" using nf m'(1) by blast
-      then show ?thesis using Suc.prems(1) m'(2) by blast
-    qed
-    have mp: "map (\<lambda>i. (piece i, dpar i)) (map (\<lambda>(K,e). band_calls c k K e) ?ks) = map (\<lambda>(K,e). (K, min e (4*card K))) ?ks"
-      by (simp add: band_calls_top case_prod_unfold)
-    from Suc.prems(5) consider "s = Call X ?d (map (\<lambda>(K,e). band_calls c k K e) ?ks)"
-      | K e where "(K,e) \<in> set ?ks" "s \<in> subtrees (band_calls c k K e)"
-      unfolding t by (auto simp: subtrees.simps)
-    then show ?thesis
-    proof cases
-      case 1
-      have ch: "children s \<noteq> [] \<longrightarrow> 2 \<le> dpar s \<and> map (\<lambda>i. (piece i, dpar i)) (children s) =
-          map (\<lambda>(K,e). (K, min e (4*card K))) (filter (\<lambda>(K,e). K \<noteq> {}) (node_kids (band_shape_at c (piece s) (dpar s))))"
-        unfolding 1 call.sel using two mp by simp
-      show ?thesis using ch Suc.prems(1,4) top inv unfolding 1 call.sel by simp
-    next
-      case 2
-      show ?thesis using Suc.IH[of K e s] kid[OF 2(1)] 2(2) by blast
-    qed
-  qed
-qed
-
-text \<open>The recorded calls have the bill of \<open>band_calls\<close>. They add only the calls on empty
-  children, which cost nothing; a node always has a nonempty child, because its children
-  cover its region.\<close>
-
 lemma band_trace_bill:
   assumes "X \<subseteq> V" "1 \<le> inc" "call_inv edges c X inc"
   shows "tsum (call_work c) (snd (band_trace c k X inc)) = tsum (call_work c) (band_calls c k X inc)"
-using assms proof (induction k arbitrary: X inc)
-  case 0 then show ?case by (simp add: tsum.simps call_work_def)
-next
-  case (Suc k)
-  let ?d = "min inc (4*card X)"
-  let ?ks = "node_kids (band_shape_at c X ?d)"
-  let ?ne = "filter (\<lambda>(K,e). K \<noteq> {}) ?ks"
-  have f: "finite X" using Suc.prems(1) by (rule finite_subset) simp
-  show ?case
-  proof (cases "X = {} \<or> trial_region N (st True) (to True) (eid True) (costs c) (sorted_list_of_set X) \<noteq> potential_ops.GMore
-       \<or> card X \<le> 16 \<or> ?d < 2")
-    case True
-    have tr: "snd (band_trace c (Suc k) X inc) = Call X ?d []"
-      using True f by (cases "trial_region N (st True) (to True) (eid True) (costs c) (sorted_list_of_set X)" rule: potential_ops.gres.exhaust)
-        (auto simp: Let_def potential_ops.gres.case)
-    have bc: "band_calls c (Suc k) X inc = Call X ?d []" using True by (simp add: Let_def)
-    show ?thesis unfolding tr bc ..
-  next
-    case False
-    have ne: "X \<noteq> {}" and gm: "trial_region N (st True) (to True) (eid True) (costs c) (sorted_list_of_set X) = potential_ops.GMore"
-      and big: "\<not> card X \<le> 16" using False by blast+
-    have "\<not> ?d < 2" using False by blast
-    then have two: "2 \<le> ?d" by linarith
-    have vs: "sorted_list_of_set X \<noteq> []" using f ne by simp
-    let ?A = "map (\<lambda>(K,e). snd (band_trace c k K e)) ?ks"
-    let ?B = "map (\<lambda>(K,e). band_calls c k K e) ?ne"
-    have tr: "snd (band_trace c (Suc k) X inc) = Call X ?d ?A"
-      by (simp add: vs gm big not_less[THEN iffD2, OF two] Let_def potential_ops.gres.case)
-    have bc: "band_calls c (Suc k) X inc = Call X ?d ?B" using False by (simp add: Let_def)
-    have inv: "call_inv edges c X ?d" by (rule call_inv_clip[OF Suc.prems(3)])
-    note lay = band_layout[OF low Suc.prems(1) ne inv two min.cobounded2]
-    have kid: "K \<subseteq> V \<and> 1 \<le> e \<and> call_inv edges c K e" if m: "(K,e) \<in> set ?ks" for K e
-    proof -
-      have "K \<subseteq> X \<and> 1 \<le> e \<and> call_inv edges c K e" using lay m by blast
-      then show ?thesis using Suc.prems(1) by blast
-    qed
-    have cover: "\<Union>(set (map fst ?ks)) = X"
-    proof -
-      obtain P ks t bi outs w bo where nd: "band_shape_at c X ?d = Band_Node P ks t bi outs w bo"
-        by (cases "band_shape_at c X ?d")
-      have r: "padded_refinement edges c t P (map fst ks)" and p: "P = X" using lay unfolding nd band_lawful_def by auto
-      have "\<Union>(set (map fst ks)) = P" by (rule refinement_union[OF r])
-      then show ?thesis using p nd by simp
-    qed
-    have some: "?ne \<noteq> []"
-    proof
-      assume "?ne = []"
-      then have "\<forall>z\<in>set ?ks. fst z = {}" by (auto simp: filter_empty_conv)
-      then have "\<Union>(set (map fst ?ks)) = {}" by auto
-      then show False using cover ne by simp
-    qed
-    then have ks: "?ks \<noteq> []" by auto
-    have w: "call_work c (Call X ?d ?A) = call_work c (Call X ?d ?B)"
-      using some ks by (simp add: call_work_def)
-    have each: "tsum (call_work c) (snd (band_trace c k K e)) = tsum (call_work c) (band_calls c k K e)"
-      if "(K,e) \<in> set ?ks" for K e
-      using kid[OF that] Suc.IH by blast
-    have "sum_list (map (tsum (call_work c)) ?A) = sum_list (map (\<lambda>(K,e). tsum (call_work c) (band_calls c k K e)) ?ks)"
-      by (simp only: map_map comp_def case_prod_unfold) (rule arg_cong[where f=sum_list], rule map_cong, rule refl, use each in auto)
-    also have "\<dots> = sum_list (map (\<lambda>(K,e). tsum (call_work c) (band_calls c k K e)) ?ne)"
-      by (rule sum_list_filter_zero[symmetric]) (auto simp: empty_call)
-    also have "\<dots> = sum_list (map (tsum (call_work c)) ?B)"
-      by (simp only: map_map comp_def case_prod_unfold)
-    finally have kids_eq: "sum_list (map (tsum (call_work c)) ?A) = sum_list (map (tsum (call_work c)) ?B)" .
-    show ?thesis unfolding tr bc tsum.simps w kids_eq ..
-  qed
-qed
+  by (rule region_trace_bill[OF band_price_factor band_layout[OF low] node_facts assms]; assumption)
 
-text \<open>The reconstruction potential at the root pays for the band subtree, including its
-  trials, the merges and the budgeted searches.\<close>
 theorem band_subtree_bill:
   assumes X: "X \<subseteq> V" "X \<noteq> {}" and inc: "call_inv edges c X inc" "1 \<le> inc"
   defines "m \<equiv> real (sum ((!) masses) X)" and "d \<equiv> real (min inc (4*card X))"
   shows "tsum (call_work c) (band_calls c k X inc) \<le>
     (2^25*real bandL/real bandb)*((143/128)*reconstruction_price (real bandL) m d + Phi (real bandL) m d)"
-proof -
-  interpret R: recursion V "(!) masses" bandL by (rule band_recursion)
-  let ?tree = "band_calls c k X inc"
-  let ?mass = "\<lambda>s. real (sum ((!) masses) (piece s))" and ?diam = "\<lambda>s. real (dpar s)"
-  let ?L = "real bandL" and ?b = "real bandb"
-  have vol: "R.vol = sum ((!) masses)" by (simp add: R.vol_def[abs_def])
-  note ok = band_calls_ok[OF X(1) inc(2,1) X(2)]
-  have hyp: "piece s \<subseteq> V" "piece s \<noteq> {}" "call_inv edges c (piece s) (dpar s)" "2 \<le> dpar s" "dpar s \<le> 4*card (piece s)"
-    if "s \<in> subtrees (band_calls c k X inc)" "children s \<noteq> []" for s
-    using ok[OF that(1)] that(2) by blast+
-  have L1: "1 \<le> ?L" by (simp add: band_levels_def)
-  have "1 \<le> bandb" by (rule band_levels_bound(2))
-  then have b1: "1 \<le> ?b" by simp
-  have bL: "?b \<le> ?L"
-  proof -
-    have "bandb < 2^bandb" by (rule less_exp)
-    also have "(2::nat)^bandb \<le> (2^bandb)^8" by (rule self_le_power) simp_all
-    finally have "bandb \<le> bandL" by (simp add: band_levels_def)
-    then show ?thesis by (simp only: of_nat_le_iff)
-  qed
-  \<comment> \<open>Sums over the children are sums over the nonempty kids.\<close>
-  have kidsum: "sum_list (map f (children s)) = sum_list (map (\<lambda>(K,e). g K (min e (4*card K))) (filter (\<lambda>(K,e). K \<noteq> {}) (node_kids (band_shape_at c (piece s) (dpar s)))))"
-    if s: "s \<in> subtrees ?tree" "children s \<noteq> []" and fg: "\<And>i. f i = g (piece i) (dpar i)" for s and f :: "nat call \<Rightarrow> real" and g
-  proof -
-    have "map f (children s) = map (\<lambda>(K,e). g K e) (map (\<lambda>i. (piece i, dpar i)) (children s))"
-      by (simp add: fg comp_def)
-    also have "\<dots> = map (\<lambda>(K,e). g K e) (map (\<lambda>(K,e). (K, min e (4*card K))) (filter (\<lambda>(K,e). K \<noteq> {}) (node_kids (band_shape_at c (piece s) (dpar s)))))"
-      using ok[OF s(1)] s(2) by simp
-    finally show ?thesis by (simp add: comp_def case_prod_unfold)
-  qed
-  let ?rate = "2^25/?b"
-  let ?price = "\<lambda>s. (143/128)*reconstruction_price ?L (?mass s) (?diam s) + Phi ?L (?mass s) (?diam s)"
-  have rate: "0 \<le> ?rate" using b1 by simp
-  have tw: "tsum (call_work c) ?tree \<le> (?rate*?L) * ?price ?tree"
-  proof (rule product_tree_price[where L="?L" and K="?rate" and mass="?mass" and diam="?diam", OF L1 rate])
-    fix s assume s: "s \<in> subtrees ?tree"
-    note o = ok[OF s]
-    have pos: "1 \<le> R.vol (piece s)" by (rule R.vol_pos) (use o in blast)+
-    have lv: "log 2 (real (R.vol (piece s))) \<le> ?L" by (rule R.log_vol_le) (use o in blast)+
-    have cv: "card (piece s) \<le> R.vol (piece s)" by (rule R.card_le_vol) (use o in blast)
-    have ld: "log 2 (?diam s) \<le> 3*?L"
-    proof -
-      have "?diam s \<le> 4 * real (R.vol (piece s))" using o cv by simp
-      then have "log 2 (?diam s) \<le> log 2 (4 * real (R.vol (piece s)))" using o by simp
-      also have "\<dots> = 2 + log 2 (real (R.vol (piece s)))"
-      proof -
-        have l4: "log 2 (4::real) = 2" using log_pow_cancel[of "2::real" 2] by simp
-        show ?thesis using pos by (simp add: log_mult l4)
-      qed
-      finally show ?thesis using lv L1 by linarith
-    qed
-    show "1 \<le> ?mass s \<and> log 2 (?mass s) \<le> ?L \<and> 1 \<le> ?diam s \<and> log 2 (?diam s) \<le> 3*?L"
-    proof (intro conjI)
-      show "1 \<le> ?mass s" using pos unfolding vol by (simp del: of_nat_sum)
-      show "log 2 (?mass s) \<le> ?L" using lv unfolding vol .
-      show "1 \<le> ?diam s" using o by simp
-    qed (rule ld)
-  next
-    fix s i assume s: "s \<in> subtrees ?tree" and i: "i \<in> set (children s)"
-    note o = ok[OF s]
-    have ne: "children s \<noteq> []" using i by auto
-    have "(piece i, dpar i) \<in> set (map (\<lambda>i. (piece i, dpar i)) (children s))" using i by simp
-    then obtain K e where k: "(K,e) \<in> set (node_kids (band_shape_at c (piece s) (dpar s)))" "piece i = K" "dpar i = min e (4*card K)"
-      using o ne by auto
-    have kf: "K \<subseteq> piece s" "e \<le> dpar s"
-      using node_facts(2)[OF hyp[OF s ne]] k(1) by blast+
-    have "R.vol K \<le> R.vol (piece s)" by (rule R.vol_mono[OF kf(1)]) (use o in blast)
-    then show "?mass i \<le> ?mass s \<and> ?diam i \<le> ?diam s" using k kf unfolding vol by (simp del: of_nat_sum)
-  next
-    fix s assume s: "s \<in> subtrees ?tree" and ne: "children s \<noteq> []"
-    note o = ok[OF s]
-    note nf = node_facts(2)[OF hyp[OF s ne]]
-    let ?ks = "node_kids (band_shape_at c (piece s) (dpar s))"
-    have zero: "\<And>x. x \<in> set ?ks \<Longrightarrow> \<not> (\<lambda>(K,e). K \<noteq> {}) x \<Longrightarrow> (\<lambda>(K,e). real (sum ((!) masses) K)) x = 0" by auto
-    have "?mass s \<le> (\<Sum>(B,e)\<leftarrow>?ks. real (sum ((!) masses) B))"
-    proof -
-      have "sum ((!) masses) (piece s) \<le> (\<Sum>(B,e)\<leftarrow>?ks. sum ((!) masses) B)" using nf o ne by blast
-      then have "real (sum ((!) masses) (piece s)) \<le> real (\<Sum>(B,e)\<leftarrow>?ks. sum ((!) masses) B)"
-        by (simp only: of_nat_le_iff)
-      also have "\<dots> = (\<Sum>(B,e)\<leftarrow>?ks. real (sum ((!) masses) B))"
-        unfolding case_prod_unfold by (rule real_sum_list)
-      finally show ?thesis .
-    qed
-    also have "\<dots> = sum_list (map (\<lambda>(K,e). real (sum ((!) masses) K)) (filter (\<lambda>(K,e). K \<noteq> {}) ?ks))"
-      by (rule sum_list_filter_zero[symmetric]) (rule zero)
-    also have "\<dots> = sum_list (map ?mass (children s))"
-      by (rule kidsum[OF s ne, symmetric]) simp
-    finally show "?mass s \<le> sum_list (map ?mass (children s))" .
-  next
-    fix s assume s: "s \<in> subtrees ?tree" and ne: "children s \<noteq> []"
-    note o = ok[OF s]
-    note nf = node_facts(2)[OF hyp[OF s ne]]
-    let ?ks = "node_kids (band_shape_at c (piece s) (dpar s))"
-    let ?ph = "\<lambda>K e. Phi ?L (real (sum ((!) masses) K)) (real e)"
-    have kk: "K \<subseteq> piece s \<and> 1 \<le> e" if "(K,e) \<in> set ?ks" for K e using nf o ne that by blast
-    have "sum_list (map (\<lambda>i. Phi ?L (?mass i) (?diam i)) (children s)) = sum_list (map (\<lambda>(K,e). ?ph K (min e (4*card K))) (filter (\<lambda>(K,e). K \<noteq> {}) ?ks))"
-      by (rule kidsum[OF s ne]) simp
-    also have "\<dots> \<le> sum_list (map (\<lambda>(K,e). ?ph K e) (filter (\<lambda>(K,e). K \<noteq> {}) ?ks))"
-    proof (rule sum_list_mono, clarify)
-      fix K e assume m: "(K,e) \<in> set (filter (\<lambda>(K,e). K \<noteq> {}) ?ks)"
-      have k: "K \<subseteq> piece s" "1 \<le> e" "K \<noteq> {}" using kk m by auto
-      have fK: "finite K" using finite_subset[OF k(1)] o by (meson finite_lessThan finite_subset)
-      have "1 \<le> card K" using fK k(3) by (simp add: Suc_le_eq card_gt_0_iff)
-      then have m1: "1 \<le> real (min e (4*card K))" using k(2) by simp
-      have v1: "1 \<le> R.vol K" by (rule R.vol_pos) (use k o in blast)+
-      have g: "real (sum ((!) masses) K) = 0 \<or> 1 \<le> real (sum ((!) masses) K)"
-        using v1 unfolding vol by (simp del: of_nat_sum)
-      show "?ph K (min e (4*card K)) \<le> ?ph K e"
-        using Phi_le[OF _ g order_refl m1, of ?L "real e"] L1 by (simp add: Phi_def)
-    qed
-    also have "\<dots> = sum_list (map (\<lambda>(K,e). ?ph K e) ?ks)"
-      by (rule sum_list_filter_zero) (auto simp: Phi_def)
-    also have "\<dots> \<le> Phi ?L (?mass s) (?diam s)" using nf o ne by blast
-    finally show "(\<Sum>i\<leftarrow>children s. Phi ?L (?mass i) (?diam i)) \<le> Phi ?L (?mass s) (?diam s)" .
-  next
-    fix s assume s: "s \<in> subtrees ?tree" and leaf: "children s = []"
-    have "17 \<le> (?rate*?L)" using b1 bL by (simp add: le_divide_eq)
-    then have "17 * ?mass s \<le> (?rate*?L) * ?mass s" by (rule mult_right_mono) (simp del: of_nat_sum)
-    then show "call_work c s \<le> (?rate*?L) * ?mass s" using leaf by (simp add: call_work_def del: of_nat_sum)
-  next
-    fix s assume s: "s \<in> subtrees ?tree" and ne: "children s \<noteq> []"
-    note o = ok[OF s]
-    let ?ks = "node_kids (band_shape_at c (piece s) (dpar s))"
-    let ?cr = "\<lambda>K e. size_diameter_credit (?mass s) (?diam s) (real (sum ((!) masses) K)) (real e)"
-    have nb: "?b * (real (band_bill_at c (piece s) (dpar s)) + 17 * ?mass s)
-        \<le> 2^25 * ?L * node_credit (sum ((!) masses) (piece s)) (dpar s) (sum ((!) masses)) ?ks"
-      by (rule node_facts(1)[OF hyp[OF s ne]])
-    have kk: "1 \<le> e" if "(K,e) \<in> set ?ks" for K e using node_facts(2)[OF hyp[OF s ne]] that by blast
-    have "node_credit (sum ((!) masses) (piece s)) (dpar s) (sum ((!) masses)) ?ks
-        = sum_list (map (\<lambda>(K,e). ?cr K e) (filter (\<lambda>(K,e). K \<noteq> {}) ?ks))"
-      by (rule sum_list_filter_zero[symmetric]) (auto simp: size_diameter_credit_def)
-    also have "\<dots> \<le> sum_list (map (\<lambda>(K,e). ?cr K (min e (4*card K))) (filter (\<lambda>(K,e). K \<noteq> {}) ?ks))"
-    proof (rule sum_list_mono, clarify)
-      fix K e assume m: "(K,e) \<in> set (filter (\<lambda>(K,e). K \<noteq> {}) ?ks)"
-      have m': "(K,e) \<in> set ?ks" "K \<noteq> {}" using m by auto
-      have "K \<subseteq> piece s \<and> 1 \<le> e" using node_facts(2)[OF hyp[OF s ne]] m'(1) by blast
-      then have k: "1 \<le> e" "K \<noteq> {}" "K \<subseteq> V" using m'(2) hyp(1)[OF s ne] by auto
-      have fK: "finite K" using k(3) by (meson finite_lessThan finite_subset)
-      have "1 \<le> card K" using fK k(2) by (simp add: Suc_le_eq card_gt_0_iff)
-      then show "?cr K e \<le> ?cr K (min e (4*card K))" by (intro credit_anti) (use k in \<open>simp_all del: of_nat_sum\<close>)
-    qed
-    also have "\<dots> = sum_list (map (\<lambda>i. size_diameter_credit (?mass s) (?diam s) (?mass i) (?diam i)) (children s))"
-      by (rule kidsum[OF s ne, symmetric]) simp
-    finally have cr: "node_credit (sum ((!) masses) (piece s)) (dpar s) (sum ((!) masses)) ?ks
-        \<le> sum_list (map (\<lambda>i. size_diameter_credit (?mass s) (?diam s) (?mass i) (?diam i)) (children s))" .
-    let ?S = "sum_list (map (\<lambda>i. size_diameter_credit (?mass s) (?diam s) (?mass i) (?diam i)) (children s))"
-    have step: "2^25 * ?L * node_credit (sum ((!) masses) (piece s)) (dpar s) (sum ((!) masses)) ?ks \<le> 2^25 * ?L * ?S"
-      by (rule mult_left_mono[OF cr]) (use L1 in simp)
-    have cw: "call_work c s = real (band_bill_at c (piece s) (dpar s)) + 17 * ?mass s"
-      using ne by (simp add: call_work_def del: of_nat_sum)
-    have "?b * call_work c s \<le> 2^25 * ?L * ?S" unfolding cw by (rule order_trans[OF nb step])
-    then have "call_work c s \<le> 2^25 * ?L * ?S / ?b" using b1 by (simp add: le_divide_eq mult.commute del: of_nat_sum)
-    also have "\<dots> = (?rate*?L) * ?S" by (simp del: of_nat_sum)
-    finally show "call_work c s \<le> (?rate*?L) * ?S" .
-  qed
-  show ?thesis using tw unfolding band_calls_top m_def d_def by (simp only: mult_ac divide_inverse)
-qed
+  unfolding m_def d_def
+  by (rule region_subtree_bill[OF band_price_factor band_layout[OF low] node_facts X inc]; assumption)
 
 end
 

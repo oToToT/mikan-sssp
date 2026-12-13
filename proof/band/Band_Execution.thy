@@ -1,4 +1,4 @@
-section \<open>Executing a two-level band merge with concrete labels\<close>
+section \<open>Executing band merges with concrete labels\<close>
 theory Band_Execution
   imports Band_Levels "Mikan_Adaptive.Region_Trial" "List-Index.List_Index"
 begin
@@ -175,27 +175,93 @@ fun execute_band where
      | Return ys \<Rightarrow> join (order P)
          (map (\<lambda>(src, A). restrict_to (case src of None \<Rightarrow> (order U, ys) | Some i \<Rightarrow> kl ! i) (order A)) outs) bo)"
 
+subsection \<open>A chain of band merges\<close>
+
+text \<open>The outermost layer comes first. Each inner call solves exactly
+  the union of the bands requested by its caller. All calls reuse
+  the same table of prices of padded children, even for leaves cut
+  down to a smaller domain. An empty list leaves just the padded merge.\<close>
+
+type_synonym merge_layer = "(nat option \<times> nat set) list \<times> nat \<times> nat"
+
+fun layers_ok where
+  "layers_ok E c d ks P [] = True"
+| "layers_ok E c d ks P ((outs,w,bo)#ls) =
+    (2*d \<le> Suc bo * Suc w \<and>
+     (\<exists>tr. cut_ok E c tr \<and> verts tr = P \<and> map snd outs = pieces w tr) \<and>
+     (\<forall>i A. (Some i, A) \<in> set outs \<longrightarrow> i < length ks \<and> A \<subseteq> fst (ks ! i)) \<and>
+     layers_ok E c d ks (band_union outs) ls)"
+
+fun merge_layers where
+  "merge_layers order join kl bi P [] =
+    join (order P) (map (\<lambda>z. restrict_to z (order (set (fst z) \<inter> P))) kl) bi"
+| "merge_layers order join kl bi P ((outs,w,bo)#ls) =
+    (let U = band_union outs in
+      case merge_layers order join kl bi U ls of
+        NegCycle \<Rightarrow> NegCycle
+      | Return ys \<Rightarrow> join (order P)
+          (map (\<lambda>(src,A). restrict_to
+            (case src of None \<Rightarrow> (order U,ys) | Some i \<Rightarrow> kl ! i) (order A)) outs) bo)"
+
+definition execute_layers where
+  "execute_layers order join solve P ks bi ls =
+     (let rs = map (\<lambda>(K,e). done_labels (solve K e)) ks in
+       if None \<in> set rs then NegCycle
+       else merge_layers order join (zip (map (order \<circ> fst) ks) (map the rs)) bi P ls)"
+
 context signed_rows
 begin
 
-theorem execute_band_correct:
-  fixes order :: "nat set\<Rightarrow>nat list"
-  assumes ok: "band_lawful E c d nd" and sub: "node_domain nd\<subseteq>X"
+lemma merge_layers_correct:
+  fixes order :: "nat set \<Rightarrow> nat list"
+  assumes ref: "padded_refinement E c t Q (map fst ks)" and t: "1 \<le> t" "2*d \<le> Suc bi * t"
+    and qx: "Q \<subseteq> X"
     and X: "X\<subseteq>{..<N}" "finite X" "call_inv E c X d" and d: "1\<le>d"
     and enumerate: "\<And>A. A\<subseteq>X \<Longrightarrow> distinct(order A) \<and> set(order A)=A"
-    and kids: "\<And>K e. (K,e)\<in>set (node_kids nd) \<Longrightarrow> region_answer E c K (order K) (solve K e)"
-  shows "region_answer E c (node_domain nd) (order (node_domain nd)) (execute_band order combine solve nd)"
-proof (cases nd)
-  case (Band_Node P ks t bi outs w bo)
-  obtain tr where ref: "padded_refinement E c t P (map fst ks)" and t: "1 \<le> t" "2*d \<le> Suc bi * t"
-    and wo: "2*d \<le> Suc bo * Suc w"
+    and kl: "length kl = length ks"
+    and kid_set: "\<And>i. i<length ks \<Longrightarrow> set (fst (kl!i)) = fst (ks!i)"
+    and restricted_kid: "\<And>i A. i<length ks \<Longrightarrow> A\<subseteq>fst (ks!i) \<Longrightarrow>
+        valid_region E c A (order A) (snd (restrict_to (kl!i) (order A)))"
+    and sub: "P \<subseteq> Q" and ok: "layers_ok E c d ks P ls"
+  shows "region_answer E c P (order P) (merge_layers order combine kl bi P ls)"
+  using sub ok
+proof (induction ls arbitrary: P)
+  case Nil
+  let ?inner = "combine (order P) (map (\<lambda>z. restrict_to z (order (set (fst z) \<inter> P))) kl) bi"
+  have ux: "P \<subseteq> X" using Nil.prems(1) qx by blast
+  note uo = enumerate[OF ux]
+  have inner_kids: "list_all2 (\<lambda>A (us,ys). valid_region E c A us ys) (map (\<lambda>S. S \<inter> P) (map fst ks))
+      (map (\<lambda>z. restrict_to z (order (set (fst z) \<inter> P))) kl)"
+    unfolding list_all2_conv_all_nth
+  proof (intro conjI allI impI)
+    show "length (map (\<lambda>S. S \<inter> P) (map fst ks)) = length (map (\<lambda>z. restrict_to z (order (set (fst z) \<inter> P))) kl)"
+      by (simp add: kl)
+    fix i assume "i < length (map (\<lambda>S. S \<inter> P) (map fst ks))"
+    then have i: "i<length ks" by simp
+    have "valid_region E c (fst (ks!i) \<inter> P) (order (fst (ks!i) \<inter> P))
+        (snd (restrict_to (kl!i) (order (fst (ks!i) \<inter> P))))"
+      by (rule restricted_kid[OF i]) blast
+    then show "(case map (\<lambda>z. restrict_to z (order (set (fst z) \<inter> P))) kl ! i of
+        (us, ys) \<Rightarrow> valid_region E c (map (\<lambda>S. S \<inter> P) (map fst ks) ! i) us ys)"
+      using i kid_set[OF i] by (simp add: kl restrict_to_def del: set_zip)
+  qed
+  have inner_ref: "padded_refinement E c t (set (order P)) (map (\<lambda>S. S \<inter> P) (map fst ks))"
+    using padded_refinement_inside[OF ref, of P] Nil.prems(1) uo by (simp add: Int_absorb1)
+  note inner = combine_labels[OF conjunct1[OF uo] _ inner_kids inner_ref _ X(2,3) d t]
+  have inner_ok: "\<forall>ys. ?inner=Return ys \<longrightarrow> valid_region E c P (order P) ys"
+    "restricted E c \<longrightarrow> (\<exists>ys. ?inner=Return ys)"
+    using inner uo ux X(1) by auto
+  show ?case using inner_ok by (cases ?inner) (auto simp: region_answer_def)
+next
+  case (Cons l ls)
+  obtain outs w bo where l: "l = (outs,w,bo)" by (cases l) auto
+  obtain tr where wo: "2*d \<le> Suc bo * Suc w"
     and tree: "cut_ok E c tr" "verts tr = P" "map snd outs = pieces w tr"
     and src: "\<And>i A. (Some i, A) \<in> set outs \<Longrightarrow> i < length ks \<and> A \<subseteq> fst (ks ! i)"
-    using ok unfolding Band_Node band_lawful_def by auto
-  have px: "P\<subseteq>X" using sub by (simp add: Band_Node)
+    and next_ok: "layers_ok E c d ks (band_union outs) ls"
+    using Cons.prems(2) unfolding l layers_ok.simps by blast
+  have px: "P \<subseteq> X" using Cons.prems(1) qx by blast
   have low: "\<And>x y. (x,y)\<in>E \<Longrightarrow> -2\<le>c x y" by (rule lower)
-  have union: "\<Union>(set(map fst ks))=P" using ref
-    by (induction rule: padded_refinement.induct) (auto simp: padded_split_def)
   have outs_sub: "A\<subseteq>P" if "(q,A)\<in>set outs" for q A
   proof -
     have "A\<in>set (pieces w tr)" using imageI[OF that, of snd] tree(3) by (metis set_map snd_conv)
@@ -203,10 +269,72 @@ proof (cases nd)
   qed
   let ?U = "band_union outs"
   have UP: "?U\<subseteq>P" unfolding band_union_def using outs_sub by fastforce
+  let ?inner = "merge_layers order combine kl bi ?U ls"
+  have inner: "region_answer E c ?U (order ?U) ?inner"
+    by (rule Cons.IH[OF subset_trans[OF UP Cons.prems(1)] next_ok])
+  show ?case
+  proof (cases ?inner)
+    case NegCycle
+    then show ?thesis using inner by (simp add: l Let_def region_answer_def)
+  next
+    case (Return ys)
+    have yv: "valid_region E c ?U (order ?U) ys" using inner Return by (simp add: region_answer_def)
+    note uo = enumerate[OF subset_trans[OF UP px]]
+    let ?lab = "\<lambda>(src, A). restrict_to (case src of None \<Rightarrow> (order ?U, ys) | Some i \<Rightarrow> kl ! i) (order A)"
+    have outer_kids: "list_all2 (\<lambda>A (us,ys). valid_region E c A us ys) (map snd outs) (map ?lab outs)"
+      unfolding list_all2_conv_all_nth
+    proof (intro conjI allI impI)
+      show "length (map snd outs) = length (map ?lab outs)" by simp
+      fix j assume "j < length (map snd outs)"
+      then have j: "j<length outs" by simp
+      obtain q A where qa: "outs!j = (q,A)" by (cases "outs!j")
+      have mem: "(q,A)\<in>set outs" using nth_mem[OF j] qa by simp
+      have ax: "A\<subseteq>X" using outs_sub[OF mem] px by blast
+      have "valid_region E c A (order A) (snd (?lab (q,A)))"
+      proof (cases q)
+        case None
+        have au: "A\<subseteq>?U" using mem None unfolding band_union_def by force
+        have yv': "valid_region E c (set (order ?U)) (order ?U) ys" using yv uo by simp
+        have "valid_region E c (set (order A)) (order A) (snd (restrict_to (order ?U, ys) (order A)))"
+          by (rule restrict_valid[OF yv' _ _ low]) (use enumerate[OF ax] au uo in auto)
+        then show ?thesis using enumerate[OF ax] by (simp add: None)
+      next
+        case (Some i)
+        have "i<length ks \<and> A\<subseteq>fst (ks!i)" using src mem Some by blast
+        then show ?thesis using restricted_kid by (simp add: Some)
+      qed
+      then show "(case map ?lab outs ! j of (us, ys) \<Rightarrow> valid_region E c (map snd outs ! j) us ys)"
+        using j qa by (simp add: restrict_to_def split: option.splits)
+    qed
+    note po = enumerate[OF px]
+    have pv: "set (order P)\<subseteq>{..<N}" using po px X(1) by blast
+    note outer = combine_band_labels[OF conjunct1[OF po] pv outer_kids tree(1) _ tree(3) _ X(2,3) d wo]
+    have outer_ok: "\<forall>zs. combine (order P) (map ?lab outs) bo = Return zs \<longrightarrow> valid_region E c P (order P) zs"
+      "restricted E c \<longrightarrow> (\<exists>zs. combine (order P) (map ?lab outs) bo = Return zs)"
+      using outer tree(2) po px by auto
+    have run: "merge_layers order combine kl bi P (l#ls) = combine (order P) (map ?lab outs) bo"
+      by (simp only: l merge_layers.simps(2) Let_def Return mresult.case)
+    show ?thesis unfolding run using outer_ok
+      by (cases "combine (order P) (map ?lab outs) bo") (auto simp: region_answer_def)
+  qed
+qed
+
+theorem execute_layers_correct:
+  fixes order :: "nat set \<Rightarrow> nat list"
+  assumes ref: "padded_refinement E c t P (map fst ks)" and t: "1 \<le> t" "2*d \<le> Suc bi * t"
+    and ok: "layers_ok E c d ks P ls" and px: "P \<subseteq> X"
+    and X: "X\<subseteq>{..<N}" "finite X" "call_inv E c X d" and d: "1\<le>d"
+    and enumerate: "\<And>A. A\<subseteq>X \<Longrightarrow> distinct(order A) \<and> set(order A)=A"
+    and kids: "\<And>K e. (K,e)\<in>set ks \<Longrightarrow> region_answer E c K (order K) (solve K e)"
+  shows "region_answer E c P (order P) (execute_layers order combine solve P ks bi ls)"
+proof -
+  have low: "\<And>x y. (x,y)\<in>E \<Longrightarrow> -2\<le>c x y" by (rule lower)
+  have union: "\<Union>(set(map fst ks))=P" using ref
+    by (induction rule: padded_refinement.induct) (auto simp: padded_split_def)
   have kx: "fst z\<subseteq>X" if "z\<in>set ks" for z using union px that by fastforce
   let ?rs = "map (\<lambda>(K,e). done_labels (solve K e)) ks"
   have local: "region_answer E c (fst (ks!i)) (order (fst (ks!i))) (solve (fst (ks!i)) (snd (ks!i)))"
-    if i: "i<length ks" for i using kids[of "fst (ks!i)" "snd (ks!i)"] nth_mem[OF i] by (simp add: Band_Node)
+    if i: "i<length ks" for i using kids[of "fst (ks!i)" "snd (ks!i)"] nth_mem[OF i] by simp
   show ?thesis
   proof (cases "None\<in>set ?rs")
     case True
@@ -214,7 +342,7 @@ proof (cases nd)
       by (auto simp: in_set_conv_nth split: prod.splits)
     then have neg: "solve (fst (ks!i)) (snd (ks!i))=NegCycle" by (cases "solve (fst (ks!i)) (snd (ks!i))") auto
     have "\<not>restricted E c" using local[OF i(1)] neg by (simp add: region_answer_def)
-    then show ?thesis using True by (simp add: Band_Node Let_def region_answer_def)
+    then show ?thesis using True by (simp add: execute_layers_def Let_def region_answer_def)
   next
     case False
     let ?kl = "zip (map (order \<circ> fst) ks) (map the ?rs)"
@@ -242,77 +370,29 @@ proof (cases nd)
         using kid_valid[OF i] kid_set[OF i] by simp
       show ?thesis using restrict_valid[OF v _ _ low] enumerate[OF ax] A kid_set[OF i] pair by metis
     qed
-    \<comment> \<open>The inner merge on the union of the bands.\<close>
-    let ?inner = "combine (order ?U) (map (\<lambda>z. restrict_to z (order (set (fst z) \<inter> ?U))) ?kl) bi"
-    have ux: "?U\<subseteq>X" using UP px by blast
-    note uo = enumerate[OF ux]
-    have inner_kids: "list_all2 (\<lambda>A (us,ys). valid_region E c A us ys) (map (\<lambda>S. S \<inter> ?U) (map fst ks))
-        (map (\<lambda>z. restrict_to z (order (set (fst z) \<inter> ?U))) ?kl)"
-      unfolding list_all2_conv_all_nth
-    proof (intro conjI allI impI)
-      show "length (map (\<lambda>S. S \<inter> ?U) (map fst ks)) = length (map (\<lambda>z. restrict_to z (order (set (fst z) \<inter> ?U))) ?kl)"
-        by simp
-      fix i assume "i < length (map (\<lambda>S. S \<inter> ?U) (map fst ks))"
-      then have i: "i<length ks" by simp
-      have "valid_region E c (fst (ks!i) \<inter> ?U) (order (fst (ks!i) \<inter> ?U))
-          (snd (restrict_to (?kl!i) (order (fst (ks!i) \<inter> ?U))))"
-        by (rule restricted_kid[OF i]) blast
-      then show "(case map (\<lambda>z. restrict_to z (order (set (fst z) \<inter> ?U))) ?kl ! i of
-          (us, ys) \<Rightarrow> valid_region E c (map (\<lambda>S. S \<inter> ?U) (map fst ks) ! i) us ys)"
-        using i kid_set[OF i] by (simp add: restrict_to_def del: set_zip)
-    qed
-    have inner_ref: "padded_refinement E c t (set (order ?U)) (map (\<lambda>S. S \<inter> ?U) (map fst ks))"
-      using padded_refinement_inside[OF ref, of ?U] UP uo by (simp add: Int_absorb1)
-    note inner = combine_labels[OF conjunct1[OF uo] _ inner_kids inner_ref _ X(2,3) d t]
-    have inner_ok: "\<forall>ys. ?inner=Return ys \<longrightarrow> valid_region E c ?U (order ?U) ys"
-      "restricted E c \<longrightarrow> (\<exists>ys. ?inner=Return ys)"
-      using inner uo ux X(1) by auto
-    show ?thesis
-    proof (cases ?inner)
-      case NegCycle
-      then have "\<not>restricted E c" using inner_ok(2) by auto
-      then show ?thesis using False NegCycle by (simp add: Band_Node Let_def region_answer_def)
-    next
-      case (Return ys)
-      have yv: "valid_region E c ?U (order ?U) ys" using inner_ok(1) Return by blast
-      let ?lab = "\<lambda>(src, A). restrict_to (case src of None \<Rightarrow> (order ?U, ys) | Some i \<Rightarrow> ?kl ! i) (order A)"
-      have outer_kids: "list_all2 (\<lambda>A (us,ys). valid_region E c A us ys) (map snd outs) (map ?lab outs)"
-        unfolding list_all2_conv_all_nth
-      proof (intro conjI allI impI)
-        show "length (map snd outs) = length (map ?lab outs)" by simp
-        fix j assume "j < length (map snd outs)"
-        then have j: "j<length outs" by simp
-        obtain q A where qa: "outs!j = (q,A)" by (cases "outs!j")
-        have mem: "(q,A)\<in>set outs" using nth_mem[OF j] qa by simp
-        have ax: "A\<subseteq>X" using outs_sub[OF mem] px by blast
-        have "valid_region E c A (order A) (snd (?lab (q,A)))"
-        proof (cases q)
-          case None
-          have au: "A\<subseteq>?U" using mem None unfolding band_union_def by force
-          have yv': "valid_region E c (set (order ?U)) (order ?U) ys" using yv uo by simp
-          have "valid_region E c (set (order A)) (order A) (snd (restrict_to (order ?U, ys) (order A)))"
-            by (rule restrict_valid[OF yv' _ _ low]) (use enumerate[OF ax] au uo in auto)
-          then show ?thesis using enumerate[OF ax] by (simp add: None)
-        next
-          case (Some i)
-          have "i<length ks \<and> A\<subseteq>fst (ks!i)" using src mem Some by blast
-          then show ?thesis using restricted_kid by (simp add: Some)
-        qed
-        then show "(case map ?lab outs ! j of (us, ys) \<Rightarrow> valid_region E c (map snd outs ! j) us ys)"
-          using j qa by (simp add: restrict_to_def split: option.splits)
-      qed
-      note po = enumerate[OF px]
-      have pv: "set (order P)\<subseteq>{..<N}" using po px X(1) by blast
-      note outer = combine_band_labels[OF conjunct1[OF po] pv outer_kids tree(1) _ tree(3) _ X(2,3) d wo]
-      have outer_ok: "\<forall>zs. combine (order P) (map ?lab outs) bo = Return zs \<longrightarrow> valid_region E c P (order P) zs"
-        "restricted E c \<longrightarrow> (\<exists>zs. combine (order P) (map ?lab outs) bo = Return zs)"
-        using outer tree(2) po px by auto
-      have run: "execute_band order combine solve nd = combine (order P) (map ?lab outs) bo"
-        by (simp only: Band_Node execute_band.simps Let_def False if_False Return mresult.case)
-      show ?thesis unfolding run using outer_ok
-        by (cases "combine (order P) (map ?lab outs) bo") (auto simp: region_answer_def Band_Node)
-    qed
+    show ?thesis unfolding execute_layers_def Let_def if_not_P[OF False]
+      by (rule merge_layers_correct[OF ref t px X d enumerate kl kid_set restricted_kid subset_refl ok])
   qed
+qed
+
+theorem execute_band_correct:
+  fixes order :: "nat set\<Rightarrow>nat list"
+  assumes ok: "band_lawful E c d nd" and sub: "node_domain nd\<subseteq>X"
+    and X: "X\<subseteq>{..<N}" "finite X" "call_inv E c X d" and d: "1\<le>d"
+    and enumerate: "\<And>A. A\<subseteq>X \<Longrightarrow> distinct(order A) \<and> set(order A)=A"
+    and kids: "\<And>K e. (K,e)\<in>set (node_kids nd) \<Longrightarrow> region_answer E c K (order K) (solve K e)"
+  shows "region_answer E c (node_domain nd) (order (node_domain nd)) (execute_band order combine solve nd)"
+proof (cases nd)
+  case (Band_Node P ks t bi outs w bo)
+  have run: "execute_band order combine solve nd =
+      execute_layers order combine solve P ks bi [(outs,w,bo)]"
+    by (simp only: Band_Node execute_band.simps execute_layers_def merge_layers.simps Let_def)
+  have ref: "padded_refinement E c t P (map fst ks)" and t: "1 \<le> t" "2*d \<le> Suc bi * t"
+    and layers: "layers_ok E c d ks P [(outs,w,bo)]"
+    using ok unfolding Band_Node band_lawful_def by simp_all
+  show ?thesis unfolding run unfolding Band_Node band_node.sel
+    by (rule execute_layers_correct[OF ref t layers _ X d enumerate])
+       (use sub kids in \<open>auto simp: Band_Node\<close>)
 qed
 
 end

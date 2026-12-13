@@ -161,12 +161,12 @@ qed
 
 lemma deep_division_grid:
   fixes d :: nat
-  shows "d div 64 \<le> d div 32" "8*(d div 32) \<le> d"
+  shows "d div 64 \<le> d div 32" "16*(d div 32) \<le> d"
 proof -
   show "d div 64 \<le> d div 32" by (rule div_le_mono2) simp_all
-  have "8*(d div 32) \<le> 32*(d div 32)" by (rule mult_le_mono1) simp
+  have "16*(d div 32) \<le> 32*(d div 32)" by (rule mult_le_mono1) simp
   also have "\<dots> \<le> d" using div_times_less_eq_dividend[of d 32] by (simp add: mult.commute)
-  finally show "8*(d div 32) \<le> d" .
+  finally show "16*(d div 32) \<le> d" .
 qed
 
 primrec flat_division where

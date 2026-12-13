@@ -125,7 +125,12 @@ subsection \<open>Producing the residual divider's traces with a graph search\<c
 
 lemma oriented_ball_subgraph:
   "U\<subseteq>P \<Longrightarrow> oriented_ball E c U s out r\<subseteq>oriented_ball E c P s out r"
-  unfolding oriented_ball_def walk_radius_def by fastforce
+proof -
+  assume sub: "U\<subseteq>P"
+  have mono: "clock_reach E c P s out v t" if "clock_reach E c U s out v t" for v t
+    using that by induction (blast intro: clock_reach.intros dest: subsetD[OF sub])+
+  show ?thesis unfolding oriented_ball_def using mono sub by blast
+qed
 
 locale trace_divider = G: recursion V "(!) mass" L
   for V :: "nat set" and mass L +
@@ -169,62 +174,44 @@ abbreviation "ovol \<equiv> sum ((!) mass) U"
 abbreviation "qinit \<equiv> ((replicate N (0::int))[s:=0],(replicate N (0::nat))[s:=1],[(0::int,s)],[]::helem list,ovol,None::int option)"
 definition points where "points = fst (snd (snd (snd (the (Q.queue_search qinit)))))"
 
-lemma arc_walk_in_ball:
+lemma arc_clock_reaches:
   assumes w: "is_arc_walk Q.A x p y" and x: "x\<in>U"
-  shows "y\<in>oriented_ball E c U x outward (nat(walk_weight p))"
-  using w x
-proof (induction p arbitrary: x)
-  case Nil then show ?case using ball_contains_center[where E=E and c=c] by simp
+  shows "clock_reach E c U x outward y (nat (arc_clock p))"
+  using w
+proof (induction p arbitrary: y rule: rev_induct)
+  case Nil then show ?case using x by (simp add: clock_reach.seed)
 next
-  case (Cons a p)
+  case (snoc a p)
   obtain u v k where a: "a=(u,v,k)" by (cases a)
-  have uv: "u=x" "(u,v,k)\<in>set Q.A" "is_arc_walk Q.A v p y" using Cons.prems by (auto simp: a)
-  note arc=arcs[OF Cons.prems(2), of v k]
-  have v: "v\<in>U" and k: "k=int(nat(if outward then c x v else c v x))" using arc uv by auto
-  have tail: "y\<in>oriented_ball E c U v outward (nat(walk_weight p))" using Cons.IH[OF uv(3) v] .
-  have wt: "nat(walk_weight (a#p))=nat k+nat(walk_weight p)" using k Q.A_walk_nonneg[OF uv(3)] by (simp add: a weight_Cons nat_add_distrib)
-  interpret V: directed_balls "walk_radius E c U" by (rule walk_radius_directed)
-  have edge: "walk_radius E c U i (nat(c i j)) j" if "i\<in>U" "j\<in>U" "(i,j)\<in>E" for i j
-    unfolding walk_radius_def by (intro exI[of _ "[i,j]"]) (use that in auto)
-  show ?case
-  proof (cases outward)
-    case True
-    have step: "walk_radius E c U x (nat k) v" using edge[OF Cons.prems(2) v] uv arc k True by auto
-    show ?thesis using tail V.compose[OF step] by (auto simp: wt oriented_ball_def True)
-  next
-    case False
-    have step: "walk_radius E c U v (nat k) x" using edge[OF v Cons.prems(2)] uv arc k False by auto
-    have yr: "walk_radius E c U y (nat(walk_weight p)) v" using tail by (simp add: oriented_ball_def False)
-    have reach: "walk_radius E c U y (nat(walk_weight p)+nat k) x" by (rule V.compose[OF yr step])
-    show ?thesis using tail reach by (auto simp: wt oriented_ball_def False add.commute)
-  qed
+  have pre: "is_arc_walk Q.A x p u" "(u,v,k)\<in>set Q.A" "v=y"
+    using snoc.prems by (auto simp only: a walk_snoc_iff)
+  note prev = snoc.IH[OF pre(1)]
+  note e = arcs[OF clock_vertex[OF prev], of v k]
+  have z: "v\<in>U" "if outward then (u,v)\<in>E else (v,u)\<in>E"
+    "k=int(nat(if outward then c u v else c v u))" using e pre by blast+
+  show ?case using clock_reach.extend[OF prev z(1,2)] by (simp only: a arc_clock_snoc clock_step_def z(3) pre(3) nat_int)
 qed
 
+lemma arc_walk_in_ball:
+  assumes w: "is_arc_walk Q.A x p y" and x: "x\<in>U"
+  shows "y\<in>oriented_ball E c U x outward (nat(arc_clock p))"
+  using arc_clock_reaches[OF w x] unfolding oriented_ball_def by (blast dest: clock_vertex)
+
 lemma ball_has_arc_walk:
-  assumes walk: "Correctness.walk E R" and inU: "set R\<subseteq>U"
-  shows "\<exists>p. (if outward then is_arc_walk Q.A (hd R) p (last R)
-           else is_arc_walk Q.A (last R) p (hd R)) \<and> walk_weight p=int(posc c R)"
-  using walk inU
-proof (induction R rule: induct_list012)
-  case (2 x) then show ?case by (intro exI[of _ "[]"]) (simp add: walk_weight_def)
+  assumes hit: "clock_reach E c U x outward y t"
+  shows "\<exists>p. is_arc_walk Q.A x p y \<and> nat (arc_clock p) = t"
+  using hit
+proof induction
+  case seed then show ?case by (intro exI[of _ "[]"]) simp
 next
-  case (3 x y ys)
-  obtain p where p: "(if outward then is_arc_walk Q.A y p (last(y#ys)) else is_arc_walk Q.A (last(y#ys)) p y)"
-    "walk_weight p=int(posc c (y#ys))" using 3 by (auto simp only: walk_simps list.sel set_ConsD; force)
-  let ?k="int(nat(c x y))"
-  have u: "x\<in>U" "y\<in>U" and e: "(x,y)\<in>E" using "3.prems" by auto
-  have last: "last(x#y#ys)=last(y#ys)" by simp
-  show ?case
-  proof (cases outward)
-    case True
-    have arc: "(x,y,?k)\<in>set Q.A" using arcs[OF u(1), of y ?k] True e u by simp
-    show ?thesis by (intro exI[of _ "(x,y,?k)#p"]) (use p True arc in \<open>simp add: weight_Cons last\<close>)
-  next
-    case False
-    have arc: "(y,x,?k)\<in>set Q.A" using arcs[OF u(2), of x ?k] False e u by simp
-    show ?thesis by (intro exI[of _ "p@[(y,x,?k)]"]) (use p False arc in \<open>simp add: walk_snoc_iff weight_snoc walk_weight_def last add.commute\<close>)
-  qed
-qed simp
+  case (extend u t v)
+  let ?k = "int(nat(if outward then c u v else c v u))"
+  have e: "(u,v,?k) \<in> set Q.A"
+    using arcs[OF clock_vertex[OF extend.hyps(1)], of v ?k] extend.hyps(2,3) by simp
+  obtain p where p: "is_arc_walk Q.A x p u" "nat (arc_clock p) = t" using extend.IH by blast
+  show ?case by (intro exI[of _ "p@[(u,v,?k)]"])
+    (simp only: walk_snoc_iff e p arc_clock_snoc clock_step_def nat_int simp_thms)
+qed
 
 lemma ball_distance:
   "oriented_ball E c U s outward r = {y\<in>U. Q.\<delta> y\<le>enat r}"
@@ -233,19 +220,15 @@ proof (rule set_eqI)
   show "(y\<in>oriented_ball E c U s outward r)=(y\<in>{y\<in>U. Q.\<delta> y\<le>enat r})"
   proof
     assume ball: "y\<in>oriented_ball E c U s outward r"
-    then obtain R where R: "Correctness.walk E R" "set R\<subseteq>U" "posc c R\<le>r"
-      "if outward then hd R=s \<and> last R=y else hd R=y \<and> last R=s"
-      by (auto simp: oriented_ball_def walk_radius_def split: if_splits)
-    obtain p where p: "is_arc_walk Q.A s p y" "walk_weight p=int(posc c R)"
-      using ball_has_arc_walk[OF R(1,2)] R(4) by (cases outward) auto
-    have "Q.\<delta> y\<le>enat(posc c R)" using Q.\<delta>_le[OF p(1)] p(2) by simp
-    also have "\<dots>\<le>enat r" using R(3) by simp
-    finally show "y\<in>{y\<in>U. Q.\<delta> y\<le>enat r}" using ball by (simp add: oriented_ball_def)
+    then obtain p where p: "is_arc_walk Q.A s p y" "nat (arc_clock p) \<le> r"
+      unfolding oriented_ball_def using ball_has_arc_walk by fastforce
+    have "Q.\<delta> y \<le> enat r" by (rule order_trans[OF Q.\<delta>_le[OF p(1)]]) (simp add: p(2))
+    then show "y\<in>{y\<in>U. Q.\<delta> y\<le>enat r}" using ball by (simp add: oriented_ball_def)
   next
     assume y: "y\<in>{y\<in>U. Q.\<delta> y\<le>enat r}"
     then obtain k where k: "Q.\<delta> y=enat k" "k\<le>r" by (cases "Q.\<delta> y") auto
-    obtain p where p: "is_arc_walk Q.A s p y" "nat(walk_weight p)=k" using Q.\<delta>_attained[OF k(1)] by blast
-    show "y\<in>oriented_ball E c U s outward r" using arc_walk_in_ball[OF p(1) source] p(2) k(2) radius_mono unfolding oriented_ball_def by auto
+    obtain p where p: "is_arc_walk Q.A s p y" "nat(arc_clock p)=k" using Q.\<delta>_attained[OF k(1)] by blast
+    show "y\<in>oriented_ball E c U s outward r" by (rule subsetD[OF ball_radius_mono[OF k(2)]]) (use arc_walk_in_ball[OF p(1) source] in \<open>simp only: p(2)\<close>)
   qed
 qed
 

@@ -26,7 +26,7 @@ definition ball where
   "ball r = (\<Union>s\<in>S. oriented_ball E c U s outward r)"
 
 lemma ball_mono: "r \<le> q \<Longrightarrow> ball r \<subseteq> ball q"
-  unfolding ball_def oriented_ball_def by (auto split: if_splits; meson radius_mono)
+  unfolding ball_def by (intro UN_mono subset_refl ball_radius_mono)
 
 lemma seed_in: "S \<subseteq> U \<Longrightarrow> S \<subseteq> ball r"
   unfolding ball_def by (auto intro: ball_contains_center)
@@ -57,45 +57,21 @@ next
   then show "v \<in> ball r" using ball_mono[OF le] by blast
 qed
 
-lemma edge_radius:
-  assumes e: "(u,v) \<in> E" "u \<in> U" "v \<in> U"
-  shows "walk_radius E c U u (nat (c u v)) v"
-  unfolding walk_radius_def using e by (intro exI[of _ "[u,v]"]) (simp add: walk_def)
-
 lemma cdist_edge:
   assumes e: "(u,v) \<in> E" "u \<in> U" "v \<in> U"
   shows "if outward then cdist v \<le> cdist u + nat (c u v) else cdist u \<le> cdist v + nat (c u v)"
 proof -
-  interpret D: directed_balls "walk_radius E c U" by (rule walk_radius_directed)
-  have step: "walk_radius E c U u (nat (c u v)) v" by (rule edge_radius[OF e])
-  show ?thesis
-  proof (cases outward)
-    case True
-    show ?thesis
-    proof (cases "cdist u \<le> 2*D")
-      case False then show ?thesis using cdist_le[of v] True by simp
-    next
-      case near: True
-      obtain s where s: "s \<in> S" "walk_radius E c U s (cdist u) u"
-        using cdist_member[OF near] True unfolding ball_def oriented_ball_def by auto
-      from s(2) have "walk_radius E c U s (cdist u + nat (c u v)) v" by (rule D.compose[OF _ step])
-      then have far: "v \<in> ball (cdist u + nat (c u v))" using True e(3) s(1) unfolding ball_def oriented_ball_def by auto
-      show ?thesis using cdist_least[OF far] True by simp
-    qed
+  have dir: "cdist y \<le> cdist x + nat (if outward then c x y else c y x)"
+    if edge: "if outward then (x,y) \<in> E else (y,x) \<in> E" and y: "y \<in> U" for x y
+  proof (cases "cdist x \<le> 2*D")
+    case False then show ?thesis using cdist_le[of y] by simp
   next
-    case False
-    show ?thesis
-    proof (cases "cdist v \<le> 2*D")
-      case far: False then show ?thesis using cdist_le[of u] False by simp
-    next
-      case near: True
-      obtain s where s: "s \<in> S" "walk_radius E c U v (cdist v) s"
-        using cdist_member[OF near] False unfolding ball_def oriented_ball_def by auto
-      from s(2) have "walk_radius E c U u (nat (c u v) + cdist v) s" by (rule D.compose[OF step])
-      then have "u \<in> ball (cdist v + nat (c u v))" using False e(2) s(1) unfolding ball_def oriented_ball_def by (auto simp: add.commute)
-      then show ?thesis using cdist_least False by simp
-    qed
+    case True
+    obtain s where s: "s \<in> S" "x \<in> oriented_ball E c U s outward (cdist x)"
+      using cdist_member[OF True] unfolding ball_def by blast
+    show ?thesis by (rule cdist_least) (use ball_edge[OF s(2) y edge] s(1) in \<open>auto simp only: ball_def\<close>)
   qed
+  show ?thesis using dir[OF _ e(3), of u] dir[OF _ e(2), of v] e(1) by (cases outward) simp_all
 qed
 
 definition height :: "nat \<Rightarrow> int" where
@@ -233,7 +209,7 @@ locale band_divider = trace_divider V mass L E c D d pts
   for V :: "nat set" and mass L E c D d pts +
   fixes b :: nat
   assumes b_pos: "1 \<le> b" and L_band: "L = (2^b)^8"
-    and D_lower: "d div 64 \<le> D" and D_upper: "8*D \<le> d"
+    and D_lower: "d div 64 \<le> D" and D_upper: "16*D \<le> d"
 begin
 
 definition bG :: nat where "bG = 16*(2^b)^2"
@@ -843,7 +819,7 @@ lemma band_heavy_post_at:
   assumes P: "P\<subseteq>V" and s: "s\<in>P" and inv: "call_inv E c P d"
     and out: "settled_balls E c P s True R mass ps"
     and inward: "settled_balls E c P s False R mass qs"
-    and scale: "8*R \<le> d"
+    and scale: "16*R \<le> d"
     and limit: "rad hS \<le> 2*R"
     and mono: "\<And>i j. i \<le> j \<Longrightarrow> rad i \<le> rad j"
     and steps: "\<And>i. rad i + D div hS \<le> rad (Suc i)"
@@ -960,9 +936,9 @@ proof -
     have "wd_le E c ?B (d div 2)" unfolding wd_le_def
     proof (intro ballI)
       fix x y assume "x\<in>?B" "y\<in>?B"
-      then have hops: "walk_radius E c P x (2*R) s" "walk_radius E c P s (2*R) y"
+      then have hops: "walk_radius E c P x (4*R) s" "walk_radius E c P s (4*R) y"
         using compact unfolding Balls.compact_at_def by blast+
-      have len: "2*R+2*R\<le>d div 2"
+      have len: "4*R+4*R\<le>d div 2"
         using scale by (simp add: less_eq_div_iff_mult_less_eq algebra_simps)
       show "\<exists>p. Correctness.walk E p \<and> hd p=x \<and> last p=y \<and> posc c p\<le>d div 2"
         using radius_mono[OF Balls.compose[OF hops] len] unfolding walk_radius_def by blast

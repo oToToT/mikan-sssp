@@ -240,14 +240,29 @@ definition deep_band_node where
   "deep_band_node Q plan t w inner outer =
      Band_Node Q (deep_children Q plan) t inner (tagged_pieces w (deep_exact Q plan)) w outer"
 
-theorem deep_band_lawful:
-  assumes ok: "deep_plan_ok E c t Q plan" and widths: "1 \<le> t" "2*d \<le> Suc inner*t" "2*d \<le> Suc outer*Suc w"
-  shows "band_lawful E c d (deep_band_node Q plan t w inner outer)"
+abbreviation layer_pieces where "layer_pieces A plan w \<equiv> tagged_pieces w (deep_exact A plan)"
+
+definition deep_layer :: "nat set \<Rightarrow> nat deep_plan \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> merge_layer" where
+  "deep_layer A plan w bo = (layer_pieces A plan w, w, bo)"
+
+lemma layer_pieces_sub:
+  "band_union (layer_pieces A plan w) \<subseteq> A"
 proof -
-  let ?tr = "deep_exact Q plan"
+  have "\<Union>(set (map snd (layer_pieces A plan w))) = A"
+    by (simp only: tagged_pieces_sets pieces_union deep_exact_verts)
+  then show ?thesis unfolding band_union_def by fastforce
+qed
+
+theorem deep_layer_lawful:
+  assumes ok: "deep_plan_ok E c t Q plan" and sub: "A \<subseteq> Q"
+    and width: "2*d \<le> Suc outer * Suc w"
+    and tail: "layers_ok E c d (deep_children Q plan) (band_union (layer_pieces A plan w)) ls"
+  shows "layers_ok E c d (deep_children Q plan) A (deep_layer A plan w outer # ls)"
+proof -
+  let ?tr = "deep_exact A plan"
   let ?ks = "deep_children Q plan"
   have leaves: "list_all2 (\<subseteq>) (leaves ?tr) (map fst ?ks)"
-    by (rule deep_exact_in_children[OF subset_refl])
+    by (rule deep_exact_in_children[OF sub])
   have src: "i < length ?ks \<and> A \<subseteq> fst (?ks ! i)"
     if "(Some i,A) \<in> set (tagged_pieces w ?tr)" for i A
   proof -
@@ -256,25 +271,30 @@ proof -
     moreover have "i < length ?ks" using list_all2_lengthD[OF leaves] i(1) by simp
     ultimately show ?thesis using i(2) by simp
   qed
-  have tree: "\<exists>tr. cut_ok E c tr \<and> verts tr = Q \<and> map snd (tagged_pieces w ?tr) = pieces w tr"
-    using deep_plan_exact[OF ok subset_refl] tagged_pieces_sets[of w ?tr] by (intro exI[of _ ?tr]) simp
-  show ?thesis unfolding deep_band_node_def band_lawful_def band_node.case
-  proof (intro conjI)
-    show "padded_refinement E c t Q (map fst ?ks)" by (rule deep_plan_padded[OF ok])
-    show "1 \<le> t" by (rule widths(1))
-    show "2*d \<le> Suc inner*t" by (rule widths(2))
-    show "2*d \<le> Suc outer*Suc w" by (rule widths(3))
-    show "\<exists>tr. cut_ok E c tr \<and> verts tr = Q \<and> map snd (tagged_pieces w ?tr) = pieces w tr" by (rule tree)
-    show "\<forall>i A. (Some i,A) \<in> set (tagged_pieces w ?tr) \<longrightarrow> i < length ?ks \<and> A \<subseteq> fst (?ks ! i)"
-      by (intro allI impI; rule src)
-  qed
+  have tree: "\<exists>tr. cut_ok E c tr \<and> verts tr = A \<and> map snd (tagged_pieces w ?tr) = pieces w tr"
+    using deep_plan_exact[OF ok sub] tagged_pieces_sets[of w ?tr] by (intro exI[of _ ?tr]) simp
+  show ?thesis unfolding deep_layer_def layers_ok.simps
+    using width tree src tail by blast
 qed
 
+theorem deep_band_lawful:
+  assumes ok: "deep_plan_ok E c t Q plan" and widths: "1 \<le> t" "2*d \<le> Suc inner*t" "2*d \<le> Suc outer*Suc w"
+  shows "band_lawful E c d (deep_band_node Q plan t w inner outer)"
+proof -
+  note layer = deep_layer_lawful[where ls="[]", OF ok subset_refl widths(3), simplified]
+  show ?thesis using layer deep_plan_padded[OF ok] widths(1,2)
+    unfolding deep_layer_def deep_band_node_def band_lawful_def band_node.case layers_ok.simps by blast
+qed
+
+abbreviation all_layers :: "band_node \<Rightarrow> merge_layer list \<Rightarrow> merge_layer list" where
+  "all_layers wide ls \<equiv> (node_outer wide,band_width wide,outer_limit wide)#ls"
+
 definition execute_deep where
-  "execute_deep order join solve residual wide =
+  "execute_deep order join solve residual wide ls =
     (let A = node_domain residual;
          label_A = execute_band order join solve residual
-     in execute_band order join (\<lambda>K e. if K = A then label_A else solve K e) wide)"
+     in execute_layers order join (\<lambda>K e. if K = A then label_A else solve K e)
+        (node_domain wide) (node_kids wide) (inner_limit wide) (all_layers wide ls))"
 
 context signed_rows
 begin
@@ -282,6 +302,7 @@ begin
 theorem execute_deep_correct:
   fixes order :: "nat set \<Rightarrow> nat list"
   assumes ok: "band_lawful E c d residual" "band_lawful E c d wide"
+    and extra: "layers_ok E c d (node_kids wide) (band_union (node_outer wide)) ls"
     and sub: "node_domain residual \<subseteq> X" "node_domain wide \<subseteq> X"
     and X: "X \<subseteq> {..<N}" "finite X" "call_inv E c X d" and d: "1 \<le> d"
     and enum: "\<And>A. A \<subseteq> X \<Longrightarrow> distinct (order A) \<and> set (order A) = A"
@@ -289,11 +310,15 @@ theorem execute_deep_correct:
       "\<And>K e. (K,e) \<in> set (node_kids wide) \<Longrightarrow> K \<noteq> node_domain residual \<Longrightarrow>
          region_answer E c K (order K) (solve K e)"
   shows "region_answer E c (node_domain wide) (order (node_domain wide))
-    (execute_deep order combine solve residual wide)"
+    (execute_deep order combine solve residual wide ls)"
 proof -
   note A = execute_band_correct[OF ok(1) sub(1) X d enum kids_ready(1)]
+  have ref: "padded_refinement E c (pad_width wide) (node_domain wide) (map fst (node_kids wide))"
+    and t: "1 \<le> pad_width wide" "2*d \<le> Suc (inner_limit wide) * pad_width wide"
+    and layers: "layers_ok E c d (node_kids wide) (node_domain wide) (all_layers wide ls)"
+    using ok(2) extra by (cases wide; simp add: band_lawful_def)+
   show ?thesis unfolding execute_deep_def Let_def
-    by (rule execute_band_correct[OF ok(2) sub(2) X d enum]) (use A kids_ready(2) in auto)
+    by (rule execute_layers_correct[OF ref t layers sub(2) X d enum]) (use A kids_ready(2) in auto)
 qed
 
 end

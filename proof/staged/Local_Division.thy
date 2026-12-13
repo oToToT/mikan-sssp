@@ -27,8 +27,7 @@ proof -
   finally show ?thesis by (simp only: xs_def prefix[OF that])
 qed
 
-lemma ball_mono: "r\<le>r' \<Longrightarrow> ball r \<subseteq> ball r'" unfolding oriented_ball_def
-  using radius_mono by auto
+lemma ball_mono: "r\<le>r' \<Longrightarrow> ball r \<subseteq> ball r'" by (rule ball_radius_mono)
 
 lemma center_mass: "0<vol (ball r)"
 proof -

@@ -28,7 +28,7 @@ session Mikan_Band in band = Mikan_Adaptive +
 
 session Mikan_Deep in deep = Mikan_Band +
   description "Cut plans, flat divisions, recursive execution and merge charges."
-  theories Deep_Recursion Deep_Local_Cuts Deep_Merge_Accounting
+  theories Deep_Recursion Deep_Local_Cuts Nested_Accounting
 
 session Mikan_Batch in batch = Mikan_Deep +
   description "Seeded balls, removal traces and the charge for a cut."

@@ -9,7 +9,7 @@ locale directed_balls =
 begin
 
 definition compact_at where
-  "compact_at D s A \<longleftrightarrow> (\<forall>v\<in>A. reaches_in s (2*D) v \<and> reaches_in v (2*D) s)"
+  "compact_at D s A \<longleftrightarrow> (\<forall>v\<in>A. reaches_in s (4*D) v \<and> reaches_in v (4*D) s)"
 
 end
 
@@ -37,21 +37,115 @@ qed
 
 subsection \<open>Directed padding for local cuts\<close>
 
+text \<open>Labels are extended in traversal order. In particular an inward
+  search appends an edge of the reversed graph. The relation below
+  keeps the attained label, without imposing minimality.\<close>
+
+inductive clock_reach :: "('v \<times> 'v) set \<Rightarrow> ('v \<Rightarrow> 'v \<Rightarrow> int) \<Rightarrow> 'v set \<Rightarrow> 'v \<Rightarrow> bool \<Rightarrow> 'v \<Rightarrow> nat \<Rightarrow> bool"
+  for E c X s out where
+  seed: "s\<in>X \<Longrightarrow> clock_reach E c X s out s 0"
+| extend: "clock_reach E c X s out x t \<Longrightarrow> y\<in>X \<Longrightarrow> (if out then (x,y)\<in>E else (y,x)\<in>E) \<Longrightarrow>
+    clock_reach E c X s out y (arrival t (nat (if out then c x y else c y x)))"
+
+lemma clock_vertex: "clock_reach E c X s out v t \<Longrightarrow> v\<in>X"
+  by (auto elim: clock_reach.cases)
+
 definition oriented_ball where
-  "oriented_ball E c X s outward r = {v\<in>X.
-    if outward then walk_radius E c X s r v else walk_radius E c X v r s}"
+  "oriented_ball E c X s out r = {v\<in>X. \<exists>t\<le>r. clock_reach E c X s out v t}"
 
 lemma ball_contains_center:
   assumes "s\<in>X"
   shows "s\<in>oriented_ball E c X s outward r"
-proof -
-  have "walk_radius E c X s r s" unfolding walk_radius_def by (intro exI[of _ "[s]"]) (use assms in simp)
-  then show ?thesis using assms by (simp add: oriented_ball_def)
-qed
+  unfolding oriented_ball_def by (auto intro!: assms exI[of _ 0] clock_reach.seed)
 
 lemma radius_mono:
   "walk_radius E c X x a y \<Longrightarrow> a\<le>b \<Longrightarrow> walk_radius E c X x b y"
   unfolding walk_radius_def by fastforce
+
+lemma ball_radius_mono:
+  "r\<le>r' \<Longrightarrow> oriented_ball E c X s out r \<subseteq> oriented_ball E c X s out r'"
+  unfolding oriented_ball_def by (blast intro: order_trans)
+
+lemma ball_edge:
+  assumes x: "x\<in>oriented_ball E c X s out r" and y: "y\<in>X"
+    and edge: "if out then (x,y)\<in>E else (y,x)\<in>E"
+  shows "y\<in>oriented_ball E c X s out (r + nat (if out then c x y else c y x))"
+proof -
+  obtain t where t: "t\<le>r" "clock_reach E c X s out x t" using x unfolding oriented_ball_def by blast
+  note step = clock_reach.extend[OF t(2) y edge]
+  show ?thesis unfolding oriented_ball_def
+    by (rule CollectI, rule conjI[OF y], rule exI, rule conjI[OF _ step],
+        rule order_trans[OF arrival_upper add_right_mono[OF t(1)]])
+qed
+
+lemma clock_stretch:
+  assumes a: "clock_reach E c X s out v t"
+  shows "if out then walk_radius E c X s (2*t) v else walk_radius E c X v (2*t) s"
+  using a
+proof induction
+  case seed
+  have "walk_radius E c X s (2*0) s" unfolding walk_radius_def
+    by (intro exI[of _ "[s]"]) (use seed in simp)
+  then show ?case by simp
+next
+  case (extend x t y)
+  interpret D: directed_balls "walk_radius E c X" by (rule walk_radius_directed)
+  have x: "x\<in>X" by (rule clock_vertex[OF extend.hyps(1)])
+  have edge: "walk_radius E c X u (nat (c u v)) v"
+    if "u\<in>X" "v\<in>X" "(u,v)\<in>E" for u v
+    unfolding walk_radius_def by (intro exI[of _ "[u,v]"]) (use that in auto)
+  show ?case
+  proof (cases out)
+    case True
+    have a: "walk_radius E c X s (2*t) x" and e: "(x,y)\<in>E" using extend True by auto
+    note j = radius_mono[OF D.compose[OF a edge[OF x extend.hyps(2) e]] arrival_lower]
+    show ?thesis using j True by simp
+  next
+    case False
+    have a: "walk_radius E c X x (2*t) s" and e: "(y,x)\<in>E" using extend False by auto
+    have j: "walk_radius E c X y (2*arrival t (nat(c y x))) s"
+      by (rule radius_mono[OF D.compose[OF edge[OF extend.hyps(2) x e] a]])
+         (simp only: add.commute[of "nat (c y x)"] arrival_lower)
+    show ?thesis using j False by simp
+  qed
+qed
+
+lemma oriented_stretch:
+  assumes hit: "v \<in> oriented_ball E c X s out r" and width: "2*r \<le> z"
+  shows "if out then walk_radius E c X s z v else walk_radius E c X v z s"
+proof -
+  obtain t where t: "t\<le>r" "clock_reach E c X s out v t" using hit unfolding oriented_ball_def by blast
+  have tw: "2*t \<le> z" using t width by arith
+  show ?thesis using clock_stretch[OF t(2)] by (cases out) (auto intro: radius_mono[OF _ tw])
+qed
+
+lemma ball_walk:
+  assumes walk: "Correctness.walk E Q" and sub: "set Q \<subseteq> X"
+    and start: "(if out then hd Q else last Q) \<in> oriented_ball E c X s out r"
+  shows "(if out then last Q else hd Q) \<in> oriented_ball E c X s out (r + posc c Q)"
+  using assms
+proof (induction Q arbitrary: r rule: induct_list012)
+  case 1 then show ?case by simp
+next
+  case (2 x) then show ?case by (cases out) simp_all
+next
+  case (3 x y ys)
+  have xy: "x\<in>X" "y\<in>X" "(x,y)\<in>E" and rest: "Correctness.walk E (y#ys)" "set (y#ys) \<subseteq> X"
+    using "3.prems" by auto
+  show ?case
+  proof (cases out)
+    case True
+    have a: "x \<in> oriented_ball E c X s True r" using "3.prems"(3) True by simp
+    have b: "y \<in> oriented_ball E c X s True (r+nat(c x y))"
+      using ball_edge[OF a xy(2)] xy(3) by simp
+    show ?thesis using "3.IH"(2)[OF rest, of "r+nat(c x y)"] True b by (simp add: add.assoc)
+  next
+    case False
+    have b: "y \<in> oriented_ball E c X s False (r + posc c (y#ys))"
+      using "3.IH"(2)[OF rest, of r] False "3.prems"(3) by simp
+    show ?thesis using ball_edge[OF b xy(1)] xy(3) False by (simp add: add_ac)
+  qed
+qed
 
 lemma oriented_split:
   fixes E :: "('v \<times> 'v) set" and c :: "'v \<Rightarrow> 'v \<Rightarrow> int" and s :: "'v" and outward :: bool
@@ -60,38 +154,20 @@ lemma oriented_split:
     and "B \<equiv> U\<inter>oriented_ball E c X s outward r'"
   shows "if outward then padded_split E c w U B (U-A) else padded_split E c w U (U-A) B"
 proof -
-  interpret D: directed_balls "walk_radius E c X" by (rule walk_radius_directed)
-  have ab: "A\<subseteq>B" unfolding A_def B_def oriented_ball_def using radius_mono[OF _ r(1)] by auto
+  have ab: "A\<subseteq>B" unfolding A_def B_def by (rule inf_mono[OF order_refl ball_radius_mono[OF r(1)]])
   have part: "B\<union>(U-A)=U" using ab A_def B_def by blast
-  have path: "walk_radius E c X (hd Q) (posc c Q) (last Q)"
-    if q: "Correctness.walk E Q" "set Q\<subseteq>U" for Q
-    unfolding walk_radius_def by (intro exI[of _ Q]) (use q U in blast)
-  have width: "r+h\<le>r'" if "h<w" for h using r(2) that by arith
-  show ?thesis
-  proof (cases outward)
-    case True
-    have cross: "w \<le> posc c Q" if q: "Correctness.walk E Q" "set Q\<subseteq>U"
-      "hd Q\<in>B-(U-A)" "last Q\<in>(U-A)-B" for Q
-    proof (rule ccontr)
-      assume bad: "\<not>w \<le> posc c Q"
-      have start: "walk_radius E c X s r (hd Q)" using q(3) by (auto simp: A_def B_def oriented_ball_def True)
-      have "walk_radius E c X s r' (last Q)" by (rule radius_mono[OF D.compose[OF start path[OF q(1,2)]] width]) (use bad in simp)
-      then show False using q(4) U by (auto simp: B_def oriented_ball_def True)
-    qed
-    then show ?thesis using True part by (auto simp: padded_split_def)
-  next
-    case False
-    have cross: "w \<le> posc c Q" if q: "Correctness.walk E Q" "set Q\<subseteq>U"
-      "hd Q\<in>(U-A)-B" "last Q\<in>B-(U-A)" for Q
-    proof (rule ccontr)
-      assume bad: "\<not>w \<le> posc c Q"
-      have finish: "walk_radius E c X (last Q) r s" using q(4) by (auto simp: A_def B_def oriented_ball_def False)
-      have len: "posc c Q+r\<le>r'" using width[of "posc c Q"] bad by arith
-      have "walk_radius E c X (hd Q) r' s" by (rule radius_mono[OF D.compose[OF path[OF q(1,2)] finish] len])
-      then show False using q(3) U by (auto simp: B_def oriented_ball_def False)
-    qed
-    then show ?thesis using False part by (auto simp: padded_split_def sup_commute)
+  have cross: "w \<le> posc c Q" if q: "Correctness.walk E Q" "set Q\<subseteq>U"
+      "(if outward then hd Q else last Q) \<in> B-(U-A)"
+      "(if outward then last Q else hd Q) \<in> (U-A)-B" for Q
+  proof (rule ccontr)
+    assume bad: "\<not>w \<le> posc c Q"
+    have len: "r+posc c Q\<le>r'" using r(2) bad by arith
+    have a: "(if outward then hd Q else last Q) \<in> oriented_ball E c X s outward r"
+      using q(3) unfolding A_def B_def by blast
+    note b = ball_walk[OF q(1) subset_trans[OF q(2) U] a]
+    show False using subsetD[OF ball_radius_mono[OF len] b] q(4) unfolding B_def by blast
   qed
+  show ?thesis using cross part by (cases outward) (auto simp: padded_split_def sup_commute)
 qed
 
 text \<open>The local heavy divider first takes the outward split and then
@@ -120,8 +196,10 @@ proof -
   show "padded_refinement E c w X [opad-icore,opad\<inter>ipad,X-ocore]"
     using padded_refinement.split[OF out splitB padded_refinement.leaf] by simp
   interpret balls: directed_balls "walk_radius E c X" by (rule walk_radius_directed)
-  show "balls.compact_at D s (opad\<inter>ipad)" unfolding balls.compact_at_def opad_def ipad_def oriented_ball_def
-    using radius_mono[OF _ radii(1)] radius_mono[OF _ radii(2)] by auto
+  show "balls.compact_at D s (opad\<inter>ipad)" unfolding balls.compact_at_def opad_def ipad_def
+    using oriented_stretch[where out=True and r=po and z="4*D"]
+      oriented_stretch[where out=False and r=pin and z="4*D"] radii
+    by (auto; fastforce)
 qed
 
 subsection \<open>Residual division at a fixed inherited width\<close>
