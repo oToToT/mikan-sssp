@@ -548,3 +548,7 @@ session Mikan_Batch_Traverse in batch_traverse = Mikan_Batch_Splice +
   options [browser_info = false]
   theories
     Emit_W
+    Splice_Order
+    Splice_Loop_W
+    Splice_Step
+    Splice_Bill
