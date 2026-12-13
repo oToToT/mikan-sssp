@@ -32,7 +32,9 @@ a negative cycle as a witness.
 [Section 10](paper/paper.pdf#page=30) gives the batched algorithm and
 its word-RAM proof. [Isabelle](proof/README.md#batched-split) proves
 correctness from the original edge list and bounds the total work charged
-to all scaling rounds. The full timed LLVM result covers the band solver.
+to all scaling rounds. For the batched split, the timed LLVM proofs
+include [one search from a set of seeds](proof/batch_llvm/Batch_Probe_W.thy)
+given the prepared graph rows. The full timed LLVM result covers the band solver.
 
 ## How the algorithm saves work
 
@@ -62,7 +64,7 @@ because a path can travel farther before it must switch pieces.
    starting mass.
 
 [Section 2 of the paper](paper/paper.pdf#page=4) starts with a four-vertex
-example and illustrates the merges. [Appendix A](paper/paper.pdf#page=47)
+example and illustrates the merges. [Appendix A](paper/paper.pdf#page=48)
 traces how the algorithm developed, including why we doubled the original merge
 limit when proving correctness.
 
@@ -243,6 +245,8 @@ applies `correct_shortest_paths fits_signed_64_bits` to the labels they encode.
 | [`contract_matches_library`](proof/graph_library/Library_Agreement.thy) | contract | For a source with an outgoing arc, the contract's negative cycles, reachable vertices and distances are those of the [Isabelle Graph Library](https://github.com/mabdula/Isabelle-Graph-Library)'s Bellman–Ford. |
 | [`batch_public_correct`](proof/batch/Batch_Public.thy) | algorithm | The batched solver satisfies the public contract. |
 | [`batch_all_scale_bills`](proof/batch/Batch_Scales.thy), [`batch_input_correction_charges`](proof/batch_ram/Batch_Input_Bill.thy) | algorithm | The total batched charge in terms of the compact graph and the original input. |
+| [`seed_pair.paired_charge`](proof/batch_ram/Batch_Doubling.thy) | search budgets | Both directions and all retries cost at most 16 times the removed mass in budget units on a light cut. |
+| [`batch_probe.wprobe_llvm`](proof/batch_llvm/Batch_Probe_W.thy) | timed LLVM | One seeded direction on the augmented graph, including the queue and block decision. |
 | `deep_public_correct` | algorithm | The deep solver answers exactly on valid input, and its answer satisfies the contract. |
 | `deep_all_scale_bills`, `deep_input_correction_charges` | algorithm | The charges of the visited scaling rounds, in terms of the compact graph and of the input. |
 | [`band_public_correct`](proof/band/Band_Public.thy), [`band_all_scale_bills`](proof/band/Band_Cost.thy) | algorithm | The same two statements for the band solver `band_public`, with the charge of Theorem 1.2. |
@@ -269,7 +273,7 @@ applies `correct_shortest_paths fits_signed_64_bits` to the labels they encode.
 
 The handwritten C++ reference solver is tested and has no formal proof.
 [Section 11](paper/paper.pdf#page=35) explains the proof techniques, and
-[Appendix B](paper/paper.pdf#page=51) maps the paper's statements to these
+[Appendix B](paper/paper.pdf#page=52) maps the paper's statements to these
 theorems. The [proof guide](proof/README.md#what-you-have-to-trust) lists
 what you have to trust: the contract, Isabelle, the cost model and code
 generator of Isabelle-LLVM, Clang and the runtime.

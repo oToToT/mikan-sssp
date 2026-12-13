@@ -2496,6 +2496,14 @@ Finally $e+1\le\tau$, so $b\tau(e+1)\le b\tau^2\le x^2$. Thus
 $b\tau J\le2x^2+x^2(12L/\gamma)\le3L$ since $\gamma=16x^2$.
 \end{proof}
 
+For these parameters the extra test $z\le2p$ is automatic.
+Indeed, $z\ge\vol(T)>M/2^{2\tau}$ implies $\delta(z)\le2\tau$.
+Since $\tau\gamma^2\le L$, the right-hand side of \eqref{eq:block}
+is at most $p$. Thus we may use the same block reader as in
+\cref{sec:band} with a different heavy threshold. This argument
+applies to a partial search as soon as the distance-zero layer is
+complete.
+
 Run the two directions with equal mass budgets, starting at $\vol(T)$
 and doubling up to $\vol(R)$. Use completed layers only. Take the first
 budget that certifies a light cut in either direction, breaking a tie
@@ -2660,8 +2668,7 @@ budget at most $2q$ to certify its block in that direction, by
 at most $4q$. Initializing all seeds costs $O(\vol(T))$ per trial,
 within even the first budget. Both directions over all trials thus
 cost $O(q\sqrt L)$ by \cref{sec:radix}. Rejected blocks increase
-mass strictly, including those rejected by the doubling test. The
-cursor argument of \cref{lem:bandcharge} still bounds all block and
+mass strictly. The cursor argument of \cref{lem:bandcharge} still bounds all block and
 shell tests by the number of settled records plus a constant. Since
 the removed cores are disjoint, and there is at most one heavy
 ending with two additional full searches, the total is $O(M\sqrt L)$.
@@ -2974,7 +2981,44 @@ entries, giving the factor $\hat L^2/\hat b$ of \cref{thm:mikanformal}.
 Theorem \isa{mikan\_public\_observe} identifies the answer with
 \isa{band\_public}. The export uses 1024-bit words for 64-bit inputs.
 
-For the deep solver, setup from the bit-length table takes 25 RAM
+\paragraph{A seeded search in the batched solver.}
+The search in \cref{lem:batchwide} has a set of sources. How can we
+use the verified single-source queue without changing the masses in
+the block test? Add a temporary vertex with one outgoing arc of length
+zero to each seed. Give it mass $d_0=1+|T|$ in the queue and mass
+zero in the reader. Run the queue with budget $B+d_0$. The ball of
+radius $r\le2D$ from the new vertex consists of that vertex and the
+union of the seed balls of radius $r$. Hence the layer through $r$
+is complete precisely when this union has mass at most $B$.
+This also handles ties at distance zero. To reuse the adjacency
+arrays, reserve space for the maximum possible seed count. A second,
+unreachable vertex owns the unused suffix of the row. Moving one row
+boundary after copying the seeds suffices to hide the old entries
+(\isa{seeded\_csr}).
+
+Suppose the full search chooses a block of end mass $z$.
+The theorem \isa{ranked\_trace} proves that the reader reports this
+block and $z$ if $B\ge z$, and asks for more work otherwise. The
+key step is to establish agreement in both directions. A completed
+prefix of the full answer suffices to reproduce it. Conversely, any
+block reported on the partial trace would be the first such block
+on the full trace. Thus the answer depends only on completed layers.
+The theorem \isa{paired\_charge} bounds the sum of both directions'
+budgets over all retries by $16$ times the removed mass for a light
+cut and by $8\vol(R)$ in all cases.
+
+The batched setup and grid take at most $108$ and $48$ LLVM credits,
+respectively, given the bit-length table. With the augmented rows
+and workspace in place, \isa{wprobe\_llvm} bounds one seeded direction
+by $(179+15k+7h_c)(B+d_0+1)$ copies of a fixed instruction vector,
+where $k$ is the number of digits and $h_c$ bounds the height term
+in the heap analysis. The bound covers
+the queue, block decision and workspace update. The two-direction
+budget proof is at the algorithmic level. A timed refinement of the
+entire batched solver remains open.
+
+\paragraph{The deep solver.}
+Setup from the bit-length table takes 25 RAM
 steps and 175 LLVM credits if $b\ge6$, two steps and 14 credits
 otherwise (\isa{wdeep\_setup\_credits}). Testing $q$ distinct vertices
 takes $2q+2$ steps. On a small nonempty region, \isa{deep\_leaf\_time}

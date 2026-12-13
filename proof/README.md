@@ -58,9 +58,40 @@ $e=\lfloor(2b-\mathrm{bits}(b-1))/2\rfloor$ when $b\ge6$ and proves
 $2^{2\tau}\le V$ before shifting. With the bit-length table available,
 [`wbatch_setup_llvm`](batch_llvm/Batch_Setup_W.thy) allows 108 LLVM
 credits for the 12 RAM steps when batching is enabled and 18 for the
-two steps otherwise. The bound on the total correction charge is
-analytical. Transferring the entire solver to a counted RAM and timed
-LLVM remains open.
+two steps otherwise. The [wide grid](batch_llvm/Batch_Grid_W.thy)
+uses another 12 steps and 48 credits.
+
+For a wide cut the reader must retain the end mass of the accepted
+block. If two directions finish in the same trial, this mass determines
+which cut to take. The [reader proof](batch_ram/Batch_Reader.thy)
+shows that the seed mass makes the growth cap automatic once the
+zero layer is complete. [Batch_Prefix](batch_ram/Batch_Prefix.thy)
+then proves that every reported block agrees with the full search.
+On $q$ records [the LLVM reader](batch_llvm/Batch_Reader_W.thy) uses
+at most $(98q+120)$ copies of the fixed cost vector `Kd`.
+
+[Batch_Source](batch_ram/Batch_Source.thy) models a temporary source
+with zero-cost arcs to the surviving seeds. The queue pays for that
+row. The reader gives its record zero mass. [Batch_CSR](batch_ram/Batch_CSR.thy)
+reserves two extra vertices. One is the new source. The other is
+unreachable and owns the unused suffix of the source row, so previous
+entries in that suffix cannot affect a new search.
+The [threshold theorem](batch_ram/Batch_Rank.thy)
+shows that a budget $b$ for the original vertices suffices exactly when
+the full chosen block has end mass at most $b$.
+Given the augmented rows, valid workspace and the stated word bounds,
+[`batch_probe.wprobe_llvm`](batch_llvm/Batch_Probe_W.thy) covers one
+direction from the radix queue to the returned records, block and end mass.
+For source mass $d_0$, its bound is $(179+15k+7h_c)(b+d_0+1)$ copies of
+`Kbatch_probe`, where $k$ and $h_c$ are queue parameters.
+In [Batch_Doubling](batch_ram/Batch_Doubling.thy),
+`seed_pair.paired_charge` bounds the sum of both directions' budgets,
+including failed attempts, by 16 times the removed mass for a light cut
+and 8 times the current mass in all cases.
+
+The total correction charge is analytical. The timed proof still has
+to connect these operations to the batched control flow, recursive
+merges and public entry point.
 
 ## Public Band solver refinement
 
@@ -726,8 +757,8 @@ fit. The standalone C++ computation of the proposal has a separate cost.
 | `band/` | `Mikan_Band` | The wide-block search, its matching mass-profile obstruction, the band-cover merge, the tree bound from local incidence charges, the budgets of the band searches, the bill of one correction, and the executable band solver with its public correctness theorem. Sections 6 and 7 of the [paper](../paper/paper.pdf) give the full word-RAM argument for this algorithm, Mikan. |
 | `deep/` | `Mikan_Deep` | Sections 8 and 9 give the deep split of Theorem 1.3. Section 11 explains the proofs of the computed corrections on CSR rows, the band fallback, public correctness and the total correction charge. |
 | `batch/` | `Mikan_Batch` | Public HOL correctness and charges over all visited scales for Section 10. |
-| `batch_ram/` | `Mikan_Batch_RAM` | Batched charges in the original input size and counted setup. |
-| `batch_llvm/` | `Mikan_Batch_LLVM` | Timed machine-word refinement of batched setup. |
+| `batch_ram/` | `Mikan_Batch_RAM` | Batched charges in the original input size and counted seeded searches. |
+| `batch_llvm/` | `Mikan_Batch_LLVM` | Timed refinements for setup, grid, block reader and one seeded direction. |
 | `deep_ram/` | `Mikan_Deep_RAM` | Input-size charge bound, setup, region tests, decisions at restart centers, heavy endings, wide-cut scans and fallback proofs. |
 | `deep_llvm/` | `Mikan_Deep_LLVM` | LLVM instruction credits for these operations and the public fallback case. |
 | `ram/` | `Mikan_RAM` | Step-counted programs on a unit-cost RAM: the radix queue, the band solver, scaling, Dijkstra and the front end, composed into `rpublic` with its step bound and a bound on every value it stores. |
@@ -785,6 +816,10 @@ proof/isabelle.sh jedit   # interactive, with the same settings
 For quick feedback on the contract, run `proof/build.sh Mikan_Spec`.
 `proof/build.sh Mikan_Math` also checks the dense and sparse solvers without
 building the LLVM refinements.
+
+For the batched algorithm, run `proof/build.sh Mikan_Batch` for the
+solver and charges, `proof/build.sh Mikan_Batch_RAM` for the counted
+operations and `proof/build.sh Mikan_Batch_LLVM` for the instruction proofs.
 
 To work on the deep algorithm, select `Mikan_Deep` and its dependencies.
 The following command gives one session up to seven worker threads.
