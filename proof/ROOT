@@ -697,3 +697,11 @@ session Mikan_Batch_Retry in batch_retry = Mikan_Batch_Charge +
     Grid_Trace
     Grid_Output
     Grid_Wide_Bill
+
+session Mikan_Batch_Shape in batch_shape = Mikan_Batch_Retry +
+  description "Combining the two plans and their recursive requests."
+  options [browser_info = false]
+  theories
+    Grid_Shape
+    Grid_Merges
+    Grid_Work
