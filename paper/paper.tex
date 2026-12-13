@@ -76,10 +76,10 @@
 %   \MikanRate   the bound of this paper
 %   \ExactRate   exact searches inside divisions (history)
 %   \OnePeelRate exact searches and one peel at a wide cut (history)
-\newcommand{\MikanRate}{\log^{3/2} n}
+\newcommand{\MikanRate}{\frac{\log^{3/2} n}{\sqrt{\log\log n}}}
 \newcommand{\ExactRate}{\log^{3/2} n\,\sqrt{\log\log n}}
 \newcommand{\OnePeelRate}{\log^{3/2} n\,\log\log n}
-\newcommand{\MikanBound}{n+m\,\MikanRate\,\log(nW)}
+\newcommand{\MikanBound}{n+\frac{m\,\log^{3/2} n\,\log(nW)}{\sqrt{\log\log n}}}
 \newcommand{\ExactBound}{n+m\,\ExactRate\,\log(nW)}
 \newcommand{\OnePeelBound}{n+m\,\OnePeelRate\,\log(nW)}
 
@@ -148,7 +148,7 @@
   lab/.style={font=\small},
 }
 
-\hypersetup{pdftitle={Mikan: Deterministic Negative-Weight Shortest Paths in O(n + m log\string^(3/2) n log(nW)) Time},pdfauthor={Tommy Chiang}}
+\hypersetup{pdftitle={Mikan: Deterministic Negative-Weight Shortest Paths in O(n + m log\string^(3/2) n log(nW) / sqrt(log log n)) Time},pdfauthor={Tommy Chiang}}
 \title{Mikan: Deterministic Negative-Weight Shortest Paths\\[.2em]
 in $O\bigl(\MikanBound\bigr)$ Time}
 \author{Tommy Chiang}
@@ -3907,7 +3907,7 @@ the out-cores in the order of their creation, the final remainder, and
 the in-cores in reverse order, and each peel stands between the two
 sides of its cut. The padded refinement consists of the wide pads and
 the final remainder, with the prices on the final remainder from the
-division chain or from the two merges of a heavy ending. The chain has
+division chain or from the three merges of a heavy ending. The chain has
 two peel widths,
 \[
     \eta_{\mathrm{in}}=\lfloor D\gin/(4\gout\Nwide)\rfloor
@@ -3921,7 +3921,7 @@ Why two peels? The last merge of the wide chain scans all of $S$ in
 each round, and its rounds are about $\Nwide$, the number of blocks of
 the wide grid. By \cref{lem:widedecision} a wide search needs about
 $2\tau+(L/\gout)\lg\tau$ blocks, so the outer peel must be wide,
-$\gout\ge\sqrt L\lg\tau$, to keep $\Nwide=O(\sqrt L)$. With a single peel, the
+$\gout=\Omega((L/\tau)\lg\tau)$, to keep $\Nwide=O(\tau)$. With a single peel, the
 merge that prices the peels would take one round per shell, about
 $\gout\Nwide$ rounds, on peels of mass about $\gout/L$ per unit of
 credit (\cref{lem:lightwide}), for a cost of about $\gout^2\Nwide/L$ per
@@ -3939,8 +3939,8 @@ one round per block. The three costs per credit are
 all $O(\Nwide)$ when $\gout\gin\le L$ and $\gout^2\le\gin L$, which
 allows $\gout=L^{5/8}$ and $\gin=L^{3/8}$. The block test pays for the
 second peel by halving its allowance (\cref{lem:goodcut} with $\npeel=2$).
-A third peel would not help, because the last merge already costs
-$\Nwide=\Theta(\sqrt L)$ per credit. \Cref{fig:ruler} shows how all the
+These choices give $\Nwide=\Theta(\tau)$, matching the initial
+$2\tau$ term in the block count. \Cref{fig:ruler} shows how all the
 parameters of a call fit together.
 
 \begin{lemma}[The wide chain]
@@ -4023,9 +4023,9 @@ $\gout^2\le\gin L$, and by $\gout\le L$.
 }
 \node[font=\footnotesize,above,align=center] at (0.125,0.12) {$2^b$};
 \node[font=\footnotesize,above,align=center] at (0.25,0.12) {$\gdiv$};
-\node[font=\footnotesize,above,align=center] at (0.375,0.12) {$\gin$};
-\node[font=\footnotesize,above,align=center] at (0.5,0.12) {$\tau,\ \gend,$\\ $\Hend,\ \Nwide$};
-\node[font=\footnotesize,above,align=center] at (0.625,0.12) {$\gout$};
+\node[font=\footnotesize,above,align=center] at (0.375,0.12) {$\gin,\Hend$};
+\node[font=\footnotesize,above,align=center] at (0.5,0.12) {$\tau,\Nwide$};
+\node[font=\footnotesize,above,align=center] at (0.625,0.12) {$\gout,\gend$};
 \node[font=\footnotesize,above,align=center] at (0.75,0.12) {$\Hdiv$};
 \node[font=\footnotesize,above,align=center] at (1,0.12) {$L,\ \Ndiv$};
 \foreach \a/\b/\y/\c/\t in {
@@ -4033,14 +4033,14 @@ $\gout^2\le\gin L$, and by $\gout\le L$.
   0.375/0.625/-2.1/Mikan/{$\gout^2\le\gin L$: outer-peel merge},
   0.25/0.75/-2.85/LinkBlue/{$\gdiv\Hdiv=384L$: thin cuts in a division},
   0.25/0.5/-3.6/LinkBlue/{$\tau\gdiv^2\le L/4$: first merge of a division},
-  0.5/1/-4.35/black!60/{$\tau^2=L$: the searches of a division balance the merge on $A$}}{
+  0.5/1/-4.35/black!60/{$b\tau^2=\Theta(L)$ balances the searches and the merge on $A$}}{
   \draw[thick,\c] (\a,\y)--(\b,\y);
   \fill[\c] (\a,\y) circle (1.6pt); \fill[\c] (\b,\y) circle (1.6pt);
   \node[font=\footnotesize,above,text=\c] at ({(\a+\b)/2},\y) {\t};
 }
 \end{tikzpicture}
 \caption{The parameters of a call on a ruler of exponents of $L$,
-constant factors omitted. Each bar joins two parameters whose product,
+omitting constants and powers of $b$. Each bar joins two parameters whose product,
 or whose balance, is fixed by one line of the bill. Orange bars belong
 to the wide cuts, blue bars to divisions.}
 \label{fig:ruler}
@@ -4055,12 +4055,14 @@ $(D,D,\gend,\Hend)$, exactly as in the heavy outcome of a local split
 with the seed set in place of the center. The three pieces of $R$ are
 children of the call, the middle one with parameter
 $\lfloor\Delta/2\rfloor$. All earlier wide cuts survive a heavy ending.
-The ending grid is $(D,D,\gend,\Hend)$ with $\gend=L^{1/2}$ and
-$\Hend=384L^{1/2}$, so that $\gend\Hend=384L$. The two thin cuts are
-merged by a chain with one peel width, $\lfloor D/(4\Hend)\rfloor$, with
-the three pieces of $R$ as padded refinement. The middle piece is a leaf
-with the halved parameter, so it must have a small diameter, and here
-the factor two of aligned labels enters again.
+Use the two widths of the wide grid, $\gend=\gout=L^{5/8}$ and
+$\gin=L^{3/8}$, with $\Hend=384L^{3/8}$ blocks. Thus
+$\gend\Hend=384L$ and $4\gin\mid\gend$. Use the three scans of
+\cref{sec:thin} to find each thin cut, with reference mass $\vol(R)$.
+The three children form the padded refinement for a chain with
+half-widths $\lfloor D\gin/(4\gend\Hend)\rfloor$ and
+$\lfloor D/(4\Hend)\rfloor$. The two layers use the same cuts and
+the same child answers. Only the rows for the peels change.
 
 \begin{lemma}[The middle piece of a heavy ending]
 \label[lemma]{lem:middle}
@@ -4113,27 +4115,27 @@ seeds.}
 
 \begin{lemma}[Cost of a heavy ending]
 \label[lemma]{lem:endcost}
-On restricted costs under the call invariant, the two merges of a
-heavy ending, with a feasible potential on each of its three pieces,
-return a feasible potential on $R$. On any costs they cost
-$O(\sqrt L\,M)$.
+On restricted costs under the call invariant, the three merges of
+a heavy ending, given feasible potentials on its three pieces, return
+a feasible potential on $R$. On any costs they take $O(L^{3/8}M)$ time.
 \end{lemma}
 \begin{proof}
-The two cuts are thin cuts on the ending grid, arranged as in the heavy
-outcome of \cref{lem:localsplit} with the seed set in place of the
-center. By \cref{lem:thin} and \cref{lem:cutfits}(1) and~(2) they form a
-$t$-padded refinement of $R$ with $t=1+\lfloor D/(4\gend\Hend)\rfloor$
-and a cut tree with peels of half-width
-$\eta(\gend)=\lfloor D/(4\Hend)\rfloor$, so \cref{thm:chain} applies
-with that half-width. Let $\mu\le M$ be the mass of
-$R$. By \cref{lem:thin} its two peels have mass at most $2\mu/\Hend$ and
-its two skins at most $\mu/(384L)$. The limits are $512\gend\Hend=O(L)$
-and $512\Hend$. The two merges cost
-\[
-   O\Bigl(L\Bigl(\frac{\mu}{\Hend}+\frac{\mu}{L}\Bigr)\Bigr)
-   +O\Bigl(\Hend\Bigl(\mu+\frac{\mu}{\Hend}\Bigr)\Bigr)
-   =O\bigl((\gend+\Hend)\,\mu\bigr)=O(\sqrt L\,M).\qedhere
-\]
+Write $G=\gend$, $g=\gin$, $H=\Hend$ and $\mu=\vol(R)$. As in
+\cref{lem:localsplit}, \cref{lem:thin} gives a padded refinement
+with crossing cost $1+\lfloor D/(4GH)\rfloor$ and a cut tree with
+the two indicated peel widths. Thus \cref{thm:chain} applies.
+The two skins together weigh at most $\mu/(192L)$, the two outer
+peels at most $2\mu/H$, and the two inner peels at most
+$2\mu/(Hr)$, where $r=G/(2g)$. As in \cref{lem:widecost}, the pieces
+of each merge weigh at most the mass of its domain plus the copies
+from the preceding layer. The limits in~\eqref{eq:roundbounds} give
+\begin{align*}
+ &O\Bigl(GH\Bigl(\frac{\mu}{Hr}+\frac{\mu}{L}\Bigr)
+   +\frac{GH}{g}\Bigl(\frac{\mu}{H}+\frac{\mu}{Hr}\Bigr)
+   +H\Bigl(\mu+\frac{\mu}{H}\Bigr)\Bigr)\\
+ &\hspace{2em}=O\bigl((g+G/g+H)\mu\bigr)=O(L^{3/8}M),
+\end{align*}
+since $GH=384L$ and $G/g=L^{1/4}$.
 \end{proof}
 
 \subsection{The split of a call}
@@ -4163,7 +4165,7 @@ $A\gets S$;\quad no wide cuts yet\;
       \If{both directions are heavy}{
         split $R$ by two thin cuts around $T$ on the ending grid \cmt{heavy ending}
         \Solve: children $\gets$ the three pieces of $R$ and the pads of the wide cuts\;
-        \Mergeph: \Return the two merges of the thin cuts on $R$ followed by the wide chain on $S$\;
+        \Mergeph: \Return the three merges of the thin cuts on $R$ followed by the wide chain on $S$\;
       }
       record the wide cut with its pad $K$, core $K^\circ$ and peels;\quad $R\gets R\setminus K^\circ$\;
     }
@@ -4206,7 +4208,7 @@ pieces of the heavy ending. Discarded divisions leave no children.
 \paragraph{\Mergeph.}
 The plan has two chains in the sense of \cref{thm:chain}
 (\cref{fig:pieces}). The first computes prices on $A$: the division
-chain of \cref{sec:divchain}, or after a heavy ending the two merges of
+chain of \cref{sec:divchain}, or after a heavy ending the three merges of
 \cref{lem:endcost} on $R$. The second is the wide chain on $S$
 (\cref{sec:twopeels}). Every merge uses the limit
 $\lceil2\Delta/\text{width}\rceil$ that \cref{thm:chain} prescribes,
@@ -4254,17 +4256,15 @@ kept apart because of the wide cuts: a wide search with two peels needs
 a seed set of mass more than $\gout/8$, and the fat leaves of a call of
 mass at least $2^{2\tau}$ provide one (\cref{sec:wide}).
 The division of depth one reuses the searches, the division and the
-merge of the large calls. The simple split of \cref{sec:localsplit}
-would be faster by a factor of $b$, which the bound does not need.
-They cost little in total, because the spendable potential of a small
+merge of the large calls. The small calls cost little in total, because the spendable potential of a small
 region is small (\cref{lem:smallcalls}). For every input that fits in a
 computer the cutoff $2^{2\tau}$ is $256$ units of mass.
 
 \subsection{Parameters}
 \label{sec:params}
 
-\Cref{tab:params} lists all parameters. They are computed once from
-$\bits(V)$ by shifts.
+\Cref{tab:params} lists all parameters. The widths and counts are computed once
+from $\bits(V)$ by integer arithmetic. Each call recomputes $D$.
 
 \begin{table}[!ht]
 \centering\small
@@ -4273,14 +4273,14 @@ $\bits(V)$ by shifts.
 \toprule
 & Symbol & Value\\
 \midrule
-Depth of a division & $\tau$ & $L^{1/2}/4$\\
+Depth of a division & $\tau$ & largest power of two with $16b\tau^2\le L$\\
 Size cutoff & & calls of mass below $2^{2\tau}$ are \emph{small calls}\\
 Grid length & $D$ & $\lfloor\Delta/32\rfloor$\\
 Attempts per call & & at most $3\lg\tau+1$\\
 \midrule
 \multicolumn{3}{@{}l}{\emph{Division grid}: light cuts inside a division, on radii $[0,D]$, aligned labels}\\
 \quad peel width & $\gdiv$ & $L^{1/4}$\\
-\quad blocks & $\Ndiv$ & $\max\{\Hdiv,\ L+8b\lfloor12L/\gdiv\rfloor\}\ \le\ 384L$\\
+\quad blocks & $\Ndiv$ & $\lfloor384L/b\rfloor$\\
 \multicolumn{3}{@{}l}{\emph{Thin grid}: heavy cuts inside a division, on radii $[D,2D]$, aligned labels}\\
 \quad blocks & $\Hdiv$ & $384\,L^{3/4}$, with peel width $\gdiv$\\
 \midrule
@@ -4288,13 +4288,13 @@ Attempts per call & & at most $3\lg\tau+1$\\
 \quad outer and inner peel width & $\gout,\gin$ & $L^{5/8}$ and $L^{3/8}$\\
 \quad blocks & $\Nwide$ & $2\tau+(\lg\tau+1)\,\lfloor24L/\gout\rfloor\ \le\ 97\,L^{1/2}$\\
 \multicolumn{3}{@{}l}{\emph{Ending grid}: the heavy cut that can end a call, on $[D,2D]$, aligned labels}\\
-\quad peel width, blocks & $\gend,\Hend$ & $L^{1/2}$ and $384\,L^{1/2}$\\
+\quad outer and inner peel width & $\gend,\gin$ & $L^{5/8}$ and $L^{3/8}$\\
+\quad blocks & $\Hend$ & $384\,L^{3/8}$\\
 \bottomrule
 \end{tabular}
 \caption{The parameters of Mikan, with $L=2^{8b}\ge\bits(V)$. For every
-graph that fits in a computer, $b=1$, $L=256$ and $\tau=4$. All cuts other
-than wide cuts have one peel ($\npeel=1$). Small calls use the division
-grid and the thin grid.}
+graph that fits in a computer, $b=1$, $L=256$ and $\tau=4$. The wide and ending grids
+use two peels. The local grids use one and suffice for small calls.}
 \label{tab:params}
 \end{table}
 
@@ -4303,14 +4303,18 @@ uses.
 \begin{equation}
 \label{eq:relations}
 \begin{aligned}
-  &4\le\tau\le L^{1/2}/4, &\qquad& \tau\,\gdiv^2\le L/4,\\
+  &16b\tau^2\le L<64b\tau^2, &\qquad& 4\le\gdiv\le\tau,\\
   &\gdiv\Hdiv=\gend\Hend=384L, && \gout\gin=L,\quad \gout^2\le\gin L,\\
-  &\Nwide\le97\,L^{1/2}, && \gout\le2^{\tau+1}.
+  &\Nwide=\Theta(\tau), && \gout\le2^{\tau+1}.
 \end{aligned}
 \end{equation}
-Here $\tau=2^{4b-2}\ge4$. The bound on $\Nwide$ uses $\lg\tau+1\le4b$ and
-$b\le2^b$: its second term is at most $4b\cdot24L^{3/8}\le96\,L^{1/2}$.
-The last relation says $5b\le\tau+1$, that is, $5b\le2^{4b-2}+1$.
+Maximality gives the bounds on $\tau^2$. Since $16b\le2^{4b}$,
+$\gdiv$ itself is an eligible power of two. Hence
+$5b\le 2^{2b}+1\le\tau+1$, giving the last bound.
+For the block count, $\lg\tau+1\le4b$, so the second term is at
+most $96bL^{3/8}$. This is at most $96\sqrt L$ by $b\le2^b$, and
+is also $O(\tau)$ since $b^{3/2}/2^b$ is bounded. Indeed its square
+decreases from $b=2$ onwards. In particular $L^{3/8}=O(\tau)$.
 
 \section{Correctness and running time}
 \label{sec:analysis}
@@ -4366,7 +4370,7 @@ On restricted costs under the call invariant, every merge of a plan of
 The plan of a small call is the division chain of its division of
 depth one, which returns a feasible potential by \cref{lem:divchain}. The plan
 of a larger call consists of the division chain or, after a heavy
-ending, the two merges of the ending, followed by the wide chain. These
+ending, the three merges of the ending, followed by the wide chain. These
 return feasible potentials by \cref{lem:divchain}, by \cref{lem:endcost}
 and by \cref{lem:widechain}, where the wide chain takes the prices on
 the final remainder from the chain before it.
@@ -4418,21 +4422,21 @@ three pieces of the heavy ending. By \cref{lem:pricing,lem:children},
 \toprule
 Line of the bill & Cost per credit & Proved in\\
 \midrule
-\Divide: all searches of all divisions & $\qdiv\,\tau=O(\sqrt L)$ & \cref{lem:divcost,lem:batchshrink,lem:alignedqueue}\\
+\Divide: all division searches & $O(\tau+\gdiv)$ & \cref{lem:divcost,lem:batchshrink,lem:alignedqueue}\\
 \Batch: all wide searches, and a heavy ending & $\qdiv=O(1)$ & \cref{lem:widecost,lem:alignedqueue}\\
 \midrule
-Division chain, on the peels & $O(\sqrt L)$ & \cref{lem:divcost,lem:lightmass}\\
-Division chain, on $A$ & $L/\tau=4\sqrt L$ & \cref{lem:divcost,lem:tolerance}\\
-Heavy ending, two merges & $O(\sqrt L)$ & \cref{lem:endcost}\\
-Wide chain, three merges & $\Nwide\le97\sqrt L$ & \cref{lem:widecost,lem:lightwide}\\
+Division chain, on the peels & $O(\sqrt L/b)$ & \cref{lem:divcost,lem:lightmass}\\
+Division chain, on $A$ & $O(L/(b\tau))$ & \cref{lem:divcost,lem:tolerance}\\
+Heavy ending, three merges & $O(L^{3/8})$ & \cref{lem:endcost}\\
+Wide chain, three merges & $O(\Nwide)$ & \cref{lem:widecost,lem:lightwide}\\
 \midrule
-\textbf{Total} & $O(\sqrt L)$ & \cref{lem:bill}\\
+\textbf{Total} & $O(\sqrt{L/b})$ & \cref{lem:bill}\\
 \bottomrule
 \end{tabular}
 \caption{The bill of a call of mass at least $2^{2\tau}$, in units of the
 credit $\Psi$ of its children, with constant factors omitted. The first
 two lines are searches and the others are merges. Every line is
-$\Theta(\sqrt L)$ or less.}
+$O(\tau)$.}
 \label{tab:bill}
 \end{table}
 
@@ -4441,20 +4445,21 @@ $\Theta(\sqrt L)$ or less.}
 Outside its recursive calls, a splitting call of mass at least
 $2^{2\tau}$ costs
 \[
-   O\Bigl(\bigl(\qdiv\,\tau+\frac{L}{\tau}+\Nwide+\sqrt L\,\bigr)\Psi\Bigr)
-   \;=\;O(\sqrt L\,\Psi).
+   O\Bigl(\Bigl(\qdiv(\tau+\gdiv)+\frac{L}{b\tau}+\frac{\sqrt L}{b}
+      +\Nwide+L^{3/8}\Bigr)\Psi\Bigr)
+   \;=\;O\bigl(\sqrt{L/b}\,\Psi\bigr).
 \]
 A call that returns from its trial passes costs $O(M)$.
 \end{lemma}
 \begin{proof}
 By \cref{lem:batchshrink} the masses of the sets that the call divides
 sum to at most $4M$, so by \cref{lem:divcost} the searches of all its
-divisions cost $O(\qdiv\tau M)$. Only the accepted division is merged.
+divisions cost $O(\qdiv(\tau+\gdiv) M)$. Only the accepted division is merged.
 By \cref{lem:tolerance} and~\eqref{eq:M8},
 $\tau\MA\le4\Psi_{\sres}+M\le12\Psi$, so by \cref{lem:divcost} its chain
-costs $O(\sqrt L\,\Psi_{\sres}+L\MA)=O((\sqrt L+L/\tau)\Psi)$. By
+costs $O((\sqrt L\,\Psi_{\sres}+L\MA)/b)=O((\sqrt L+L/\tau)\Psi/b)$. By
 \cref{lem:widecost} the wide cuts cost $O(M+\Nwide(\Psi_{\swide}+M))$,
-and by \cref{lem:endcost} a heavy ending costs $O(\sqrt L\,M)$.
+and by \cref{lem:endcost} a heavy ending costs $O(L^{3/8}M)$.
 
 \emph{Preparation.} Marking the peels, restricting the pieces to a
 union, listing the leaves in the order of the cut tree and squeezing
@@ -4464,34 +4469,37 @@ empty domain needs no merge, and a merge with round limit $\lambda$
 makes at most $\lambda+1$ rounds (\cref{lem:rounds}). The two trial
 passes of the call cost $O(M)$.
 
-\emph{Total.} Add the lines and use~\eqref{eq:M8} and
-$\Nwide\le97\sqrt L$. With aligned labels
-$\qdiv=O(1)$ (\cref{lem:alignedqueue}), and $\tau=\sqrt L/4$, so
-$\qdiv\tau$ and $L/\tau$ are both $O(\sqrt L)$. A call that returns
+\emph{Total.} By~\eqref{eq:relations}, $\gdiv\le\tau$,
+$\Nwide=O(\tau)$, $L^{3/8}=O(\tau)$, $L/(b\tau)<64\tau$ and
+$\sqrt L/b<8\tau$. Add the lines and use~\eqref{eq:M8} and
+$\qdiv=O(1)$ (\cref{lem:alignedqueue}). A call that returns
 from its trial passes makes at most $16$ passes over its region.
 \end{proof}
 
 \begin{lemma}[Small calls]
 \label[lemma]{lem:smallcalls}
 Let a call of mass $M_0<2^{2\tau}$ have a parent of mass at least
-$2^{2\tau}$, or be the root. Its whole subtree costs $O(M_0\,\tau L)$.
+$2^{2\tau}$, or be the root. Its whole subtree costs $O(M_0\,\tau L/b)$.
 \end{lemma}
 \begin{proof}
 Every call of the subtree is small. A small call of mass $\mu$ that
 returns from its trial passes costs $O(\mu)$. One that splits costs
-$O(L\Psi)$ outside its recursive calls, where $\Psi$ is the credit of
-its children: its division has $A=S$ and $\MA=\mu$, and $\mu\le8\Psi$
+$O(L\Psi/b)$ outside its recursive calls, where $\Psi$ is the credit of
+its children. Its division has $A=S$ and $\MA=\mu$, and $\mu\le8\Psi$
 by \cref{lem:pricing}, since the leaves cover $S$, conserve $\Phi$ and
 each has at most half the mass or half the parameter. By
 \cref{lem:divcost} with $1$ in place of $\tau$ and $\qdiv=O(1)$, its
-searches cost $O(\mu)$ and its chain costs
-$O(\sqrt L\,\Psi+L\mu)=O(L\Psi)$. Preparation and the trial passes cost
-$O(\mu)$ as in \cref{lem:bill}.
-Now consider the subtree. Its root has parameter at most $4|S|\le4M_0$
-after capping, so its spendable potential is
-$F(M_0,4M_0)=O(M_0\lg M_0)=O(M_0\tau)$. The telescoping argument of \cref{cor:tree}
-bounds the credits of the subtree by $O(M_0\tau)$ and the mass of its
-leaves by $O(M_0)$. So the subtree costs $O(LM_0\tau)$.
+searches cost $O((1+\gdiv)\mu)$ and its chain costs
+$O((\sqrt L\,\Psi+L\mu)/b)$. Both are $O(L\Psi/b)$ since
+$b\gdiv\le L$. Preparation is covered by the searches and merges,
+and the trial passes cost $O(\mu)$.
+After capping, the subtree root has parameter at most $4|S|\le4M_0$.
+Its spendable potential is at most
+$F(M_0,4M_0)=O(M_0(1+\lg M_0))=O(M_0\tau)$ when $M_0>0$.
+The telescoping argument of \cref{cor:tree} bounds the credits of
+the subtree by $O(M_0\tau)$ and the mass of its leaves by $O(M_0)$.
+This gives the claim. Empty pieces need only a marker in the parent's
+list, paid for when writing the cut.
 \end{proof}
 
 \begin{theorem}[Mikan]
@@ -4512,25 +4520,25 @@ negative cycle.
 Correctness is \cref{thm:correct}. For the time of one correction,
 consider the tree of its calls and cut it at the small calls.
 
-The calls of mass at least $2^{2\tau}$ form a tree whose children
-conserve $\Phi$ (\cref{lem:children}). By \cref{lem:bill} each of them
-that splits spends $O(\sqrt L)$ per unit of credit of its children,
-including the children that are small calls, and each that returns from
-its trial passes spends $O(1)$ per unit of its mass. By
-\cref{lem:pricing} the credits of all calls of a correction sum to
-$O(VL)$, so these calls cost $O(VL^{3/2})$ together, as in
-\cref{cor:tree} with $\alpha=O(L^{-1/2})$.
+Keep the first small calls as leaves of the truncated tree.
+By \cref{lem:children} the children of each internal node conserve
+$\Phi$. By \cref{lem:bill} a splitting call spends $O(\tau)$ per
+unit of credit of its children, including small children, and a
+call that returns from its trial passes spends $O(1)$ per unit of
+mass. By \cref{lem:pricing} the credits sum to $O(VL)$, so the
+large calls cost $O(VL\tau)$ in all.
 
-The small calls whose parent is not small form an antichain of the tree,
-so by conservation their masses sum to at most
-$\Phi(V,4n')\le\tfrac{143}{128}V$. By \cref{lem:smallcalls} their
-subtrees cost $O(V\tau L)$ together, which is $O(VL^{3/2})$ since
-$\tau\le\sqrt L$.
+The first small calls, including the root if small, form an antichain.
+Their masses sum to at most $\Phi(V,4n')\le\tfrac{143}{128}V$.
+Their subtrees thus cost $O(V\tau L/b)$ by \cref{lem:smallcalls}.
+This proves the correction bound $O(VL^{3/2}/\sqrt b)$.
 
-So a correction costs $O(VL^{3/2})$. If $m=0$ the answer is
-written in $O(n)$ time. Otherwise $V\le3m'+1=O(m)$, and
-$\bits(V)=O(\log n)$ because the compact graph has at most $n^2$ edges,
-so $L=O(\log n)$. There are
+If $m=0$ the answer is written in $O(n)$ time. Otherwise
+$V\le3m'+1=O(m)$ and $\bits(V)=O(\log n)$ since the compact graph has
+at most $n^2$ edges. Hence $L=O(\log n)$. The function
+$x^{3/2}/\sqrt{\lg x}$ increases for $x\ge2$, so even when the
+reachable part is small we have
+$L^{3/2}/\sqrt b=O(\MikanRate)$. There are
 $O(\log(nW))$ corrections. Compaction and the adjacency lists take
 $O(n+m)$ time by depth-first search and counting sort, the queue
 and the table of grains are initialized in $O(n'+m')$ time
@@ -4545,7 +4553,7 @@ Restricted costs are needed only to rule out a false report.
 
 \emph{Word size.} All masses, radii, grid indices and counters are
 polynomial in $n+m+2$. The parameters of \cref{tab:params} are computed
-once from $\bits(V)$ by shifts, the cutoff is tested by comparing
+by shifts, products and integer divisions, the cutoff is tested by comparing
 $\bits(M)$ with $2\tau$, and the products in the tests~\eqref{eq:block}
 and~\eqref{eq:cut} are of polynomially bounded numbers, since
 $\delta\le L$ and $\gamma\le L$. The logarithms in $\Phi$ appear only in
