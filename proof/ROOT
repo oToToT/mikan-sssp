@@ -16,7 +16,7 @@ session Mikan_Math in math = HOL +
   sessions
     "HOL-Library"
     Mikan_Spec
-  theories Merge_Closure_Work Solver Split_Budget
+  theories Solver Split_Budget
 
 session Mikan_Shared in shared = Isabelle_LLVM_Time +
   description "
@@ -61,13 +61,9 @@ session Mikan_Band in band = Mikan_Adaptive +
     Band_Cursor
 
 session Mikan_RAM in ram = Mikan_Band +
-  description "
-    Mikan from the raw edge list on a unit-cost RAM, with step and value bounds
-    and audits of the operations and in-place use of arrays.
-  "
-  options [browser_info = false]
+  description "Counted operations for searches, readers, collection and heavy cuts."
   sessions Mikan_Math Mikan_Staged "HOL-Data_Structures"
-  theories Audit Public_RAM Shape_Mag
+  theories Shape_Mag Audit
 
 session Mikan_Word_Ops in ram_llvm = Mikan_RAM +
   description "
