@@ -32,7 +32,7 @@ definition driver_env where
 definition driver_pre where
   "driver_pre n X cs A t mem z \<longleftrightarrow>
     (case z of (((vs,retry,x,pa,qa),env),work) \<Rightarrow> vs = remaining_array A \<and>
-      retry \<and> x = (0,0,vacant_node) \<and> zeroed pa \<and> zeroed qa \<and>
+      retry \<and> x = no_residual \<and> zeroed pa \<and> zeroed qa \<and>
       driver_env n X cs A t env \<and> mem work)"
 
 abbreviation "extend_cuts X cs A \<equiv> cs @ pass_cuts X A"
@@ -94,7 +94,7 @@ proof -
   let ?Ps = "sorted_list_of_set A"
   obtain vs retry x pa qa env work where z: "z = (((vs,retry,x,pa,qa),env),work)"
     by (metis prod.collapse)
-  have vs: "vs = remaining_array A" and x: "x = (0,0,vacant_node)" and scratch: "zeroed pa" "zeroed qa"
+  have vs: "vs = remaining_array A" and x: "x = no_residual" and scratch: "zeroed pa" "zeroed qa"
     and env: "driver_env n X cs A t env" and mem: "mem work"
     using pre unfolding driver_pre_def z prod.case by blast+
   have aux: "auxiliary_ok t (snd env)" using env unfolding driver_env_def by blast
@@ -106,16 +106,16 @@ proof -
   note run = spec_weaken[OF div[unfolded division_step_def, THEN spec, THEN mp, OF mem]
     costmult_mono_right[OF driver_parts(1)]]
   show ?thesis unfolding z x vs wdriver_body_def prod.case
-    apply (rule spec_bindK[OF wdrop_node_spec, unfolded add_0_left])
+    apply (rule spec_bindK[OF wdrop_node_spec, unfolded add_0_left])+
     apply (rule spec_bindK[OF run])
-    subgoal premises h for _ res
+    subgoal premises h for _ _ res
     proof -
-      note hit = transition_bound[OF X inv A on ps conjunct1[OF h(2)] scratch room st aux clk fit,
+      note hit = transition_bound[OF X inv A on ps conjunct1[OF h(3)] scratch room st aux clk fit,
         unfolded length_sorted_list_of_set]
       show ?thesis unfolding case_prod_unfold
         apply (rule spec_bindK[OF spec_weaken[OF hit costmult_mono_right[OF driver_parts(2)]],
             where b=0, unfolded add_0_right])
-        by (rule spec_retK, rule record_batch[OF prev], assumption, rule conjunct2[OF h(2)])
+        by (rule spec_retK, rule record_batch[OF prev], assumption, rule conjunct2[OF h(3)])
     qed
     done
 qed

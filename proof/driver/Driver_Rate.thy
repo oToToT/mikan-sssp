@@ -13,7 +13,7 @@ abbreviation "used_divisions X \<equiv> div_bill X (build_price Gr.tn)"
 lemma driver_coeff:
   "build_rate Gr.tn \<le> 18003000 * Gr.tn"
   "2*seed_rate+491 \<le> 702491 * Gr.tn"
-  using Gr.nested_balance(1) by (simp only: distrib_right distrib_left mult_Suc mult.assoc; linarith)+
+  using Gr.nested_balance(1) by (simp only: distrib_right distrib_left mult_Suc mult.assoc max.idem; linarith)+
 
 lemma driver_bill_closed:
   assumes X: "X \<subseteq> V" and inv: "call_inv E c X d" and M: "enabled X"

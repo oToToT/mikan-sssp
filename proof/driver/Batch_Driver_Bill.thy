@@ -21,7 +21,7 @@ proof -
     using all_transition_limits[OF X inv] grid_divisions(2)[where e=Gr.en, OF X inv] by (simp only: mult_Suc_right mult.assoc; linarith)
 qed
 
-abbreviation "driver_start vs pa qa env work \<equiv> (((vs,True,(0,0,vacant_node),pa,qa),env),work)"
+abbreviation "driver_start vs pa qa env work \<equiv> (((vs,True,no_residual,pa,qa),env),work)"
 
 lemma driver_start_ok:
   assumes ps: "sorted_wrt (<) Ps" "set Ps = X" and scratch: "zeroed pa" "zeroed qa"
@@ -41,7 +41,7 @@ context nested_word_ram
 begin
 
 abbreviation "driver_result n X t mem \<equiv>
-  driver_done n X (grid_cuts X Gr.en) (grid_rest X Gr.en) (grid_inner X Gr.en)
+  driver_done n X (grid_cuts X Gr.en) (grid_rest X Gr.en) (grid_end X Gr.en) (grid_inner X Gr.en)
     (t + epochs_for (grid_pass_list X Gr.en)) mem"
 
 lemma driver_room:

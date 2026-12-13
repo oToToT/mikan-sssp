@@ -41,18 +41,18 @@ abbreviation "driver_allowance price As \<equiv>
    sum_list (map (\<lambda>A. 1+(price A + transition_limit A)) As) + 1"
 
 definition driver_done where
-  "driver_done n X cs U tree t mem z \<longleftrightarrow> (case z of (((vs,retry,x,pa,qa),env),work) \<Rightarrow>
-     vs = remaining_array U \<and> \<not>retry \<and> sized_layout (snd vs) tree x \<and> zeroed pa \<and> zeroed qa \<and>
+  "driver_done n X cs U opt tree t mem z \<longleftrightarrow> (case z of (((vs,retry,x,pa,qa),env),work) \<Rightarrow>
+     vs = remaining_array U \<and> \<not>retry \<and> residual_layout (snd vs) U opt tree x \<and> zeroed pa \<and> zeroed qa \<and>
      driver_env n X cs U t env \<and> mem work)"
 
 lemma post_done:
   assumes post: "driver_post n X cs A t mem z" and stop: "continuation X A = None"
-  shows "driver_done n X (extend_cuts X cs A) (pass_rest X A) (pass_node X A) (t+18*G.vol A) mem z"
+  shows "driver_done n X (extend_cuts X cs A) (pass_rest X A) (pass_end X A) (pass_node X A) (t+18*G.vol A) mem z"
   using post stop unfolding driver_post_def resolved_ok_def driver_done_def case_prod_unfold
   by (auto split: if_splits)
 
 abbreviation "chain_result n X cs As t mem \<equiv> driver_done n X (cs@cuts_for X As)
-    (pass_rest X (last As)) (pass_node X (last As)) (t+epochs_for As) mem"
+    (pass_rest X (last As)) (pass_end X (last As)) (pass_node X (last As)) (t+epochs_for As) mem"
 
 text \<open>Reserve two independent epoch ranges. One is for searches inside
   a division. The other is for the searches around sets of compact leaves.

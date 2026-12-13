@@ -36,8 +36,9 @@ definition wagain :: "wdriver \<Rightarrow> (bool,ecost) nrest" where
 
 definition wdriver_body :: "'l::len2 itself \<Rightarrow> wdiv_cfg \<Rightarrow> wbatch_config \<Rightarrow>
     wdriver \<Rightarrow> (wdriver,ecost) nrest" where
-  "wdriver_body TY dc cfg x = (case x of (((vs,retry,(nk,no,nd),pa,qa),env),work) \<Rightarrow> doN {
+  "wdriver_body TY dc cfg x = (case x of (((vs,retry,((_,_,nd),(_,_,extra)),pa,qa),env),work) \<Rightarrow> doN {
     wdrop_node TY nd;
+    wdrop_node TY extra;
     (node,work) \<leftarrow> wbuild_division TY dc vs work;
     z \<leftarrow> wtransition TY cfg vs node pa qa env;
     RETURN (z,work) })"
