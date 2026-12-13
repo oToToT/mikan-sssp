@@ -11,12 +11,9 @@ text \<open>
     rounds, but only on the mass of the bands.
   \<^item> The whole piece is merged from the exact parts of the padded pieces and from the bands.
     The bands are much wider than the pads, so this takes few rounds.
-
-  A plan records the cuts. From one plan we get the padded cover, which the recursion
-  solves, and the tree of exact cuts of \<open>Band_Cover\<close>.
 \<close>
 
-subsection \<open>Padded splits from heights\<close>
+subsection \<open>Height along a walk\<close>
 
 lemma rises_walk:
   assumes r: "rises E c P h" and w: "Correctness.walk E Q" "set Q \<subseteq> P"
@@ -33,22 +30,6 @@ next
   then have xy: "h y \<le> h x + int (nat (c x y))" by (rule risesD[OF r])
   have eq: "last (x # y # rest) = last (y # rest)" by simp
   show ?case unfolding eq posc_simps list.sel using tail xy by linarith
-qed
-
-text \<open>The low side up to \<open>hi\<close> and the high side above \<open>lo\<close> overlap in a pad of width \<open>hi - lo\<close>.\<close>
-
-lemma padded_split_heights:
-  assumes r: "rises E c P h" and t: "lo + int t \<le> hi"
-  shows "padded_split E c t P {v \<in> P. h v \<le> hi} {v \<in> P. lo < h v}"
-  unfolding padded_split_def
-proof (intro conjI allI impI)
-  show "{v \<in> P. h v \<le> hi} \<union> {v \<in> P. lo < h v} = P" using t by auto
-  fix Q assume Q: "Correctness.walk E Q \<and> set Q \<subseteq> P
-      \<and> hd Q \<in> {v \<in> P. h v \<le> hi} - {v \<in> P. lo < h v}
-      \<and> last Q \<in> {v \<in> P. lo < h v} - {v \<in> P. h v \<le> hi}"
-  then have "h (last Q) \<le> h (hd Q) + int (posc c Q)" using rises_walk[OF r] by blast
-  moreover have "h (hd Q) \<le> lo" "hi < h (last Q)" using Q by auto
-  ultimately show "t \<le> posc c Q" using t by linarith
 qed
 
 subsection \<open>Padded covers inside a region\<close>
@@ -78,152 +59,9 @@ next
     using padded_refinement.split[OF padded_split_inside[OF split.hyps(1)] split.IH] by simp
 qed
 
-subsection \<open>Plans\<close>
-
-text \<open>
-  A split has a height, a level and the side that is the core. The core keeps a pad of
-  width \<open>t\<close> on the other side of the level. The exact cut has no pad.
-\<close>
-
-datatype 'v plan = Piece | Split "'v \<Rightarrow> int" int bool "'v plan" "'v plan"
-
-fun padded :: "nat \<Rightarrow> 'v set \<Rightarrow> 'v plan \<Rightarrow> 'v set list" where
-  "padded t P Piece = [P]"
-| "padded t P (Split h r low pl ph) =
-     (if low then padded t {v \<in> P. h v \<le> r + int t} pl @ padded t {v \<in> P. r < h v} ph
-      else padded t {v \<in> P. h v \<le> r} pl @ padded t {v \<in> P. r - int t < h v} ph)"
-
-fun exact :: "'v set \<Rightarrow> 'v plan \<Rightarrow> 'v cuts" where
-  "exact P Piece = Leaf P"
-| "exact P (Split h r low pl ph) = Cut h r (exact {v \<in> P. h v \<le> r} pl) (exact {v \<in> P. r < h v} ph)"
-
-fun plan_ok :: "('v \<times> 'v) set \<Rightarrow> ('v \<Rightarrow> 'v \<Rightarrow> int) \<Rightarrow> nat \<Rightarrow> 'v set \<Rightarrow> 'v plan \<Rightarrow> bool" where
-  "plan_ok E c t P Piece \<longleftrightarrow> True"
-| "plan_ok E c t P (Split h r low pl ph) \<longleftrightarrow> rises E c P h \<and>
-     (if low then plan_ok E c t {v \<in> P. h v \<le> r + int t} pl \<and> plan_ok E c t {v \<in> P. r < h v} ph
-      else plan_ok E c t {v \<in> P. h v \<le> r} pl \<and> plan_ok E c t {v \<in> P. r - int t < h v} ph)"
-
 fun leaves :: "'v cuts \<Rightarrow> 'v set list" where
   "leaves (Leaf S) = [S]"
 | "leaves (Cut h r lo hi) = leaves lo @ leaves hi"
-
-lemma plan_ok_mono: "plan_ok E c t P p \<Longrightarrow> Q \<subseteq> P \<Longrightarrow> plan_ok E c t Q p"
-proof (induction p arbitrary: P Q)
-  case Piece show ?case by simp
-next
-  case (Split h r low pl ph)
-  have rs: "rises E c Q h" using Split.prems by (auto intro: rises_mono)
-  show ?case
-  proof (cases low)
-    case True
-    have "plan_ok E c t {v \<in> Q. h v \<le> r + int t} pl"
-      by (rule Split.IH(1)[of "{v \<in> P. h v \<le> r + int t}"]) (use Split.prems True in auto)
-    moreover have "plan_ok E c t {v \<in> Q. r < h v} ph"
-      by (rule Split.IH(2)[of "{v \<in> P. r < h v}"]) (use Split.prems True in auto)
-    ultimately show ?thesis using rs True by simp
-  next
-    case False
-    have "plan_ok E c t {v \<in> Q. h v \<le> r} pl"
-      by (rule Split.IH(1)[of "{v \<in> P. h v \<le> r}"]) (use Split.prems False in auto)
-    moreover have "plan_ok E c t {v \<in> Q. r - int t < h v} ph"
-      by (rule Split.IH(2)[of "{v \<in> P. r - int t < h v}"]) (use Split.prems False in auto)
-    ultimately show ?thesis using rs False by simp
-  qed
-qed
-
-theorem padded_plan: "plan_ok E c t P p \<Longrightarrow> padded_refinement E c t P (padded t P p)"
-proof (induction p arbitrary: P)
-  case Piece show ?case by (simp add: padded_refinement.leaf)
-next
-  case (Split h r low pl ph)
-  have rs: "rises E c P h" using Split.prems by simp
-  show ?case
-  proof (cases low)
-    case True
-    have sp: "padded_split E c t P {v \<in> P. h v \<le> r + int t} {v \<in> P. r < h v}"
-      by (rule padded_split_heights[OF rs]) simp
-    show ?thesis using padded_refinement.split[OF sp Split.IH] Split.prems True by simp
-  next
-    case False
-    have sp: "padded_split E c t P {v \<in> P. h v \<le> r} {v \<in> P. r - int t < h v}"
-      by (rule padded_split_heights[OF rs]) simp
-    show ?thesis using padded_refinement.split[OF sp Split.IH] Split.prems False by simp
-  qed
-qed
-
-lemma verts_exact [simp]: "verts (exact P p) = P"
-  by (induction p arbitrary: P) auto
-
-theorem exact_plan: "plan_ok E c t P p \<Longrightarrow> cut_ok E c (exact P p)"
-proof (induction p arbitrary: P)
-  case Piece show ?case by simp
-next
-  case (Split h r low pl ph)
-  have un: "{v \<in> P. h v \<le> r} \<union> {v \<in> P. r < h v} = P" by auto
-  have rs: "rises E c P h" using Split.prems by simp
-  have "plan_ok E c t {v \<in> P. h v \<le> r} pl"
-    using Split.prems by (cases low) (auto intro: plan_ok_mono[of E c t "{v \<in> P. h v \<le> r + int t}"])
-  then have lo: "cut_ok E c (exact {v \<in> P. h v \<le> r} pl)" by (rule Split.IH(1))
-  have "plan_ok E c t {v \<in> P. r < h v} ph"
-    using Split.prems by (cases low) (auto intro: plan_ok_mono[of E c t "{v \<in> P. r - int t < h v}"])
-  then have hi: "cut_ok E c (exact {v \<in> P. r < h v} ph)" by (rule Split.IH(2))
-  show ?case using rs lo hi by (simp add: un)
-qed
-
-text \<open>Every exact leaf lies in its padded piece, so the potential of the child serves on it.\<close>
-
-lemma exact_in_padded:
-  "Q \<subseteq> P \<Longrightarrow> list_all2 (\<subseteq>) (leaves (exact Q p)) (padded t P p)"
-proof (induction p arbitrary: P Q)
-  case Piece then show ?case by simp
-next
-  case (Split h r low pl ph)
-  show ?case
-  proof (cases low)
-    case True
-    have "list_all2 (\<subseteq>) (leaves (exact {v \<in> Q. h v \<le> r} pl)) (padded t {v \<in> P. h v \<le> r + int t} pl)"
-      by (rule Split.IH(1)) (use Split.prems in auto)
-    moreover have "list_all2 (\<subseteq>) (leaves (exact {v \<in> Q. r < h v} ph)) (padded t {v \<in> P. r < h v} ph)"
-      by (rule Split.IH(2)) (use Split.prems in auto)
-    ultimately show ?thesis using True by (simp add: list_all2_appendI)
-  next
-    case False
-    have "list_all2 (\<subseteq>) (leaves (exact {v \<in> Q. h v \<le> r} pl)) (padded t {v \<in> P. h v \<le> r} pl)"
-      by (rule Split.IH(1)) (use Split.prems in auto)
-    moreover have "list_all2 (\<subseteq>) (leaves (exact {v \<in> Q. r < h v} ph)) (padded t {v \<in> P. r - int t < h v} ph)"
-      by (rule Split.IH(2)) (use Split.prems in auto)
-    ultimately show ?thesis using False by (simp add: list_all2_appendI)
-  qed
-qed
-
-text \<open>The exact leaves partition the piece, so the top cover weighs the piece plus the bands.\<close>
-
-fun bands :: "nat \<Rightarrow> 'v cuts \<Rightarrow> 'v set list" where
-  "bands w (Leaf S) = []"
-| "bands w (Cut h r lo hi) = bands w lo @ band w h r (verts lo \<union> verts hi) # bands w hi"
-
-lemma leaves_mass:
-  fixes mass :: "'v \<Rightarrow> nat"
-  assumes "finite P"
-  shows "sum_list (map (sum mass) (leaves (exact P p))) = sum mass P"
-  using assms
-proof (induction p arbitrary: P)
-  case Piece then show ?case by simp
-next
-  case (Split h r low pl ph)
-  have un: "{v \<in> P. h v \<le> r} \<union> {v \<in> P. r < h v} = P" by auto
-  have dj: "{v \<in> P. h v \<le> r} \<inter> {v \<in> P. r < h v} = {}" by auto
-  have f: "finite {v \<in> P. h v \<le> r}" "finite {v \<in> P. r < h v}" using Split.prems by auto
-  have "sum mass P = sum mass {v \<in> P. h v \<le> r} + sum mass {v \<in> P. r < h v}"
-    using sum.union_disjoint[OF f dj, of mass] by (simp only: un)
-  then show ?case using Split.IH(1)[OF f(1)] Split.IH(2)[OF f(2)] by simp
-qed
-
-lemma pieces_mass:
-  fixes mass :: "'v \<Rightarrow> nat"
-  shows "sum_list (map (sum mass) (pieces w t))
-    = sum_list (map (sum mass) (leaves t)) + sum_list (map (sum mass) (bands w t))"
-  by (induction t) simp_all
 
 subsection \<open>Potentials on a part of a piece\<close>
 

@@ -530,85 +530,11 @@ qed
 
 subsection \<open>Restriction to a region\<close>
 
-text \<open>
-  The bands of one width are computed from the bands of the next smaller width by a merge
-  on their union. The same tree, cut down to that union, describes its cover.
-\<close>
-
-fun inside :: "'v set \<Rightarrow> 'v cuts \<Rightarrow> 'v cuts" where
-  "inside U (Leaf S) = Leaf (S \<inter> U)"
-| "inside U (Cut h r lo hi) = Cut h r (inside U lo) (inside U hi)"
-
-lemma verts_inside: "verts (inside U t) = verts t \<inter> U"
-  by (induction t) auto
-
 lemma rises_mono: "rises E c V h \<Longrightarrow> W \<subseteq> V \<Longrightarrow> rises E c W h"
   unfolding rises_def by blast
 
-lemma cut_ok_inside: "cut_ok E c t \<Longrightarrow> cut_ok E c (inside U t)"
-proof (induction t)
-  case (Leaf S)
-  show ?case by simp
-next
-  case (Cut h r lo hi)
-  have "rises E c (verts lo \<union> verts hi) h" using Cut.prems by simp
-  then have "rises E c (verts (inside U lo) \<union> verts (inside U hi)) h"
-    by (rule rises_mono) (auto simp: verts_inside)
-  then show ?case using Cut by (simp add: verts_inside)
-qed
-
 lemma band_Int: "band w h r (V \<inter> U) = band w h r V \<inter> U"
   by (auto simp: band_def)
-
-lemma pieces_inside: "pieces w (inside U t) = map (\<lambda>S. S \<inter> U) (pieces w t)"
-proof (induction t)
-  case (Leaf S)
-  show ?case by simp
-next
-  case (Cut h r lo hi)
-  have "verts (inside U lo) \<union> verts (inside U hi) = (verts lo \<union> verts hi) \<inter> U"
-    by (auto simp: verts_inside)
-  then show ?case using Cut by (simp add: band_Int)
-qed
-
-subsection \<open>Balls carved one after another\<close>
-
-text \<open>
-  Each cut takes the low side of its height from what the earlier cuts left. A height that
-  rises on the whole piece rises on every remainder, so the heights may be computed once.
-\<close>
-
-fun carve :: "(('v \<Rightarrow> int) \<times> int) list \<Rightarrow> 'v set \<Rightarrow> 'v cuts" where
-  "carve [] P = Leaf P"
-| "carve ((h, r) # cs) P = Cut h r (Leaf {v \<in> P. h v \<le> r}) (carve cs {v \<in> P. r < h v})"
-
-lemma verts_carve: "verts (carve cs P) = P"
-proof (induction cs P rule: carve.induct)
-  case (1 P)
-  show ?case by (simp only: carve.simps verts.simps)
-next
-  case (2 h r cs P)
-  have "{v \<in> P. h v \<le> r} \<union> {v \<in> P. r < h v} = P" by auto
-  then show ?case by (simp only: carve.simps verts.simps "2.IH")
-qed
-
-lemma cut_ok_carve:
-  "(\<And>h r. (h, r) \<in> set cs \<Longrightarrow> rises E c P h) \<Longrightarrow> cut_ok E c (carve cs P)"
-proof (induction cs P rule: carve.induct)
-  case (1 P)
-  show ?case by simp
-next
-  case (2 h r cs P)
-  have eq: "{v \<in> P. h v \<le> r} \<union> {v \<in> P. r < h v} = P" by auto
-  have "rises E c P h" by (rule "2.prems"[of h r]) simp
-  moreover have "cut_ok E c (carve cs {v \<in> P. r < h v})"
-  proof (rule "2.IH")
-    fix h' r' assume in_cs: "(h', r') \<in> set cs"
-    have "rises E c P h'" by (rule "2.prems"[of h' r']) (use in_cs in simp)
-    then show "rises E c {v \<in> P. r < h v} h'" by (rule rises_mono) auto
-  qed
-  ultimately show ?case by (simp add: verts_carve eq)
-qed
 
 subsection \<open>The merge on a band cover\<close>
 

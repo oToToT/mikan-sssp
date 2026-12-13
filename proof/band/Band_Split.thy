@@ -1,11 +1,11 @@
 section \<open>The band split on settled traces\<close>
 theory Band_Split
-  imports Band_Execution Band_Block_Bound "Mikan_Staged.Budgeted_Trials"
+  imports Band_Execution Band_Search "Mikan_Staged.Budgeted_Trials"
 begin
 
 text \<open>
   The split is the companion local split with one change: a cut must pass the block test of
-  \<open>Band_Block_Bound\<close>. A search runs once per center and direction and returns the settled
+  \<open>Band_Search\<close>. A search runs once per center and direction and returns the settled
   distance records up to radius \<open>2D\<close>. Every ball, its mass and the band around a cut are
   prefixes of that list.
 

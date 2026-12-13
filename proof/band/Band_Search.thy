@@ -80,130 +80,6 @@ proof -
   finally show ?thesis by (subst div_less_iff_less_mult[OF D])
 qed
 
-subsection \<open>A peeling stage\<close>
-
-text \<open>
-  The pad of a stage with deficit \<open>t\<close> may add \<open>s t / (48 L)\<close>. A block may add
-  \<open>s t G / (24 L)\<close>. As long as \<open>G (t + 1) \<le> 2 L\<close>, a light block occurs within \<open>200 L\<close>
-  shells.
-\<close>
-
-definition stage_shell :: "nat \<Rightarrow> nat \<Rightarrow> (nat \<Rightarrow> nat) \<Rightarrow> nat \<Rightarrow> bool" where
-  "stage_shell L t s i \<longleftrightarrow> s (Suc i) - s i \<le> s i * t div (48*L)"
-
-definition stage_block :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> (nat \<Rightarrow> nat) \<Rightarrow> nat \<Rightarrow> bool" where
-  "stage_block L t G s k \<longleftrightarrow> s (4*G*Suc k) - s (4*G*k) \<le> s (4*G*k) * (t*G) div (24*L)"
-
-definition stage_blocks :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat" where
-  "stage_blocks L t G = Suc t * Suc (24*L div (t*G))"
-
-definition stage_pick :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> (nat \<Rightarrow> nat) \<Rightarrow> nat option" where
-  "stage_pick L t G s = (case List.find (stage_block L t G s) [0..<stage_blocks L t G] of
-     None \<Rightarrow> None
-   | Some k \<Rightarrow> List.find (stage_shell L t s) [4*G*k + G..<4*G*k + 3*G])"
-
-lemma stage_block_found:
-  fixes M L t G :: nat and s :: "nat \<Rightarrow> nat"
-  assumes t: "0 < t" and G: "0 < G" and L: "0 < L" and start: "0 < s 0" "M \<le> 2^t * s 0"
-    and mono: "\<And>i. s i \<le> s (Suc i)" and bound: "\<And>i. s i \<le> M"
-  shows "\<exists>k<stage_blocks L t G. stage_block L t G s k"
-proof (rule ccontr)
-  assume no: "\<not> (\<exists>k<stage_blocks L t G. stage_block L t G s k)"
-  let ?m = "Suc (24*L div (t*G))"
-  let ?c = "\<lambda>k. s (4*G*k)"
-  define K where "K = Suc t * ?m"
-  have tG: "0 < t*G" using t G by simp
-  have den: "24*L < ?m*(t*G)" using div_less_iff_less_mult[of "t*G" "24*L" ?m] tG by simp
-  have step: "?c k + (?c k + ?m - 1) div ?m \<le> ?c (Suc k)" if k: "k < K" for k
-  proof -
-    let ?g = "?c (Suc k) - ?c k"
-    have "\<not> stage_block L t G s k" using no k by (simp add: stage_blocks_def K_def)
-    then have "?c k * (t*G) div (24*L) < ?g" by (simp add: stage_block_def)
-    then have "?c k * (t*G) < ?g * (24*L)" using L by (simp add: div_less_iff_less_mult)
-    also have "\<dots> \<le> ?g * (?m*(t*G))" by (rule mult_le_mono2[OF less_imp_le[OF den]])
-    finally have "?c k * (t*G) < (?g * ?m) * (t*G)" by (simp only: mult.assoc)
-    then have "?c k < ?g * ?m" by (rule mult_less_cancel2[THEN iffD1, THEN conjunct2])
-    then have "?c k + ?m - 1 < Suc ?g * ?m" by simp
-    then have "(?c k + ?m - 1) div ?m \<le> ?g" by (simp flip: less_Suc_eq_le add: div_less_iff_less_mult)
-    moreover have "?c k \<le> ?c (Suc k)" by (rule seq_mono[where s = s, OF mono]) simp
-    ultimately show ?thesis by linarith
-  qed
-  have exact: "K div ?m = Suc t" unfolding K_def by (rule nonzero_mult_div_cancel_right) simp
-  have "2^(K div ?m) * ?c 0 \<le> ?c K"
-    by (rule shell_doubling[where k = K and m = "?m" and s = ?c, OF _ step]) simp_all
-  then have "2 * (2^t * s 0) \<le> s (4*G*K)" unfolding exact by simp
-  moreover have "s (4*G*K) \<le> M" by (rule bound)
-  ultimately have "2 * (2^t * s 0) \<le> 2^t * s 0" using start(2) by linarith
-  then show False using start(1) by simp
-qed
-
-text \<open>The pick returns a core whose pad is light and whose band holds at most the block.\<close>
-
-theorem stage_pick_spec:
-  fixes M L t G :: nat and s :: "nat \<Rightarrow> nat"
-  assumes t: "0 < t" and G: "0 < G" and L: "0 < L" and start: "0 < s 0" "M \<le> 2^t * s 0"
-    and mono: "\<And>i. s i \<le> s (Suc i)" and bound: "\<And>i. s i \<le> M"
-  shows "\<exists>i. stage_pick L t G s = Some i \<and> G \<le> i \<and> i + G < 4*G*stage_blocks L t G
-     \<and> s (Suc i) - s i \<le> s i * t div (48*L)
-     \<and> s (i + G) - s (i - G) \<le> s i * (t*G) div (24*L)"
-proof -
-  obtain k where k: "List.find (stage_block L t G s) [0..<stage_blocks L t G] = Some k"
-    using stage_block_found[where s = s, OF t G L start mono bound]
-    by (cases "List.find (stage_block L t G s) [0..<stage_blocks L t G]") (auto simp: find_None_iff)
-  have kb: "k < stage_blocks L t G" and light: "stage_block L t G s k"
-    using k by (auto dest: find_Some_iff[THEN iffD1])
-  let ?a = "4*G*k"
-  let ?q = "s ?a * t div (48*L)"
-  have eq: "4*G*Suc k = ?a + 4*G" by simp
-  have blk: "s (?a + 4*G) - s ?a \<le> s ?a * (t*G) div (24*L)"
-    using light unfolding stage_block_def eq .
-  have "s ?a * t * G div (24*L) < 2*G*Suc (s ?a * t div (2*(24*L)))"
-    by (rule block_allowance) (use L G in simp_all)
-  then have small: "s (?a + 4*G) - s ?a < 2*G*Suc ?q" using blk by (simp add: mult.assoc)
-  have ex: "\<exists>i. ?a + G \<le> i \<and> i < ?a + 3*G \<and> stage_shell L t s i"
-  proof -
-    obtain i where i: "?a + G \<le> i" "i < ?a + 3*G" "s (Suc i) - s i \<le> ?q"
-      using middle_shell[where s = s, OF mono small] by blast
-    have "s ?a \<le> s i" by (rule seq_mono[where s = s, OF mono]) (use i in simp)
-    then have "?q \<le> s i * t div (48*L)" by (intro div_le_mono mult_le_mono1)
-    then show ?thesis using i unfolding stage_shell_def by (intro exI[of _ i]) simp
-  qed
-  then obtain i where pick: "List.find (stage_shell L t s) [?a + G..<?a + 3*G] = Some i"
-    by (cases "List.find (stage_shell L t s) [?a + G..<?a + 3*G]") (auto simp: find_None_iff)
-  have i: "?a + G \<le> i" "i < ?a + 3*G" and shell: "stage_shell L t s i"
-    using pick by (auto dest: find_Some_iff[THEN iffD1])
-  have res: "stage_pick L t G s = Some i" unfolding stage_pick_def k using pick by simp
-  have si: "s ?a \<le> s i" by (rule seq_mono[where s = s, OF mono]) (use i in simp)
-  have "s (i + G) - s (i - G) \<le> s (?a + 4*G) - s ?a" by (rule band_in_block[where s = s, OF mono i])
-  also have "\<dots> \<le> s ?a * (t*G) div (24*L)" by (rule blk)
-  also have "\<dots> \<le> s i * (t*G) div (24*L)" by (intro div_le_mono mult_le_mono1 si)
-  finally have band: "s (i + G) - s (i - G) \<le> s i * (t*G) div (24*L)" .
-  have "Suc k \<le> stage_blocks L t G" using kb by simp
-  then have "4*G*Suc k \<le> 4*G*stage_blocks L t G" by (rule mult_le_mono2)
-  then have room: "i + G < 4*G*stage_blocks L t G" using i by simp
-  show ?thesis using res i room shell band unfolding stage_shell_def by (intro exI[of _ i]) simp
-qed
-
-text \<open>For \<open>G (t + 1) \<le> 2 L\<close> the blocks fit into \<open>200 L\<close> shells.\<close>
-
-lemma stage_blocks_room:
-  assumes t: "0 < t" and G: "0 < G" and fit: "G * Suc t \<le> 2*L"
-  shows "4*G*stage_blocks L t G \<le> 200*L"
-proof -
-  let ?e = "24*L div (t*G)"
-  have "?e * (t*G) \<le> 24*L" by simp
-  then have a: "G * (t * ?e) \<le> 24*L" by (simp add: mult_ac)
-  have "Suc t \<le> 2*t" using t by simp
-  then have "G * (Suc t * ?e) \<le> G * ((2*t) * ?e)" by (intro mult_le_mono2 mult_le_mono1)
-  also have "\<dots> = 2 * (G * (t * ?e))" by (simp add: mult_ac)
-  also have "\<dots> \<le> 48*L" using a by simp
-  finally have b: "G * (Suc t * ?e) \<le> 48*L" .
-  have "4*G*stage_blocks L t G = 4*(G*Suc t) + 4*(G*(Suc t * ?e))"
-    by (simp add: stage_blocks_def algebra_simps)
-  also have "\<dots> \<le> 4*(2*L) + 4*(48*L)" by (intro add_mono mult_le_mono2 fit b)
-  finally show ?thesis by simp
-qed
-
 subsection \<open>The search with dyadic deficits\<close>
 
 text \<open>
@@ -327,153 +203,214 @@ proof (rule ccontr)
   ultimately show False using bad by linarith
 qed
 
-text \<open>
-  All phases. With \<open>b = bits (L - 1)\<close> the phases use \<open>h = 2^(b-1), \<dots>, 1\<close>, in total fewer
-  than \<open>2^b + b (12 L / G)\<close> blocks. So \<open>8 L G + 48 L b\<close> shells are enough.
-\<close>
+subsection \<open>The number of wide blocks\<close>
 
-definition dy_blocks :: "nat \<Rightarrow> nat \<Rightarrow> nat" where
-  "dy_blocks L G = 2^bits (L - 1) + bits (L - 1) * (12*L div G)"
+text \<open>At high deficit a failed block multiplies the ball mass by a power of
+  two. Counting each such failure as a single doubling loses a logarithm.
+  The tail uses the original dyadic argument, starting at its actual deficit.\<close>
 
-theorem dy_block_found:
+lemma band_tail:
   fixes s :: "nat \<Rightarrow> nat"
-  assumes L: "1 \<le> L" and G: "0 < G" and T: "T \<le> 2^L" and s0: "1 \<le> s 0"
-    and mono: "\<And>i. s i \<le> s (Suc i)"
-  shows "\<exists>k<dy_blocks L G. dy_block L T G s k \<or> (T + 7) div 8 \<le> s (4*G*Suc k)"
-proof (rule ccontr)
-  assume no: "\<not> (\<exists>k<dy_blocks L G. dy_block L T G s k \<or> (T + 7) div 8 \<le> s (4*G*Suc k))"
-  let ?b = "bits (L - 1)"
+  assumes L: "0 < L" and G: "0 < G" and mono: "\<And>i. s i \<le> s (Suc i)"
+    and pos: "0 < s (4*G*j)" and start: "T \<le> s (4*G*j) * 2^(2^e)"
+    and fail: "\<And>k. j \<le> k \<Longrightarrow> k < j + (2^e - 1 + e*(12*L div G)) \<Longrightarrow> \<not> dy_block L T G s k"
+  shows "T \<le> 2 * s (4*G*(j + (2^e - 1 + e*(12*L div G))))"
+  using pos start fail
+proof (induction e arbitrary: j)
+  case 0 then show ?case by simp
+next
+  case (Suc e)
+  let ?h = "(2::nat)^e"
   let ?u = "12*L div G"
-  let ?pos = "\<lambda>i. (2^?b - 2^(?b - i)) + i * ?u"
+  let ?j = "j + (?h + ?u)"
+  have hp: "0 < ?h" by simp
+  have eq: "j + (2^(Suc e) - 1 + Suc e * ?u) = ?j + (?h - 1 + e * ?u)"
+    using hp by (simp add: algebra_simps; arith)
+  have mid: "T \<le> s (4*G*?j) * 2^?h"
+  proof (rule block_phase[where s=s, OF _ G _ mono _ _ order_refl])
+    show "1 \<le> L" using L by simp
+    show "1 \<le> ?h" by simp
+    show "1 \<le> s (4*G*j)" using Suc.prems(1) by simp
+    show "T \<le> s (4*G*j) * 2^(2*?h)" using Suc.prems(2) by simp
+    fix k assume bounds: "j \<le> k" "k < ?j"
+    show "\<not> dy_block L T G s k" by (rule Suc.prems(3)) (use eq bounds in linarith)+
+  qed
+  have "s (4*G*j) \<le> s (4*G*?j)" by (intro seq_mono[where s=s, OF mono] mult_le_mono2) simp
+  then have p: "0 < s (4*G*?j)" using Suc.prems(1) by simp
+  show ?case unfolding eq
+  proof (rule Suc.IH[OF p mid])
+    fix k assume bounds: "?j \<le> k" "k < ?j + (?h - 1 + e * ?u)"
+    show "\<not> dy_block L T G s k" by (rule Suc.prems(3)) (use eq bounds in linarith)+
+  qed
+qed
+
+lemma band_high_deficit:
+  fixes s :: "nat \<Rightarrow> nat"
+  assumes L: "0 < L" and G: "0 < G" and mono: "\<And>i. s i \<le> s (Suc i)"
+    and pos: "0 < s 0" and T: "T \<le> 2^L"
+    and jump: "2^b * (12*L) \<le> (2^e)*G" and steps: "L \<le> b*q"
+    and fail: "\<And>k. k < q \<Longrightarrow> \<not> dy_block L T G s k"
+  shows "T \<le> s (4*G*q) * 2^(2^e)"
+proof (rule ccontr)
+  assume bad: "\<not> T \<le> s (4*G*q) * 2^(2^e)"
   let ?c = "\<lambda>k. s (4*G*k)"
-  have cmono: "?c a \<le> ?c b" if "a \<le> b" for a b by (rule seq_mono[where s = s, OF mono]) (use that in simp)
-  have start: "L \<le> 2^?b" using less_two_power_bits[of "L - 1"] L by arith
-  have phase: "?pos i < dy_blocks L G \<and> T \<le> ?c (?pos i) * 2^(2^(?b - i))" if "i \<le> ?b" for i
+  have cm: "?c i \<le> ?c j" if "i \<le> j" for i j
+    by (intro seq_mono[where s=s, OF mono] mult_le_mono2 that)
+  have step: "?c k * 2^b \<le> ?c (Suc k)" if k: "k < q" for k
+  proof -
+    have ep: "0 < ?c (Suc k)" using cm[of 0 "Suc k"] pos by simp
+    have last: "?c (Suc k) * 2^(2^e) \<le> ?c q * 2^(2^e)"
+      by (intro mult_le_mono1 cm) (use k in simp)
+    have d: "2^e \<le> deficit T (?c (Suc k))" by (rule deficit_ge[OF ep]) (use last bad in linarith)
+    have "?c k * 2^b * (12*L) \<le> ?c k * (deficit T (?c (Suc k)) * G)"
+      using mult_le_mono2[OF order_trans[OF jump mult_le_mono1[OF d]], of "?c k"] by (simp only: mult.assoc)
+    also have "\<dots> < (?c (Suc k) - ?c k) * (12*L)"
+      using fail[OF k] L by (simp add: dy_block_def not_le div_less_iff_less_mult)
+    finally have "?c k * 2^b < ?c (Suc k) - ?c k" using L by simp
+    then show ?thesis by arith
+  qed
+  have grow: "(2::nat)^(b*i) \<le> ?c i" if "i \<le> q" for i
     using that
   proof (induction i)
-    case 0
-    have "(2::nat)^L \<le> 2^(2^?b)" by (intro power_increasing start) simp
-    also have "\<dots> \<le> s 0 * 2^(2^?b)" using s0 by simp
-    finally show ?case using T by (simp add: dy_blocks_def)
+    case 0 then show ?case using pos by simp
   next
     case (Suc i)
-    let ?h = "(2::nat)^(?b - Suc i)"
-    have b: "?b - i = Suc (?b - Suc i)" using Suc.prems by arith
-    have two: "(2::nat)^(?b - i) = 2 * ?h" unfolding b by simp
-    have big: "(2::nat)^(?b - i) \<le> 2^?b" by (intro power_increasing) simp_all
-    have next_pos: "?pos (Suc i) = ?pos i + (?h + ?u)"
-    proof -
-      have a: "Suc i * ?u = i * ?u + ?u" by simp
-      have c: "(2::nat)^?b - ?h = (2^?b - 2 * ?h) + ?h" using two big by linarith
-      show ?thesis unfolding two using a c by linarith
-    qed
-    have ih0: "?pos i < dy_blocks L G \<and> T \<le> ?c (?pos i) * 2^(2^(?b - i))"
-      by (rule Suc.IH) (use Suc.prems in simp)
-    have ih: "T \<le> ?c (?pos i) * 2^(2*?h)" using ih0 unfolding two by (rule conjunct2)
-    have pos: "1 \<le> ?c (?pos i)" using s0 cmono[of 0 "?pos i"] by simp
-    have lt: "?pos (Suc i) < dy_blocks L G"
-    proof -
-      have "Suc i * ?u \<le> ?b * ?u" by (rule mult_le_mono1[OF Suc.prems])
-      moreover have "(2::nat)^?b - 2^(?b - Suc i) < 2^?b" by simp
-      ultimately show ?thesis unfolding dy_blocks_def by linarith
-    qed
-    have lt': "?pos i + (?h + ?u) < dy_blocks L G" using lt unfolding next_pos .
-    have fin: "T \<le> ?c (?pos i + (?h + ?u)) * 2^?h"
-    proof (rule block_phase[where s = s, OF L G _ mono pos ih order_refl])
-      show "1 \<le> ?h" by simp
-      fix k assume "?pos i \<le> k" "k < ?pos i + (?h + ?u)"
-      then have "k < dy_blocks L G" using lt' by simp
-      then show "\<not> dy_block L T G s k" using no by blast
-    qed
-    show ?case unfolding next_pos by (rule conjI[OF lt' fin])
+    have "(2::nat)^(b*i) * 2^b \<le> ?c i * 2^b"
+      by (intro mult_le_mono1 Suc.IH) (use Suc.prems in simp)
+    also have "\<dots> \<le> ?c (Suc i)" by (rule step) (use Suc.prems in simp)
+    finally show ?case by (simp add: power_add mult.commute)
   qed
-  define p where "p = ?pos ?b"
-  have last: "p < dy_blocks L G" and big: "T \<le> 2 * s (4*G*p)"
-    using phase[of ?b] unfolding p_def by simp_all
-  have "\<not> (T + 7) div 8 \<le> s (4*G*Suc p)" using no last by blast
-  moreover have "s (4*G*p) \<le> s (4*G*Suc p)" by (rule cmono) simp
-  ultimately show False using big by presburger
+  have "(2::nat)^L \<le> 2^(b*q)" by (rule power_increasing[OF steps]) simp
+  then have "T \<le> ?c q" using T grow[of q] by arith
+  moreover have "?c q * 1 \<le> ?c q * 2^(2^e)" by (rule mult_le_mono2) simp
+  ultimately show False using bad by linarith
 qed
 
-lemma dy_blocks_room: "1 \<le> L \<Longrightarrow> 0 < G \<Longrightarrow> 4*G*dy_blocks L G \<le> 8*L*G + 48*L*bits (L - 1)"
+definition band_blocks :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat" where
+  "band_blocks L G b e = Suc (L div b) + 2^e + e*(12*L div G)"
+
+theorem band_block_found:
+  fixes s :: "nat \<Rightarrow> nat"
+  assumes L: "0 < L" and G: "0 < G" and b: "0 < b" and T: "T \<le> 2^L"
+    and pos: "0 < s 0" and mono: "\<And>i. s i \<le> s (Suc i)"
+    and jump: "2^b * (12*L) \<le> (2^e)*G"
+  shows "\<exists>k<band_blocks L G b e. dy_block L T G s k \<or> (T+7) div 8 \<le> s (4*G*Suc k)"
+proof (rule ccontr)
+  let ?q = "Suc (L div b)"
+  let ?p = "?q + (2^e - 1 + e*(12*L div G))"
+  assume no: "\<not> (\<exists>k<band_blocks L G b e. dy_block L T G s k \<or> (T+7) div 8 \<le> s (4*G*Suc k))"
+  have p: "?p < band_blocks L G b e" unfolding band_blocks_def using zero_less_power[of "2::nat" e] by arith
+  have steps: "L \<le> b*?q" using dividend_less_times_div[OF b, of L] by simp
+  have mid: "T \<le> s (4*G*?q) * 2^(2^e)"
+    by (rule band_high_deficit[OF L G mono pos T jump steps]) (use no p in auto)
+  have "s 0 \<le> s (4*G*?q)" by (rule seq_mono[where s=s, OF mono]) simp
+  then have positive: "0 < s (4*G*?q)" using pos by simp
+  have "T \<le> 2*s (4*G*?p)" by (rule band_tail[OF L G mono positive mid]) (use no p in auto)
+  moreover have "s (4*G*?p) \<le> s (4*G*Suc ?p)" by (rule seq_mono[where s=s, OF mono]) simp
+  moreover have "\<not> (T+7) div 8 \<le> s (4*G*Suc ?p)" using no p by blast
+  ultimately show False by presburger
+qed
+
+subsection \<open>Deterministic selection\<close>
+
+datatype band_choice = Heavy_Block nat | Light_Cut nat nat
+
+definition band_cut_test where
+  "band_cut_test L T G s i \<longleftrightarrow> dy_shell L T s i \<and>
+    s (i+G) - s (i-G) \<le> s i * (deficit T (s i) * G) div (12*L)"
+
+definition choose_band where
+  "choose_band L T G s n = Option.bind
+     (List.find (\<lambda>k. (T+7) div 8 \<le> s (4*G*Suc k) \<or> dy_block L T G s k) [0..<n])
+     (\<lambda>k. if (T+7) div 8 \<le> s (4*G*Suc k) then Some (Heavy_Block k)
+       else map_option (Light_Cut k)
+         (List.find (band_cut_test L T G s) [4*G*k+G..<4*G*k+3*G]))"
+
+theorem choose_band_total:
+  fixes s :: "nat \<Rightarrow> nat"
+  assumes L: "0 < L" and G: "0 < G" and b: "0 < b" and T: "T \<le> 2^L"
+    and pos: "0 < s 0" and mono: "\<And>i. s i \<le> s (Suc i)"
+    and jump: "2^b * (12*L) \<le> (2^e)*G"
+  defines "n \<equiv> band_blocks L G b e"
+  shows "\<exists>z. choose_band L T G s n = Some z \<and> (case z of
+      Heavy_Block k \<Rightarrow> k<n \<and> (T+7) div 8 \<le> s (4*G*Suc k)
+    | Light_Cut k i \<Rightarrow> k<n \<and> s (4*G*Suc k) < (T+7) div 8 \<and>
+        4*G*k+G \<le> i \<and> i < 4*G*k+3*G \<and> band_cut_test L T G s i)"
 proof -
-  assume L: "1 \<le> L" and G: "0 < G"
-  let ?b = "bits (L - 1)"
-  have pow: "(2::nat)^?b \<le> 2*L"
-  proof (cases "L - 1 = 0")
-    case True then show ?thesis using L by simp
+  let ?heavy = "\<lambda>k. (T+7) div 8 \<le> s (4*G*Suc k)"
+  let ?test = "\<lambda>k. ?heavy k \<or> dy_block L T G s k"
+  have "\<exists>k<n. ?test k" unfolding n_def
+    using band_block_found[OF L G b T pos mono jump] by blast
+  then obtain k where found: "List.find ?test [0..<n] = Some k"
+    by (cases "List.find ?test [0..<n]") (auto simp: find_None_iff)
+  have ok: "k<n" "?test k" using found by (auto dest: find_Some_iff[THEN iffD1])
+  show ?thesis
+  proof (cases "?heavy k")
+    case True
+    then show ?thesis using found ok(1) by (simp add: choose_band_def)
   next
     case False
-    then have "(2::nat)^(?b - 1) \<le> L - 1" by (intro two_power_bits_le) simp
-    moreover have "0 < ?b" using False by (cases "L - 1") (simp_all add: bits_pos)
-    then have "(2::nat)^?b = 2 * 2^(?b - 1)" by (cases ?b) simp_all
-    ultimately show ?thesis by simp
+    then have light: "dy_block L T G s k" using ok by simp
+    let ?xs = "[4*G*k+G..<4*G*k+3*G]"
+    have "\<exists>i\<in>set ?xs. band_cut_test L T G s i"
+      using dy_block_shell[OF G L pos mono light] unfolding band_cut_test_def by auto
+    then obtain i where cut: "List.find (band_cut_test L T G s) ?xs = Some i"
+      by (cases "List.find (band_cut_test L T G s) ?xs") (auto simp: find_None_iff)
+    have "i \<in> set ?xs" "band_cut_test L T G s i"
+      using cut by (auto dest: find_Some_iff[THEN iffD1])
+    then show ?thesis using found ok(1) cut False by (simp add: choose_band_def)
   qed
-  have "(12*L div G) * G \<le> 12*L" by simp
-  then have u: "G * (?b * (12*L div G)) \<le> ?b * (12*L)" by (simp add: mult_ac)
-  have "4*G*dy_blocks L G = 4*(G * 2^?b) + 4*(G * (?b * (12*L div G)))"
-    by (simp add: dy_blocks_def algebra_simps)
-  also have "\<dots> \<le> 4*(G * (2*L)) + 4*(?b * (12*L))" by (intro add_mono mult_le_mono2 pow u)
-  finally show ?thesis by (simp add: mult_ac)
 qed
 
-subsection \<open>A thin block for the heavy outcome\<close>
+subsection \<open>Choosing the block size\<close>
 
-text \<open>
-  Among \<open>n\<close> disjoint blocks of total mass at most \<open>T\<close>, one holds at most \<open>T div n\<close>. Its
-  middle has a shell of at most \<open>T div (2 G n)\<close>.
-\<close>
-
-lemma thin_block:
-  fixes s :: "nat \<Rightarrow> nat"
-  assumes n: "0 < n" and mono: "\<And>i. s i \<le> s (Suc i)" and total: "s (4*G*n) - s 0 \<le> T"
-  shows "\<exists>k<n. s (4*G*Suc k) - s (4*G*k) \<le> T div n"
-proof (rule ccontr)
-  assume no: "\<not> (\<exists>k<n. s (4*G*Suc k) - s (4*G*k) \<le> T div n)"
-  let ?c = "\<lambda>k. s (4*G*k)"
-  have grow: "?c 0 + l * Suc (T div n) \<le> ?c l" if "l \<le> n" for l
-    using that
-  proof (induction l)
-    case 0 then show ?case by simp
-  next
-    case (Suc l)
-    have "\<not> ?c (Suc l) - ?c l \<le> T div n" using no Suc.prems by auto
-    then have "?c l + Suc (T div n) \<le> ?c (Suc l)" by arith
-    moreover have "?c 0 + l * Suc (T div n) \<le> ?c l" using Suc by simp
-    ultimately show ?case by simp
-  qed
-  have "T < n * Suc (T div n)" using n by (simp add: dividend_less_times_div)
-  moreover have "?c 0 + n * Suc (T div n) \<le> ?c n" using grow[of n] by simp
-  ultimately show False using total by simp
-qed
-
-theorem thin_block_shell:
-  fixes s :: "nat \<Rightarrow> nat"
-  assumes n: "0 < n" and G: "0 < G" and mono: "\<And>i. s i \<le> s (Suc i)"
-    and total: "s (4*G*n) - s 0 \<le> T"
-  shows "\<exists>i. G \<le> i \<and> i + G \<le> 4*G*n \<and> s (Suc i) - s i \<le> T div (2*G*n)
-     \<and> s (i + G) - s (i - G) \<le> T div n"
+lemma band_count_price:
+  fixes L G b e :: nat
+  assumes "b \<le> L" "b * 2^e \<le> L" "b * e \<le> 7*G"
+  shows "b * band_blocks L G b e \<le> 87*L"
 proof -
-  obtain k where k: "k < n" "s (4*G*Suc k) - s (4*G*k) \<le> T div n"
-    using thin_block[where s = s, OF n mono total] by blast
-  let ?a = "4*G*k"
-  have eq: "4*G*Suc k = ?a + 4*G" by simp
-  have blk: "s (?a + 4*G) - s ?a \<le> T div n" using k(2) unfolding eq .
-  have "0 < 2*G*n" using n G by simp
-  then have "T div (2*G*n) < Suc (T div (2*G*n)) \<longleftrightarrow> T < Suc (T div (2*G*n)) * (2*G*n)"
-    by (rule div_less_iff_less_mult)
-  then have "T < Suc (T div (2*G*n)) * (2*G*n)" by simp
-  also have "\<dots> = (2*G*Suc (T div (2*G*n))) * n" by (simp only: mult_ac)
-  finally have "T div n < 2*G*Suc (T div (2*G*n))" by (subst div_less_iff_less_mult[OF n])
-  then have small: "s (?a + 4*G) - s ?a < 2*G*Suc (T div (2*G*n))" using blk by simp
-  obtain i where i: "?a + G \<le> i" "i < ?a + 3*G" "s (Suc i) - s i \<le> T div (2*G*n)"
-    using middle_shell[where s = s, OF mono small] by blast
-  have "s (i + G) - s (i - G) \<le> s (?a + 4*G) - s ?a" by (rule band_in_block[where s = s, OF mono i(1,2)])
-  then have band: "s (i + G) - s (i - G) \<le> T div n" using blk by simp
-  have "Suc k \<le> n" using k(1) by simp
-  then have "4*G*Suc k \<le> 4*G*n" by (rule mult_le_mono2)
-  then have "i + G \<le> 4*G*n" using i(2) by simp
-  then show ?thesis using i band by (intro exI[of _ i]) simp
+  let ?u = "12*L div G"
+  have "b*e*?u \<le> 7*G*?u" by (rule mult_le_mono1[OF assms(3)])
+  also have "\<dots> \<le> 7*(12*L)"
+  proof -
+    have "G*?u \<le> 12*L" by simp
+    then show ?thesis by (simp only: mult.assoc; rule mult_le_mono2)
+  qed
+  finally have tail: "b*e*?u \<le> 84*L" by simp
+  have head: "b*(L div b) \<le> L" by simp
+  show ?thesis unfolding band_blocks_def using assms(1,2) tail head
+    by (simp only: distrib_left mult_Suc_right mult.assoc[symmetric]; linarith)
+qed
+
+lemma band_parameter_bounds:
+  fixes b :: nat
+  assumes x_def: "x = (2::nat)^b" and L_def: "L = x^8" and G_def: "G = 16*x^2" and e_def: "e = 7*b"
+  shows "2^b * (12*L) \<le> 2^e * G"
+    "b * band_blocks L G b e \<le> 87*L"
+    "G^2 \<le> 256*L" "b*G*x^4 \<le> 16*L"
+proof -
+  have bx: "b \<le> x" unfolding x_def by (rule less_imp_le[OF less_exp])
+  have xp: "1 \<le> x" by (simp add: x_def)
+  have seven: "(2::nat)^e = x^7"
+    unfolding e_def x_def by (simp add: power_mult mult.commute)
+  have inc: "x^i \<le> x^j" if "i \<le> j" for i j
+    by (rule power_increasing[OF that xp])
+  have prod: "x*x^7 = L" unfolding L_def by (simp add: power_eq_if)
+  have small: "x \<le> L" using inc[of 1 8] by (simp add: L_def)
+  show "2^b * (12*L) \<le> 2^e * G" unfolding seven G_def L_def x_def[symmetric]
+    by (simp add: power_eq_if algebra_simps)
+  show "b * band_blocks L G b e \<le> 87*L"
+  proof (rule band_count_price)
+    show "b \<le> L" by (rule order_trans[OF bx small])
+    show "b*2^e \<le> L" unfolding seven prod[symmetric] by (rule mult_le_mono1[OF bx])
+    have "b*b \<le> x*x" by (rule mult_le_mono[OF bx bx])
+    then show "b*e \<le> 7*G" by (simp add: e_def G_def power2_eq_square algebra_simps)
+  qed
+  show "G^2 \<le> 256*L" using inc[of 4 8] unfolding G_def L_def by (simp add: power_mult_distrib power_mult[symmetric])
+  have "b*G*x^4 \<le> x*G*x^4" by (intro mult_le_mono1 bx)
+  also have "\<dots> = 16*x^7" unfolding G_def by (simp add: power_eq_if algebra_simps)
+  also have "\<dots> \<le> 16*L" unfolding L_def by (rule mult_le_mono2[OF inc]) simp
+  finally show "b*G*x^4 \<le> 16*L" .
 qed
 
 end
