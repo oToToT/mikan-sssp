@@ -1,31 +1,287 @@
-Possible improvements to the running time
+Ideas beyond paper/paper.tex
 
-Can a third merge shorten the wide grid?
+A different deterministic choice for a wide cut
 
-This is an open question. In Section 11, the wide search and the cost
-of constructing the division both contribute a factor log L. Write
-h = log L. Try tau of order sqrt(L/h), with the same local grid.
-The local merges and the division would then cost O(sqrt(Lh)) per
-credit. The wide grid still needs to improve.
+Let G and g be the outer and inner widths, with 2g dividing G.
+Split the middle 2G shells into G/(2g) disjoint runs of 4g shells.
+For start mass a and end mass z of the original block, some run
+gains at most a delta(z) g/(12L). Take the first such run and use
+its middle half to find a light skin. Every failed run crosses a
+record. This may help if a future grid lacks the seed mass needed
+to pay for scanning empty shells. It can change which cut wins.
+The proof of nested_middle in proof/batch/Nested_Block.thy uses
+this argument for existence. The reader still picks the first
+passing shell in the whole middle half.
 
-Try a wide block of 4G shells, with G about L^(2/3). At a single cut,
-keep two concentric peels of radii g and G shells, where g is about
-L^(1/3). Strengthen the growth test by a constant factor. Averaging
-over the middle half might then give a common cut with light skin
-and both peel bounds. Test all three conditions in linear time.
-In particular, an empty skin can now fail the inner peel test, so
-the old cursor argument needs a way to skip runs of empty shells.
+How wide can two peels be?
 
-First merge on the union of the inner peels from padded children.
-Then merge on the union of the outer peels from exact segments and
-solved inner peels restricted to that union. Finally merge on all
-vertices with solved outer peels. Check that the second merge uses
-the height argument on the restricted domain and accounts for all
-copies. For J blocks the tentative three costs per credit are
+With x = L^(1/8), put G = x^a and g = x^c. Maximizing a subject
+to the two merge constraints gives a = 16/3 and c = 8/3. Rounding
+the exponents of two needs care if the constants matter. Moving
+toward this pair could reduce the number of wide blocks in the
+later phases. It leaves the initial 2 tau term unchanged.
 
-    J G g / L,     J G^2 / (g L),     J.
+Restart with a local level budget
 
-All three would be O(J), and J = O(tau + h L/G) would fit the
-O(sqrt(Lh)) target. The wide heavy ending would need the same
-treatment. Check the small-call cutoff and exact integer rounding.
-No part of this proposed extension is used for the paper's bound.
+The first small regions have total mass O(V). For such a region X of
+mass M, reset b and L from M just once. There is no need to rescale
+the incidence weights or to assume that an incoming diameter is the
+root diameter. After clipping, d <= 4 |X| <= 4 M. With L' based on M,
+lg d <= 3 L' and F(M,d) <= (45/32) M L'. Keep the ambient weak
+diameter invariant, whose return walks can leave X. An induced graph
+alone could lose those walks.
+
+Applying the correction argument to these subtrees would give
+O(V tau^(3/2) / sqrt(log tau)) for the small calls. It would allow
+a cutoff at 2^h with cost O(V h^(3/2) / sqrt(log h)), if needed for
+a different large-call analysis. To implement, index local queue
+tables by radii up to M, retain the original membership arrays and
+scan the incident rows to initialize local indices in O(M).
+This by itself does not improve the leading bound.
+
+More peels at a heavy ending
+
+The paper uses widths L^(5/8), L^(3/8) for both the wide cuts and
+the heavy ending. For an ending alone, optimizing g + G/g + H under
+GH = 384L gives G of order L^(2/3) and g,H of order L^(1/3).
+Another nested scan of disjoint subblocks would add another factor
+to split up. With k peels the target exponent is 1/(k+1), with
+constants growing with k. The bottleneck is elsewhere for now.
+
+Below log^(3/2) n
+
+The staircase (Proposition A.2) forces Omega(L/b) blocks for any test
+that charges a peel to its own core, so the paper's balance is a limit
+of this family. Three directions, each with a gap:
+
+1. Reuse searches across the levels of a division. Labels never fall
+   when the domain shrinks (Domains, Section 5.2), so the levels look
+   like one decremental search. If they cost M tau^c together with
+   c < 1, the division alone would cost (L/b)^(c/(1+c)) per credit. But
+   the wide chain costs N_wide >= 2 tau per credit, since a wide search
+   may need 2 tau doublings under its cap, so a deeper division also
+   needs shorter wide searches. Wide cores are children, so the
+   excess charge also works without the cap on the wide grid, but that
+   saves only a log factor there. And the levels search from many
+   centers in different pieces, not from one source.
+2. Choose the cuts globally instead of one ball at a time. A random
+   radius is crossed O(1) times in expectation (Bringmann-Cassis-
+   Fischer, Li-Mowry-Rao). A deterministic low-diameter decomposition
+   would not plug in directly: merge rounds are walk length over peel
+   width, not expected crossings, and every LDD loses Omega(log n)
+   (Bringmann-Fischer-Haeupler-Latypov).
+3. Replace log(nW) by log W (asked by Bringmann-Cassis-Fischer, and in
+   Section 12). The scale 2^sigma > 2n' hides the +2 per edge in the
+   final rounding (Lemma 4.3). For W = polylog n this saves a factor
+   log n / log log n, not a full log n. Nothing concrete yet.
+
+Toward the randomized bound: what blocks it
+
+Studied by Claude with three subagents on 14 December, paper level.
+Li-Mowry-Rao (arXiv:2510.22721, Theorem 3.1) spend O(log log n) per
+credit. They need only an expected bound for each fixed path P,
+E|P cut| <= C 2^i log log n (their Claim 3.7). Their merge is lazy:
+a vertex pays as many rounds as there are cut edges on its own
+shortest path (Lemma 3.9). Li, Duong and Mikan bound every walk and
+run a fixed number of rounds over everything.
+
+Searches are not the obstacle. A division's searches cost O(Psi_res)
+whether it is accepted or not: vol(Q) <= 8 Psi_Q (Lemma 4.12), and
+the local credits telescope (Lemma 6.3). Accept a division when its
+leaves' credit is at least theta vol(A), not by counting fat leaves.
+Then the bill has two lines, discarded searches theta and the merge
+on A N_div/theta, so sqrt(L/b) per credit, as in the paper.
+Adaptive depth adds nothing, since a division already stops at its
+compact leaves. Adversary B on the literal torus is cheap: the first
+level makes light cuts, their pads become compact leaves at once, and
+Divide costs O(M). A clustered variant is rejected by the paper's rule
+although its leaves earn tau per unit; the credit rule accepts it.
+
+Lazy merges are not enough. Start each merge from the children's
+labels and rescan only improved vertices. The merge then costs
+O(vol U + q sum_v vol(v) min(asc(v), drop(v))), never more than now.
+But a ladder defeats it: K teeth, each a long positive edge out of
+the core and a chain of -2 edges back to a hub in the core, with taps
+to a bulk that improves once per round. Planting: turning the chain
+costs from -2 to 0 keeps masses and c+ and removes every ascent. So no
+cut rule that reads only masses and c+ bounds the mean ascents. A
+deterministic rule must read the signs of the costs.
+
+The wide chain is the next pair. Its last merge scans all of S, its
+cores may earn O(1) bits, and a wide search may climb 2 theta bits at
+O(b) bits per block. If a discarded division could be passed on to
+the wide pads and to the next A, the pair would be 2 theta/b against
+L/(b theta): sqrt(L)/b per credit, m log^(3/2) n / log log n. A
+follow-up found no repair, but sharpened the obstacle:
+- Per-call conservation is not needed. The first inequality of
+  Lemma 4.12 does not use it, and summed over the tree it gives
+  sum Psi <= F(root) + (15/128) 12L (leaf mass - V). So the tree
+  budget needs only a global bound on leaf mass. Charging each skin
+  to the bits that its payer copies lose between the pad and the
+  original node pays for partly swallowed cores, if every inherited
+  piece is kept in every region.
+- Keeping them all copies skins: a vertex in w wide skins and in t
+  inherited copies is realized w t times, and nothing pays for about
+  (w-1)(t-1) of them. Nested inherited skins under a hub covered by w
+  wide skins give an excess of about 0.55 w / lg w times the call's
+  credit. Dropping the pieces whose core misses a region removes the
+  copies but leaves deeper payers unrealized.
+- Re-dividing only the nodes that straddle a wide boundary fails,
+  because straddlers need not lie in wide skins or peels (a core of
+  two vertices joined by one long edge). Moving a wide radius off the
+  cores leaves the accepted block.
+The bound holds if sum_u (w_u - 1)(t_u - 1 + p_u) vol(u) = O(Psi/L),
+e.g. if no vertex lies in more than two wide skins. Not enforced.
+
+A possible way to pay for intersections of skins
+
+For a single reused division, let t(v) count the inherited padded
+leaves containing v and m(v) be the original incidence mass.
+Try measuring wide balls and testing wide skins with mass
+a(v) = t(v) m(v). Conservation gives A = sum a(v) <= (143/128) M.
+Test heaviness and deficits against A. For a light core of a-mass
+z <= A/4, let D = floor(lg(A/z)) >= 2. Its wide pad has ordinary
+mass at most 25 z / 24. If every inherited occurrence in this core
+is kept inside a separate clipped piece of this pad, its descendant
+earns at least
+
+  lg(M / (25 z/24)) >= D - lg((143/128)(25/24)) >= D/2
+
+bits per unit. Different cores charge disjoint occurrences. Thus
+sum z D <= 2 Psi for the credit of the clipped descendants. The
+sum of the a-masses of all wide skins is at most Psi/(12 L) by the
+skin test. This pays also for the product (w(v)-1)(t(v)-1), with
+w(v) the wide multiplicity. Smaller allowances by constant factors
+leave room for inherited skins. The weighted search itself may use
+budgets in a-mass since a(v) >= m(v).
+
+A ball heavier than A/4 has ordinary mass above
+A/4 - (A-M) >= 83 M/512 > M/8, enough for a heavy ending.
+The two heavy skins also have to be tested in a-mass.
+
+Open issues. Peels need their own account, since their total
+multiplicity can exceed O(M).
+Iterated clipping also needs a proof that the counted occurrences
+still yield distinct descendants, with the same crossing costs and
+linear work to restrict all rows. The inequality above alone gives
+no improved running time.
+
+log(nW) -> log W: the last sigma scales add no bits and form one
+instance with W = 2, and skipping k scales is scaling in base 2^k.
+No route found.
+
+So matching Li-Mowry-Rao needs a deterministic cut rule that reads
+the signs and bounds the mass-weighted ascents sum_v vol(v) asc(v)
+of the actual tree of shortest walks: a derandomization of "a random
+radius is crossed O(1) times by a fixed path". With mean ascents
+O(log L), divisions could stop at depth O(1) and every line of the
+bill would be O(log L). Facts to start from: under restricted costs
+the edges of cost <= 0 form a DAG; given the tree, a radius whose
+crossing tree edges carry at most the average subtree mass exists and
+is found by prefix sums; the tree is what the merge computes.
+
+Lead: iterated re-pricing (conjecture, 14 December)
+
+One-shot sign-aware rules fail. A planted pair of instances (a ladder
+of teeth with positive net cost, fed by a start gadget whose runs are
+all -2 in one variant and mostly 0 in the other) has the same masses,
+c+, DAG of edges of cost <= 0, and re-priced lengths c_p+ for p from
+DAG distances, k rounds of label correcting and their repairs. Mean
+ascents are K+1 in one variant and 0 in the other. Closures that pull
+cheap returns into the core absorb nothing, since the returns are
+positive. The previous scaling round adds no information: at
+refinement scales c_j = 2r - 2 with r >= 0 the reduced costs of round
+j+1, so the -2 edges are exactly the edges that were tight.
+
+Facts behind the lead:
+- Error identity. If p >= d are costs of real walks and err = p - d,
+  then c_p(u,v) = err(u) - err(v) on every edge of the tree of
+  shortest walks. So the positive length of a tree walk under c_p is
+  the downward variation of err along it, and a t-padded cover carved
+  in c_p+ gives asc(v) <= downvar(err along the walk)/t.
+- Repair. p(v) = min_u (l(u) + dist_{c+2}(u,v)), one Dial pass, gives
+  d <= p <= l and c_p >= -2. So c_p is restricted, the framework runs
+  on c_p, and phi + p is feasible for c.
+
+The scheme: probe passes run the recursion on c_p with every merge
+capped at k0 rounds; the root labels are costs of real walks, so the
+repair turns them into the next p. A final exact pass runs on c_p
+with lazy merges. A probe costs O(k0) per credit. Numerically one
+probe with k0 = 1 removes all ascents of the ladder, and decoys that
+use up the probe's rounds need three passes. Conjecture: O(log L)
+probes leave O(1) mean ascents per merge, which would give
+O(m log n log log n) per scaling round. Heuristic: a structure that
+survives j probes needs k0^(j-1) first-level teeth on one shortest
+walk, each of positive length at least the crossing cost, and these
+fit in 2 Delta only for j = O(log(Delta / crossing cost)).
+
+Refuted the same day, at a single level with exact pieces and fixed
+k0 (two agents independently, rerun by Claude). Hubs H_0..H_K on one
+shortest walk; link i is an exit edge of cost s+2 and a chain of g_i
+zero edges into H_i; decoy i is a private chain of -2 edges that
+delivers d(H_i) + (K-i)s + 2; a bulk hangs off H_K; acyclic, even
+costs >= -2. With sequential padded out-balls in c_p+ (radius plus
+pad below s, centers by increasing p), err after one probe is a
+staircase and every hub entry is an ascent. Each probe clears k0 + 1
+hubs, so the bulk keeps max(0, K - j(k0+1)) ascents after j probes
+(checked for K = 12, 24, 40 and k0 = 1, 2, 3). A decoy beats the
+repair line only after a long chain, so the walk has about
+K^2 s/(4(k0+1)) edges and K = Theta(sqrt(k0 Delta/t)). Probes plus
+final pass cost K per unit of bulk for every j: re-pricing gains
+nothing. The heuristic's gap: a fall of err survives a probe whenever
+it is past the exact frontier, the cover's order turns it into an
+ascent, and the decoy beats the repair; none needs new structure.
+What does hold: one probe pushes the exact prefix of every tree walk
+at least (k0+1)t/2 edges further, a Bellman-Ford-like bound. Capped
+children give labels that are not feasible potentials; using (c_l)+
+on copy edges adds the child's upward error, so errors compound.
+
+Orientation is what is left. The order of the pieces decides whether
+a fall of err is an ascent, and crossing cost does not see it.
+Carving downstream first, or covers Q_1..Q_M then Q_M..Q_1 (twice the
+copies), solve the monotone staircase in one probe; a zigzag carving
+order still gives ascents linear in K (checked only for K = 12).
+Order does not rescue small balls. Group the teeth by k0 + 2 and add
+back edges of cost 0 from the end of each tooth to the start of the
+previous one in its group, closing cycles of at most 2g edges. While
+err is the staircase these edges have c_p = 0, so if every ball has
+radius plus pad at most g, every cover puts an ascent between
+consecutive teeth, whatever the order; one group falls per probe.
+Checked under eight orders (index, reverse, p up and down, random,
+sinks first, sources first): k0 = 2, g = 8 needs 10, 20, 40 probes at
+Delta/t = 1558, 4708, 15808, about sqrt(Delta / (2(k0+2) t)). Closed
+with a return hub of cost A both ways, the family meets the call
+invariant (checked: restricted, short shortest walks). The bound is
+really sqrt(Delta / (r_max + t)): only balls of radius near Delta
+escape it, and the adversary keeps a first-light-shell rule at r = 0.
+Capped children do not compound in the two-level model: the parent
+repairs a child's error at the child's frontier in one sweep, so an
+obstruction must sit at the coarsest cover that separates its teeth.
+So re-pricing helps only with balls of radius near Delta whose
+boundaries few tree walks cross, which is what a random radius gives
+and what no deterministic rule found here gives: the derandomization
+question in its last form.
+
+Finding a minimum-mean cycle without a binary search of full SSSP calls
+
+The correction routine can fit an additive threshold while bringing
+in each bit. Scale weights by M > 3 n^3 and write q_j = floor(M w / 2^j).
+Keep prices p and a nonnegative threshold h making q_j+h+p(u)-p(v)
+nonnegative. Start with h=2 and p=0 where q_j >= -1. Double h and p
+at the next bit, then make two attempts to lower h by two, skipping when h<=2.
+Each trial needs one correction with the usual cap and lower bound -2.
+
+Maintain h<=2 or the existence of a simple cycle with average reduced
+cost below three. A failed decrease proves the latter by itself. For
+a previously cheap cycle, doubling and restoring the bit gives average
+below seven. Two successful decreases bring this below three again.
+If h<=2 before doubling, just one success suffices. This avoids an
+extra log(nW) factor from a binary search of full SSSP calls.
+
+On an instance with a negative cycle the final h must be at least M/n.
+The edges of reduced cost < 3n contain a directed cycle, and every
+simple cycle there has mean in [-h/M,(3n-h)/M). This interval is shorter
+than 1/n^2, the separation between different simple-cycle means.
+The minimum itself lies in the interval. For arbitrary signed inputs
+subtract the largest weight plus one before starting, and check for an
+acyclic graph first. The weight parameter then includes positive weights.
