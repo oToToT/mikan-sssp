@@ -5568,13 +5568,21 @@ that we read.}
 \label{tab:priorart}
 \end{table}
 
-Two observations from this check may help a reader place the ideas. A
-merge with a peel resembles overlapping domain decomposition in
-numerical analysis, where a wider overlap between subdomains means fewer
-iterations. \todo{cite a standard source on Schwarz methods after
-reading it} And aligned labels are the earliest arrival times in a
-network whose edges are crossed at fixed departure times
-(\cref{sec:aligned}), which is how \cref{lem:labels} can be read.
+The role of overlap has a parallel in the alternating Schwarz
+method~\cite[Section~2]{Gander08}. For example, solve $-u''=f$ with
+fixed boundary values on $[0,1]$ by alternating solves on $[0,a]$ and
+$[b,1]$, where $0<b<a<1$. Each solve uses the other interval's latest
+value at the interior endpoint. The error on a solved interval is
+affine and vanishes at its exterior endpoint. Thus an error at $a$ is
+multiplied by $b/a$ on its way to $b$ and by $(1-a)/(1-b)$ on its
+return. Moving $b$ to the left increases the overlap and decreases
+the product. In a merge the width of the peel instead gives a lower
+bound on the cost of a forced ascent (\cref{thm:chain}).
+
+There is also an interpretation of aligned labels as earliest arrival
+times (\cref{lem:labels}). Departures are allowed at every integer
+time. It is the \emph{arrival} that must be a multiple of the grain of
+the edge, and \eqref{eq:aligned} specifies which multiple.
 
 \section{Open problems}
 \label{sec:open}
@@ -5639,8 +5647,9 @@ the sufficient word width in \cref{sec:verification} can be reduced.
 The parameters of Mikan are far from practical
 (\cref{sec:implementation}): for every graph that fits in a computer
 $b=1$, and the peels are empty below tens of thousands of vertices, those
-of a division below several hundred thousand (\cref{tab:regimes}). On ordinary inputs label-correcting methods are faster by
-orders of magnitude. Is there a variant of the peel that helps at
+of a division below $3{,}145{,}728$ vertices (\cref{tab:regimes}).
+On several inputs in \cref{tab:practical} label-correcting methods
+are faster by orders of magnitude. Is there a variant of the peel that helps at
 realistic sizes?
 
 \section*{Acknowledgment of AI assistance}
