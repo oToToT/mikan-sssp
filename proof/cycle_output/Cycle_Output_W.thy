@@ -1,6 +1,6 @@
 section \<open>Returning a sized array of original arcs\<close>
 theory Cycle_Output_W
-  imports "Mikan_Cycle_Rows.Cycle_Lift"
+  imports Cycle_Mean
 begin
 hide_const (open) Correctness.cost
 
@@ -47,7 +47,7 @@ lemma wfR2_Kcycle_values: "wfR2 Kcycle_values"
   by (simp add: Kcycle_values_def wfR2_Kcycle_ids wfR2_Kfind)
 
 definition reported_cycle where
-  "reported_cycle A s out \<longleftrightarrow> (case out of (k,zs) \<Rightarrow> length zs=k \<and> cycle_witness A s zs)"
+  "reported_cycle A s out \<longleftrightarrow> (case out of (k,zs) \<Rightarrow> length zs=k \<and> cycle_witness A s zs \<and> minimum_cycle_mean A s zs)"
 
 locale cycle_graph = public_graph n A s ns TY for n A s ns and TY :: "'l::len2 itself" +
   assumes cycle_fit: "8*(cycle_limit rN (Suc (mag A))+4) < max_snat LENGTH('l)"
@@ -108,7 +108,7 @@ proof -
       apply (elim conjE, hypsubst)
       apply (rule spec_bindK[OF cycle_map_bound, where b=0, unfolded add_0_right], assumption)
       apply (hypsubst, rule spec_retK)
-      by (simp add: reported_cycle_def restore_ids(1))
+      by (simp add: reported_cycle_def restore_ids(1) minimum_original_mean)
     done
 qed
 

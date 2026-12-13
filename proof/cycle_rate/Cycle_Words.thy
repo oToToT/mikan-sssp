@@ -155,14 +155,14 @@ lemmas witness_ram_llvm = llvm_costed_refinement[OF
 lemma reachable_cycle_report:
   assumes ok: "valid_unbounded_input n A s" "witness_contract n A s (z,k,zs)"
   shows "reachable_negative_cycle A s \<longleftrightarrow> wpub_observe z=Some Negative_Cycle"
-    "reachable_negative_cycle A s \<Longrightarrow> k=length zs \<and> cycle_witness A s zs"
+    "reachable_negative_cycle A s \<Longrightarrow> k=length zs \<and> cycle_witness A s zs \<and> minimum_cycle_mean A s zs"
     "\<not>reachable_negative_cycle A s \<Longrightarrow> k=0 \<and> zs=[]"
 proof -
   obtain r where r: "wpub_observe z=Some r" "correct_unbounded_shortest_paths n A s r"
     using ok by (auto simp: public_contract_def witness_contract_def)
   show eq: "reachable_negative_cycle A s \<longleftrightarrow> wpub_observe z=Some Negative_Cycle"
     using r by (cases r; simp_all add: correct_shortest_paths_def)
-  show "reachable_negative_cycle A s \<Longrightarrow> k=length zs \<and> cycle_witness A s zs"
+  show "reachable_negative_cycle A s \<Longrightarrow> k=length zs \<and> cycle_witness A s zs \<and> minimum_cycle_mean A s zs"
     "\<not>reachable_negative_cycle A s \<Longrightarrow> k=0 \<and> zs=[]"
     using ok(2) by (auto simp: eq witness_contract_def reported_cycle_def split: if_splits)
 qed
