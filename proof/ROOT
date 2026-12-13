@@ -183,6 +183,7 @@ session Mikan_Divide in divide = Mikan_Clip +
 
 session Mikan_Walk in walk = Mikan_Divide +
   description "Correctness and total time for the recursive local division."
+  sessions Mikan_Batch_Grids
   theories Walk_Bill
 
 session Mikan_Frontier in frontier = Mikan_Walk +

@@ -143,7 +143,7 @@ abbreviation "walk_stop X depth_bits levels P e \<equiv> (levels=0 \<or> e < d \
 primrec walk_price :: "nat set \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat set \<times> nat \<Rightarrow> nat" where
   "walk_price X depth_bits 0 = (\<lambda>(P,e). 2 * G.vol P + 16)"
 | "walk_price X depth_bits (Suc levels) = (\<lambda>(P,e). if walk_stop X depth_bits (Suc levels) P e then 2 * G.vol P + 16
-     else (expand_rate + 80) * G.vol P + sum_list (map (walk_price X depth_bits levels) (local_kids P)))"
+     else (expand_rate + 80) * G.vol P + expand_rate * local_work P + sum_list (map (walk_price X depth_bits levels) (local_kids P)))"
 
 lemma walk_terminal:
   assumes stop: "walk_stop X depth_bits levels P e" and le: "e \<le> d"
@@ -156,14 +156,14 @@ lemma walk_internal:
   shows "walk_keys X depth_bits (Suc levels) (P,e) = concat (map (walk_keys X depth_bits levels) (local_kids P))"
     "A \<subseteq> P \<Longrightarrow> walk_sets X depth_bits (Suc levels) (P,e) A = splice_pieces (walk_sets X depth_bits levels) (local_kids P) (local_pieces P A)"
     "walk_price X depth_bits (Suc levels) (P,e) =
-       (expand_rate + 80) * G.vol P + sum_list (map (walk_price X depth_bits levels) (local_kids P))"
+       (expand_rate + 80) * G.vol P + expand_rate * local_work P + sum_list (map (walk_price X depth_bits levels) (local_kids P))"
 proof -
   have inner: "deep_children P (cap_plan P) = local_kids P"
     by (rule walk_local_tables(1)[OF P subset_refl])
   show "walk_keys X depth_bits (Suc levels) (P,e) = concat (map (walk_keys X depth_bits levels) (local_kids P))"
     using more by (simp add: walk_keys_def graft_deep_children inner)
   show "walk_price X depth_bits (Suc levels) (P,e) =
-       (expand_rate + 80) * G.vol P + sum_list (map (walk_price X depth_bits levels) (local_kids P))"
+       (expand_rate + 80) * G.vol P + expand_rate * local_work P + sum_list (map (walk_price X depth_bits levels) (local_kids P))"
     using more by simp
   assume A: "A \<subseteq> P"
   have spec: "walk_sets X depth_bits levels (K,i) S = pieces cap_peel

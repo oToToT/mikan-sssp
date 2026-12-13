@@ -40,7 +40,7 @@ lemma walk_split_call:
     and "h \<equiv> walk_price X depth_bits levels"
     and "vs \<equiv> local_kids P" and "us \<equiv> local_pieces P A"
     and "q \<equiv> sum_list (map h vs)"
-    and "price \<equiv> (expand_rate + 80) * G.vol P + q"
+    and "price \<equiv> (expand_rate + 80) * G.vol P + expand_rate * local_work P + q"
   assumes P: "P \<subseteq> V" "P \<noteq> {}" and A: "A \<subseteq> P"
     and inv: "call_inv E c P d"
     and scale: "32*D \<le> d" and fit: "B < max_snat LENGTH('l)"
@@ -55,27 +55,27 @@ lemma walk_split_call:
       (lift_acost ((price - (2 * G.vol P + 11)) *m Kwalk)))"
 proof -
   let ?m = "G.vol P" and ?cfg = "seek_cfg (G.vol X) (2^depth_bits)"
-  let ?p = "p + expand_rate * ?m"
+  let ?p = "p + expand_rate * expand_units P"
   have v: "1 \<le> ?m" by (rule G.vol_pos[OF P])
   have len: "Suc (length us) = 2 * length vs" unfolding vs_def us_def by (rule walk_local_tables(3)[OF P(1) A])
-  have cnt: "length us \<le> 7 * ?m" using local_lengths(2)[OF P inv] by (simp add: us_def)
-  have room: "?p + q \<le> B" using clock by (simp only: price_def distrib_right; linarith)
+  have cnt: "length us \<le> 7 * ?m" using local_lengths(2)[OF P] by (simp add: us_def)
+  have room: "?p + q \<le> B" using clock by (simp only: price_def distrib_right distrib_left; linarith)
   have safe: "length us < max_snat LENGTH('l)" "length vs + length vs < max_snat LENGTH('l)"
     "1 \<le> length vs + length vs" "length vs + length vs - 1 = length us"
-    using fit cnt len clock v by (simp only: price_def distrib_right; linarith)+
+    using fit cnt len clock v by (simp only: price_def distrib_right distrib_left; linarith)+
   have ok: "sorted_wrt (<) (sorted_list_of_set P)" "set (sorted_list_of_set P) = P"
       "sorted_wrt (<) (sorted_list_of_set A)" "set (sorted_list_of_set A) \<subseteq> P"
     by (simp_all add: strict_sorted_iff G.finite_sub[OF P(1)] G.finite_sub[OF subset_trans[OF A P(1)]] A)
   have xs: "set (sorted_list_of_set A) = A" by (simp add: G.finite_sub[OF subset_trans[OF A P(1)]])
   have bd: "?p \<le> B" using room by linarith
   obtain t where t: "t \<le> p" "scratch_ok t W" using mem unfolding split_memory_def by blast
-  have size_t: "t+62*?m \<le> ?p" using t(1) mult_le_mono1[OF b_pos, of "?m"] by (simp only: mult.assoc; linarith)
-  have epoch: "t+62*?m < max_snat LENGTH('l)" using size_t bd fit by linarith
-  note expand = spec_weaken[OF expand_piece[OF P ok(1,2) inv ok(3,4) t(2) epoch, unfolded xs]
+  have size_t: "t+8*expand_units P \<le> ?p" using t(1) by linarith
+  have epoch: "t+8*expand_units P < max_snat LENGTH('l)" using size_t bd fit by linarith
+  note expand = spec_weaken[OF expand_piece[OF P ok(1,2) inv scale ok(3,4) t(2) epoch, unfolded xs]
       costmult_mono_right[OF walk_parts(1)]]
-  have price: "1 + (expand_rate * ?m + (1 + (1 + (q + 7 * length us + 1)))) \<le> price - (2 * ?m + 11)"
-    using v cnt by (simp only: price_def distrib_right; linarith)
-  have bill: "?p + q \<le> p + price" by (simp add: price_def distrib_right)
+  have price: "1 + (expand_rate * expand_units P + (1 + (1 + (q + 7 * length us + 1)))) \<le> price - (2 * ?m + 11)"
+    using v cnt by (simp only: price_def distrib_right distrib_left; linarith)
+  have bill: "?p + q \<le> p + price" by (simp only: price_def distrib_right distrib_left; linarith)
   show ?thesis unfolding wwalk_split_def wwalk_expand_def prod.case
     apply (rule spec_moreK[OF _ price])
     apply (rule spec_assertK, simp)
