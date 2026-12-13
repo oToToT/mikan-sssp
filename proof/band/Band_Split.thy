@@ -18,8 +18,19 @@ text \<open>
 
 subsection \<open>Heights from settled traces\<close>
 
-context settled_balls
+locale seeded_balls =
+  fixes E :: "(nat \<times> nat) set" and c :: "nat \<Rightarrow> nat \<Rightarrow> int"
+    and U S :: "nat set" and outward :: bool and D :: nat
 begin
+
+definition ball where
+  "ball r = (\<Union>s\<in>S. oriented_ball E c U s outward r)"
+
+lemma ball_mono: "r \<le> q \<Longrightarrow> ball r \<subseteq> ball q"
+  unfolding ball_def oriented_ball_def by (auto split: if_splits; meson radius_mono)
+
+lemma seed_in: "S \<subseteq> U \<Longrightarrow> S \<subseteq> ball r"
+  unfolding ball_def by (auto intro: ball_contains_center)
 
 definition cdist :: "nat \<Rightarrow> nat" where
   "cdist v = (LEAST r. r = Suc (2*D) \<or> v \<in> ball r)"
@@ -66,9 +77,10 @@ proof -
       case False then show ?thesis using cdist_le[of v] True by simp
     next
       case near: True
-      have "walk_radius E c U s (cdist u) u" using cdist_member[OF near] True by (simp add: oriented_ball_def)
-      then have "walk_radius E c U s (cdist u + nat (c u v)) v" by (rule D.compose[OF _ step])
-      then have far: "v \<in> ball (cdist u + nat (c u v))" using True e(3) by (simp add: oriented_ball_def)
+      obtain s where s: "s \<in> S" "walk_radius E c U s (cdist u) u"
+        using cdist_member[OF near] True unfolding ball_def oriented_ball_def by auto
+      from s(2) have "walk_radius E c U s (cdist u + nat (c u v)) v" by (rule D.compose[OF _ step])
+      then have far: "v \<in> ball (cdist u + nat (c u v))" using True e(3) s(1) unfolding ball_def oriented_ball_def by auto
       show ?thesis using cdist_least[OF far] True by simp
     qed
   next
@@ -78,9 +90,10 @@ proof -
       case far: False then show ?thesis using cdist_le[of u] False by simp
     next
       case near: True
-      have "walk_radius E c U v (cdist v) s" using cdist_member[OF near] False by (simp add: oriented_ball_def)
-      then have "walk_radius E c U u (nat (c u v) + cdist v) s" by (rule D.compose[OF step])
-      then have "u \<in> ball (cdist v + nat (c u v))" using False e(2) by (simp add: oriented_ball_def add.commute)
+      obtain s where s: "s \<in> S" "walk_radius E c U v (cdist v) s"
+        using cdist_member[OF near] False unfolding ball_def oriented_ball_def by auto
+      from s(2) have "walk_radius E c U u (nat (c u v) + cdist v) s" by (rule D.compose[OF step])
+      then have "u \<in> ball (cdist v + nat (c u v))" using False e(2) s(1) unfolding ball_def oriented_ball_def by (auto simp: add.commute)
       then show ?thesis using cdist_least False by simp
     qed
   qed
@@ -95,7 +108,7 @@ definition level :: "nat \<Rightarrow> int" where
 lemma height_rises: "rises E c U height"
   unfolding rises_def height_def using cdist_edge by fastforce
 
-lemma ball_sub: "ball r \<subseteq> U" by (auto simp: oriented_ball_def)
+lemma ball_sub: "ball r \<subseteq> U" unfolding ball_def oriented_ball_def by auto
 
 lemma core_level:
   assumes r: "r \<le> 2*D"
@@ -112,6 +125,42 @@ proof -
   show ?thesis unfolding band_def height_def level_def using a b ball_sub[of "r+w"] ball_sub[of "r-w"]
     by (cases outward; cases "w \<le> r"; auto)
 qed
+
+end
+
+text \<open>A search from a single settled centre has the same balls as a
+  seeded search from its singleton. Use the same height and padding
+  argument for both.\<close>
+
+context settled_balls
+begin
+
+definition cdist :: "nat \<Rightarrow> nat" where
+  "cdist v = (LEAST r. r = Suc (2*D) \<or> v \<in> ball r)"
+
+definition height :: "nat \<Rightarrow> int" where
+  "height v = (if outward then int (cdist v) else - int (cdist v))"
+
+definition level :: "nat \<Rightarrow> int" where
+  "level r = (if outward then int r else - int r - 1)"
+
+sublocale single: seeded_balls E c U "{s}" outward D
+  rewrites "seeded_balls.ball E c U {s} outward = ball"
+    and "seeded_balls.height E c U {s} outward D = height"
+    and "seeded_balls.level outward = level"
+proof unfold_locales
+  show balls: "seeded_balls.ball E c U {s} outward = ball"
+    by (rule ext) (simp add: seeded_balls.ball_def)
+  show "seeded_balls.height E c U {s} outward D = height"
+    by (rule ext) (simp only: seeded_balls.height_def height_def seeded_balls.cdist_def cdist_def balls)
+  show "seeded_balls.level outward = level"
+    by (rule ext) (simp only: seeded_balls.level_def level_def)
+qed
+
+lemmas height_rises = single.height_rises
+lemmas ball_sub = single.ball_sub
+lemmas core_level = single.core_level
+lemmas band_level = single.band_level
 
 end
 
