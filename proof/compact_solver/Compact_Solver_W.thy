@@ -234,13 +234,21 @@ proof -
     by arith
 qed
 
+lemma compact_factor_fits:
+  assumes "8 * ((v::nat) + 4) < bound"
+  shows "v < bound"
+proof -
+  have h: "v+4 \<le> 8*(v+4)" by (rule le_trans[OF _ mult_le_mono1[of 1 8]]) simp_all
+  show ?thesis by (rule le_less_trans[OF le_add1 le_less_trans[OF h assms]])
+qed
+
 theorem compact_bound:
   "wcompact_solver TYPE('l) N arc_count W H.G.saved scale_data raw representatives \<le>
      SPECT (emb compact_answer
        (lift_acost (compact_cost N arc_count volume W round_count *m Kcompact)))"
 proof -
   have weights: "H.G.a*z \<in> sints LENGTH('l)" if z: "z\<in>set raw" for z
-    by (rule scale_mag_fits[OF finish_weights[OF z]]) (use fits(3) in arith)
+    by (rule scale_mag_fits[OF finish_weights[OF z] compact_factor_fits[OF fits(3)]])
   have mul: "wfinish_scaled TYPE('l) arc_count raw H.G.a \<le>
     SPECT (emb (\<lambda>x. x=H.scaled) (lift_acost ((5 * arc_count+2) *m Kcompact)))"
     by (rule spec_weaken[OF wfinish_scaled_K[OF fits(5) raw_length[symmetric]] compact_f], rule weights, assumption)
