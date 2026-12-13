@@ -19,7 +19,7 @@ abbreviation "e \<equiv> grid_exponent b"
 abbreviation "tau \<equiv> (2::nat)^e"
 abbreviation "H0 \<equiv> 384*x^6"
 abbreviation "H1 \<equiv> 384*x^4"
-abbreviation "N0 \<equiv> max H0 (capped_count L G0 (8*b))"
+abbreviation "N0 \<equiv> max H0 (384*L div b)"
 abbreviation "J1 \<equiv> capped_count L G1 (Suc e)"
 
 lemma depth: "4*tau = x^4" "4 \<le> tau" "tau \<le> L"
@@ -41,18 +41,48 @@ proof -
   show "G0*H0 = 384*L" "G1*H1 = 384*L" by (simp_all add: mult.left_commute power_add[symmetric])
 qed
 
-lemma local_count: "N0 \<le> 384*L"
+lemma local_balance: "N0 = 384*L div b" "b*N0 \<le> 384*L"
 proof -
-  have growth: "Suc i \<le> (2::nat)^i" for i by (induction i) simp_all
-  have b: "b \<le> G0" using growth[of "b*2"] by (simp add: power_mult[symmetric])
-  have q: "(12*L div G0)*G0 \<le> 12*L" by simp
-  have "(12*L div G0)*b \<le> 12*L" by (rule order_trans[OF mult_le_mono2[OF b] q])
-  then have "8*b*(12*L div G0) \<le> 96*L"
-    using mult_le_mono2[of "(12*L div G0)*b" "12*L" 8] by (simp add: mult_ac)
-  moreover have "(2::nat)^(8*b) = L" by (simp only: power_mult[symmetric] mult.commute)
-  ultimately have c: "capped_count L G0 (8*b) \<le> 384*L" unfolding capped_count_def by arith
-  have "x^6 \<le> L" by (rule power_increasing) simp_all
-  then show ?thesis using c by simp
+  have grow: "Suc i \<le> (2::nat)^i" for i by (induction i) simp_all
+  have "b \<le> G0" using grow[of "b*2"] by (simp add: power_mult[symmetric])
+  then have "H0*b \<le> H0*G0" by (rule mult_le_mono2)
+  then have "H0*b \<le> 384*L" using balances(3) by (simp add: mult.commute)
+  then have "H0 \<le> 384*L div b" using bpos by (simp add: less_eq_div_iff_mult_less_eq)
+  then show n: "N0 = 384*L div b" by simp
+  show "b*N0 \<le> 384*L" by (simp only: n; simp)
+qed
+
+lemma local_count: "N0 \<le> 384*L"
+  unfolding local_balance(1) by simp
+
+text \<open>Raising the deficit threshold by four bits lets the existing
+  high-deficit lemma apply even with the narrower local peel.\<close>
+
+lemma local_uncapped:
+  "2^b * (12*L) \<le> (2::nat)^(7*b+4) * G0"
+  "band_blocks L G0 b (7*b+4) \<le> N0"
+proof -
+  have grow: "Suc i \<le> (2::nat)^i" for i by (induction i) simp_all
+  have bx: "b \<le> x" using grow[of b] by arith
+  have be: "b \<le> L" using grow[of "b*8"] by (simp add: power_mult[symmetric])
+  have ex: "(2::nat)^(7*b+4) = 16*x^7" by (simp add: power_add power_mult[symmetric] mult.commute)
+  show "2^b * (12*L) \<le> (2::nat)^(7*b+4) * G0"
+    by (simp only: ex mult.left_commute[of x 12] mult.assoc power_add[symmetric] power_Suc[symmetric]; simp)
+  have "b*(7*b+4) \<le> b*(11*b)" by (intro mult_le_mono2) (use bpos in arith)
+  also have "\<dots> \<le> x*(11*x)" by (intro mult_le_mono bx order_refl)
+  finally have tail: "b*(7*b+4) \<le> 11*G0" by (simp add: power2_eq_square mult_ac)
+  let ?u = "12*L div G0"
+  have "b*(7*b+4)*?u \<le> 11*G0*?u" by (rule mult_le_mono1[OF tail])
+  also have "\<dots> \<le> 11*(12*L)" by (simp only: mult.assoc; rule mult_le_mono2; simp)
+  finally have t: "b*(7*b+4)*?u \<le> 132*L" by simp
+  have "b*2^(7*b+4) \<le> x*2^(7*b+4)" by (rule mult_le_mono1[OF bx])
+  also have "\<dots> = 16*L" by (simp add: ex mult.left_commute power_Suc[symmetric])
+  finally have u: "b*2^(7*b+4) \<le> 16*L" .
+  have "b*(L div b) \<le> L" by simp
+  then have "b*band_blocks L G0 b (7*b+4) \<le> 384*L"
+    unfolding band_blocks_def using be t u by (simp only: distrib_left mult_Suc_right mult.assoc[symmetric]; linarith)
+  then show "band_blocks L G0 b (7*b+4) \<le> N0" unfolding local_balance(1)
+    using bpos by (simp add: less_eq_div_iff_mult_less_eq mult.commute)
 qed
 
 lemma wide_count: "J1 + H1 \<le> 434*b*G1"
