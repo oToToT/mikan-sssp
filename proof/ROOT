@@ -505,3 +505,12 @@ session Mikan_Batch_Layout in batch_layout = Mikan_Batch_Pass +
     Batch_Outcome_W
     Batch_Resolve_W
     Batch_Transition_W
+
+session Mikan_Batch_Driver in batch_driver = Mikan_Batch_Layout +
+  description "Successive divisions in the batched solver."
+  options [browser_info = false]
+  theories
+    Batch_Driver_W
+    Batch_Iteration_W
+    Batch_Chain_W
+    Batch_Driver_Bill
