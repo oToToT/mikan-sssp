@@ -865,3 +865,8 @@ session Mikan_Batch_Gridheavy in batch_gridheavy = Mikan_Batch_Gridreader +
 session Mikan_Batch_Vtrial in batch_vtrial = Mikan_Batch_Vside +
   description "Budget doubling for a single centre."
   theories Local_Cost_W
+
+session Mikan_Batch_Vcollect in batch_vcollect = Mikan_Batch_Vside +
+  description "Processing the ordered centres with a local trial."
+  sessions Mikan_Batch_Vdecision
+  theories Veb_Collection
