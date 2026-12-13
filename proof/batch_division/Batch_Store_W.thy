@@ -35,6 +35,7 @@ begin
 
 definition stored_cut :: "nat set \<Rightarrow> nat wide_cut \<Rightarrow> wcut \<Rightarrow> bool" where
   "stored_cut U z t \<longleftrightarrow> fst t = fst (snd (snd z)) \<and> trace_on U (map hrec (fst (snd t))) \<and>
+     length (fst (snd t)) \<le> 16 * G.vol (U - after_wide_cut U (Some z)) \<and>
      rcut (cutab t) = (U - after_wide_cut U (Some z),batch_pad U z,batch_band U (batch_w (batch_exponent b)) z)"
 
 lemma stored_view:

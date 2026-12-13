@@ -64,7 +64,8 @@ definition heavy_on where
 definition visit_view_ok :: "nat set \<Rightarrow> nat set \<Rightarrow> nat wide_cut option \<Rightarrow> wseed_view \<Rightarrow> bool" where
   "visit_view_ok U S ans view \<longleftrightarrow> (case view of (is_light_cut,out,ps,qs,v) \<Rightarrow>
     if is_light_cut then trace_on U (map hrec ps) \<and> qs = [] \<and>
-      (\<exists>z. ans = Some z \<and> fst (snd (snd z)) = out \<and> rabs (map hrec ps) (zab v) =
+      (\<exists>z. ans = Some z \<and> fst (snd (snd z)) = out \<and>
+        length ps \<le> 16 * G.vol (U - after_wide_cut U (Some z)) \<and> rabs (map hrec ps) (zab v) =
         Side_Light (U - after_wide_cut U (Some z)) (batch_pad U z) (batch_band U (batch_w (batch_exponent b)) z))
     else ans = None \<and> heavy_on U S True (map hrec ps) \<and> heavy_on U S False (map hrec qs))"
 
@@ -102,6 +103,19 @@ end
 context batch_instance
 begin
 
+lemma visible_limit:
+  assumes ok: "P.pair_ok ws" and cut: "P.full = Some z" and p: "map hrec ps = P.visible out ws"
+  shows "length ps \<le> 16 * G.vol (U - after_wide_cut U (Some z))"
+proof -
+  have le: "length ps \<le> length (snd (P.kept out ws))"
+    using length_filter_le[of "\<lambda>p. ua ! snd p" "snd (P.kept out ws)"] p
+    unfolding live_records_def by (metis length_map)
+  have len: "length (snd (P.kept out ws)) \<le> aug_mass!N + P.retry_mass ws"
+    using P.saved_trace[OF ok, where out=out] unfolding seed_trace_def by blast
+  note paid = replay_paid[OF ok, unfolded search_eq[symmetric] cut option.case]
+  show ?thesis using le len paid P.debit[OF P.retry_limits(1)[OF ok]] by arith
+qed
+
 lemma visit_result:
   assumes ok: "P.pair_ok ws" and v: "P.view_ok ws view"
   shows "visit_view_ok U seed_ids search_outcome view"
@@ -116,7 +130,7 @@ proof -
     obtain z where cut: "P.full = Some z" and sets: "rabs (map hrec ps) (zab u) =
         Side_Light (U - after_wide_cut U (Some z)) (batch_pad U z) (batch_band U P.peel_width z)"
       using h[unfolded True if_True] by blast
-    show ?thesis unfolding visit_view_ok_def view prod.case search_eq[symmetric] True if_True by (intro conjI exI[of _ z] cut view_direction[OF ok win cut] q sets)
+    show ?thesis unfolding visit_view_ok_def view prod.case search_eq[symmetric] True if_True by (intro conjI exI[of _ z] cut view_direction[OF ok win cut] visible_limit[OF ok cut p] q sets)
       (unfold p, rule pair_trace_on[OF ok])
   next
     case False
