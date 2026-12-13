@@ -349,3 +349,27 @@ session Mikan_Final_Heap in finish_heap = Mikan_Correction_Time +
 session Mikan_Final_Dijkstra in final_dijkstra = Mikan_Final_Heap +
   description "A timed final heap pass on nonnegative reduced costs."
   theories Final_Dijkstra_W
+
+session Mikan_Scaling_Edges in scaling_edges = Mikan_Final_Dijkstra +
+  description "Word arithmetic for capped edge costs and the price update."
+  theories Scaling_Edges_W
+
+session Mikan_Scaling_Rows in scaling_rows = Mikan_Scaling_Edges +
+  description "Price bounds and word sizes for scaling on compact rows."
+  theories Scaling_Rows
+
+session Mikan_Scale_Step in scale_step = Mikan_Scaling_Rows +
+  description "One round of signed scaling with its cost and memory ownership."
+  theories Scale_Step_W
+
+session Mikan_Final_Decode in final_decode = Mikan_Scale_Step +
+  description "Scaling input weights and decoding final distances on signed words."
+  theories Final_Decode_W
+
+session Mikan_Final_Conditions in final_conditions = Mikan_Final_Decode +
+  description "Word bounds for the last nonnegative pass and residue decoding."
+  theories Final_Conditions
+
+session Mikan_Compact_Solver in compact_solver = Mikan_Final_Conditions +
+  description "The complete signed solver on compact arrays."
+  theories Compact_Solver_W
