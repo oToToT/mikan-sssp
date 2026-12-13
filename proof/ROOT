@@ -688,3 +688,12 @@ session Mikan_Batch_Charge in batch_charge = Mikan_Batch_Plan +
   theories
     Capped_Charge
     Flat_Charge
+
+session Mikan_Batch_Retry in batch_retry = Mikan_Batch_Charge +
+  description "Geometric retries and both possible endings on the separate grids."
+  options [browser_info = false]
+  theories
+    Grid_Frontier
+    Grid_Trace
+    Grid_Output
+    Grid_Wide_Bill

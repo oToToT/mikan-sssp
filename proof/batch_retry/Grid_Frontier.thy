@@ -1,0 +1,186 @@
+section \<open>Accepting a capped frontier or removing its compact leaves\<close>
+theory Grid_Frontier
+  imports "Mikan_Batch_Charge.Flat_Charge"
+begin
+
+context grid_csr
+begin
+
+abbreviation "grid_plan X t A \<equiv> cap_flat X t (8*t) A"
+abbreviation "grid_exact X t A \<equiv> leaves (deep_exact A (grid_plan X t A))"
+abbreviation "grid_kids X t A \<equiv> deep_children A (grid_plan X t A)"
+definition grid_targets where
+  "grid_targets X t A = batch_targets G.vol (G.vol X) t (grid_exact X t A) (grid_kids X t A)"
+
+lemma grid_targets_mass:
+  assumes A: "A \<subseteq> V"
+  shows "sum_list (map (\<lambda>Z. G.vol (Z \<inter> R)) (grid_targets X t A)) \<le> G.vol (A \<inter> R)"
+proof -
+  have "sum_list (map (\<lambda>Z. G.vol (Z \<inter> R)) (grid_exact X t A)) =
+      sum_list (map G.vol (leaves (deep_exact (A \<inter> R) (grid_plan X t A))))"
+    using exact_intersect[of R A "grid_plan X t A"] by (simp flip: exact_intersect add: comp_def)
+  also have "\<dots> = G.vol (A \<inter> R)"
+    unfolding G.vol_def by (rule exact_partition_mass) (use G.finite_sub[OF A] in simp)
+  finally show ?thesis unfolding grid_targets_def by (rule order_trans[OF batch_subset_mass order_eq_refl])
+qed
+
+theorem grid_target_compact:
+  assumes X: "X \<subseteq> V" and inv: "call_inv E c X d" and A: "A \<subseteq> X"
+    and hit: "Z \<in> set (grid_targets X t A)"
+  shows "Z \<subseteq> A \<and> G.vol X < 2^(t+1) * G.vol Z \<and>
+    (\<exists>u. directed_balls.compact_at (walk_radius E c X) D u Z)"
+proof -
+  have AV: "A \<subseteq> V" using A X by blast
+  have ai: "call_inv E c A d" by (rule call_inv_mono[OF inv A G.finite_sub[OF X] order_refl])
+  interpret C: residual_division X G.vol t "cap_skin" E c
+    "directed_balls.compact_at (walk_radius E c X) D" "cap_children"
+    by (rule cap_residual_contract[OF X inv])
+  let ?ls = "frontier (C.divide_residual (8*t) A None)"
+  obtain Q e where data: "(Q,e) \<in> set (grid_kids X t A)" "Z \<subseteq> Q"
+    "G.vol X < 2^t * G.vol Q" "G.vol Q < 2 * G.vol Z"
+    using batch_target_origin[OF hit[unfolded grid_targets_def] deep_exact_in_children[OF subset_refl]] by blast
+  have eq: "map fst (grid_kids X t A) = map fst ?ls"
+    using cap_flat_post[where X=X and depth_bits=t and k="8*t", OF AV ai]
+    unfolding C.divide_residual_def by blast
+  have "Q \<in> set (map fst ?ls)" unfolding eq[symmetric] using data(1) by force
+  then obtain q where q: "(Q,q) \<in> set ?ls" by auto
+  note leaves = C.residual_leaves[where k="8*t" and j=0 and s=None, OF A]
+  have all: "\<forall>(Q,q)\<in>set ?ls. Q \<subseteq> A \<and> (G.vol X < 2^t * G.vol Q \<longrightarrow>
+    (\<exists>u. q = Some u \<and> u \<in> Q \<and> directed_balls.compact_at (walk_radius E c X) D u Q))"
+    by (rule leaves) (use G.vol_mono[OF A X] in simp_all)
+  obtain u where Q: "Q \<subseteq> A" "directed_balls.compact_at (walk_radius E c X) D u Q"
+    using bspec[OF all q] data(3) by auto
+  have "2^t * G.vol Q \<le> 2^t * (2 * G.vol Z)" by (intro mult_le_mono2 less_imp_le data(4))
+  from less_le_trans[OF data(3) this] have large: "G.vol X < 2^(t+1) * G.vol Z"
+    by (simp add: mult_ac)
+  show ?thesis using large Q data(2)
+    unfolding directed_balls.compact_at_def[OF walk_radius_directed] by blast
+qed
+
+theorem grid_tolerate_frontier:
+  assumes X: "X \<subseteq> V" and inv: "call_inv E c X d" and A: "A \<subseteq> X" and t: "t \<le> L"
+    and stop: "tolerate (G.vol X) t (G.vol A) (sum_list (map G.vol (grid_targets X t A)))"
+  shows "real t * real (G.vol A) \<le> 4 * node_credit (G.vol X) d G.vol (grid_kids X t A)
+      + real (G.vol X)"
+proof -
+  let ?ks = "grid_kids X t A"
+  let ?C = "sum_list (map G.vol (grid_targets X t A))"
+  let ?P = "node_credit (G.vol X) d G.vol ?ks"
+  let ?ex = "real (sum_list (map (G.vol \<circ> fst) ?ks)) - real (G.vol A)"
+  have AV: "A \<subseteq> V" using A X by blast
+  have ai: "call_inv E c A d" by (rule call_inv_mono[OF inv A G.finite_sub[OF X] order_refl])
+  have exact: "sum_list (map G.vol (grid_exact X t A)) = G.vol A"
+    unfolding G.vol_def by (rule exact_partition_mass[OF G.finite_sub[OF AV]])
+  have le: "?C \<le> G.vol A" unfolding grid_targets_def by (rule order_trans[OF batch_subset_mass order_eq_refl[OF exact]])
+  have ok: "G.vol Q \<le> G.vol X \<and> 1 \<le> e \<and> e \<le> d \<and> (\<forall>Z\<subseteq>Q. G.vol Z \<le> G.vol Q)"
+    if "(Q,e) \<in> set ?ks" for Q e
+  proof -
+    have Q: "Q \<subseteq> A" "1 \<le> e" "e \<le> d"
+      using cap_flat_post[where X=X and depth_bits=t and k="8*t", OF AV ai] that by blast+
+    have QV: "Q \<subseteq> V" using Q AV by blast
+    show ?thesis using G.vol_mono[OF subset_trans[OF Q(1) A] X] Q(2,3) G.vol_mono[OF _ QV] by blast
+  qed
+  have price: "real t * (real (G.vol A) - real ?C) \<le> ?P + real t * ?ex"
+    using batch_complement[where t=t and zs="grid_exact X t A",
+      OF deep_exact_in_children[OF subset_refl] ok] by (simp only: exact grid_targets_def)
+  have pad: "?ex \<le> ?P/(9*real L)"
+    using cap_frontier_payment(2)[where depth_bits=t and k="8*t", OF X A ai]
+    by (simp only: real_sum_list comp_def)
+  have pos: "0 < real L" using G.L_pos by simp
+  have pay: "9 * real L * ?ex \<le> ?P" using pad pos by (simp add: field_simps)
+  have mult: "real t * ?ex \<le> ?P" if "0 \<le> ?ex"
+    by (intro order_trans[OF _ pay] mult_right_mono[OF _ that]) (use t in linarith)
+  have smaller: "0 \<le> real t * (real (G.vol A) - real ?C)"
+    by (intro mult_nonneg_nonneg) (use le in simp_all)
+  have "real t * (real (G.vol A) - real ?C) \<le> 2*?P"
+  proof (cases "0 \<le> ?ex")
+    case True then show ?thesis using price mult[OF True] by linarith
+  next
+    case False then have "real t * ?ex \<le> 0" by (intro mult_nonneg_nonpos) simp_all
+    then show ?thesis using price smaller by linarith
+  qed
+  moreover have "real t * real (G.vol A) \<le> 2 * (real t * (real (G.vol A) - real ?C)) + real (G.vol X)"
+  proof -
+    have m: "2 * (real t * real ?C) \<le> real t * real (G.vol A) \<or>
+        real t * real ?C \<le> real (G.vol X)"
+    proof (cases "2 * ?C \<le> G.vol A")
+      case True
+      from of_nat_mono[OF mult_le_mono2[OF True, of t], where 'a=real]
+      show ?thesis by (simp only: of_nat_mult of_nat_numeral mult.left_commute[of "real t" 2]; blast)
+    next
+      case False
+      then have "t * ?C \<le> G.vol X" using stop by (simp add: tolerate_def)
+      from of_nat_mono[OF this, where 'a=real] show ?thesis by (simp only: of_nat_mult; blast)
+    qed
+    then show ?thesis using smaller unfolding right_diff_distrib by linarith
+  qed
+  ultimately show ?thesis unfolding right_diff_distrib by linarith
+qed
+
+theorem grid_abort_shrinks:
+  assumes X: "X \<subseteq> V" and inv: "call_inv E c X d" and A: "A \<subseteq> X"
+    and abort: "\<not> tolerate (G.vol X) t (G.vol A) (sum_list (map G.vol (grid_targets X t A)))"
+    and run: "remove_batch G.vol search (grid_targets X t A) A = (R,cs,None)"
+    and cut: "\<And>Z P z. Z \<in> set (grid_targets X t A) \<Longrightarrow> P \<subseteq> A \<Longrightarrow>
+      G.vol Z < 2 * G.vol (Z \<inter> P) \<Longrightarrow> search (Z \<inter> P) P = Some z \<Longrightarrow>
+      after_wide_cut P (Some z) \<inter> Z = {}"
+  shows "4*G.vol R < 3*G.vol A" "G.vol X < t * G.vol A"
+proof -
+  have sub: "Z \<subseteq> A" if "Z \<in> set (grid_targets X t A)" for Z
+    using grid_target_compact[OF X inv A that] by blast
+  have AV: "A \<subseteq> V" using A X by blast
+  let ?C = "sum_list (map G.vol (grid_targets X t A))"
+  have C: "?C \<le> G.vol A" using grid_targets_mass[OF AV, where R=UNIV and X=X and t=t] by simp
+  have "?C \<le> 2 * G.vol (A \<inter> (A-R))"
+    by (rule order_trans[OF G.batch_removed[OF run AV cut sub] mult_le_mono2[OF grid_targets_mass[OF AV]]])
+  moreover have "G.vol (A \<inter> (A-R)) = G.vol A - G.vol R"
+    unfolding G.vol_def Int_absorb1[OF Diff_subset]
+    by (rule sum_diff_nat[OF finite_subset[OF remove_batch_sub[OF run] G.finite_sub[OF AV]]
+      remove_batch_sub[OF run]])
+  moreover have "G.vol A < 2 * ?C" "G.vol X < t * ?C" using abort unfolding tolerate_def by auto
+  ultimately show "4*G.vol R < 3*G.vol A" "G.vol X < t * G.vol A"
+    using mult_le_mono2[OF C, of t] by arith+
+qed
+
+definition grid_next_division where
+  "grid_next_division X t search A =
+    (let zs = grid_targets X t A in
+     if tolerate (G.vol X) t (G.vol A) (sum_list (map G.vol zs)) then None
+     else (case remove_batch G.vol search zs A of
+        (R,cs,h) \<Rightarrow> if h = None then Some R else None))"
+
+abbreviation "grid_division_trace X e search \<equiv>
+  batch_trace (grid_next_division X (2^e) search) (3*e) X"
+
+theorem grid_division_trace_bound:
+  fixes e :: nat
+  assumes X: "X \<subseteq> V" and inv: "call_inv E c X d"
+    and cut: "\<And>S P z. S \<subseteq> P \<Longrightarrow> P \<subseteq> X \<Longrightarrow> search S P = Some z \<Longrightarrow>
+      after_wide_cut P (Some z) \<inter> S = {}"
+  defines "As \<equiv> grid_division_trace X e search"
+  shows "grid_next_division X (2^e) search (last As) = None"
+    "length As \<le> Suc (3*e)" "sum_list (map G.vol As) \<le> 4 * G.vol X"
+    "\<And>P. P \<in> set As \<Longrightarrow> P \<subseteq> X"
+proof -
+  have step: "R \<subseteq> A \<and> 4*G.vol R < 3*G.vol A \<and> G.vol X < 2^e * G.vol A"
+    if A: "A \<subseteq> X" and nextA: "grid_next_division X (2^e) search A = Some R" for A R
+  proof -
+    let ?zs = "grid_targets X (2^e) A"
+    obtain cs where run: "remove_batch G.vol search ?zs A = (R,cs,None)"
+      and abort: "\<not> tolerate (G.vol X) (2^e) (G.vol A) (sum_list (map G.vol ?zs))"
+      using nextA by (auto simp: grid_next_division_def Let_def split: if_splits prod.splits)
+    have hit: "after_wide_cut P (Some z) \<inter> Z = {}"
+      if "Z \<in> set ?zs" "P \<subseteq> A" "G.vol Z < 2 * G.vol (Z \<inter> P)"
+        "search (Z \<inter> P) P = Some z" for Z P z
+      using cut[OF Int_lower2 subset_trans[OF that(2) A] that(4)] after_wide_sub[of P "Some z"] by blast
+    show ?thesis using grid_abort_shrinks[OF X inv A abort run hit] remove_batch_sub[OF run] by blast
+  qed
+  note all = batch_trace_bound[OF subset_refl step batch_trace_fuel]
+  show "grid_next_division X (2^e) search (last As) = None"
+    "length As \<le> Suc (3*e)" "sum_list (map G.vol As) \<le> 4 * G.vol X"
+    "\<And>P. P \<in> set As \<Longrightarrow> P \<subseteq> X" using all unfolding As_def by blast+
+qed
+
+end
+
+end
