@@ -4567,7 +4567,7 @@ questions, and it is easy to blur them.
   concrete program, with arrays and machine words, stay within the
   charges?
 \end{enumerate}
-For the formal solver, which differs from Mikan in the ways listed in
+For the formal solver, which is Mikan with the residue test of
 \cref{sec:gap}, Isabelle answers the first question in full. It answers
 the second for a tree of calls that is defined next to the solver
 (\cref{sec:formalcharge}), and the third for the individual operations,
@@ -4590,7 +4590,7 @@ into one bound on the instructions of the whole program is open.
 \draw[<-,densely dashed,DarkRed] (fun)--node[right,font=\footnotesize]{charges its recursion (open)}(chg);
 \draw[<-,densely dashed] (chg)--node[right,font=\footnotesize]{price the same operations}(ops);
 \draw[<-,densely dashed,DarkRed] (ops)--node[right,font=\footnotesize]{composed into}(e2e);
-\node[sd,densely dashed,draw=DarkRed,fill=DarkRed!6,text=DarkRed] (gap) at (6.4,-2.4) {\textbf{Mikan}: exact wide searches,\\ simple grid (\cref{sec:gap})};
+\node[sd,densely dashed,draw=DarkRed,fill=DarkRed!6,text=DarkRed] (gap) at (6.4,-2.4) {\textbf{Mikan}: the same without\\ the residue test (\cref{sec:gap})};
 \draw[densely dashed,DarkRed] (gap.west)--(fun.east);
 \draw[densely dashed,DarkRed] (gap.west)--(chg.east);
 \node[sd,densely dashed,draw=black!50] (cpp) at (6.4,-5.6) {C++ reference solver\\ tested, not verified (\cref{sec:implementation})};
@@ -4853,12 +4853,12 @@ next composition, \isa{wexecute\_node\_llvm}, runs one node of the
 recursion: it lays out the requests of the children, calls them through
 a parameter whose cost is assumed, and joins their answers.
 
-\subsection{Where the formal solver differs from Mikan}
+\subsection{What still separates the formal results from Mikan}
 \label{sec:gap}
 
-The formal solver \isa{grid\_public} and Mikan are the same algorithm up
-to the following differences. Each is a step that the final formal
-theorem has to cover, or a choice to be settled in one direction.
+The formal solver \isa{grid\_public} is Mikan with one addition, and the
+formal results stop short of a running time in two places. Each item is
+a step that the final formal theorem has to cover.
 
 \begin{enumerate}
 \item \emph{The residue test.} The scaling layer of the formal solver
@@ -4866,14 +4866,17 @@ theorem has to cover, or a choice to be settled in one direction.
   which \cref{alg:solve} does not. It costs linear time and changes no
   answer. \todo{add the residue test to \cref{alg:solve}, or remove it
   from the formal solver}
+\item \emph{The tree of calls.} The charge theorem sums over a tree of
+  calls that is defined beside the solver rather than derived from it
+  (\cref{sec:formalcharge}). \todo{prove that this tree is the recursion
+  tree of \isa{grid\_solve}}
 \item \emph{Charges and instructions.} The charge theorem bounds the
   work that the recursion generates, not the instructions of a
-  program, and its tree of calls is defined beside the solver rather
-  than derived from it (\cref{sec:formalcharge}). The step from charges
-  to time on a word RAM is the part of the proof of \cref{thm:main} that
-  begins with ``Compaction'', and it is on paper. \todo{compose the
-  timed LLVM programs of \cref{tab:timed} with the recursion and the
-  scaling loop into one instruction bound for the whole solver}
+  program. The step from charges to time on a word RAM is the part of
+  the proof of \cref{thm:main} that begins with ``Compaction'', and it
+  is on paper. \todo{compose the timed LLVM programs of
+  \cref{tab:timed} with the recursion and the scaling loop into one
+  instruction bound for the whole solver}
 \end{enumerate}
 
 \subsection{What formalization changed}
@@ -4974,10 +4977,7 @@ inputs. \Cref{app:experiments} has the details.
   \cref{sec:queue} everywhere. The tests exercise both. Neither has a
   formal proof.
   \todo{freeze the reference solver and list here how it differs from
-  \cref{alg:split}: in the working tree of 14 December 2026 both entry
-  points split small calls by a division of depth one, and the aligned
-  entry point uses aligned labels for every search, including wide cuts
-  and heavy endings}
+  \cref{alg:split}, if at all}
 \item[The formal solver] is the function \isa{grid\_public} in
   Isabelle/HOL (\cref{sec:verification}). It is not executed. Parts of
   it have been refined to LLVM programs with instruction bounds
@@ -5436,7 +5436,7 @@ scale. The time axis is broken between July and December.}
   -11.8/{13 Dec, evening}/black!45/{The formal developments of the earlier versions are retired from the repository. This paper is rewritten as the account of one algorithm.},
   -12.9/{13 Dec, late}/LinkBlue/{The second peel is proved in Isabelle: correctness and charges of the algorithm with exact searches. The timed LLVM programs are composed up to all cuts of one call.},
   -14.2/{13 Dec, night}/Mikan/{\textbf{Aligned labels}: $\log^{3/2}n$ (\cref{thm:main}). Paper proof, implementation and tests.},
-  -15.3/{14 Dec}/LinkBlue/{Aligned labels in every search, with a simpler queue, in C++ and in Isabelle: the charges of the formal solver reach $\log^{3/2}n$ (\cref{sec:formalcharge}). One node of the recursion is composed in LLVM.}}{
+  -15.3/{14 Dec}/LinkBlue/{Aligned labels in every search, with a simpler queue, in C++ and in Isabelle: the charges of the formal solver reach $\log^{3/2}n$ (\cref{sec:formalcharge}). One node of the recursion is composed in LLVM. This paper follows that version.}}{
   \fill[\c] (0,\y) circle (3pt);
   \node[dt] at (-0.3,\y) {\d};
   \node[ev,anchor=north west] at (0.35,\y+0.22) {\t};
@@ -5478,7 +5478,7 @@ Batching, one width & $\log^{15/8}n/\sqrt{\log\log n}$ & Tolerance rule, wide cu
 Separate grids, one peel & $\log^{3/2}n\,\log\log n$ & Growth cap, two grids, integer queue & Correctness and charges in HOL, operations in LLVM\\
 Two peels, exact searches & $\log^{3/2}n\sqrt{\log\log n}$ & Second peel at wide cuts & Correctness and charges in HOL, timed LLVM programs up to all cuts of one call\\
 \midrule
-\textbf{Mikan} & $\log^{3/2}n$ & Aligned labels in the searches of a division, queue of constant cost & Paper proof, tests. With aligned labels in every search: correctness and charges in HOL (\cref{sec:formalcorrect,sec:formalcharge})\\
+\textbf{Mikan} & $\log^{3/2}n$ & Aligned labels in every search, queue of constant cost, small calls by divisions of depth one & Paper proof, tests, correctness and charges in HOL (\cref{sec:formalcorrect,sec:formalcharge})\\
 \bottomrule
 \end{tabular}
 \caption{The versions of the algorithm. The library entry points still
@@ -5782,12 +5782,10 @@ others. It does not matter who or what wrote a proof that the kernel
 accepts.
 
 \emph{What only the paper proves should be read as a manuscript that
-has not been refereed.} For \cref{thm:main} this is the step to aligned
-labels: \cref{lem:labels,lem:alignedqueue}, the factor two in the
-diameter bounds of \cref{sec:correct}, and the first line of the bill,
-about three pages.
-For \cref{thm:simple} and the formal solver it is the step from the
-checked charges to time on a word RAM. During the work, new arguments
+has not been refereed.} For \cref{thm:main} this is the step from the
+checked charges to time on a word RAM (\cref{sec:gap}). For
+\cref{thm:simple} it is in addition the simple grid and its cost
+(\cref{lem:smallgrid,lem:simplecall}). During the work, new arguments
 were given to a fresh instance of a model with the instruction to find
 errors, without the conclusions of the session that produced them. Such
 a pass found gaps several times, and they were repaired.
