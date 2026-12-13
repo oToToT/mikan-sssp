@@ -488,3 +488,5 @@ session Mikan_Batch_Pass in batch_pass = Mikan_Batch_Division +
   theories
     Batch_Pass_W
     Batch_Tolerate_W
+    Batch_Heavy_View
+    Batch_Heavy_W
