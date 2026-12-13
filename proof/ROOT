@@ -493,3 +493,4 @@ session Mikan_Batch_Pass in batch_pass = Mikan_Batch_Division +
     Batch_Choose_W
     Batch_Table_W
     Batch_Table_Bill
+    Batch_Stage_W
