@@ -249,41 +249,4 @@ next
   show ?thesis using mult_right_mono[OF pad nonneg] by (simp only: Phi_def density_def mult.assoc)
 qed
 
-text \<open>A construction bill linear in parent mass is affordable even
-  for heavy splits where the middle child keeps nearly all the mass.\<close>
-
-lemma child_pays_mass:
-  fixes M d y e :: real
-  assumes child: "0\<le>y" "y\<le>M" "1\<le>e" "e\<le>d" and progress: "8*y\<le>7*M \<or> 2*e\<le>d"
-  shows "y/8\<le>size_diameter_credit M d y e"
-proof (cases "y=0")
-  case True then show ?thesis by (simp add: size_diameter_credit_def)
-next
-  case False
-  have y: "0<y" and m: "0<M" and e: "0<e" using child False by linarith+
-  have lm: "log 2 y\<le>log 2 M" and ld: "log 2 e\<le>log 2 d" using child y by simp_all
-  have one: "1/8\<le>(log 2 M-log 2 y)+(log 2 d-log 2 e)/8"
-  proof (cases "8*y\<le>7*M")
-    case True
-    have ratio: "(8/7::real)\<le>M/y" using True y by (simp add: le_divide_eq; linarith)
-    have lo: "(2::real)\<le>(8/7)^8" by (simp add: power_divide le_divide_eq)
-    have log: "log 2 (2::real)\<le>log 2 ((8/7::real)^8)" using lo by (subst log_le_cancel_iff) simp_all
-    have delta: "log 2 (8/7::real)\<le>log 2 (M/y)" using ratio m y by (subst log_le_cancel_iff) auto
-    have power: "log 2 ((8/7::real)^8)=8*log 2 (8/7)" by (subst log_nat_power) simp_all
-    have base: "log 2 (2::real)=1" by simp
-    have div: "log 2 (M/y)=log 2 M-log 2 y" using m y by (simp add: log_divide)
-    have gain: "1/8\<le>log 2 (8/7::real)" using log[unfolded power base] by (simp add: divide_le_eq mult.commute)
-    have diam: "0\<le>(log 2 d-log 2 e)/8" using ld by simp
-    show ?thesis using order_trans[OF gain delta[unfolded div]] diam by linarith
-  next
-    case False
-    then have double: "2*e\<le>d" using progress by blast
-    have "log 2 (2*e)\<le>log 2 d" using double e by (subst log_le_cancel_iff) auto
-    then have l: "1\<le>log 2 d-log 2 e" using e by (simp add: log_mult; linarith)
-    have part: "1/8\<le>(log 2 d-log 2 e)/8" using l by simp
-    show ?thesis using part lm by linarith
-  qed
-  show ?thesis using mult_left_mono[OF one child(1)] by (simp add: size_diameter_credit_def)
-qed
-
 end

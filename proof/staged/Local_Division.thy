@@ -1,6 +1,6 @@
 section \<open>Collecting local residual cuts in two directions\<close>
 theory Local_Division
-  imports Peeling
+  imports Residual
 begin
 
 locale settled_balls =

@@ -1,6 +1,6 @@
 section \<open>Budgeted ball searches with arbitrary ties\<close>
 theory Budgeted_Trials
-  imports Local_Division Residual
+  imports Local_Division
 begin
 
 text \<open>The binary heap is an abstract witness for the contents of the

@@ -1,25 +1,135 @@
-section \<open>Residual division at a fixed inherited width\<close>
-theory Residual imports Peeling begin
+section \<open>Directed balls and residual division\<close>
+theory Residual
+  imports Staged_Merge "Mikan_Math.Ball_Budget"
+begin
+
+locale directed_balls =
+  fixes reaches_in :: "'v \<Rightarrow> nat \<Rightarrow> 'v \<Rightarrow> bool"
+  assumes compose: "\<And>x y z a b. reaches_in x a y \<Longrightarrow> reaches_in y b z \<Longrightarrow> reaches_in x (a+b) z"
+begin
+
+definition compact_at where
+  "compact_at D s A \<longleftrightarrow> (\<forall>v\<in>A. reaches_in s (2*D) v \<and> reaches_in v (2*D) s)"
+
+end
+
+definition walk_radius where
+  "walk_radius E c X x r y \<longleftrightarrow> (\<exists>p. Correctness.walk E p \<and> set p\<subseteq>X
+    \<and> hd p=x \<and> last p=y \<and> posc c p \<le> r)"
+
+lemma walk_radius_directed: "directed_balls (walk_radius E c X)"
+proof
+  fix x y z a b
+  assume xy: "walk_radius E c X x a y" and yz: "walk_radius E c X y b z"
+  obtain p where p: "Correctness.walk E p" "set p\<subseteq>X" "hd p=x" "last p=y" "posc c p\<le>a"
+    using xy unfolding walk_radius_def by blast
+  obtain q where q: "Correctness.walk E q" "set q\<subseteq>X" "hd q=y" "last q=z" "posc c q\<le>b"
+    using yz unfolding walk_radius_def by blast
+  obtain ps where ps: "p=ps@[y]" using p(1,4) by (cases p rule: rev_cases) auto
+  obtain qs where qs: "q=y#qs" using q(1,3) by (cases q) auto
+  have steps: "posc c (ps@y#qs) \<le> a+b" by (subst posc_append, rule add_mono) (use p(5) q(5) in \<open>simp_all only: ps qs\<close>)
+  have path: "Correctness.walk E (ps@y#qs)" by (subst walk_append) (use p(1) q(1) in \<open>simp only: ps qs\<close>)
+  have head: "hd (ps@y#qs)=x" using p(3) ps by (cases ps) auto
+  have endpt: "last (ps@y#qs)=z" using q(4) qs by simp
+  show "walk_radius E c X x (a+b) z" unfolding walk_radius_def
+    using p(2) q(2) ps qs steps path head endpt by (intro exI[of _ "ps@y#qs"]) auto
+qed
+
+subsection \<open>Directed padding for local cuts\<close>
+
+definition oriented_ball where
+  "oriented_ball E c X s outward r = {v\<in>X.
+    if outward then walk_radius E c X s r v else walk_radius E c X v r s}"
+
+lemma ball_contains_center:
+  assumes "s\<in>X"
+  shows "s\<in>oriented_ball E c X s outward r"
+proof -
+  have "walk_radius E c X s r s" unfolding walk_radius_def by (intro exI[of _ "[s]"]) (use assms in simp)
+  then show ?thesis using assms by (simp add: oriented_ball_def)
+qed
+
+lemma radius_mono:
+  "walk_radius E c X x a y \<Longrightarrow> a\<le>b \<Longrightarrow> walk_radius E c X x b y"
+  unfolding walk_radius_def by fastforce
+
+lemma oriented_split:
+  fixes E :: "('v \<times> 'v) set" and c :: "'v \<Rightarrow> 'v \<Rightarrow> int" and s :: "'v" and outward :: bool
+  assumes U: "U\<subseteq>X" and r: "r\<le>r'" "r+w\<le>Suc r'"
+  defines "A \<equiv> U\<inter>oriented_ball E c X s outward r"
+    and "B \<equiv> U\<inter>oriented_ball E c X s outward r'"
+  shows "if outward then padded_split E c w U B (U-A) else padded_split E c w U (U-A) B"
+proof -
+  interpret D: directed_balls "walk_radius E c X" by (rule walk_radius_directed)
+  have ab: "A\<subseteq>B" unfolding A_def B_def oriented_ball_def using radius_mono[OF _ r(1)] by auto
+  have part: "B\<union>(U-A)=U" using ab A_def B_def by blast
+  have path: "walk_radius E c X (hd Q) (posc c Q) (last Q)"
+    if q: "Correctness.walk E Q" "set Q\<subseteq>U" for Q
+    unfolding walk_radius_def by (intro exI[of _ Q]) (use q U in blast)
+  have width: "r+h\<le>r'" if "h<w" for h using r(2) that by arith
+  show ?thesis
+  proof (cases outward)
+    case True
+    have cross: "w \<le> posc c Q" if q: "Correctness.walk E Q" "set Q\<subseteq>U"
+      "hd Q\<in>B-(U-A)" "last Q\<in>(U-A)-B" for Q
+    proof (rule ccontr)
+      assume bad: "\<not>w \<le> posc c Q"
+      have start: "walk_radius E c X s r (hd Q)" using q(3) by (auto simp: A_def B_def oriented_ball_def True)
+      have "walk_radius E c X s r' (last Q)" by (rule radius_mono[OF D.compose[OF start path[OF q(1,2)]] width]) (use bad in simp)
+      then show False using q(4) U by (auto simp: B_def oriented_ball_def True)
+    qed
+    then show ?thesis using True part by (auto simp: padded_split_def)
+  next
+    case False
+    have cross: "w \<le> posc c Q" if q: "Correctness.walk E Q" "set Q\<subseteq>U"
+      "hd Q\<in>(U-A)-B" "last Q\<in>B-(U-A)" for Q
+    proof (rule ccontr)
+      assume bad: "\<not>w \<le> posc c Q"
+      have finish: "walk_radius E c X (last Q) r s" using q(4) by (auto simp: A_def B_def oriented_ball_def False)
+      have len: "posc c Q+r\<le>r'" using width[of "posc c Q"] bad by arith
+      have "walk_radius E c X (hd Q) r' s" by (rule radius_mono[OF D.compose[OF path[OF q(1,2)] finish] len])
+      then show False using q(3) U by (auto simp: B_def oriented_ball_def False)
+    qed
+    then show ?thesis using False part by (auto simp: padded_split_def sup_commute)
+  qed
+qed
+
+text \<open>The local heavy divider first takes the outward split and then
+  splits its pad inward. Its middle child retains the center needed by a
+  residual restart. All balls use the same ambient graph.\<close>
+
+lemma heavy_padded_division:
+  fixes E :: "('v \<times> 'v) set" and c :: "'v \<Rightarrow> 'v \<Rightarrow> int" and s :: "'v" and X :: "'v set"
+  assumes widths: "ro\<le>po" "ro+w\<le>Suc po" "ri\<le>pin" "ri+w\<le>Suc pin"
+    and radii: "po\<le>2*D" "pin\<le>2*D"
+  defines "ocore \<equiv> oriented_ball E c X s True ro" and "opad \<equiv> oriented_ball E c X s True po"
+    and "icore \<equiv> oriented_ball E c X s False ri" and "ipad \<equiv> oriented_ball E c X s False pin"
+  shows "padded_refinement E c w X [opad-icore,opad\<inter>ipad,X-ocore]"
+    "directed_balls.compact_at (walk_radius E c X) D s (opad\<inter>ipad)"
+proof -
+  have subs: "ocore\<subseteq>X" "opad\<subseteq>X" "icore\<subseteq>X" "ipad\<subseteq>X" by (auto simp: ocore_def opad_def icore_def ipad_def oriented_ball_def)
+  have out: "padded_split E c w X opad (X-ocore)"
+    using oriented_split[where s=s and c=c and E=E and outward=True, OF subset_refl[of X] widths(1,2)]
+    subs by (simp add: opad_def ocore_def inf_absorb2)
+  have diff: "opad-(opad\<inter>oriented_ball E c X s False ri) = opad-icore" unfolding icore_def by blast
+  have inward: "padded_split E c w opad (opad-icore) (opad\<inter>ipad)"
+    using oriented_split[where s=s and c=c and E=E and outward=False, OF subs(2) widths(3,4)]
+    by (simp add: ipad_def diff)
+  have splitB: "padded_refinement E c w opad [opad-icore,opad\<inter>ipad]"
+    using padded_refinement.split[OF inward padded_refinement.leaf padded_refinement.leaf] by simp
+  show "padded_refinement E c w X [opad-icore,opad\<inter>ipad,X-ocore]"
+    using padded_refinement.split[OF out splitB padded_refinement.leaf] by simp
+  interpret balls: directed_balls "walk_radius E c X" by (rule walk_radius_directed)
+  show "balls.compact_at D s (opad\<inter>ipad)" unfolding balls.compact_at_def opad_def ipad_def oriented_ball_def
+    using radius_mono[OF _ radii(1)] radius_mono[OF _ radii(2)] by auto
+qed
+
+subsection \<open>Residual division at a fixed inherited width\<close>
 
 text \<open>Each local divider returns ordered children and optionally a center
   for its compact child. Compact children are terminal. After eight ordinary
   divisions a branch has at most half its starting mass, so eight times the
   cutoff exponent suffices at every input size.\<close>
-
-lemma padded_refine_concat:
-  assumes local: "padded_refinement E c t P As"
-    and sub: "list_all2 (padded_refinement E c t) As Bss"
-  shows "padded_refinement E c t P (concat Bss)"
-  using local sub
-proof (induction arbitrary: Bss rule: padded_refinement.induct)
-  case (leaf P) then show ?case by (cases Bss) auto
-next
-  case (split E c t P A B ls rs)
-  obtain xs ys where bs: "Bss=xs@ys" and refs: "list_all2 (padded_refinement E c t) ls xs"
-    "list_all2 (padded_refinement E c t) rs ys"
-    using split.prems by (auto simp: list_all2_append1)
-  show ?case unfolding bs concat_append by (rule padded_refinement.split[OF split.hyps(1) split.IH(1)[OF refs(1)] split.IH(2)[OF refs(2)]])
-qed
 
 datatype 'v residual = Residual_Leaf "'v set" "'v option" | Residual_Split "'v set" "'v residual list"
 
@@ -64,30 +174,6 @@ lemma divide_residual_eqs[simp]:
     (if s\<noteq>None \<or> 2^tau*vol A\<le>vol X then Residual_Leaf A s
      else Residual_Split A (map (\<lambda>(B,q). divide_residual k B q) (divide A)))"
   by (simp_all only: divide_residual_def divide_to_cutoff.simps)
-
-lemma divide_padded:
-  assumes "A\<subseteq>X"
-  shows "padded_refinement E c t A (map fst (frontier (divide_residual k A s)))"
-  using assms
-proof (induction k arbitrary: A s)
-  case 0 show ?case by (simp add: padded_refinement.leaf)
-next
-  case (Suc k)
-  show ?case
-  proof (cases "s\<noteq>None \<or> 2^tau*vol A\<le>vol X")
-    case True then show ?thesis by (simp add: padded_refinement.leaf)
-  next
-    case False
-    have big: "vol X<2^tau*vol A" using False by simp
-    let ?leaves = "\<lambda>(B,q). map fst (frontier (divide_residual k B q))"
-    have pair: "list_all2 (padded_refinement E c t) (map fst (divide A)) (map ?leaves (divide A))"
-      unfolding list_all2_map1 list_all2_map2 list_all2_same
-      using Suc.IH sub[OF Suc.prems big] Suc.prems by (auto simp: list_all_iff split: prod.splits; meson subset_trans)
-    have "padded_refinement E c t A (concat (map ?leaves (divide A)))"
-      by (rule padded_refine_concat[OF parts[OF Suc.prems big] pair])
-    then show ?thesis using False by (simp add: map_concat comp_def case_prod_unfold)
-  qed
-qed
 
 lemma depth_cutoff:
   fixes m M :: nat
@@ -145,39 +231,6 @@ next
   qed
 qed
 
-definition residual_result where
-  "residual_result R = (let leaves=frontier (divide_residual (8*tau) R None) in
-    case List.find (\<lambda>p. vol X<2^tau*vol (fst p)) leaves of
-       None \<Rightarrow> Inr leaves
-     | Some (B,q) \<Rightarrow> Inl (B,the q))"
-
-theorem residual_result_correct:
-  assumes R: "R\<subseteq>X" "vol R \<le> vol X"
-  shows "case residual_result R of Inl (B,u) \<Rightarrow> B\<subseteq>R \<and> vol X<2^tau*vol B \<and> u\<in>B \<and> compact u B
-    | Inr leaves \<Rightarrow> padded_refinement E c t R (map fst leaves) \<and>
-        (\<forall>(B,q)\<in>set leaves. B\<subseteq>R \<and> 2^tau*vol B \<le> vol X)"
-proof -
-  let ?ls = "frontier (divide_residual (8*tau) R None)"
-  have inv: "\<forall>(B,q)\<in>set ?ls. B\<subseteq>R \<and> (vol X<2^tau*vol B \<longrightarrow> (\<exists>u. q=Some u \<and> u\<in>B \<and> compact u B))"
-    by (rule residual_leaves[where j=0, OF R(1)]) (use R(2) in auto)
-  let ?test = "\<lambda>p. vol X<2^tau*vol (fst p)"
-  show ?thesis
-  proof (cases "List.find ?test ?ls")
-    case None
-    have small: "\<And>p. p\<in>set ?ls \<Longrightarrow> 2^tau*vol (fst p)\<le>vol X" using None by (auto simp: find_None_iff)
-    show ?thesis using inv small divide_padded[OF R(1), of "8*tau" None]
-      by (auto simp: residual_result_def None Let_def split: prod.splits)
-  next
-    case (Some p)
-    obtain B q where p: "p=(B,q)" by (cases p)
-    obtain i where ix: "i<length ?ls" "p=?ls!i" "?test (?ls!i)" using Some unfolding find_Some_iff by blast
-    have mem: "(B,q)\<in>set ?ls" using nth_mem[OF ix(1)] ix(2) p by simp
-    have big: "vol X<2^tau*vol B" using ix(3) by (simp only: ix(2)[symmetric] p fst_conv)
-    then obtain u where u: "q=Some u" "u\<in>B" "compact u B" "B\<subseteq>R" using bspec[OF inv mem] by auto
-    show ?thesis by (simp add: residual_result_def Let_def Some p u big)
-  qed
-qed
-
 lemma residual_work:
   assumes A: "A\<subseteq>X"
   shows "vol A \<le> frontier_mass vol (divide_residual k A s) \<and>
@@ -211,63 +264,6 @@ next
       using add_mono[OF root w] by (simp only: sum_list_const_mult)
     show ?thesis using root tot False by (simp add: comp_def case_prod_unfold)
   qed
-qed
-
-text \<open>Any local upper budget for the sum of child charges passes to
-  the whole frontier. A charge consisting of potential plus a multiple
-  of mass therefore pays for all duplication in the residual cover.\<close>
-
-lemma frontier_charge:
-  fixes charge :: "('v set \<times> 'v option) \<Rightarrow> real"
-  assumes local: "\<And>A. A\<subseteq>X \<Longrightarrow> vol X<2^tau*vol A \<Longrightarrow>
-    sum_list (map charge (divide A)) \<le> charge (A,None)" and A: "A\<subseteq>X"
-  shows "sum_list (map charge (frontier (divide_residual k A s))) \<le> charge (A,s)"
-  using A
-proof (induction k arbitrary: A s)
-  case 0 show ?case by simp
-next
-  case (Suc k)
-  show ?case
-  proof (cases "s\<noteq>None \<or> 2^tau*vol A\<le>vol X")
-    case True then show ?thesis by simp
-  next
-    case False
-    have big: "vol X<2^tau*vol A" and none: "s=None" using False by auto
-    let ?f = "\<lambda>p. sum_list (map charge (frontier (divide_residual k (fst p) (snd p))))"
-    have each: "?f p \<le> charge p" if "p\<in>set (divide A)" for p
-      using Suc.IH sub[OF Suc.prems big] Suc.prems that by (cases p) (auto; meson subset_trans)
-    have "sum_list (map ?f (divide A)) \<le> sum_list (map charge (divide A))" by (rule sum_list_mono[OF each])
-    also have "\<dots> \<le> charge (A,s)" unfolding none by (rule local[OF Suc.prems big])
-    finally have budget: "sum_list (map ?f (divide A)) \<le> charge (A,s)" .
-    have flat: "sum_list (concat zs) = sum_list (map sum_list zs)" for zs :: "real list list" by (induction zs) auto
-    show ?thesis using budget False by (simp add: map_concat flat comp_def case_prod_unfold)
-  qed
-qed
-
-theorem residual_incidence:
-  fixes price :: "('v set \<times> 'v option) \<Rightarrow> real" and K H :: real
-  assumes K: "0<K" and R: "R\<subseteq>X"
-    and paid: "\<And>A. A\<subseteq>X \<Longrightarrow> vol X<2^tau*vol A \<Longrightarrow>
-      sum_list (map (\<lambda>p. price p + K*real (vol (fst p))) (divide A)) \<le> price (A,None)+K*real (vol A)"
-    and nonnegative: "\<And>p. 0\<le>price p" and root: "price (R,None) \<le> H*K*real (vol R)"
-  defines "tr \<equiv> divide_residual (8*tau) R None"
-  shows "real (frontier_mass vol tr) \<le> (1+H)*real (vol R)"
-    "real (expanded_work vol tr) \<le> real (8*tau)*((1+H)*real (vol R))"
-proof -
-  have charge: "sum_list (map (\<lambda>p. price p+K*real (vol (fst p))) (frontier tr)) \<le> price (R,None)+K*real (vol R)"
-    using frontier_charge[where charge="\<lambda>p. price p+K*real (vol (fst p))" and k="8*tau" and s=None and A=R, OF _ R] paid unfolding tr_def by simp
-  have decomp: "sum_list (map (\<lambda>p. price p+K*real (vol (fst p))) ps)
-    = sum_list (map price ps)+K*real (sum_list (map (vol o fst) ps))" for ps
-    by (induction ps) (simp_all add: algebra_simps)
-  have nonneg: "0\<le>sum_list (map price (frontier tr))" by (intro sum_list_nonneg) (use nonnegative in auto)
-  have "K*real (frontier_mass vol tr) \<le> K*((1+H)*real (vol R))"
-    using charge[unfolded decomp] root nonneg unfolding frontier_mass_def by (simp add: algebra_simps; linarith)
-  then show incidence: "real (frontier_mass vol tr) \<le> (1+H)*real (vol R)" using K by simp
-  have "real (expanded_work vol tr) \<le> real ((8*tau)*frontier_mass vol tr)"
-    unfolding tr_def using residual_work[OF R, of "8*tau" None, THEN conjunct2] by (simp only: of_nat_le_iff)
-  also have "\<dots> = real (8*tau)*real (frontier_mass vol tr)" by simp
-  also have "\<dots> \<le> real (8*tau)*((1+H)*real (vol R))" by (intro mult_left_mono incidence) simp
-  finally show "real (expanded_work vol tr) \<le> real (8*tau)*((1+H)*real (vol R))" .
 qed
 
 end
