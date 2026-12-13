@@ -5,8 +5,8 @@
 #include <cstdlib>
 #include <stdexcept>
 
-// Entry points generated from the proofs (proof/entry/Hinted_Entry.thy). They check
-// their input themselves; this file only passes the edge array and copies the
+// The baseline entry points in proof/generated/mikan_entry.ll check their
+// input themselves. This file only passes the edge array and copies the
 // result into the C++ types. The layouts follow the LLVM types of the exported
 // functions on the 64-bit host ABI.
 extern "C" {

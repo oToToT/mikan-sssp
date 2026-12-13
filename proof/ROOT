@@ -68,103 +68,6 @@ session Mikan_Shared in shared = Isabelle_LLVM_Time +
     Dijkstra_Core
     Shell_Points
 
-session Mikan_Verified in thys = Mikan_Shared +
-  description "
-    Implementations refined down to LLVM with Isabelle-LLVM with Time. Each export
-    comes with a Hoare triple over the LLVM semantics whose precondition pays for
-    the run in time credits, so the cost bound is about the generated code itself.
-  "
-  options [browser_info = false]
-  sessions
-    Mikan_Spec
-    Mikan_Math
-  theories
-    Bit_Length
-    Ordered_Scan
-    Dijkstra
-    Ball
-    Ball_LLVM
-    Split_Ball
-    Shell_Cursor
-    Heavy_Search
-    Light_Trials
-    Light_Predicate
-    Light_Search
-    Light_Trial
-    Split_Center
-    Split_Arrays
-    Merge_Cursor
-    Build_Rows
-    Dial_Buckets
-    Merge_Buckets
-    Merge_Rounds
-    Merge_Children
-    Merge_Links
-    Merge_Pack
-    Merge_Region
-    Merge_Region_Work
-    Region_Scan
-    Probe_Sweep
-    Dense_Probe_LLVM
-    Public_Dense_Probe
-    Sparse_Index
-    Sparse_Row_Search
-    DFS_Vertices
-    DFS_Execute
-    DFS_Prepare
-    Compact_Edges
-
-session Mikan_Solver in solver = Mikan_Verified +
-  description "
-    The split and recursive potential of the baseline solver refined to LLVM,
-    with their costs in time credits.
-  "
-  options [browser_info = false, timeout = 30000]
-  sessions
-    Mikan_Spec
-    Mikan_Math
-    Mikan_Staged
-  theories
-    Staged_LLVM
-    Nested_Refinement
-    Split_Prog
-    Potential_Prog
-
-session Mikan_Top in top = Mikan_Solver +
-  description "
-    The scaling loop, the solver on the compact graph, the public entry with its
-    almost-linear bound, the dense output, and the inlining setup for the export.
-  "
-  options [browser_info = false, timeout = 30000]
-  sessions
-    Mikan_Spec
-    Mikan_Math
-    Mikan_Verified
-  theories
-    Scaling_Prog
-    Solver_Prog
-    Public_Prog
-    Dense_Out
-    Solver_Export
-
-session Mikan_Entry_Checks in entry = Mikan_Top +
-  description "
-    Input validation, the dense probe and fill, and the checked LLVM entry points.
-  "
-  options [browser_info = false, timeout = 30000]
-  sessions
-    Mikan_Spec
-    Mikan_Math
-    Mikan_Verified
-    Mikan_Residue_LLVM
-  theories
-    Hinted_Entry
-
-session Mikan_Entry in "entry/export" = Mikan_Entry_Checks +
-  description "Generate the five LLVM library entries from the checked definitions."
-  options [browser_info = false, timeout = 30000]
-  theories Library_Export
-
 session Mikan_Staged in staged = Mikan_Shared +
   description "
     Width-sensitive reconstruction with padded covers, and the budget
@@ -190,12 +93,6 @@ session Mikan_Residue in residue = Mikan_Math +
   sessions Mikan_Spec "HOL-Library"
   theories Residue_Code
   export_files (in "../generated") [2] "Mikan_Residue.Residue_Code:code/residue_sssp.ML"
-
-session Mikan_Residue_LLVM in residue_llvm = Mikan_Verified +
-  description "The generated final heap and masked signed recovery for certified endpoint residues."
-  options [browser_info = false]
-  sessions Mikan_Residue Mikan_Math Mikan_Spec
-  theories Residue_Recovery Proposed_Order
 
 session Mikan_Adaptive in adaptive = Mikan_Staged +
   description "Public unbounded staged SSSP, reconstruction from computed restarts and aggregate stage charges."

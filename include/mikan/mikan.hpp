@@ -59,9 +59,9 @@ struct SparseSolverResult {
 // They throw std::out_of_range for an invalid source and std::overflow_error
 // when a finite shortest distance is outside the signed 64-bit range.
 //
-// Built with Clang (CMake option MIKAN_VERIFIED), they run LLVM code generated
-// by the Isabelle proofs in proof/, which also bound its running time. That
-// code runs the baseline algorithm of the paper, with one merge per split.
+// Built with Clang (CMake option MIKAN_VERIFIED), they run the checked-in
+// Isabelle-generated baseline solver, with one merge per split. Its proof
+// sources are identified in proof/README.md.
 // Graphs with 2^50 or more edges and dense answers with 2^63 or more vertices
 // raise std::length_error. The statistics record only the sizes.
 // Without MIKAN_VERIFIED both entry points run mikan::reference.

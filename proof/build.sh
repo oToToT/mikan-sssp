@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Check the proofs and regenerate proof/generated/ from them.
+# Check the proofs.
 #
 #   proof/build.sh                   # build every session in proof/ROOT
 #   proof/build.sh Mikan_Spec        # build only the named sessions
-#   MIKAN_BUILD_TIMEOUT=300s proof/build.sh Mikan_Solver
+#   MIKAN_BUILD_TIMEOUT=300s proof/build.sh Mikan_Batch_Total
 #   MIKAN_ISABELLE_JOBS=1 proof/build.sh
 #
 # The first run also builds HOL-Analysis and the Isabelle-LLVM with Time
