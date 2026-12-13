@@ -2771,7 +2771,8 @@ In \isa{batch\_all\_scale\_bills} the sum of these charges over the
 scales actually visited, including a possible failing scale, is at most
 \[
    \bigl(\lg(n'W)+3-\lg g\bigr)
-   \,6(5\,441\,680+16\cdot2^{25})\, V x^{15}/\sqrt b ,
+   \,\mathcal B(V),\qquad
+   \mathcal B(V)=6(5\,441\,680+16\cdot2^{25})\, V x^{15}/\sqrt b ,
 \]
 where $W=\max(1,W_-)$ and $g$ is the modulus of \cref{app:residue}.
 The charge is zero if scaling is skipped.
@@ -2788,7 +2789,8 @@ Algorithm & Public specification & Cost proved in Isabelle\\
 \midrule
 Batched split & Unbounded integers, \isa{batch\_public} &
 Charges over the visited scales, including the band fallback.
-LLVM credits for constructing both merge nodes of a batched split.\\[3pt]
+LLVM credits for constructing both nodes and executing their
+merges given timed child calls.\\[3pt]
 Deep split & Unbounded integers, \isa{deep\_public} &
 Charges for the correction trees over the visited scales,
 including restarts and the band fallback.\\[3pt]
@@ -3168,9 +3170,37 @@ sufficient word width, it returns both merge nodes, the sorted
 remainder and the index $\ell$. The allowance is the loop bound
 plus $222M+48$ credits in a common vector. This includes the initial
 copy of the parent, allocation of the cut buffers, assembly of the
-wide node and restoration of the mask. The public timed proof still
-requires the surrounding initialization, recursive solves, merge
-execution and scaling.
+wide node and restoration of the mask. The theorem
+\isa{pair\_input\_credits} sums the construction allowances over all
+visited scales and bounds the result in the original input size.
+
+\paragraph{Using the inner answer once.}
+The two nodes share one subproblem. Suppose the inner merge returns
+a label array for the remainder. When the wide node asks for child
+$\ell$, the implementation transfers this array to the child table
+and puts an empty array in its place. If an earlier child reports
+a negative cycle, the saved array is still there. Thus the same
+cleanup step works on either path. If the inner merge itself fails,
+the solver can discard the wide node immediately, since its child
+$\ell$ would report that failure.
+
+The theorem \isa{execute\_pair\_llvm} assumes a solver with a time
+bound for each recursive request. It proves that this implementation
+returns the value of \isa{execute\_deep\_shape} and charges each
+request once. In particular, it charges no recursive call at slot
+$\ell$. Empty requests still take time even though the correction
+tree omits them. For a call of mass $M$, potential conservation bounds
+the total mass of its recursive requests by $2M$. The inner and wide
+tables have at most $4M+1$ and $2M+1$ child slots, respectively,
+including empty slots. Each table has at most twice as many outer
+rows as child slots. These counts pay for traversing the tables and
+for cleanup (\isa{join\_real\_bound}).
+
+The proof assigns a time budget to every call. For one correction on
+a graph of volume $V$, \isa{root\_ticks\_bound} bounds the root budget
+by $4096\,\mathcal B(V)+256$. To obtain a public LLVM instruction
+bound it remains to prove that the recursive implementation meets
+this budget and to account for initialization and scaling.
 
 \paragraph{The deep solver.}
 Setup from the bit-length table takes 25 RAM

@@ -36,8 +36,13 @@ to all scaling rounds. In Isabelle-LLVM with Time,
 [`make_pair_llvm`](proof/batch_pair/Make_Pair_W.thy) bounds the cost of
 building both merge nodes from the sorted domain, graph and grid data,
 and initialized workspaces. It covers all divisions and retries.
-The end-to-end LLVM bound for the batched solver remains open. The band
-solver has an end-to-end LLVM instruction bound.
+[`execute_pair_llvm`](proof/batch_join/Join_Run_W.thy) proves that the
+two nodes merge the child solutions correctly, given a timed solver
+for the recursive calls. It reuses the inner answer once in the wide
+merge. [Section 11](paper/paper.pdf#page=41) explains how the proof
+accounts for that slot and for early failure. The end-to-end LLVM
+bound for the batched solver remains open. The band solver has an
+end-to-end LLVM instruction bound.
 
 ## How the algorithm saves work
 
@@ -260,6 +265,9 @@ applies `correct_shortest_paths fits_signed_64_bits` to the labels they encode.
 | [`band_ram.wwalk_llvm`](proof/batch_walk/Walk_Call.thy), [`walk_limit`](proof/batch_walk/Walk_Bill.thy) | timed LLVM | Traverse padded and exact children in order. Charge each level to the volume potential, including empty children. |
 | [`band_ram.build_division_llvm`](proof/batch_build/Build_Division_W.thy), [`run_divisions_llvm`](proof/batch_build/Run_Divisions_W.thy) | timed LLVM | Construct a full division and run the stopping tests and retries on the actual remainders. |
 | [`band_ram.make_pair_llvm`](proof/batch_pair/Make_Pair_W.thy) | timed LLVM | Construct the two merge nodes, the sorted remainder and its slot in the wide node. |
+| [`pair_input_credits`](proof/batch_credits/Pair_Total.thy) | Sum over visited scales | Bound the construction credits in terms of the original graph. |
+| [`batch_word_call.execute_pair_llvm`](proof/batch_join/Join_Run_W.thy) | timed LLVM | Execute both nodes given timed child calls. Transfer the inner labels at the saved slot and clean up on either exit. |
+| [`join_real_bound`](proof/batch_accounting/Join_Overhead.thy), [`root_ticks_bound`](proof/batch_clock/Clock_Total.thy) | Recursive budget | Pay for all rows, including empty ones, and bound the clock for one correction. |
 | [`band_ram.wassemble_wide_llvm`](proof/batch_wide/Batch_Wide_W.thy), [`skip_wide_slot`](proof/batch_wide/Batch_Dispatch.thy) | timed LLVM and layout | Pack the saved cuts around the remainder and identify the slot for the inner solution. |
 | `deep_public_correct` | algorithm | The deep solver answers exactly on valid input, and its answer satisfies the contract. |
 | `deep_all_scale_bills`, `deep_input_correction_charges` | algorithm | The charges of the visited scaling rounds, in terms of the compact graph and of the input. |

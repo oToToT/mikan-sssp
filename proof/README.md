@@ -13,7 +13,7 @@ proof of Theorem 1.1. The session below checks the following parts of
 the argument. It depends on the existing deep solver.
 
 ```sh
-proof/build.sh Mikan_Batch_Pair
+proof/build.sh Mikan_Batch_Clock
 ```
 
 * [Batch_Frontier](batch/Batch_Frontier.thy) pairs exact leaves with
@@ -229,9 +229,33 @@ data, and initialized workspaces, it adds $222M+48$ to the loop
 allowance in units of `Kmake_pair`. This includes copying the parent,
 allocating both buffers and clearing the active mask.
 
-The total correction charge is analytical. The timed proof still needs
-to compose the node construction with the surrounding initialization,
-recursive solves, merges, scaling and the public entry.
+[Construction credits](batch_credits/Pair_Total.thy) sum over all
+internal calls at the scales visited, including a possible failed
+scale. The bound uses the original vertex and edge counts.
+
+### Using the inner answer in the wide merge
+
+[The node executor](batch_merge/Execute_Node_W.thy) takes a callback
+with an individual cost bound for each child. [The slot invariant](batch_reuse/Reuse_Slot.thy)
+keeps the inner labels available up to the designated index. At that
+index the loop hands them to the child table and keeps an empty array.
+If the loop stops earlier, cleanup frees the saved labels instead.
+
+[The two-node theorem](batch_join/Join_Run_W.thy) proves agreement with
+the abstract execution and charges one recursive call per request.
+It includes the branch that discards the entire wide node when the
+inner merge fails. The [accounting proof](batch_accounting/Join_Overhead.thy)
+bounds the merge overhead plus the number of child requests by 256
+times the abstract node bill. Counting requests separately pays for
+calls on empty domains that the correction tree filters out.
+
+[The recursive clock](batch_clock/Clock_Split.thy) allocates time to
+construction, the two merges, the remaining children and the band
+fallback. For a correction on a graph of volume $V$,
+[`root_ticks_bound`](batch_clock/Clock_Total.thy) gives a budget of at
+most $4096\,\mathrm{batch\_bill}(V)+256$. The timed proof still needs to
+instantiate the callback with the recursive solver and cover
+initialization, scaling and the public entry.
 
 ## Public Band solver refinement
 
@@ -911,6 +935,12 @@ fit. The standalone C++ computation of the proposal has a separate cost.
 | `batch_output/` | `Mikan_Batch_Output` | Trim and number the tables of a completed traversal. |
 | `batch_build/` | `Mikan_Batch_Build` | Timed residual division and the full loop over remainders. |
 | `batch_pair/` | `Mikan_Batch_Pair` | Construct both merge nodes and locate the inner solution. |
+| `batch_credits/` | `Mikan_Batch_Credits` | Sum construction credits over the original input. |
+| `batch_merge/` | `Mikan_Batch_Merge` | Execute one node with a timed child solver. |
+| `batch_reuse/` | `Mikan_Batch_Reuse` | Pass the saved labels to one slot and release the unused array. |
+| `batch_join/` | `Mikan_Batch_Join` | Execute both merge nodes. |
+| `batch_accounting/` | `Mikan_Batch_Accounting` | Bound table sizes and merge overhead. |
+| `batch_clock/` | `Mikan_Batch_Clock` | Allocate a recursive time budget and bound it at the root. |
 | `deep_ram/` | `Mikan_Deep_RAM` | Input-size charge bound, setup, region tests, decisions at restart centers, heavy endings, wide-cut scans and fallback proofs. |
 | `deep_llvm/` | `Mikan_Deep_LLVM` | LLVM instruction credits for these operations and the public fallback case. |
 | `ram/` | `Mikan_RAM` | Step-counted programs on a unit-cost RAM: the radix queue, the band solver, scaling, Dijkstra and the front end, composed into `rpublic` with its step bound and a bound on every value it stores. |
@@ -971,7 +1001,8 @@ building the LLVM refinements.
 
 For the batched algorithm, run `proof/build.sh Mikan_Batch` for the
 solver and charges, `proof/build.sh Mikan_Batch_RAM` for the counted
-operations and `proof/build.sh Mikan_Batch_LLVM` for the instruction proofs.
+operations and `proof/build.sh Mikan_Batch_Clock` for the instruction proofs
+and recursive budget.
 
 To work on the deep algorithm, select `Mikan_Deep` and its dependencies.
 The following command gives one session up to seven worker threads.
