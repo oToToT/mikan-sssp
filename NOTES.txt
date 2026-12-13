@@ -1,67 +1,31 @@
 Possible improvements to the running time
 
-Apply the growth cap to local cuts as well
+Can a third merge shorten the wide grid?
 
-This is a candidate for analysis, not a proved bound. Section 10 caps
-the end mass of the accepted wide block by twice its start mass.
-Batch_Blocks.thy proves a count for this rule as a function of the
-initial deficit. A local search currently pays up to O(gamma) times
-the core mass to reach the end of the accepted block. Try the same
-cap locally. The price is an O(L) local block count, since the
-initial deficit can be L. The benefit would be a constant factor in
-the mass paid per core, including the other search direction.
+This is an open question. In Section 11, the wide search and the cost
+of constructing the division both contribute a factor log L. Write
+h = log L. Try tau of order sqrt(L/h), with the same local grid.
+The local merges and the division would then cost O(sqrt(Lh)) per
+credit. The wide grid still needs to improve.
 
-Set x = 2^b, L = x^8. Try tau = x^2, gamma = x^3, N = 16L,
-J = 32x^6 and H = 384x^5. For b >= 6 the proposed N and J cover
-the phase counts L + 8b floor(12L/gamma) and
-2 tau + (2b+1) floor(12L/gamma), respectively.
+Try a wide block of 4G shells, with G about L^(2/3). At a single cut,
+keep two concentric peels of radii g and G shells, where g is about
+L^(1/3). Strengthen the growth test by a constant factor. Averaging
+over the middle half might then give a common cut with light skin
+and both peel bounds. Test all three conditions in linear time.
+In particular, an empty skin can now fail the inner peel test, so
+the old cursor argument needs a way to skip runs of empty shells.
 
-If a division costs O(tau M sqrt(L)), then tau^2 sqrt(L) = L.
-The other constraints read tau gamma^2 = L, J = O(L/tau)
-and H <= J. Thus the proposed cost per unit of credit would be
-O(L/tau) and the price per scale O(V L^(7/4)). This would improve
-the 15/8 exponent asymptotically.
+First merge on the union of the inner peels from padded children.
+Then merge on the union of the outer peels from exact segments and
+solved inner peels restricted to that union. Finally merge on all
+vertices with solved outer peels. Check that the second merge uses
+the height argument on the restricted domain and accounts for all
+copies. For J blocks the tentative three costs per credit are
 
-Still to check
-* Prove the local two-direction search bound with the extra test.
-  Include the cost of the interrupted direction and the heavy ending.
-* Recheck the skin, peel and grid inequalities under the new parameters.
-  Account for computing block boundaries without scanning empty shells.
-* Keep the existing band parameters for small subtrees, or reprove
-  their cost. Verify every intermediate integer fits a RAM word.
-* A faster priority queue would help only after retuning the width
-  and block count as well. The current balance uses both constraints.
+    J G g / L,     J G^2 / (g L),     J.
 
-Use separate peel widths in the two plans
-
-This is another unproved parameter choice. The residual main merge
-pays N times a mass bounded by O(Psi/tau). Its peel term costs
-O(N gamma_local^2 Psi/L), so tau gamma_local^2 <= L is useful here.
-The wide main merge already pays J times O(Psi), and its peel term
-only seems to need gamma_wide^2 <= L. The two plans have separate
-merge calls. Try giving them independent widths.
-
-For large L, write h = ceil(log_2 L). Try the following orders,
-rounding the depth down to a power of two.
-
-    tau         ~ sqrt(L)/h
-    gamma_local ~ L^(1/4)
-    gamma_wide  ~ sqrt(L)
-    N           ~ L
-    J           ~ tau + h L / gamma_wide = O(h sqrt(L))
-    H_wide      ~ 384 L / gamma_wide
-
-The local rule would still need the growth cap above. A search cost of
-O(h) per record would make tau h = O(sqrt(L)). The tentative dominant
-cost per unit of credit is then L/tau = O(h sqrt(L)), suggesting
-O(V L^(3/2) h) per scale. The present leftist heap bound is too large.
-
-One candidate is a van Emde Boas set for occupied bucket indices.
-Use a constant number of radix digits of roughly half the key width
-each. Initialize the set once and remove just the occupied indices
-during a drain. Check the summary recursion, space and clearing cost
-in the actual word model. In particular a recursive allocation must
-not be repeated per search. Also check that the two plans can use
-independent peel widths throughout the conservation and heavy-ending
-proofs, and that the fallback threshold still pays for small calls.
-None of this is used in the stated bound.
+All three would be O(J), and J = O(tau + h L/G) would fit the
+O(sqrt(Lh)) target. The wide heavy ending would need the same
+treatment. Check the small-call cutoff and exact integer rounding.
+No part of this proposed extension is used for the paper's bound.
