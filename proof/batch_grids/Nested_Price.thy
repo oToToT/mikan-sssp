@@ -73,7 +73,7 @@ lemma nested_local_price:
   fixes R Y Z C :: real
   assumes p: "0 \<le> C" and tol: "real tn * R \<le> 12*C"
     and copies: "Y \<le> real G0*C/(4*real L)" "Z \<le> C/(9*real L)"
-  shows "merge_units (real G0) (real N0) R Y Z \<le> 76800*real G1*C"
+  shows "merge_units (real G0) (real N0) R Y Z \<le> 76800*real unit_cost*C"
 proof -
   have fit: "tn \<le> G1" using nested_depth(1) by arith
   have "tn*G0^2 \<le> G1*G0^2" by (rule mult_le_mono1[OF fit])
@@ -82,39 +82,18 @@ proof -
     by (simp only: of_nat_power[symmetric] of_nat_mult[symmetric] of_nat_le_iff)
   have "real tn * merge_units (real G0) (real N0) R Y Z \<le> 25*real N0*C"
     by (rule grid_merge_payment[OF _ _ _ p _ tol copies grid]) simp_all
-  also have "\<dots> \<le> 25*(384*real L)*C"
-    by (intro mult_right_mono mult_left_mono p) (use of_nat_mono[OF local_count, where 'a=real] in simp_all)
-  also have "\<dots> = 9600*(real G1)*real G1*C"
-    by (simp only: mult.assoc; simp add: power_add[symmetric])
-  also have "\<dots> \<le> 9600*(8*real tn)*real G1*C"
-  proof -
-    have g: "G1 \<le> 8*tn" using nested_balance(2) by arith
-    show ?thesis by (intro mult_right_mono mult_left_mono p) (use of_nat_mono[OF g, where 'a=real] in simp_all)
-  qed
-  also have "\<dots> = real tn*(76800*real G1*C)" by algebra
+  also have "\<dots> \<le> 25*(3072*real tn*real unit_cost)*C"
+    by (intro mult_right_mono mult_left_mono p)
+      (use of_nat_mono[OF rate_count(3), where 'a=real] in simp_all)
+  also have "\<dots> = real tn*(76800*real unit_cost*C)" by algebra
   finally show ?thesis by simp
-qed
-
-lemma nested_heavy_price:
-  fixes M P Z C :: real
-  assumes p: "0 \<le> C" and size: "M \<le> 8*C"
-    and copies: "P \<le> real G1*C/(6*real L)" "Z \<le> C/(12*real L)"
-  shows "merge_units (real G1) (real H1) M P Z \<le> 9600*real G1*C"
-proof -
-  have y: "P \<le> real G1*C/(4*real L)" and z: "Z \<le> C/(9*real L)"
-    by (rule order_trans[OF copies(1) divide_left_mono], use p in simp_all,
-        rule order_trans[OF copies(2) divide_left_mono], use p in simp_all)
-  have grid: "1*real G1^2 \<le> real L" by (simp add: power_mult[symmetric])
-  have "1 * merge_units (real G1) (real H1) M P Z \<le> 25*real H1*C"
-    by (rule grid_merge_payment[OF _ _ _ p _ _ y z grid]; use size p in simp; linarith)
-  then show ?thesis by (simp add: mult.assoc)
 qed
 
 lemma nested_division_price:
   fixes D M C :: real
   assumes p: "0 \<le> M" and size: "M \<le> 8*C"
     and spent: "D \<le> 4 * 128 * (8*real tn) * (143/128) * M"
-  shows "2*(D+32*M+real tn*M) \<le> 18436*real G1*C"
+  shows "2*(D+32*M+real tn*M) \<le> 18436*real unit_cost*C"
 proof -
   have t: "1 \<le> real tn" by simp
   have "1*M \<le> real tn * M" by (rule mult_right_mono[OF t p])
@@ -125,26 +104,28 @@ proof -
   also have "\<dots> = 2*(4609*real tn*M)" by algebra
   also have "\<dots> \<le> 2*(4609*real tn*(8*C))"
     by (intro mult_left_mono size) simp_all
-  also have "\<dots> = 18436*real G1*C"
-    by (simp only: nested_balance(2)[symmetric] of_nat_mult of_nat_numeral; algebra)
+  also have "\<dots> = 18436*(4*real tn)*C" by algebra
+  also have "\<dots> \<le> 18436*real unit_cost*C"
+    by (intro mult_right_mono mult_left_mono) (use of_nat_mono[OF rate_bounds(1), where 'a=real] p size in \<open>simp; linarith\<close>)+
   finally show ?thesis .
 qed
 
 theorem nested_call_price:
-  fixes M R Y Z P Q D C :: real
+  fixes M R Y Z D C :: real
   assumes nn: "0 \<le> M" and size: "M \<le> 8*C" and tol: "real tn * R \<le> 4*C + M"
     and local_copies: "Y \<le> real G0*C/(4*real L)" "Z \<le> C/(9*real L)"
-    and wide_copies: "P \<le> real G1*C/(6*real L)" "Q \<le> C/(12*real L)"
     and spent: "D \<le> 4 * 128 * (8*real tn) * (143/128) * M"
-  shows "513 * (merge_units (real G0) (real N0) R Y Z +
-          merge_units (real G1) (real H1) M P Q) + 513*25*real J2*C + 2*(D+32*M+real tn*M)
-      \<le> 48000000 * real G1 * C"
+  shows "513 * merge_units (real G0) (real N0) R Y Z + 513*25*real He*C +
+          513*25*real J2*C + 2*(D+32*M+real tn*M)
+      \<le> 48000000 * real unit_cost * C"
 proof -
   have c: "0 \<le> C" and r: "real tn * R \<le> 12*C" using nn size tol by linarith+
-  have ge: "0 \<le> real G1*C" using c by simp
-  have h: "real J2*C \<le> 97*real G1*C"
-    by (rule mult_right_mono[OF _ c]) (use of_nat_mono[OF nested_count, where 'a=real] in simp)
-  from ge h nested_local_price[OF c r local_copies] nested_heavy_price[OF c size wide_copies]
+  have ge: "0 \<le> real unit_cost*C" using c by simp
+  have h: "real J2*C \<le> 97*real unit_cost*C"
+    by (rule mult_right_mono[OF _ c]) (use of_nat_mono[OF rate_count(1), where 'a=real] in simp)
+  have s: "real He*C \<le> 384*real unit_cost*C"
+    by (rule mult_right_mono[OF _ c]) (use of_nat_mono[OF rate_count(2), where 'a=real] in simp)
+  from ge h s nested_local_price[OF c r local_copies]
     nested_division_price[OF nn size spent] show ?thesis
     by (simp only: distrib_left mult.assoc; linarith)
 qed

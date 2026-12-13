@@ -26,7 +26,7 @@ qed
 
 definition small_bill where
   "small_bill X = merge_bill G.vol (small_node X)
-    + 2*b*(grid_division_searches X 1 X + G.vol X)"
+    + 2*b*(grid_division_searches X 1 X + Gr.tn * G.vol X)"
 
 theorem small_node_price:
   assumes X: "X \<subseteq> V" and inv: "call_inv E c X d"
@@ -60,12 +60,23 @@ proof -
     by (rule mult_right_mono[OF _ pos]) (use of_nat_mono[OF Gr.local_count, where 'a=real] in \<open>simp add: L_band\<close>)
   have mm: "real (merge_bill G.vol (small_node X)) \<le> 513 * 25 * 384 * real L * C"
     using price paid count by linarith
-  have q: "real (grid_division_searches X 1 X + G.vol X) \<le> 540 * ?M"
+  have t: "max 1 Gr.tn = Gr.tn" by simp
+  have q: "real (grid_division_searches X 1 X + Gr.tn * G.vol X) \<le> 540 * real Gr.tn * ?M"
     using cap_tree_allowance[where depth_bits=1, OF X inv subset_refl]
-    unfolding grid_division_searches_def by (simp only: of_nat_add; linarith)
-  have p: "real b * real (grid_division_searches X 1 X + G.vol X) \<le> real L * (540 * (8*C))"
-    by (rule mult_mono[OF _ order_trans[OF q mult_left_mono[OF mass]]];
-      (use B.bill_params(6) in simp_all))
+    unfolding grid_division_searches_def t
+    by (simp only: of_nat_add of_nat_mult of_nat_numeral mult.assoc;
+        use mult_nonneg_nonneg[of "real Gr.tn" ?M] in \<open>simp; linarith\<close>)
+  have p: "real b * real (grid_division_searches X 1 X + Gr.tn * G.vol X) \<le> real L * (540 * (8*C))"
+  proof -
+    have fit: "real b * real Gr.tn \<le> real L"
+      using of_nat_mono[OF Gr.rate_bounds(4), where 'a=real] by (simp add: L_band)
+    have "real b * real (grid_division_searches X 1 X + Gr.tn * G.vol X) \<le>
+        real b * (540 * real Gr.tn * ?M)" by (rule mult_left_mono[OF q]) simp
+    also have "\<dots> = real b * real Gr.tn * (540 * ?M)" by algebra
+    also have "\<dots> \<le> real L * (540 * (8*C))"
+      by (rule mult_mono[OF fit mult_left_mono[OF mass]]) simp_all
+    finally show ?thesis .
+  qed
   have ml: "?M \<le> real L * (8*C)"
     using mult_right_mono[of 1 "real L" "8*C"] B.params_pos(6) pos mass by (simp; linarith)
   show ?thesis using mm ml p pos l mult_nonneg_nonneg[OF less_imp_le[OF l] pos]
