@@ -262,26 +262,45 @@ boundaries few tree walks cross, which is what a random radius gives
 and what no deterministic rule found here gives: the derandomization
 question in its last form.
 
-Finding a minimum-mean cycle without a binary search of full SSSP calls
+Derandomizing Li-Mowry-Rao directly (studied 14 December, no result).
+Their only statement that bounds the merge is the per-path Claim 3.7,
+used in Lemma 3.9; the rest (coverage, case success, restarts) bounds
+the decomposition itself. The paths are a shortest-path forest of
+the node's own subgraph, fixed once its vertex set is fixed, so node
+by node conditional expectations would be legitimate, and limited
+independence suffices: a uniform radius, an order in which the j-th
+center comes first with probability O(1/j) (O(1)-wise independent
+priorities), and O(log n)-wise independent sampling for coverage.
+The obstruction is the estimator: it is sum_e mu(e) Pr[e cut], with
+mu(e) the mass below e in the node's tree (or any optimal flow, which
+lives on tight edges and gives the distances), so evaluating it means
+solving the node. Even with the tree known, conditional expectations
+over the centers cost m 2^(2^(i-1)) log n against a budget of
+m 2^i log log n. A conditional theorem: if before cutting one can
+compute mu' >= mu with sum mu' c+ <= beta d vol, and cut so that
+sum over cut edges of mu' <= O(alpha_i / d) sum mu' c+, the bound is
+O(beta (m + n log log n) log n log log n) per scale. Probing with
+their ball sizes (radius about Delta lg L / L) still meets the
+staircase above: about sqrt(L / lg L) probes, no better than Mikan.
 
-The correction routine can fit an additive threshold while bringing
-in each bit. Scale weights by M > 3 n^3 and write q_j = floor(M w / 2^j).
-Keep prices p and a nonnegative threshold h making q_j+h+p(u)-p(v)
-nonnegative. Start with h=2 and p=0 where q_j >= -1. Double h and p
-at the next bit, then make two attempts to lower h by two, skipping when h<=2.
-Each trial needs one correction with the usual cap and lower bound -2.
+Skipping an input prefix when asking for a minimum-mean witness
 
-Maintain h<=2 or the existence of a simple cycle with average reduced
-cost below three. A failed decrease proves the latter by itself. For
-a previously cheap cycle, doubling and restoring the bit gives average
-below seven. Two successful decreases bring this below three again.
-If h<=2 before doubling, just one success suffices. This avoids an
-extra log(nW) factor from a binary search of full SSSP calls.
+Ordinary scaling already computes the threshold state h = 2 up to
+the first failed correction. Suppose that failure occurs at exponent
+j with scaling shift s (including any residue saving), and p denotes
+the doubled prices just before failure. Let a = 2 + 3 bits(N), as in
+the minimum-mean proof. At exponent i = j + a - s of the more precise
+run the prefixes agree. The state (h,p) = (4,p) is feasible by the
+previous successful scale and the failed probe proves the mean
+invariant. Start directly from this state. Only 2i additional probes
+are needed, even if the input weights have much longer bit strings.
+In particular a late failure needs only O(log N) more corrections.
+The LLVM proof currently uses a separate pass and discards p on failure.
 
-On an instance with a negative cycle the final h must be at least M/n.
-The edges of reduced cost < 3n contain a directed cycle, and every
-simple cycle there has mean in [-h/M,(3n-h)/M). This interval is shorter
-than 1/n^2, the separation between different simple-cycle means.
-The minimum itself lies in the interval. For arbitrary signed inputs
-subtract the largest weight plus one before starting, and check for an
-acyclic graph first. The weight parameter then includes positive weights.
+For a negative witness alone, stop increasing precision as soon as
+h >= 3N at the end of a level. Every edge of the critical subgraph
+has integral reduced cost at most 3N - 1. Subtracting h leaves at
+most -1, and all omitted digits together contribute strictly less than
+one prefix unit per edge. Prices cancel on every cycle. This may
+save most of the remaining bits for a strongly negative cycle. It does
+not certify minimum mean and the direct C++ reconstruction is cheaper.
