@@ -49,9 +49,10 @@ definition wopen_wide :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> n
       ua \<leftarrow> wmark TY Ps np True ua;
       ys \<leftarrow> wclone_nat TY Ps np;
       empty \<leftarrow> wenode TY;
+      extra \<leftarrow> wenode TY;
       ls \<leftarrow> mop_oarray_new n;
       rs \<leftarrow> mop_oarray_new n;
-      RETURN (n,(((np,ys),True,(0,0,empty),pa,qa),
+      RETURN (n,(((np,ys),True,((0,0,empty),(0,0,extra)),pa,qa),
       ((ua,M,(0,ls),(0,rs)),aux)),bk) })"
 
 sepref_register "wopen_wide TYPE('l::len2)"
@@ -126,7 +127,7 @@ begin
 
 definition open_state where
   "open_state X p s \<longleftrightarrow> (\<exists>pa qa env bs.
-     s = (wide_capacity X,((remaining_array X,True,(0,0,vacant_node),pa,qa),env),map Some bs) \<and>
+     s = (wide_capacity X,((remaining_array X,True,no_residual,pa,qa),env),map Some bs) \<and>
      zeroed pa \<and> zeroed qa \<and> collected (wide_capacity X) X [] (fst env) \<and>
      auxiliary_ok p (snd env) \<and> emptied N bs)"
 
@@ -156,7 +157,7 @@ proof -
   have n0: "cost'_narray_new 0 \<le> Ksplit_start"
     using narray_new_K[OF split_start_parts(4), of 0] by (simp only: add_0_left costmult_one)
   note alloc = spec_weaken[OF oarray_new_spec[where n="?n"] narray_new_K[OF split_start_parts(4)]]
-  have post: "open_state X p (?n,(((length ?vs,?vs),True,(0,0,vacant_node),pa,qa),
+  have post: "open_state X p (?n,(((length ?vs,?vs),True,no_residual,pa,qa),
      ((?a,G.vol X,(0,replicate ?n None),(0,replicate ?n None)),aux)),bk)"
     unfolding open_state_def
     apply (rule exI[of _ pa], rule exI[of _ qa], rule exI[of _ "((?a,G.vol X,(0,replicate ?n None),(0,replicate ?n None)),aux)"],
@@ -168,7 +169,7 @@ proof -
      apply (rule spec_bindK[OF specc2_K[OF split_start_parts(5)]], hypsubst)
      apply (rule spec_bindK[OF mark], hypsubst)
      apply (rule spec_bindK[OF cp], hypsubst)
-     apply (rule spec_bindK[OF wenode_spec[OF n0]], hypsubst)
+     apply (rule spec_bindK[OF wenode_spec[OF n0]], hypsubst)+
      apply (rule spec_bindK[OF alloc], hypsubst)
      apply (rule spec_bindK[OF alloc], hypsubst)
      apply (rule spec_retK[where n=0], rule post)
@@ -204,7 +205,7 @@ begin
 
 definition complete_shape where
   "complete_shape X args \<longleftrightarrow> (case args of (us,nu,x,i,a,bx) \<Rightarrow>
-    us=scheduled_vertices (rest_set X) \<and> nu=length us \<and> sized_node us (grid_inner X Gr.en) x \<and>
+    us=scheduled_vertices (rest_set X) \<and> nu=length us \<and> residual_layout us (rest_set X) (grid_end X Gr.en) (grid_inner X Gr.en) x \<and>
     dispatch_index X i \<and> sized_node (scheduled_vertices X) (grid_wide X Gr.en) a \<and>
     sized_node (scheduled_vertices X) (full_middle X) bx)"
 
@@ -239,7 +240,7 @@ proof -
   note l = listed_region[OF X]
   obtain vs retry x pa qa env aux where z: "z=((vs,retry,x,pa,qa),env,aux)"
     by (cases z) auto
-  have vv: "vs=remaining_array ?A" "sized_node (snd vs) (grid_inner X Gr.en) x"
+  have vv: "vs=remaining_array ?A" "residual_layout (snd vs) ?A (grid_end X Gr.en) (grid_inner X Gr.en) x"
     "zeroed pa" "zeroed qa" "auxiliary_ok ?t aux"
     "\<exists>ts. stored_history X (grid_cuts X Gr.en) ts ?A \<and> collected (wide_capacity X) ?A ts env"
     using y[unfolded z driver_done_def prod.case driver_env_def prod.sel] by blast+
@@ -249,7 +250,7 @@ proof -
   have vol: "0 < G.vol X" using on by (rule less_le_trans[rotated], simp)
   note sub = grid_wide_plan(2)[OF X inv vol e]
   note r = listed_region[OF subset_trans[OF sub X]]
-  have xx: "sized_node (scheduled_vertices ?A) (grid_inner X Gr.en) x" using vv(2) by (simp only: vv(1) prod.sel)
+  have xx: "residual_layout (scheduled_vertices ?A) ?A (grid_end X Gr.en) (grid_inner X Gr.en) x" using vv(2) by (simp only: vv(1) prod.sel)
   note asm = spec_weaken[OF assemble_wide[OF X inv on l(2,1) ts bs] costmult_mono_right[OF split_close_parts(1)]]
   have after: "doN { a \<leftarrow> wmark TYPE('l) ?vs (length ?vs) False ua;
       RETURN ((scheduled_vertices ?A,card ?A,x,i,wide,mid),(a,pa,qa,aux,bk)) }

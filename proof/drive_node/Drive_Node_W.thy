@@ -90,7 +90,7 @@ lemma drive_main:
         RETURN (args,work,ws) }) \<le> SPECT (emb (after_drive X p)
          (lift_acost ((driver_limit X + closing_time X) *m Kdrive_node)))"
 proof -
-  obtain pa qa env bs where s: "s=(wide_capacity X,((remaining_array X,True,(0,0,vacant_node),pa,qa),env),map Some bs)"
+  obtain pa qa env bs where s: "s=(wide_capacity X,((remaining_array X,True,no_residual,pa,qa),env),map Some bs)"
     and ok: "zeroed pa" "zeroed qa" "collected (wide_capacity X) X [] (fst env)"
       "auxiliary_ok p (snd env)" "emptied N bs"
     using pre unfolding open_state_def by blast
