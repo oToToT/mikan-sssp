@@ -438,3 +438,11 @@ session Mikan_Public_Core in public_core = Mikan_Public_Algorithm +
 session Mikan_Public_Entry in public_entry = Mikan_Public_Core +
   description "Timed refinement of the complete public search."
   theories Public_Entry
+
+session Mikan_Public_Rate in public_rate = Mikan_Public_Entry +
+  description "The logarithmic time bound in the original input parameters."
+  theories Public_Rate
+
+session Mikan_Public_Words in public_words = Mikan_Public_Rate +
+  description "Polynomial arithmetic and address bounds on the word RAM."
+  theories Public_Words
