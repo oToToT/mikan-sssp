@@ -145,17 +145,23 @@ proof -
 qed
 
 text \<open>
-  One phase. At a deficit of at least \<open>h\<close> bits a failed block adds more than
+  We prove the phase bound even when a block must also pass the doubling
+  cap. A block rejected by that extra test more than doubles the mass.
+  On failure of the ordinary test at a deficit of at least \<open>h\<close> bits the block adds more than
   \<open>s h G / (12 L)\<close>. Within \<open>h + 12 L / G\<close> failed blocks the deficit falls from at most
   \<open>2h\<close> bits to at most \<open>h\<close> bits.
 \<close>
 
-lemma block_phase:
+definition capped_block where
+  "capped_block L T G s k \<longleftrightarrow> dy_block L T G s k \<and>
+     s (4*G*Suc k) \<le> 2 * s (4*G*k)"
+
+lemma capped_phase:
   fixes s :: "nat \<Rightarrow> nat"
   assumes L: "1 \<le> L" and G: "0 < G" and h: "1 \<le> h" and mono: "\<And>i. s i \<le> s (Suc i)"
     and start: "1 \<le> s (4*G*j)" and initial: "T \<le> s (4*G*j) * 2^(2*h)"
     and n: "h + 12*L div G \<le> n"
-    and fail: "\<And>k. j \<le> k \<Longrightarrow> k < j + n \<Longrightarrow> \<not> dy_block L T G s k"
+    and fail: "\<And>k. j \<le> k \<Longrightarrow> k < j + n \<Longrightarrow> \<not> capped_block L T G s k"
   shows "T \<le> s (4*G*(j + n)) * 2^h"
 proof (rule ccontr)
   assume bad: "\<not> T \<le> s (4*G*(j + n)) * 2^h"
@@ -180,14 +186,24 @@ proof (rule ccontr)
     have "?e * 2^h \<le> ?c (j + n) * 2^h" by (intro mult_le_mono1 cmono) (use inrange in simp)
     then have "?e * 2^h \<le> T" using bad by linarith
     then have bits: "h \<le> deficit T ?e" by (rule deficit_ge[OF epos])
-    have "?s * (h*G) div ?D \<le> ?s * (deficit T ?e * G) div ?D"
-      by (intro div_le_mono mult_le_mono2 mult_le_mono1 bits)
-    also have "\<dots> < ?gain" using fail[of "j + i"] inrange by (simp add: dy_block_def)
-    finally have prod: "?s * (h*G) < ?gain * ?D" using L by (simp add: div_less_iff_less_mult)
-    have "?gain * ?D \<le> ?gain * (?m*(h*G))" by (rule mult_le_mono2[OF less_imp_le[OF den]])
-    with prod have "?s * (h*G) < ?gain * (?m*(h*G))" by (rule less_le_trans)
-    then have "?s * (h*G) < (?gain * ?m) * (h*G)" by (simp only: mult.assoc)
-    then have "?s < ?gain * ?m" by (rule mult_less_cancel2[THEN iffD1, THEN conjunct2])
+    have "?s < ?gain * ?m"
+    proof (cases "2 * ?s < ?e")
+      case True
+      have "?gain \<le> ?gain * ?m" by simp
+      then show ?thesis using True by linarith
+    next
+      case False
+      have no: "\<not> dy_block L T G s (j+i)"
+        using fail[of "j+i"] inrange False by (simp add: capped_block_def)
+      have "?s * (h*G) div ?D \<le> ?s * (deficit T ?e * G) div ?D"
+        by (intro div_le_mono mult_le_mono2 mult_le_mono1 bits)
+      also have "\<dots> < ?gain" using no by (simp add: dy_block_def)
+      finally have prod: "?s * (h*G) < ?gain * ?D" using L by (simp add: div_less_iff_less_mult)
+      have "?gain * ?D \<le> ?gain * (?m*(h*G))" by (rule mult_le_mono2[OF less_imp_le[OF den]])
+      with prod have "?s * (h*G) < ?gain * (?m*(h*G))" by (rule less_le_trans)
+      then have "?s * (h*G) < (?gain * ?m) * (h*G)" by (simp only: mult.assoc)
+      then show "?s < ?gain * ?m" by (rule mult_less_cancel2[THEN iffD1, THEN conjunct2])
+    qed
     then have "?s + ?m - 1 < Suc ?gain * ?m" by simp
     then have "(?s + ?m - 1) div ?m \<le> ?gain" by (simp flip: less_Suc_eq_le add: div_less_iff_less_mult)
     then show ?thesis using cmono[of "j + i" "Suc (j + i)"] by simp
@@ -209,11 +225,11 @@ text \<open>At high deficit a failed block multiplies the ball mass by a power o
   two. Counting each such failure as a single doubling loses a logarithm.
   The tail uses the original dyadic argument, starting at its actual deficit.\<close>
 
-lemma band_tail:
+lemma capped_tail:
   fixes s :: "nat \<Rightarrow> nat"
   assumes L: "0 < L" and G: "0 < G" and mono: "\<And>i. s i \<le> s (Suc i)"
     and pos: "0 < s (4*G*j)" and start: "T \<le> s (4*G*j) * 2^(2^e)"
-    and fail: "\<And>k. j \<le> k \<Longrightarrow> k < j + (2^e - 1 + e*(12*L div G)) \<Longrightarrow> \<not> dy_block L T G s k"
+    and fail: "\<And>k. j \<le> k \<Longrightarrow> k < j + (2^e - 1 + e*(12*L div G)) \<Longrightarrow> \<not> capped_block L T G s k"
   shows "T \<le> 2 * s (4*G*(j + (2^e - 1 + e*(12*L div G))))"
   using pos start fail
 proof (induction e arbitrary: j)
@@ -227,20 +243,20 @@ next
   have eq: "j + (2^(Suc e) - 1 + Suc e * ?u) = ?j + (?h - 1 + e * ?u)"
     using hp by (simp add: algebra_simps; arith)
   have mid: "T \<le> s (4*G*?j) * 2^?h"
-  proof (rule block_phase[where s=s, OF _ G _ mono _ _ order_refl])
+  proof (rule capped_phase[where s=s, OF _ G _ mono _ _ order_refl])
     show "1 \<le> L" using L by simp
     show "1 \<le> ?h" by simp
     show "1 \<le> s (4*G*j)" using Suc.prems(1) by simp
     show "T \<le> s (4*G*j) * 2^(2*?h)" using Suc.prems(2) by simp
     fix k assume bounds: "j \<le> k" "k < ?j"
-    show "\<not> dy_block L T G s k" by (rule Suc.prems(3)) (use eq bounds in linarith)+
+    show "\<not> capped_block L T G s k" by (rule Suc.prems(3)) (use eq bounds in linarith)+
   qed
   have "s (4*G*j) \<le> s (4*G*?j)" by (intro seq_mono[where s=s, OF mono] mult_le_mono2) simp
   then have p: "0 < s (4*G*?j)" using Suc.prems(1) by simp
   show ?case unfolding eq
   proof (rule Suc.IH[OF p mid])
     fix k assume bounds: "?j \<le> k" "k < ?j + (?h - 1 + e * ?u)"
-    show "\<not> dy_block L T G s k" by (rule Suc.prems(3)) (use eq bounds in linarith)+
+    show "\<not> capped_block L T G s k" by (rule Suc.prems(3)) (use eq bounds in linarith)+
   qed
 qed
 
@@ -305,7 +321,7 @@ proof (rule ccontr)
     by (rule band_high_deficit[OF L G mono pos T jump steps]) (use no p in auto)
   have "s 0 \<le> s (4*G*?q)" by (rule seq_mono[where s=s, OF mono]) simp
   then have positive: "0 < s (4*G*?q)" using pos by simp
-  have "T \<le> 2*s (4*G*?p)" by (rule band_tail[OF L G mono positive mid]) (use no p in auto)
+  have "T \<le> 2*s (4*G*?p)" by (rule capped_tail[OF L G mono positive mid]) (use no p in \<open>auto simp: capped_block_def\<close>)
   moreover have "s (4*G*?p) \<le> s (4*G*Suc ?p)" by (rule seq_mono[where s=s, OF mono]) simp
   moreover have "\<not> (T+7) div 8 \<le> s (4*G*Suc ?p)" using no p by blast
   ultimately show False by presburger
