@@ -6,7 +6,7 @@ begin
 text \<open>The wide block count uses twice the usual denominator.
   Both peel configurations encode the same shell count. The second
   divides its width by the ratio while multiplying its count by that
-  ratio. The heavy ending keeps the old wide configuration.\<close>
+  ratio. The heavy ending uses this same ratio with its own block count.\<close>
 
 definition wnested_grids :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat
     \<Rightarrow> (grid_pair,ecost) nrest" where

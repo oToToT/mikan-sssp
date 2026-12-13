@@ -21,7 +21,7 @@ definition wparameters :: "'l::len2 itself \<Rightarrow> wscale_info \<Rightarro
     ASSERT (32 < max_snat LENGTH('l) \<and> (32::nat) \<noteq> 0);
     D \<leftarrow> SPECc2 ''udiv'' (div) d 32;
     cD \<leftarrow> wcd TY D;
-    (local,_,hg) \<leftarrow> wseparate_grids TY b D;
+    (local,hg) \<leftarrow> wseparate_grids TY b D;
     grids \<leftarrow> wnested_grids TY b L e D;
     RETURN (d,D,cD,local,hg,grids) })"
 

@@ -51,9 +51,16 @@ qed
 definition wgrid_setup :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> (grid_config,ecost) nrest" where
   "wgrid_setup TY bt v b = doN {
      ASSERT (2 < max_snat LENGTH('l) \<and> 3 < max_snat LENGTH('l) \<and>
-       4 < max_snat LENGTH('l) \<and> 4*b < max_snat LENGTH('l) \<and> 2 \<le> 4*b);
-     j0 \<leftarrow> SPECc2 ''mul'' (*) 4 b;
-     e \<leftarrow> SPECc2 ''sub'' (-) j0 2;
+       8 < max_snat LENGTH('l) \<and> 16 < max_snat LENGTH('l) \<and> 8*b < max_snat LENGTH('l) \<and>
+       0 < 16*b \<and> 16*b < max_snat LENGTH('l));
+     i \<leftarrow> SPECc2 ''mul'' (*) 8 b;
+     L \<leftarrow> wpub_pow2 TY i;
+     j0 \<leftarrow> SPECc2 ''mul'' (*) 16 b;
+     x \<leftarrow> SPECc2 ''udiv'' (div) L j0;
+     y \<leftarrow> mop_array_nth bt x;
+     ASSERT (1 \<le> y);
+     z \<leftarrow> SPECc2 ''sub'' (-) y 1;
+     e \<leftarrow> SPECc2 ''udiv'' (div) z 2;
      t \<leftarrow> wpub_pow2 TY e;
      ASSERT (2*t < max_snat LENGTH('l) \<and> 2*t+1 < max_snat LENGTH('l) \<and>
        3*e < max_snat LENGTH('l) \<and> 3*e+1 < max_snat LENGTH('l));
@@ -91,19 +98,36 @@ lemma wgrid_setup_spec:
     and fit: "L < max_snat LENGTH('l::len2)" "v < max_snat LENGTH('l)"
   shows "wgrid_setup TYPE('l) bt v b \<le> grid_cost (grid_config_of v b) 16"
 proof -
+  let ?x = "L div (16*b)"
+  have below: "?x < Suc (max v L)" "v < Suc (max v L)"
+    using div_le_dividend[of L "16*b"] by arith+
   have index: "v < length bt" and bits_at_v: "bt!v = bits v"
-    using btab_dp[of "Suc (max v L)", folded table] by auto
+    and slot: "?x < length bt" and bits_at_x: "bt!?x = bits ?x"
+    using btab_dp[of "Suc (max v L)", folded table] below by auto
   have eq: "(2::nat)^(8*b) = L" by (simp only: power_mult[symmetric] mult.commute)
   have k: "8*b < L" using less_exp[of "8*b"] by (simp only: eq)
+  have pos: "16*b*1 \<le> 16*b*tn^2" by (rule mult_le_mono2) simp
+  then have j: "16*b \<le> L" using nested_balance(2) by arith
+  have nz: "1 \<le> bits ?x"
+  proof -
+    have "0 < ?x" using j bpos by (simp add: div_greater_zero_iff)
+    then show ?thesis by (simp add: bits_pos)
+  qed
   have t: "tn < max_snat LENGTH('l)" by (rule le_less_trans[OF nested_depth(2) fit(1)])
   have bound: "4*tn < max_snat LENGTH('l)"
     by (rule le_less_trans[OF nested_depth(1)], rule le_less_trans[OF _ fit(1)], rule power_increasing) simp_all
-  have e_eq: "4*b-2 = en" by (simp only: nested_exponent_def grid_exponent_def)
+  have e_eq: "(bits ?x - 1) div 2 = en" by (simp only: nested_exponent_def deficit_def)
   show ?thesis unfolding wgrid_setup_def
     apply (rule spec_moreK)
-     apply (rule spec_assertK, use fit(1) bpos k in arith)
+     apply (rule spec_assertK, use fit(1) bpos k j in arith)
      apply (rule spec_bindK[OF grid_mul], hypsubst)
-     apply (rule spec_bindK[OF grid_sub], hypsubst, simp only: e_eq)
+     apply (rule spec_bindK[OF wbatch_power[OF fit(1)[folded eq]]], hypsubst, simp only: eq)
+     apply (rule spec_bindK[OF grid_mul], hypsubst)
+     apply (rule spec_bindK[OF grid_div], hypsubst)
+     apply (rule spec_bindK[OF nth_K[OF slot setup_parts(5)]], hypsubst, simp only: bits_at_x)
+     apply (rule spec_assertK[OF nz])
+     apply (rule spec_bindK[OF grid_sub], hypsubst)
+     apply (rule spec_bindK[OF grid_div], hypsubst, simp only: e_eq)
      apply (rule spec_bindK[OF wbatch_power[OF t]], hypsubst)
      apply (rule spec_assertK, use bound less_exp[of en] nested_balance(1) in arith)
      apply (rule spec_bindK[OF grid_mul], hypsubst)

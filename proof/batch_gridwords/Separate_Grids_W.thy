@@ -149,132 +149,52 @@ proof -
     by simp
 qed
 
-definition wgrid_select :: "bool \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> (nat,ecost) nrest" where
-  "wgrid_select inner h c = MIf inner (doN {
-    le \<leftarrow> SPECc2 ''icmp_sle'' (\<le>) c h;
-    MIf le (RETURN h) (RETURN c) }) (RETURN c)"
-
-sepref_register wgrid_select
-sepref_def wgrid_select_impl is "uncurry2 wgrid_select"
-  :: "bool1_assn\<^sup>k *\<^sub>a (snat_assn' TYPE('l::len2))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
-     \<rightarrow>\<^sub>a snat_assn' TYPE('l)"
-  unfolding wgrid_select_def by sepref_solver
-
-lemma wgrid_select_spec: "wgrid_select inner h c \<le> grid_cost (if inner then max h c else c) 3"
-  unfolding wgrid_select_def
-  apply (rule spec_moreK)
-   apply (rule grid_if[where n="1+(0+1)"])
-    apply (rule spec_bindK[OF grid_le], hypsubst)
-    apply (rule grid_if)
-     apply (rule spec_retK, simp)
-    apply (rule spec_retK, simp add: max_def)
-   apply (rule spec_retK, simp)
-  by simp
-
 type_synonym grid_pair = "grid_config \<times> grid_config"
 
 abbreviation "grid_pair_assn TY \<equiv> grid_config_assn TY \<times>\<^sub>a grid_config_assn TY"
 
-definition wgrid_pair :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> bool
-    \<Rightarrow> (grid_pair,ecost) nrest" where
-  "wgrid_pair TY L g q D inner = doN {
-     ASSERT (384 < max_snat LENGTH('l) \<and> 384*L < max_snat LENGTH('l) \<and> g \<noteq> 0);
-     m \<leftarrow> SPECc2 ''mul'' (*) 384 L;
-     h \<leftarrow> SPECc2 ''udiv'' (div) m g;
-     c \<leftarrow> wgrid_count TY L g q;
-     n \<leftarrow> wgrid_select inner h c;
-     light \<leftarrow> wgrid_make TY D g n;
-     heavy \<leftarrow> wgrid_make TY D g h;
-     RETURN (light,heavy) }"
-
-sepref_register "wgrid_pair TYPE('l::len2)"
-sepref_def wgrid_pair_impl is "uncurry4 (PR_CONST (wgrid_pair TYPE('l::len2)))"
-  :: "(snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
-     *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a bool1_assn\<^sup>k \<rightarrow>\<^sub>a grid_pair_assn TYPE('l)"
-  unfolding PR_CONST_def wgrid_pair_def
-  apply (annot_snat_const "TYPE('l)")
-  by sepref_solver
-
-lemma wgrid_pair_spec:
-  assumes pos: "0 < g" "0 < L" and heavy: "g*h = 384*L"
-    and light: "n = (if inner then max h (capped_count L g q) else capped_count L g q)"
-    and fit: "4*g*h < max_snat LENGTH('l::len2)" "4*g*n < max_snat LENGTH('l)"
-  shows "wgrid_pair TYPE('l) L g q D inner \<le> grid_cost (grid_words D g n,grid_words D g h) 16"
-proof -
-  have gp: "1 \<le> g" using pos by arith
-  have hp: "0 < h" using heavy pos(2) by (cases h) simp_all
-  have eq: "384*L div g = h" by (subst heavy[symmetric]) (use pos(1) in simp)
-  have gfit: "384*L < max_snat LENGTH('l)" using fit(1)[unfolded mult.assoc heavy] by arith
-  have small: "12*L < max_snat LENGTH('l)" using gfit by arith
-  have le: "capped_count L g q \<le> n" unfolding light by simp
-  have npos: "0 < n" by (rule less_le_trans[OF _ le]) (simp add: capped_count_def)
-  have nf: "capped_count L g q < max_snat LENGTH('l)"
-    using fit(2) le mult_le_mono1[OF gp, of n] by (simp only: mult.assoc; arith)
-  note count = wgrid_count_spec[OF pos small nf]
-  note choose = wgrid_select_spec[of inner h "capped_count L g q", folded light]
-  note f = wgrid_make_spec[OF pos(1) npos fit(2)]
-  note t = wgrid_make_spec[OF pos(1) hp fit(1)]
-  show ?thesis unfolding wgrid_pair_def
-    apply (rule spec_moreK)
-     apply (rule spec_assertK, use gfit pos in arith)
-     apply (rule spec_bindK[OF grid_mul], hypsubst)
-     apply (rule spec_bindK[OF grid_div], hypsubst, simp only: eq)
-     apply (rule spec_bindK[OF count], hypsubst)
-     apply (rule spec_bindK[OF choose], hypsubst)
-     apply (rule spec_bindK[OF f], hypsubst)
-     apply (rule spec_bindK[OF t], hypsubst)
-     apply (rule spec_retK[where n=0], rule refl)
-    by simp
-qed
-
 context separate_grids
 begin
 
-text \<open>The local denominator is at most 1536 times L times G0.
-  For the wide one, multiply the bound on J1 by 4 times G1 and
-  use that G1 squared is L. In both cases this is polynomial in L.\<close>
-
 lemma grid_denominators:
-  "4*G0*N0 \<le> 1736*L*G0" "4*G0*H0 \<le> 1736*L*G0"
-  "4*G1*J1 \<le> 1736*L*G0" "4*G1*H1 \<le> 1736*L*G0"
+  "4*G0*N0 \<le> 1736*L*G0" "4*G0*H0 \<le> 1736*L*G0" "4*Go*He \<le> 1736*L*G0"
 proof -
   have gp: "1 \<le> G0" by simp
-  have bp: "b \<le> G0" using less_exp[of "b*2"] by (simp only: power_mult[symmetric]; arith)
   have heavy: "1536*L \<le> 1736*L*G0" using mult_le_mono2[OF gp, of "1736*L"] by arith
-  show "4*G0*H0 \<le> 1736*L*G0" "4*G1*H1 \<le> 1736*L*G0"
-    using heavy by (simp only: mult.assoc balances; arith)+
+  show "4*G0*H0 \<le> 1736*L*G0" using heavy by (simp only: mult.assoc balances; arith)
+  have "4*Go*He = 1536*L" by (simp only: mult_ac power_add[symmetric]; simp)
+  then show "4*Go*He \<le> 1736*L*G0" using heavy by simp
   have "4*G0*N0 \<le> 4*G0*(384*L)" by (rule mult_le_mono2[OF local_count])
   also have "\<dots> = 1536*L*G0" by (simp add: mult_ac)
   finally show "4*G0*N0 \<le> 1736*L*G0" by linarith
-  have j: "J1 \<le> 434*b*G1" using wide_count by arith
-  have "4*G1*J1 \<le> 4*G1*(434*b*G1)" by (rule mult_le_mono2[OF j])
-  also have "\<dots> = 1736*L*b" by (simp add: mult_ac power_add[symmetric])
-  also have "\<dots> \<le> 1736*L*G0" by (rule mult_le_mono2[OF bp])
-  finally show "4*G1*J1 \<le> 1736*L*G0" .
 qed
 
 end
 
-definition wseparate_grids :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> (grid_pair \<times> grid_pair,ecost) nrest" where
+definition wseparate_grids :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> (grid_pair \<times> grid_config,ecost) nrest" where
   "wseparate_grids TY b D = doN {
-     ASSERT (2 < max_snat LENGTH('l) \<and> 4 < max_snat LENGTH('l) \<and> 8 < max_snat LENGTH('l) \<and>
-       2*b < max_snat LENGTH('l) \<and> 4*b < max_snat LENGTH('l) \<and> 8*b < max_snat LENGTH('l));
+     ASSERT (2 < max_snat LENGTH('l) \<and> 5 < max_snat LENGTH('l) \<and> 8 < max_snat LENGTH('l) \<and>
+       2*b < max_snat LENGTH('l) \<and> 5*b < max_snat LENGTH('l) \<and> 8*b < max_snat LENGTH('l));
      a \<leftarrow> SPECc2 ''mul'' (*) 2 b;
-     h \<leftarrow> SPECc2 ''mul'' (*) 4 b;
+     h \<leftarrow> SPECc2 ''mul'' (*) 5 b;
      k \<leftarrow> SPECc2 ''mul'' (*) 8 b;
-     ASSERT (1 \<le> h);
-     q \<leftarrow> SPECc2 ''sub'' (-) h 1;
      g \<leftarrow> wpub_pow2 TY a;
      t \<leftarrow> wpub_pow2 TY h;
      L \<leftarrow> wpub_pow2 TY k;
-     u \<leftarrow> wgrid_pair TY L g k D True;
-     v \<leftarrow> wgrid_pair TY L t q D False;
-     RETURN (u,v) }"
+     ASSERT (384 < max_snat LENGTH('l) \<and> 384*L < max_snat LENGTH('l) \<and> b \<noteq> 0 \<and> g \<noteq> 0 \<and> t \<noteq> 0);
+     m \<leftarrow> SPECc2 ''mul'' (*) 384 L;
+     n \<leftarrow> SPECc2 ''udiv'' (div) m b;
+     l \<leftarrow> SPECc2 ''udiv'' (div) m g;
+     r \<leftarrow> SPECc2 ''udiv'' (div) m t;
+     local \<leftarrow> wgrid_make TY D g n;
+     center \<leftarrow> wgrid_make TY D g l;
+     seed \<leftarrow> wgrid_make TY D t r;
+     RETURN ((local,center),seed) }"
 
 sepref_register "wseparate_grids TYPE('l::len2)"
 sepref_def wseparate_grids_impl is "uncurry (PR_CONST (wseparate_grids TYPE('l::len2)))"
   :: "(snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
-     \<rightarrow>\<^sub>a grid_pair_assn TYPE('l) \<times>\<^sub>a grid_pair_assn TYPE('l)"
+     \<rightarrow>\<^sub>a grid_pair_assn TYPE('l) \<times>\<^sub>a grid_config_assn TYPE('l)"
   unfolding PR_CONST_def wseparate_grids_def
   apply (annot_snat_const "TYPE('l)")
   by sepref_solver
@@ -283,38 +203,46 @@ context separate_grids
 begin
 
 abbreviation "separate_words D \<equiv>
-  ((grid_words D G0 N0,grid_words D G0 H0), (grid_words D G1 J1,grid_words D G1 H1))"
+  ((grid_words D G0 N0,grid_words D G0 H0), grid_words D Go He)"
 
 lemma wseparate_grids_spec:
   assumes fit: "1736*L*G0 < max_snat LENGTH('l::len2)"
   shows "wseparate_grids TYPE('l) b D \<le> grid_cost (separate_words D) 39"
 proof -
   let ?M = "max_snat LENGTH('l)"
-  have pos: "0 < G0" "0 < G1" "0 < L" "1 \<le> G0" by simp_all
-  have bound: "L < ?M" using mult_le_mono2[OF pos(4), of "1736*L"] fit by arith
-  have g: "G0 < ?M" "G1 < ?M" by (rule le_less_trans[OF _ bound], rule power_increasing, simp, simp)+
-  have pow: "(2::nat)^(2*b) = G0" "(2::nat)^(4*b) = G1" "(2::nat)^(8*b) = L"
+  have pos: "0 < G0" "0 < Go" "0 < L" "1 \<le> G0" "0 < N0" "0 < H0" "0 < He"
+    by (simp_all add: less_max_iff_disj)
+  have bound: "384*L < ?M" "L < ?M" using mult_le_mono2[OF pos(4), of "1736*L"] fit by arith+
+  have g: "G0 < ?M" "Go < ?M" by (rule le_less_trans[OF _ bound(2)], rule power_increasing, simp, simp)+
+  have pow: "(2::nat)^(2*b) = G0" "(2::nat)^(5*b) = Go" "(2::nat)^(8*b) = L"
     by (simp only: power_mult[symmetric] mult.commute)+
-  have q: "4*b-1 = Suc e" using bpos unfolding grid_exponent_def by arith
   have k: "8*b < ?M" using less_exp[of "8*b"] bound unfolding pow(3) by arith
-  have n: "N0 = (if True then max H0 (capped_count L G0 (8*b)) else capped_count L G0 (8*b))" by simp
-  have j: "J1 = (if False then max H1 (capped_count L G1 (Suc e)) else capped_count L G1 (Suc e))" by simp
+  have local: "384*L div G0 = H0" by (subst balances(3)[symmetric]) simp
+  have seed: "384*L div Go = He"
+  proof -
+    have "384*L = He*Go" by (simp only: mult.assoc nested_widths(4))
+    then show ?thesis by (subst \<open>384*L = He*Go\<close>) simp
+  qed
   note f = le_less_trans[OF _ fit]
-  note left = wgrid_pair_spec[OF pos(1,3) balances(3) n f[OF grid_denominators(2)] f[OF grid_denominators(1)]]
-  note right = wgrid_pair_spec[OF pos(2,3) balances(4) j f[OF grid_denominators(4)] f[OF grid_denominators(3)]]
+  note left = wgrid_make_spec[OF pos(1,5) f[OF grid_denominators(1)], unfolded local_balance(1)]
+  note center = wgrid_make_spec[OF pos(1,6) f[OF grid_denominators(2)]]
+  note right = wgrid_make_spec[OF pos(2,7) f[OF grid_denominators(3)]]
   note p = wbatch_power[OF g(1)[folded pow(1)]]
   note r = wbatch_power[OF g(2)[folded pow(2)]]
-  note s = wbatch_power[OF bound[folded pow(3)]]
+  note s = wbatch_power[OF bound(2)[folded pow(3)]]
   show ?thesis unfolding wseparate_grids_def
     apply (rule spec_moreK)
      apply (rule spec_assertK, use k bpos in arith)
      apply (rule spec_bindK[OF grid_mul], hypsubst)+
-     apply (rule spec_assertK, use bpos in arith)
-     apply (rule spec_bindK[OF grid_sub], hypsubst)
      apply (rule spec_bindK[OF p], hypsubst)
      apply (rule spec_bindK[OF r], hypsubst)
-     apply (rule spec_bindK[OF s], hypsubst, simp only: q pow)
+     apply (rule spec_bindK[OF s], hypsubst, simp only: pow)
+     apply (rule spec_assertK, use bpos bound pos in arith)
+     apply (rule spec_bindK[OF grid_mul], hypsubst)
+     apply (rule spec_bindK[OF grid_div], hypsubst)+
+     apply (simp only: local_balance(1) local seed)
      apply (rule spec_bindK[OF left], hypsubst)
+     apply (rule spec_bindK[OF center], hypsubst)
      apply (rule spec_bindK[OF right], hypsubst)
      apply (rule spec_retK[where n=0], rule refl)
     by simp
