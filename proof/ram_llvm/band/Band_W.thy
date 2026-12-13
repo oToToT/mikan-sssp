@@ -3619,7 +3619,87 @@ proof (rule simr_step)
   show "blk_nd \<le> 1 *m K" using K by simp
 qed
 
-lemma whsets_full_simr:
+text \<open>Choose both cut indices with the usual heavy grid. The divisor
+  supplied to the radius routine affects only the peel endpoints.
+  The three padded children and their exact cores are unchanged.\<close>
+
+definition whsets_at :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat
+    \<Rightarrow> (nat \<times> nat) list \<Rightarrow> (nat \<times> nat) list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> (wnode \<times> nat list \<times> nat list, ecost) nrest" where
+  "whsets_at TY den mass D d g h hs Ps np T pts qts pa qa = doN {
+     i \<leftarrow> wpick TY mass pts D g h hs T;
+     j \<leftarrow> wpick TY mass qts D g h hs T;
+     pa \<leftarrow> wposw TY pts pa;
+     qa \<leftarrow> wposw TY qts qa;
+     (hw, ri, ri1, rih, ril, rj, rj1, rjh, rjl) \<leftarrow> wrads TY D den hs i j;
+     (coc, x1) \<leftarrow> wadv TY mass pts ri (0, 0);
+     (cop, x2) \<leftarrow> wadv TY mass pts ri1 (0, 0);
+     (cph, x3) \<leftarrow> wadv TY mass pts rih (0, 0);
+     (cpl, x4) \<leftarrow> wadv TY mass pts ril (0, 0);
+     (cic, x5) \<leftarrow> wadv TY mass qts rj (0, 0);
+     (cip, x6) \<leftarrow> wadv TY mass qts rj1 (0, 0);
+     (cqh, x7) \<leftarrow> wadv TY mass qts rjh (0, 0);
+     (cql, x8) \<leftarrow> wadv TY mass qts rjl (0, 0);
+     nl \<leftarrow> wsel hw ri cpl;
+     ml \<leftarrow> wsel hw rj cql;
+     k1 \<leftarrow> wfilt TY Ps np pa qa True cop 0 False 0 cic;
+     k2 \<leftarrow> wfilt TY Ps np pa qa True cop 0 True cip 0;
+     (k3, k3') \<leftarrow> wfilt2 TY Ps np pa qa False 0 coc False 0 0;
+     o1 \<leftarrow> wfilt TY Ps np pa qa True coc 0 False 0 cic;
+     o2 \<leftarrow> wfilt TY Ps np pa qa True coc 0 True cqh ml;
+     o3 \<leftarrow> wfilt TY Ps np pa qa True coc 0 True cic 0;
+     o4 \<leftarrow> wfilt TY Ps np pa qa True cph nl False 0 0;
+     pa \<leftarrow> wposc TY pts pa;
+     qa \<leftarrow> wposc TY qts qa;
+     nd \<leftarrow> wnode TY D d h hs hw k1 k2 k3 o1 o2 o3 o4 k3';
+     RETURN (nd, pa, qa) }"
+
+sepref_register "whsets_at TYPE('l::len2)"
+
+sepref_def whsets_at_impl is "uncurry13 (PR_CONST (whsets_at TYPE('l::len2)))"
+  :: "(snat_assn' TYPE('l::len2))\<^sup>k *\<^sub>a (array_assn (snat_assn' TYPE('l::len2)))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
+      *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
+      *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
+      *\<^sub>a (bkt_assn TYPE('l))\<^sup>k *\<^sub>a (bkt_assn TYPE('l))\<^sup>k *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>d
+      *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>d
+      \<rightarrow>\<^sub>a wnode_assn TYPE('l) \<times>\<^sub>a array_assn (snat_assn' TYPE('l)) \<times>\<^sub>a array_assn (snat_assn' TYPE('l))"
+  unfolding PR_CONST_def whsets_at_def
+  apply (annot_snat_const "TYPE('l)")
+  by sepref_solver
+
+definition ghsets_at :: "nat \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> helem list
+    \<Rightarrow> helem list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> (rnode \<times> nat list \<times> nat list) tick" where
+  "ghsets_at den mass Ps D d g h hs T ps qs pa qa = do {
+     i \<leftarrow> gpick mass ps D g h hs T;
+     j \<leftarrow> gpick mass qs D g h hs T;
+     pa1 \<leftarrow> rposw ps pa;
+     qa1 \<leftarrow> rposw qs qa;
+     (hw, ri, ri1, rih, ril, rj, rj1, rjh, rjl) \<leftarrow> step 9 (D div (4 * den), hvr D hs i, hvr D hs (Suc i),
+        hvr D hs i + D div (4 * den), hvr D hs i - D div (4 * den), hvr D hs j, hvr D hs (Suc j),
+        hvr D hs j + D div (4 * den), hvr D hs j - D div (4 * den));
+     coc \<leftarrow> adv mass ps ri (0, 0);
+     cop \<leftarrow> adv mass ps ri1 (0, 0);
+     cph \<leftarrow> adv mass ps rih (0, 0);
+     cpl \<leftarrow> adv mass ps ril (0, 0);
+     cic \<leftarrow> adv mass qs rj (0, 0);
+     cip \<leftarrow> adv mass qs rj1 (0, 0);
+     cqh \<leftarrow> adv mass qs rjh (0, 0);
+     cql \<leftarrow> adv mass qs rjl (0, 0);
+     nl \<leftarrow> step 4 (if hw \<le> ri then fst cpl else 0);
+     ml \<leftarrow> step 4 (if hw \<le> rj then fst cql else 0);
+     k1 \<leftarrow> step (8 * length Ps + 1) (hfilt True (fst cop) 0 False 0 (fst cic) pa1 qa1 Ps);
+     k2 \<leftarrow> step (8 * length Ps + 1) (hfilt True (fst cop) 0 True (fst cip) 0 pa1 qa1 Ps);
+     k3 \<leftarrow> step (8 * length Ps + 2) (hfilt False 0 (fst coc) False 0 0 pa1 qa1 Ps);
+     o1 \<leftarrow> step (8 * length Ps + 1) (hfilt True (fst coc) 0 False 0 (fst cic) pa1 qa1 Ps);
+     o2 \<leftarrow> step (12 * length Ps + 1) (hfilt True (fst coc) 0 True (fst cqh) ml pa1 qa1 Ps);
+     o3 \<leftarrow> step (8 * length Ps + 1) (hfilt True (fst coc) 0 True (fst cic) 0 pa1 qa1 Ps);
+     o4 \<leftarrow> step (8 * length Ps + 1) (hfilt True (fst cph) nl False 0 0 pa1 qa1 Ps);
+     pa2 \<leftarrow> rposc ps pa1;
+     qa2 \<leftarrow> rposc qs qa1;
+     nd \<leftarrow> step 1 (RNode Ps [(k1, d), (k2, d div 2), (k3, d)] (Suc (D div hs)) (128 * hs)
+        [(Some 0, o1), (None, o2), (Some 1, o3), (None, o4), (Some 2, k3)] hw (512 * h));
+     tret (nd, pa2, qa2) }"
+
+lemma whsets_at_full_simr:
   fixes K :: "(char list, nat) acost"
   assumes P: "ps = map hrec pts" "qs = map hrec qts"
     and V: "\<forall>x\<in>set pts. snd x < length mass" "\<forall>x\<in>set qts. snd x < length mass"
@@ -3632,9 +3712,10 @@ lemma whsets_full_simr:
     and K: "Ka \<le> K" "blk_gr \<le> K" "blk_gh \<le> K" "blk_gc + cost ''if'' 1 + cost ''call'' 1 \<le> K" "blk_k0 \<le> K"
       "blk_k1 \<le> K" "cost ''if'' 1 \<le> K" "blk_pw + for_it_cost \<le> K" "blk_pc + for_it_cost \<le> K" "for_exit_cost \<le> K"
       "blk_rd \<le> K" "blk_sl \<le> K" "blk_fb + for_it_cost \<le> K" "cost'_narray_new 0 + for_exit_cost \<le> K" "blk_nd \<le> K"
+    and den: "4 * den < max_snat LENGTH('l)"
     and wfK: "wfR2 K"
-  shows "simr (\<lambda>r v. v = hab Ps r \<and> wnode_full (fst r)) (K + cost ''if'' 1) (ghsets mass Ps D d g h hs T ps qs pa qa)
-    (whsets TYPE('l) mass D d g h hs Ps np T pts qts pa qa)"
+  shows "simr (\<lambda>r v. v = hab Ps r \<and> wnode_full (fst r)) (K + cost ''if'' 1) (ghsets_at den mass Ps D d g h hs T ps qs pa qa)
+    (whsets_at TYPE('l) den mass D d g h hs Ps np T pts qts pa qa)"
 proof -
   let ?K = "K + cost ''if'' 1"
   have up: "simr R K p q \<Longrightarrow> simr R ?K p q" for R and p :: "'x tick" and q by (erule simr_mono) (rule K_le_if)
@@ -3651,17 +3732,17 @@ proof -
   note QK = wpick_simr[OF P(2) V(2) B(3,4,5) F(1,2) F4 F(4) hs g1 K(1-7) wfK]
   have K4: "blk_pw + for_it_cost \<le> 4 *m K" "blk_pc + for_it_cost \<le> 4 *m K" "for_exit_cost \<le> 1 *m K"
     using le_nK[OF K(8), of 4] le_nK[OF K(9), of 4] K(10) by simp_all
-  have RD: "simr (=) K (step 9 (D div (4 * h), hvr D hs i, hvr D hs (Suc i), hvr D hs i + D div (4 * h), hvr D hs i - D div (4 * h),
-      hvr D hs j, hvr D hs (Suc j), hvr D hs j + D div (4 * h), hvr D hs j - D div (4 * h))) (wrads TYPE('l) D h hs i j)"
+  have RD: "simr (=) K (step 9 (D div (4 * den), hvr D hs i, hvr D hs (Suc i), hvr D hs i + D div (4 * den), hvr D hs i - D div (4 * den),
+      hvr D hs j, hvr D hs (Suc j), hvr D hs j + D div (4 * den), hvr D hs j - D div (4 * den))) (wrads TYPE('l) D den hs i j)"
     if i: "i < hs" and j: "j < hs" for i j
   proof (rule simr_step[where R = "(=)", OF wrads_spec])
     have di: "D * (hs + Suc i) \<le> D * (hs + hs)" "D * (hs + Suc j) \<le> D * (hs + hs)" using i j by (intro mult_le_mono2; simp)+
     have hv: "hvr D hs i \<le> 2 * D" "hvr D hs j \<le> 2 * D" using i j hs4(4) by (intro hvr_le; simp)+
-    have dv: "D div (4 * h) \<le> D" by simp
-    show "4 * h < max_snat LENGTH('l)" "Suc i < max_snat LENGTH('l)" "Suc j < max_snat LENGTH('l)"
-      "hs + Suc i < max_snat LENGTH('l)" "hs + Suc j < max_snat LENGTH('l)" using i j hs4 F(2) by linarith+
+    have dv: "D div (4 * den) \<le> D" by simp
+    show "4 * den < max_snat LENGTH('l)" "Suc i < max_snat LENGTH('l)" "Suc j < max_snat LENGTH('l)"
+      "hs + Suc i < max_snat LENGTH('l)" "hs + Suc j < max_snat LENGTH('l)" using i j hs4 F(2) den by linarith+
     show "D * (hs + Suc i) < max_snat LENGTH('l)" "D * (hs + Suc j) < max_snat LENGTH('l)" using di F(1) by linarith+
-    show "hvr D hs i + D div (4 * h) < max_snat LENGTH('l)" "hvr D hs j + D div (4 * h) < max_snat LENGTH('l)"
+    show "hvr D hs i + D div (4 * den) < max_snat LENGTH('l)" "hvr D hs j + D div (4 * den) < max_snat LENGTH('l)"
       using hv dv DD F(1) by linarith+
     show "4 < max_snat LENGTH('l)" by (rule F4)
     show "blk_rd \<le> 9 *m K" by (rule le_nK[OF K(11)]) simp
@@ -3699,7 +3780,7 @@ proof -
   note ND = wnode_full_simr[OF F(3,5,6) Dh K(15)]
   note GL = gpick_lt[OF g1 h1 hs]
   show ?thesis
-    unfolding ghsets_def whsets_def
+    unfolding ghsets_at_def whsets_at_def
     apply (rule simr_bind[OF PK[of T]])
     apply hypsubst
     apply (rule simr_bind[OF QK[of T]])
@@ -3739,6 +3820,61 @@ proof -
     by (simp add: hab_def)
 qed
 
+lemma whsets_full_simr:
+  fixes K :: "(char list, nat) acost"
+  assumes P: "ps = map hrec pts" "qs = map hrec qts"
+    and V: "\<forall>x\<in>set pts. snd x < length mass" "\<forall>x\<in>set qts. snd x < length mass"
+    and B: "length ps \<le> B" "vol_pts mass ps \<le> B" "length qs \<le> B" "vol_pts mass qs \<le> B" "B < max_snat LENGTH('l::len2)"
+    and F: "D * (hs + hs) < max_snat LENGTH('l)" "hs + hs < max_snat LENGTH('l)" "512 < max_snat LENGTH('l)"
+      "4 * g < max_snat LENGTH('l)" "128 * hs < max_snat LENGTH('l)" "512 * h < max_snat LENGTH('l)"
+    and hs: "hs = 4 * g * h" and g1: "1 \<le> g" and h1: "1 \<le> h"
+    and pa: "\<forall>x\<in>set pts. snd x < length pa" and qa: "\<forall>x\<in>set qts. snd x < length qa"
+    and np: "np = length Ps" "np + np + 1 < max_snat LENGTH('l)" and VP: "\<forall>v\<in>set Ps. v < length pa \<and> v < length qa"
+    and K: "Ka \<le> K" "blk_gr \<le> K" "blk_gh \<le> K" "blk_gc + cost ''if'' 1 + cost ''call'' 1 \<le> K" "blk_k0 \<le> K"
+      "blk_k1 \<le> K" "cost ''if'' 1 \<le> K" "blk_pw + for_it_cost \<le> K" "blk_pc + for_it_cost \<le> K" "for_exit_cost \<le> K"
+      "blk_rd \<le> K" "blk_sl \<le> K" "blk_fb + for_it_cost \<le> K" "cost'_narray_new 0 + for_exit_cost \<le> K" "blk_nd \<le> K"
+    and wfK: "wfR2 K"
+  shows "simr (\<lambda>r v. v = hab Ps r \<and> wnode_full (fst r)) (K + cost ''if'' 1) (ghsets mass Ps D d g h hs T ps qs pa qa)
+    (whsets TYPE('l) mass D d g h hs Ps np T pts qts pa qa)"
+proof -
+  have dfit: "4 * h < max_snat LENGTH('l)" using F(6) by linarith
+  note A = whsets_at_full_simr[OF P V B F hs g1 h1 pa qa np VP K dfit wfK]
+  show ?thesis using A unfolding whsets_at_def ghsets_at_def whsets_def ghsets_def .
+qed
+
+definition wheavy_at :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat list
+    \<Rightarrow> nat list \<Rightarrow> int list \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat
+    \<Rightarrow> bool list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> wws \<Rightarrow> (wnode \<times> bool list \<times> nat list \<times> nat list \<times> wws, ecost) nrest" where
+  "wheavy_at TY den r lt sa1 ta1 ea1 sa2 ta2 ea2 cst mass D d g h hs Ps np s ua pa qa ws = (case ws of (lab, seen, qm, t) \<Rightarrow> doN {
+     T \<leftarrow> wsum TY mass Ps np;
+     ua \<leftarrow> wmark TY Ps np True ua;
+     cd \<leftarrow> wcd TY D;
+     (lab, seen, qm, pts, f1, n1) \<leftarrow> wsearch TY r lt sa1 ta1 ea1 cst ua mass cd t s T lab seen qm;
+     t1 \<leftarrow> wsuc TY t;
+     (lab, seen, qm, qts, f2, n2) \<leftarrow> wsearch TY r lt sa2 ta2 ea2 cst ua mass cd t1 s T lab seen qm;
+     (nd, pa, qa) \<leftarrow> whsets_at TY den mass D d g h hs Ps np T pts qts pa qa;
+     ua \<leftarrow> wunmk TY Ps np pts qts ua;
+     t2 \<leftarrow> wsuc TY t1;
+     RETURN (nd, ua, pa, qa, (lab, seen, qm, t2)) })"
+
+sepref_register "wheavy_at TYPE('l::len2)"
+
+abbreviation "uncurry22_grid f \<equiv> uncurry (uncurry21 f)"
+
+sepref_def wheavy_at_impl is "uncurry22_grid (PR_CONST (wheavy_at TYPE('l::len2)))"
+  :: "(snat_assn' TYPE('l::len2))\<^sup>k *\<^sub>a (snat_assn' TYPE('l::len2))\<^sup>k *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>k
+      *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>k *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>k *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>k
+      *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>k *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>k *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>k
+      *\<^sub>a (array_assn (sint_assn' TYPE('l)))\<^sup>k *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>k
+      *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
+      *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
+      *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (array_assn bool1_assn)\<^sup>d *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>d
+      *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>d *\<^sub>a (wws_assn TYPE('l))\<^sup>d
+      \<rightarrow>\<^sub>a wnode_assn TYPE('l) \<times>\<^sub>a array_assn bool1_assn \<times>\<^sub>a array_assn (snat_assn' TYPE('l))
+        \<times>\<^sub>a array_assn (snat_assn' TYPE('l)) \<times>\<^sub>a wws_assn TYPE('l)"
+  unfolding PR_CONST_def wheavy_at_def
+  by sepref_solver
+
 context band_ram
 begin
 
@@ -3748,15 +3884,34 @@ definition hvrel_full where
 definition shrel_full where
   "shrel_full K Ps x y \<longleftrightarrow> shrel K Ps x y \<and> wnode_full (fst x)"
 
-theorem wheavy_full_simr:
+definition gheavy_at :: "nat \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> bool list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> wstate \<Rightarrow>
+    (rnode \<times> bool list \<times> nat list \<times> nat list \<times> wstate) tick" where
+  gheavy_at_flat: "gheavy_at den Ps s ua pa qa ws = (case ws of (lab, seen, q, t) \<Rightarrow> do {
+     T \<leftarrow> Tick.tsum 2 ((!) mass) Ps 0;
+     ua1 \<leftarrow> tfoldl 3 (\<lambda>v a. a[v := True]) Ps ua;
+     cd \<leftarrow> step 1 (int (2*D));
+     r1 \<leftarrow> search_ram.rsearch (st True) (to True) (eid True) cst (\<lambda>v. v < N \<and> ua1 ! v) mass s cd t r ltb
+       T lab seen q;
+     t1 \<leftarrow> step 1 (Suc t);
+     r2 \<leftarrow> search_ram.rsearch (st False) (to False) (eid False) cst (\<lambda>v. v < N \<and> ua1 ! v) mass s cd t1
+       r ltb T (fst r1) (fst (snd r1)) (fst (snd (snd r1)));
+     x \<leftarrow> ghsets_at den mass Ps D d B.bG B.bH B.hS T (fst (snd (snd (snd r1)))) (fst (snd (snd (snd r2)))) pa qa;
+     ua2 \<leftarrow> tfoldl 3 (\<lambda>v a. a[v := False]) Ps ua1;
+     t2 \<leftarrow> step 1 (Suc t1);
+     tret (fst x, ua2, fst (snd x), snd (snd x), (fst r2, fst (snd r2), fst (snd (snd r2)), t2)) })"
+
+lemmas gheavy_at_def = gheavy_at_flat[unfolded tsum0_eq tmark_eq]
+
+theorem wheavy_at_full_simr:
   fixes ws :: wstate and wsm :: wws
   assumes P: "P \<subseteq> V" and s: "s \<in> P" and Ps: "sorted_wrt (<) Ps" "set Ps = P"
     and ua: "cleared ua" and pa: "zeroed pa" and qa: "zeroed qa" and ws: "ws_ok ws" and R0: "wsr RK.K wsm ws"
-    and C: "bconst B" and tB: "ep ws + ttime (rheavy Ps s ua pa qa ws) \<le> B"
+    and C: "bconst B" and tB: "Suc (Suc (ep ws)) \<le> B"
+    and den: "4 * den < max_snat LENGTH('l)"
     and fit: "(B + 8) * (B + 8) * (B + 8) < max_snat LENGTH('l::len2)" "2 ^ r < max_snat LENGTH('l)"
     and ml: "length mass = N" and np: "np = length Ps"
-  shows "simr (hvrel_full RK.K Ps) Kh (rheavy Ps s ua pa qa ws)
-    (wheavy TYPE('l) r ltb (st True) (to True) (eid True) (st False) (to False) (eid False) cst mass D d B.bG B.bH B.hS
+  shows "simr (hvrel_full RK.K Ps) Kh (gheavy_at den Ps s ua pa qa ws)
+    (wheavy_at TYPE('l) den r ltb (st True) (to True) (eid True) (st False) (to False) (eid False) cst mass D d B.bG B.bH B.hS
       Ps np s ua pa qa wsm)"
 proof -
   obtain lab seen q t where e: "ws = (lab, seen, q, t)" by (cases ws)
@@ -3788,8 +3943,7 @@ proof -
   note M1 = fold_mark[OF u0(1) PsN, of True]
   have m1: "marked ?ua1 = P" using M1 u0(2) PN Ps(2) by (auto simp: marked_def)
   have l1: "length ?ua1 = N" using M1 by simp
-  have t2: "2 \<le> ttime (rheavy Ps s ua pa qa ws)" unfolding rheavy_def e prod.case tick_simps by linarith
-  have tB2: "Suc (Suc t) \<le> B" using tB t2 e by simp
+  have tB2: "Suc (Suc t) \<le> B" using tB e by simp
   have okU: "(\<lambda>v. v < N \<and> ?ua1 ! v) = (\<lambda>v. v \<in> P)" using m1 by (auto simp: marked_def)
   interpret S1: search_ram N "st True" "to True" "eid True" cst "\<lambda>v. v < N \<and> ?ua1 ! v" mass s "int (2*D)" t r k w ltb
     unfolding okU by (rule ram_search[OF P s])
@@ -3832,8 +3986,8 @@ proof -
     show "128 * B.hS < max_snat LENGTH('l)" "512 * B.bH < max_snat LENGTH('l)" using F(6,8) BM by linarith+
   qed
   have VP: "\<forall>v\<in>set Ps. v < length pa \<and> v < length qa" using PsN pq by auto
-  have HS: "simr (\<lambda>r v. v = hab Ps r \<and> wnode_full (fst r)) Kh (rhsets Ps ?T (map hrec p1) (map hrec p2) pa qa)
-      (whsets TYPE('l) mass D d B.bG B.bH B.hS Ps np ?T p1 p2 pa qa)"
+  have HS: "simr (\<lambda>r v. v = hab Ps r \<and> wnode_full (fst r)) Kh (ghsets_at den mass Ps D d B.bG B.bH B.hS ?T (map hrec p1) (map hrec p2) pa qa)
+      (whsets_at TYPE('l) den mass D d B.bG B.bH B.hS Ps np ?T p1 p2 pa qa)"
     if p1: "ps1 = map hrec p1" and p2: "ps2 = map hrec p2" for p1 p2
   proof -
     have sn: "\<forall>x\<in>set p1. snd x < N" "\<forall>x\<in>set p2. snd x < N"
@@ -3847,8 +4001,8 @@ proof -
       "\<forall>x\<in>set p1. snd x < length pa" "\<forall>x\<in>set p2. snd x < length qa" using sn ml pq by simp_all
     have Bs: "length (map hrec p1) \<le> B" "vol_pts mass (map hrec p1) \<le> B" "length (map hrec p2) \<le> B"
       "vol_pts mass (map hrec p2) \<le> B" using A1(7,9) B2(1,3) TB unfolding p1 p2 by linarith+
-    note W = whsets_full_simr[OF refl refl V(1,2) Bs BM HF hs g1 V(3,4) np npm(2) VP Khs_parts wfR2_Khs]
-    show ?thesis by (rule simr_mono[OF simr_slower[OF W rhsets_ghsets(1) rhsets_ghsets(2)] Kh_parts(2)])
+    note W = whsets_at_full_simr[OF refl refl V(1,2) Bs BM HF hs g1 V(3,4) np npm(2) VP Khs_parts den wfR2_Khs]
+    show ?thesis by (rule simr_mono[OF W Kh_parts(2)])
   qed
   have Kn: "blk_sb + for_it_cost \<le> 2 *m Kh" "blk_mk + for_it_cost \<le> 3 *m Kh" "for_exit_cost \<le> 1 *m Kh"
     using le_nK[OF Kh_parts(3), of 2] le_nK[OF Kh_parts(4), of 3] Kh_parts(5) by simp_all
@@ -3864,7 +4018,7 @@ proof -
   have tt: "t + 1 < max_snat LENGTH('l)" "Suc t + 1 < max_snat LENGTH('l)" using tB2 BM by linarith+
   note SU1 = wsuc_simr[OF tt(1) Kh_parts(7)] and SU2 = wsuc_simr[OF tt(2) Kh_parts(7)]
   show ?thesis
-    unfolding rheavy_def wheavy_def e em prod.case
+    unfolding gheavy_at_def wheavy_at_def e em prod.case
     apply (rule simr_bind_eq[OF SM])
     apply (simp only: tick_simps TT)
     apply (rule simr_bind_eq[OF MK])
@@ -3893,6 +4047,31 @@ proof -
     apply (simp only: tick_simps)
     apply (rule simr_ret)
     by (simp add: hvrel_full_def hvrel_def wsr_def)
+qed
+
+theorem wheavy_full_simr:
+  fixes ws :: wstate and wsm :: wws
+  assumes P: "P \<subseteq> V" and s: "s \<in> P" and Ps: "sorted_wrt (<) Ps" "set Ps = P"
+    and ua: "cleared ua" and pa: "zeroed pa" and qa: "zeroed qa" and ws: "ws_ok ws" and R0: "wsr RK.K wsm ws"
+    and C: "bconst B" and tB: "ep ws + ttime (rheavy Ps s ua pa qa ws) \<le> B"
+    and fit: "(B + 8) * (B + 8) * (B + 8) < max_snat LENGTH('l::len2)" "2 ^ r < max_snat LENGTH('l)"
+    and ml: "length mass = N" and np: "np = length Ps"
+  shows "simr (hvrel_full RK.K Ps) Kh (rheavy Ps s ua pa qa ws)
+    (wheavy TYPE('l) r ltb (st True) (to True) (eid True) (st False) (to False) (eid False) cst mass D d B.bG B.bH B.hS
+      Ps np s ua pa qa wsm)"
+proof -
+  have time: "Suc (Suc (ep ws)) \<le> B"
+    using tB by (cases ws rule: prod_cases4) (simp add: rheavy_def)
+  have den: "4 * B.bH < max_snat LENGTH('l)" using bconst_facts(8)[OF C] cube_fit(1)[OF fit(1)] by linarith
+  note G = wheavy_at_full_simr[OF P s Ps ua pa qa ws R0 C time den fit ml np]
+  have eq: "ghsets_at B.bH mass Ps D d B.bG B.bH B.hS T ps qs pa qa =
+      ghsets mass Ps D d B.bG B.bH B.hS T ps qs pa qa" for T ps qs
+    by (simp only: ghsets_at_def ghsets_def)
+  show ?thesis
+    apply (rule simr_slower[OF G[unfolded wheavy_at_def whsets_at_def, folded whsets_def wheavy_def]])
+    subgoal by (cases ws rule: prod_cases4) (simp only: rheavy_def gheavy_at_def eq prod.case tick_simps rhsets_ghsets(1))
+    subgoal by (cases ws rule: prod_cases4) (simp add: rheavy_def gheavy_at_def eq rhsets_ghsets(2))
+    done
 qed
 
 lemma wside_full_spec:
@@ -4289,7 +4468,7 @@ lemmas wshape_full_llvm = llvm_costed_refinement[
 end
 
 lemmas [band_word_checks] =
-  wnab_full_recover band_ram.wheavy_full_simr
+  wnab_full_recover band_ram.wheavy_full_simr band_ram.wheavy_at_full_simr
   band_ram.wshape_full_simr band_ram.wshape_full_llvm
 
 subsection \<open>The runtime lengths of the two layout tables\<close>
