@@ -514,3 +514,11 @@ session Mikan_Batch_Driver in batch_driver = Mikan_Batch_Layout +
     Batch_Iteration_W
     Batch_Chain_W
     Batch_Driver_Bill
+
+session Mikan_Batch_Wide in batch_wide = Mikan_Batch_Driver +
+  description "Ordering and packing all retained cuts for the wide merge."
+  options [browser_info = false]
+  theories
+    Batch_Order
+    Batch_Packed
+    Batch_Arrays_W
