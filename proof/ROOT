@@ -467,3 +467,4 @@ session Mikan_Batch_LLVM in batch_llvm = Mikan_Deep_LLVM +
     Batch_Slices_W
     Batch_View_W
     Batch_Rows_W
+    Batch_Search_Cost_W
