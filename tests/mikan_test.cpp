@@ -174,6 +174,34 @@ void rounding_and_recursion() {
   compare(g, 0);
 }
 
+void scaling_benchmark_path() {
+  DirectedGraph graph(80);
+  for (Vertex i = 1; i < 80; ++i) graph.add_edge(i - 1, i, -1);
+  graph.add_edge(0, 2, -1); // force modulus one
+  check(reference::aligned_shortest_paths(graph, 0).stats.alternating_scan_solved,
+        "benchmark fixture missed the input-order shortcut");
+  check(detail::dense_from_sparse(graph, 0).stats.ordered_scan_solved,
+        "benchmark fixture missed the DFS-order shortcut");
+  for (bool cycle : {false, true}) {
+    if (cycle) graph.add_edge(79, 0, 0);
+    for (auto split : {detail::Split::aligned, detail::Split::exact, detail::Split::local}) {
+      const auto result = detail::scaling_only(graph, 0, split);
+      const auto &stats = result.stats;
+      check(!stats.alternating_passes && !stats.queue_scan_solved && !stats.ordered_scan_solved &&
+            stats.integer_scales && stats.recursion_calls, "benchmark bypassed scaling");
+      check((result.sssp.status == SsspStatus::reachable_negative_cycle) == cycle,
+            "benchmark cycle status");
+      check_witness(graph, 0, result);
+      if (!cycle)
+        for (Vertex i = 0; i < 80; ++i) {
+          const auto &d = result.sssp.distance.at(i);
+          check(d.kind == DistanceKind::finite && d.value == -static_cast<Weight>(i),
+                "benchmark distance");
+        }
+    }
+  }
+}
+
 void radix_records() {
   using Queue = detail::BallRadixQueue;
   std::mt19937 rng(20261207);
@@ -480,6 +508,7 @@ int main() {
     mikan::detail::verify_band_for_testing();
     mikan::detail::verify_deep_for_testing();
     mikan::detail::verify_residue_scaling_for_testing();
+    scaling_benchmark_path();
     radix_records();
     veb_records();
     aligned_records();

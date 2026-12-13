@@ -2660,7 +2660,8 @@ void verify_integer_overlap_for_testing() {
 
 static SparseSolverResult compact_distances(const DirectedGraph &input, Vertex source,
                                             SolverStats initial_stats, unsigned cutoff = 0,
-                                            Constructor constructor = Constructor::batch) {
+                                            Constructor constructor = Constructor::batch,
+                                            bool try_ordered = true) {
   if (source >= input.vertex_count()) {
     throw std::out_of_range("source vertex is outside the graph");
   }
@@ -2671,7 +2672,7 @@ static SparseSolverResult compact_distances(const DirectedGraph &input, Vertex s
   auto &stats = result.stats;
   stats.peak_vertices = std::max(stats.peak_vertices, graph.ids.size());
   stats.peak_edges = std::max(stats.peak_edges, graph.edges.size());
-  auto values = graph.ordered_distances(stats);
+  auto values = try_ordered ? graph.ordered_distances(stats) : std::nullopt;
   stats.ordered_scan_solved = values.has_value();
   if (!values) {
     try {
@@ -2803,6 +2804,12 @@ static SolverResult expand_result(const DirectedGraph &graph, SparseSolverResult
 SolverResult
 detail::dense_from_sparse(const DirectedGraph &graph, Vertex source, SolverStats stats) {
   return expand_result(graph, compact_distances(graph, source, stats));
+}
+
+SolverResult detail::scaling_only(const DirectedGraph &graph, Vertex source, Split split) {
+  const auto mode = split == Split::aligned ? Constructor::aligned
+                   : split == Split::exact ? Constructor::batch : Constructor::adaptive;
+  return expand_result(graph, compact_distances(graph, source, {}, 0, mode, false));
 }
 
 SolverResult

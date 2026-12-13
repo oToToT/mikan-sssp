@@ -19,6 +19,10 @@ SparseSolverResult deep_sparse(const DirectedGraph& graph, Vertex source);
 // The dense DFS/scaling path also serves as the control in paired benchmarks.
 SolverResult dense_from_sparse(const DirectedGraph& graph, Vertex source,
                                SolverStats stats = {});
+// Compare the three splits on the same scaling path, bypassing all
+// distance certificates (including the one after compaction).
+enum class Split { aligned, exact, local };
+SolverResult scaling_only(const DirectedGraph& graph, Vertex source, Split split);
 std::optional<std::vector<DistanceLabel>> alternating_distances(
     const DirectedGraph& graph, Vertex source, SolverStats& stats);
 
