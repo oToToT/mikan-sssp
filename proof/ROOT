@@ -120,21 +120,11 @@ session Mikan_Deep_LLVM in deep_llvm = Mikan_Word_Ops +
     Deep_Visit_W
     Deep_Wide_Grid_W
 
-session Mikan_Batch_RAM in batch_ram = Mikan_Deep_RAM +
-  description "Batched correction charges on the original input and word-RAM operations."
-  options [browser_info = false]
-  sessions Mikan_Batch Mikan_Deep Mikan_RAM
-  theories
-    Batch_Target
+session Mikan_Batch_LLVM in batch_llvm = Mikan_Batch_Gridwords +
+  description "Rows for a temporary source, trace filtering and the two-direction test."
+  theories Batch_Rows_W Batch_Slices_W
 
-session Mikan_Batch_LLVM in batch_llvm = Mikan_Deep_LLVM +
-  description "Timed LLVM refinements for the batched split."
-  options [browser_info = false]
-  sessions Mikan_Batch_RAM Mikan_Batch Mikan_Deep_RAM
-  theories
-    Batch_Rows_W
-
-session Mikan_Batch_Grids in batch_grids = Mikan_Batch_RAM +
+session Mikan_Batch_Grids in batch_grids = Mikan_Deep_RAM +
   description "Two widths, local and seeded searches, discarded attempts and merge bounds."
   sessions Mikan_Batch
   theories Grid_Work
@@ -156,19 +146,14 @@ session Mikan_Batch_Vops in batch_vops = Mikan_Batch_Gridreader +
   sessions Mikan_Batch_Veb
   theories Veb_Operations_W
 
-session Mikan_Batch_Gridwords in batch_gridwords = Mikan_Batch_LLVM +
-  description "Word parameters for the separate grids."
-  options [browser_info = false]
+session Mikan_Batch_Gridwords in batch_gridwords = Mikan_Word_Ops +
+  description "Computing the two grids, the graph threshold and the region test."
   sessions Mikan_Batch_Grids
-  theories
-    Grid_Gate_W
+  theories Grid_Gate_W
 
-session Mikan_Batch_Gridreader in batch_gridreader = Mikan_Batch_Gridwords +
-  description "Reading capped local cuts on words."
-  options [browser_info = false]
-  sessions Mikan_Batch_Grids
-  theories
-    Capped_Reader_W
+session Mikan_Batch_Gridreader in batch_gridreader = Mikan_Batch_LLVM +
+  description "Reading a block from either grid up to a search cutoff."
+  theories Capped_Reader_W
 
 session Mikan_Batch_Vqsetup in batch_vqsetup = Mikan_Batch_Vops +
   description "Address bounds, allocation, initialization and release of the queue."
@@ -187,29 +172,21 @@ session Mikan_Batch_Vside in batch_vside = Mikan_Batch_Vseed +
   theories Veb_Pair_W
 
 session Mikan_Batch_Gridheavy in batch_gridheavy = Mikan_Batch_Gridreader +
-  description "Heavy cuts from the retained full records."
-  options [browser_info = false]
-  sessions Mikan_Batch_Grids Mikan_Batch_RAM
-  theories
-    Thin_Records_W
+  description "Constructing a heavy node from two full searches on either grid."
+  theories Thin_Records_W
 
 session Mikan_Batch_Vtrial in batch_vtrial = Mikan_Batch_Vside +
   description "Budget doubling for a single centre."
-  theories
-    Local_Cost_W
+  theories Local_Cost_W
 
 session Mikan_Batch_Vcollect in batch_vcollect = Mikan_Batch_Vside +
   description "Processing the ordered centres with a local trial."
-  theories
-    Veb_Collection
+  theories Veb_Collection
 
 session Mikan_Batch_Vdouble in batch_vdouble = Mikan_Batch_Vseed +
   description "Doubling the budget of a seeded search."
-  theories
-    Veb_Recover_W
+  theories Veb_Recover_W
 
 session Mikan_Batch_Vview in batch_vview = Mikan_Batch_Vdouble +
   description "Filtering the retained records of a multi-source search."
-  sessions Mikan_Batch_Gridheavy
-  theories
-    Veb_Slices_W
+  theories Veb_Slices_W

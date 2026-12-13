@@ -1,6 +1,6 @@
 section \<open>Which blocks need a separate growth test?\<close>
 theory Capped_Reader
-  imports "Mikan_Batch_Grids.Capped_Local" "Mikan_Batch_Gridwords.Separate_Grids_W" "Mikan_Batch_LLVM.Batch_Reader_W"
+  imports "Mikan_Batch_LLVM.Batch_Reader_W"
 begin
 
 text \<open>The wide reader already checks the deficit condition. The seed

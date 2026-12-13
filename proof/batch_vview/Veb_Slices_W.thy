@@ -1,6 +1,6 @@
 section \<open>Reading slices from the two-grid search\<close>
 theory Veb_Slices_W
-  imports "Mikan_Batch_Vdouble.Veb_Recover_W" "Mikan_Batch_Gridheavy.Thin_Records"
+  imports "Mikan_Batch_Vdouble.Veb_Recover_W"
 begin
 
 lemma vlight_range:

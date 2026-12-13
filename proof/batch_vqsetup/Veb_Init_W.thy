@@ -3,6 +3,8 @@ theory Veb_Init_W
   imports "Mikan_Batch_Vops.Veb_Address_W" "Mikan_Deep_RAM.Deep_Input_Bill"
 begin
 
+hide_const (open) Correctness.cost
+
 definition Kflat_copy :: "(char list, nat) acost" where
   "Kflat_copy = (mop_array_nth_cost + mop_array_upd_cost + for_it_cost) + (cost'_narray_new 1 + for_exit_cost)"
 

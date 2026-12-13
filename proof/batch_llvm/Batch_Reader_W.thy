@@ -1,7 +1,162 @@
-section \<open>Reading the end mass of a completed block in LLVM\<close>
+section \<open>Reading the block fixed by a partial search trace\<close>
 theory Batch_Reader_W
-  imports "Mikan_Batch_RAM.Batch_Prefix" Batch_Grid_W
+  imports "Mikan_Batch_Gridwords.Separate_Grids_W" "Mikan_Batch_Grids.Capped_Local" "Mikan_Deep_RAM.Deep_Audit"
 begin
+
+hide_const (open) Correctness.cost
+
+context rreader
+begin
+
+lemma batch_choice:
+  assumes budget: "2^e * G^2 \<le> L" and G: "0 < G" and start: "T < wt 0 * 2^(2^Suc e)"
+  shows "tval (rchoose (2*T+1)) = capped_pick L T G wt (\<lambda>z. T < 4*z) n"
+  unfolding rchoose_spec(1) guarded_choice_def capped_pick_def
+  by (simp only: batch_heavy_test batch_cap_free[where s="\<lambda>j. wt j", OF budget G wt_mono start])
+
+end
+
+text \<open>The two directions may both return a light cut. Keep the mass
+  at the end of the chosen block so that the tie is decided exactly as
+  in first_light. One further pass of the cursor suffices.\<close>
+
+context rreader
+begin
+
+definition tbatch_rank :: "nat \<Rightarrow> int option \<Rightarrow> (band_choice \<times> nat) option tick" where
+  "tbatch_rank H stop_at = do {
+     ch \<leftarrow> rchoose H;
+     (case ch of None \<Rightarrow> tret None
+      | Some z \<Rightarrow> do {
+          r \<leftarrow> step 6 (D * (4*G*Suc (block_of z)) div S);
+          cut \<leftarrow> step 3 (inc_le stop_at (int r));
+          a \<leftarrow> adv mass ps r (0,0);
+          tret (if cut then None else Some (z,snd a)) }) }"
+
+lemma tbatch_rank_value:
+  "tval (tbatch_rank H stop_at) =
+    (case tval (rchoose H) of None \<Rightarrow> None | Some z \<Rightarrow>
+       if inc_le stop_at (int (rad (block_end G z))) then None else Some (z,wt (block_end G z)))"
+  by (cases "tval (rchoose H)") (simp_all add: tbatch_rank_def block_end_def adv0)
+
+lemma tbatch_rank_time: "ttime (tbatch_rank H stop_at) \<le> 98*q + 120"
+proof -
+  have a: "ttime (adv mass ps r (0,0)) \<le> 6*q + 3" for r
+    using adv0(2)[of mass ps r] cnt_le[of ps r] by linarith
+  show ?thesis
+  proof (cases "tval (rchoose H)")
+    case None then show ?thesis using rchoose_spec(2)[of H] by (simp add: tbatch_rank_def)
+  next
+    case (Some z)
+    show ?thesis using rchoose_spec(2)[of H] a[of "rad (4*G*Suc (block_of z))"]
+      by (simp only: tbatch_rank_def tick_simps Some option.case; arith)
+  qed
+qed
+
+lemma tbatch_rank_mag:
+  assumes C: "rconst B"
+  shows "tmag (tbatch_rank H stop_at) \<le> B"
+proof -
+  have cb: "q \<le> B" "vol_pts mass ps \<le> B" "n \<le> B" "4*G*Suc n \<le> B" "D * (4*G*Suc n) + w \<le> B"
+    using C by (simp_all add: rconst_def)
+  note rc = rchoose_mag[OF C, where H=H]
+  show ?thesis
+  proof (cases "tval (rchoose H)")
+    case None then show ?thesis using rc(1) by (simp add: tbatch_rank_def)
+  next
+    case (Some z)
+    let ?j = "4*G*Suc (block_of z)"
+    have bound: "block_of z < n" "\<And>k i. z = Light_Cut k i \<Longrightarrow> i < 4*G*k + 3*G" using rc(2) Some by blast+
+    have index: "?j \<le> 4*G*Suc n" using bound(1) by simp
+    have zm: "mag z \<le> B"
+    proof (cases z)
+      case (Heavy_Block k)
+      then show ?thesis using bound(1) cb(3) by (simp add: block_of_def)
+    next
+      case (Light_Cut k i)
+      have limit: "4*G*k + 4*G \<le> B" using order_trans[OF index cb(4)]
+        by (simp only: Light_Cut block_of_def band_choice.case mult_Suc_right)
+      show ?thesis using bound(1) limit cb(3) bound(2)[OF Light_Cut]
+        by (simp only: Light_Cut mag_band_choice.simps block_of_def band_choice.case max.bounded_iff; arith)
+    qed
+    have rm: "rad ?j \<le> B" using rad_mag[OF index] cb(5) by arith
+    have wt: "wt ?j \<le> B" by (rule order_trans[OF wt_le cb(2)])
+    show ?thesis unfolding tbatch_rank_def tmag_simps tick_simps Some option.case adv0(1) snd_conv
+      using rc(1) rm adv0_mag[OF cb(1,2), of "rad ?j"] wt zm
+      by (simp add: max.bounded_iff split: if_splits)
+  qed
+qed
+
+end
+
+ML_val \<open>
+  val _ = Deep_Audit.check @{context} @{const_name rreader.tbatch_rank};
+  val _ = if null (Thm_Deps.all_oracles @{thms batch_pick_local rreader.batch_choice
+      rreader.tbatch_rank_mag rreader.tbatch_rank_time rreader.tbatch_rank_value})
+    then () else error "Unexpected oracle in the batched reader";
+\<close>
+
+lemma batch_end_le:
+  assumes ch: "capped_pick L T G s heavy n = Some z"
+  shows "block_end G z \<le> 4*G*n"
+proof -
+  have "block_of z < n" by (rule batch_pick_parts[OF ch]) simp
+  then show ?thesis unfolding block_end_def by (rule mult_le_mono2[OF Suc_leI])
+qed
+
+context rreader
+begin
+
+text \<open>Only completed radii have to agree with the full search.
+  We apply locality twice, once from a full answer to the trace,
+  and once from a putative early answer back to the full search.\<close>
+
+lemma tbatch_rank_prefix:
+  fixes s :: "nat \<Rightarrow> nat"
+  assumes budget: "2^e * G^2 \<le> L" and G: "0 < G"
+    and start: "T < s 0 * 2^(2^Suc e)"
+    and same: "\<And>i. i \<le> 4*G*n \<Longrightarrow> \<not> inc_le stop_at (int (rad i)) \<Longrightarrow> wt i = s i"
+    and ch: "capped_pick L T G s (\<lambda>z. T < 4*z) n = Some z"
+  shows "tval (tbatch_rank (2*T+1) stop_at) =
+    (if inc_le stop_at (int (rad (block_end G z))) then None else Some (z,s (block_end G z)))"
+proof -
+  let ?complete = "\<lambda>j. \<not> inc_le stop_at (int (rad j))"
+  let ?read = "tval (rchoose (2*T+1))"
+  have stable: "wt i = s i" if "j \<le> 4*G*n" "?complete j" "i \<le> j" for i j
+  proof -
+    have "?complete i" using inc_le_mono[of stop_at "int (rad i)" "int (rad j)"] rad_mono[OF that(3)] that(2) by (simp; blast)
+    then show ?thesis by (rule same[OF order_trans[OF that(3,1)]])
+  qed
+  have read: "?read = capped_pick L T G wt (\<lambda>z. T < 4*z) n" if "?complete j" for j
+  proof -
+    have "wt 0 = s 0" by (rule stable[of 0 0]) (use that in \<open>auto simp: inc_le_def\<close>)
+    then show ?thesis by (intro batch_choice[OF budget G]) (simp only: start)
+  qed
+  show ?thesis
+  proof (cases "?complete (block_end G z)")
+    case True
+    note agree = stable[OF batch_end_le[OF ch] True]
+    have found: "?read = Some z"
+      unfolding read[OF True] by (rule batch_pick_local[OF ch]) (rule agree[unfolded block_end_def])
+    show ?thesis unfolding tbatch_rank_value by (simp only: found option.case if_not_P[OF True] agree[OF order_refl])
+  next
+    case False
+    have cut: "inc_le stop_at (int (rad (block_end G y)))" if r: "?read = Some y" for y
+    proof (rule ccontr)
+      assume complete: "?complete (block_end G y)"
+      note h = r[unfolded read[OF complete]]
+      have "capped_pick L T G s (\<lambda>z. T < 4*z) n = Some y"
+        by (rule batch_pick_local[OF h]) (rule sym, rule stable[OF batch_end_le[OF h] complete, unfolded block_end_def])
+      then have "y = z" using ch by simp
+      then show False using False complete by simp
+    qed
+    show ?thesis unfolding tbatch_rank_value using False by (cases ?read) (simp_all add: cut)
+  qed
+qed
+
+end
+
+subsection \<open>Reading the end mass of a completed block in LLVM\<close>
 
 type_synonym wbatch_answer = "bool \<times> bool \<times> nat \<times> nat \<times> nat"
 
@@ -153,7 +308,6 @@ proof -
     qed
     done
 qed
-
 
 corollary wbatch_rank_spec:
   assumes P: "ps = map hrec pts" and V: "\<forall>x\<in>set pts. snd x < length mass"

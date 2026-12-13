@@ -1,7 +1,6 @@
 section \<open>Local search from a single centre\<close>
 theory Veb_Pair_W
   imports "Mikan_Batch_Vseed.Veb_Rows_W" "Mikan_Batch_Gridreader.Capped_Reader_W"
-    "Mikan_Batch_Grids.Capped_Geometry"
 begin
 
 type_synonym vlocal_result = "vworkspace \<times> (nat \<times> nat) list \<times> bool \<times> nat"
@@ -263,13 +262,13 @@ ML_val \<open>
 subsection \<open>From a local search to the three pieces of a cut\<close>
 
 type_synonym vrow = "nat list \<times> nat list \<times> nat list"
-type_synonym vparams = "nat \<times> nat \<times> int list \<times> nat list \<times> nat list \<times> nat \<times> nat \<times> int \<times> deep_config"
+type_synonym vparams = "nat \<times> nat \<times> int list \<times> nat list \<times> nat list \<times> nat \<times> nat \<times> int \<times> grid_config"
 type_synonym vside = "(nat \<times> nat) list \<times> wrs \<times> vworkspace"
 
 abbreviation "vrow_assn TY \<equiv> wgs_nat TY \<times>\<^sub>a wgs_nat TY \<times>\<^sub>a wgs_nat TY"
 abbreviation "vparams_assn TY \<equiv> snat_assn' TY \<times>\<^sub>a snat_assn' TY \<times>\<^sub>a array_assn (sint_assn' TY)
   \<times>\<^sub>a wgs_nat TY \<times>\<^sub>a wgs_nat TY \<times>\<^sub>a snat_assn' TY \<times>\<^sub>a snat_assn' TY \<times>\<^sub>a sint_assn' TY
-  \<times>\<^sub>a deep_config_assn TY"
+  \<times>\<^sub>a grid_config_assn TY"
 abbreviation "vside_assn TY \<equiv> bkt_assn TY \<times>\<^sub>a wrs_assn TY \<times>\<^sub>a vworkspace_assn TY"
 
 definition wvside :: "'l::len2 itself \<Rightarrow> vparams \<Rightarrow> vrow \<Rightarrow> bool list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat

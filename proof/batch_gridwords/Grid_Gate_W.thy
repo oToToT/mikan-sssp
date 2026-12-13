@@ -1,14 +1,31 @@
 section \<open>Testing when the two-grid split applies\<close>
 theory Grid_Gate_W
-  imports Separate_Grids_W
+  imports Separate_Grids_W "Mikan_Deep_RAM.Deep_Input_Bill"
 begin
+
+hide_const (open) Correctness.cost
+
+context word_rows
+begin
+
+lemma deep_region_mass:
+  assumes dis: "distinct vs" and sub: "set vs \<subseteq> V"
+  shows "sum_list (map ((!) masses) vs) \<le> volume" "length vs \<le> N"
+proof -
+  show "sum_list (map ((!) masses) vs) \<le> volume"
+    unfolding sum_list_distinct_conv_sum_set[OF dis]
+    by (rule sum_mono2[OF _ sub]) simp_all
+  show "length vs \<le> N" using card_mono[OF _ sub] distinct_card[OF dis] by simp
+qed
+
+end
 
 text \<open>The cutoff is a power of two. A direct shift can overflow
   when the graph is too small for any region to qualify. Look up the
   bit length of the graph volume before shifting. A zero cutoff tells
   the region test to select the band solver everywhere.\<close>
 
-definition grid_config_of :: "nat \<Rightarrow> nat \<Rightarrow> deep_config" where
+definition grid_config_of :: "nat \<Rightarrow> nat \<Rightarrow> grid_config" where
   "grid_config_of v b = (let e = grid_exponent b; t = 2^e; m = 2^(2*t)
      in (if m \<le> v then m else 0,e,t,Suc (3*e)))"
 
@@ -30,7 +47,7 @@ next
   then show "k+1 \<le> bits v" by simp
 qed
 
-definition wgrid_setup :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> (deep_config,ecost) nrest" where
+definition wgrid_setup :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> (grid_config,ecost) nrest" where
   "wgrid_setup TY bt v b = doN {
      ASSERT (2 < max_snat LENGTH('l) \<and> 3 < max_snat LENGTH('l) \<and> 4 < max_snat LENGTH('l) \<and>
        4*b < max_snat LENGTH('l));
@@ -51,8 +68,8 @@ definition wgrid_setup :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> 
 
 sepref_register "wgrid_setup TYPE('l::len2)"
 sepref_def wgrid_setup_impl is "uncurry2 (PR_CONST (wgrid_setup TYPE('l::len2)))"
-  :: "(cpnat_assn TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
-    \<rightarrow>\<^sub>a deep_config_assn TYPE('l)"
+  :: "(wgs_nat TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
+    \<rightarrow>\<^sub>a grid_config_assn TYPE('l)"
   unfolding PR_CONST_def wgrid_setup_def
   apply (annot_snat_const "TYPE('l)")
   by sepref_solver
@@ -153,7 +170,7 @@ definition wgrid_gate :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> n
 
 sepref_register "wgrid_gate TYPE('l::len2)"
 sepref_def wgrid_gate_impl is "uncurry3 (PR_CONST (wgrid_gate TYPE('l::len2)))"
-  :: "(cpnat_assn TYPE('l))\<^sup>k *\<^sub>a (cpnat_assn TYPE('l))\<^sup>k *\<^sub>a
+  :: "(wgs_nat TYPE('l))\<^sup>k *\<^sub>a (wgs_nat TYPE('l))\<^sup>k *\<^sub>a
       (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
       \<rightarrow>\<^sub>a bool1_assn \<times>\<^sub>a snat_assn' TYPE('l)"
   unfolding PR_CONST_def wgrid_gate_def
@@ -161,14 +178,14 @@ sepref_def wgrid_gate_impl is "uncurry3 (PR_CONST (wgrid_gate TYPE('l::len2)))"
   by sepref_solver
 
 definition Kgrid_gate :: "(char list,nat) acost" where
-  "Kgrid_gate = Kdeep_region + cost ''if'' 1"
+  "Kgrid_gate = ((blk_sb + for_it_cost) + (for_exit_cost + cost ''icmp_sle'' 1)) + cost ''if'' 1"
 
-lemma wfR2_Kgrid_gate: "wfR2 Kgrid_gate" by (simp add: Kgrid_gate_def wfR2_Kdeep_region)
+lemma wfR2_Kgrid_gate: "wfR2 Kgrid_gate" by (simp add: Kgrid_gate_def blk_sb_def for_it_cost_def for_exit_cost_def)
 
 lemma grid_gate_parts:
   "blk_sb + for_it_cost \<le> Kgrid_gate" "for_exit_cost \<le> Kgrid_gate"
   "cost ''icmp_sle'' 1 \<le> Kgrid_gate" "cost ''if'' 1 \<le> Kgrid_gate"
-  unfolding Kgrid_gate_def Kdeep_region_def
+  unfolding Kgrid_gate_def
   by (fast intro: acost_le_refl acost_le_add_left_trans acost_le_add_right_trans)+
 
 lemma grid_compare:
@@ -213,7 +230,7 @@ lemmas wgrid_gate_llvm =
 end
 
 lemma wgrid_gate_credits: "Sum_any (the_acost ((2*n+4) *m Kgrid_gate)) = (2*n+4)*14"
-  unfolding Kgrid_gate_def Kdeep_region_def blk_sb_def for_it_cost_def for_exit_cost_def
+  unfolding Kgrid_gate_def blk_sb_def for_it_cost_def for_exit_cost_def
   by (simp only: sum_credits_mult sum_credits_add sum_credits_single wfR2_add wfR2_cost; simp)
 
 ML_val \<open>

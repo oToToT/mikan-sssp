@@ -3,6 +3,8 @@ theory Veb_Address_W
   imports "Mikan_Batch_Gridwords.Separate_Grids_W" "Mikan_Batch_Veb.Veb_Queue"
 begin
 
+hide_const (open) Correctness.cost
+
 text \<open>We charge each operation a multiple of a single cost vector.
   The coefficient counts instructions along a path, including calls.
   A node needs no pointers. All offsets refer to the original array.\<close>

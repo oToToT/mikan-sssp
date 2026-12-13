@@ -146,7 +146,7 @@ text \<open>The word procedure @{const whsets} takes its width and block
   count as arguments. This wrapper unpacks the heavy configuration and
   releases the two trace buffers after extracting the node.\<close>
 
-definition wthin_end :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> deep_config \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat
+definition wthin_end :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> grid_config \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat
     \<Rightarrow> (nat \<times> nat) list \<Rightarrow> (nat \<times> nat) list \<Rightarrow> nat list \<Rightarrow> nat list
     \<Rightarrow> (wnode \<times> nat list \<times> nat list,ecost) nrest" where
   "wthin_end TY mass D d cfg Ps np T pts qts pa qa = (case cfg of (g,h,hs,w) \<Rightarrow> doN {
@@ -159,7 +159,7 @@ sepref_register "wthin_end TYPE('l::len2)"
 
 sepref_def wthin_end_impl is "uncurry10 (PR_CONST (wthin_end TYPE('l::len2)))"
   :: "(array_assn (snat_assn' TYPE('l::len2)))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
-      *\<^sub>a (deep_config_assn TYPE('l))\<^sup>k
+      *\<^sub>a (grid_config_assn TYPE('l))\<^sup>k
       *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
       *\<^sub>a (bkt_assn TYPE('l))\<^sup>d *\<^sub>a (bkt_assn TYPE('l))\<^sup>d *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>d
       *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>d

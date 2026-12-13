@@ -1,8 +1,9 @@
 section \<open>Recovering the thin node from two full searches\<close>
 theory Thin_Records
   imports "Mikan_Batch_Grids.Thin_Grid" "Mikan_Batch_Gridreader.Capped_Reader_W"
-    "Mikan_Batch_RAM.Batch_Trace"
 begin
+
+hide_const (open) Correctness.cost
 
 text \<open>For a single centre the records come directly from the ball
   search. For a set of centres the artificial source is removed first.
@@ -10,10 +11,6 @@ text \<open>For a single centre the records come directly from the ball
 
 context band_csr
 begin
-
-definition thin_trace where
-  "thin_trace U S out ps \<longleftrightarrow> distinct (map snd ps) \<and> set (map snd ps) \<subseteq> U \<and>
-    (\<forall>i\<le>2*D. prefix_ball ps i = set_ball U S out i)"
 
 lemma thin_from_seed:
   assumes U: "U \<subseteq> V"
@@ -115,7 +112,6 @@ proof -
   then show "tval (record_pick T ps) = thin_pick T (\<lambda>i. prefix_weight mass ps (B.hvrad i))" "ttime (record_pick T ps) \<le> 92 * length ps + 110" by blast+
 qed
 
-
 lemma thin_pick_on_prefix:
   assumes same: "\<And>j. j \<le> B.hS \<Longrightarrow> u j = v j"
   shows "thin_pick T u = thin_pick T v"
@@ -148,7 +144,6 @@ proof -
     show ?thesis using f1 f2 Some by (simp add: thin_pick_def)
   qed
 qed
-
 
 lemma record_index:
   assumes tr: "thin_trace U S out ps"
@@ -188,7 +183,6 @@ proof -
   show "prefix_band ps (inner_rad U S out) peel = band peel (set_height U S out) (threshold_at U S out) U"
     unfolding prefix_band_def ball[OF r(3)] ball[OF lo] by (rule Q.band_level[OF r(3)])
 qed
-
 
 lemma thin_pieces:
   assumes U: "U \<subseteq> V"

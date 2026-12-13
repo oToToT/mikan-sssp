@@ -1,7 +1,9 @@
 section \<open>Budget doubling for a single centre\<close>
 theory Local_Cost_W
-  imports "Mikan_Batch_Vside.Veb_Pair_W"
+  imports "Mikan_Batch_Vside.Veb_Pair_W" "Mikan_Batch_Grids.Capped_Geometry"
 begin
+
+hide_const (open) Correctness.cost
 
 type_synonym vtrial_state = "nat \<times> nat \<times> wtr \<times> vworkspace"
 abbreviation "vtrial_assn TY \<equiv> snat_assn' TY \<times>\<^sub>a snat_assn' TY \<times>\<^sub>a vdecision_assn TY"

@@ -1,7 +1,9 @@
 section \<open>Collecting the capped trials in order\<close>
 theory Veb_Collection
-  imports "Mikan_Batch_Vside.Veb_Pair_W" "Mikan_Word_Ops.Collect_W"
+  imports "Mikan_Batch_Vside.Veb_Pair_W" "Mikan_Batch_Grids.Capped_Geometry"
 begin
+
+hide_const (open) Correctness.cost
 
 text \<open>The state stores the next position in the list of centres, two masks with
   their volumes, the reusable search workspace and the cuts in chronological
@@ -116,7 +118,7 @@ sepref_register "PR_CONST H" "wvcbody TYPE('l::len2) H" "wvcloop TYPE('l::len2) 
 
 sepref_def wvcbody_impl is "uncurry7 (PR_CONST (wvcbody TYPE('l::len2) H))"
   :: "(vparams_assn TYPE('l))\<^sup>k *\<^sub>a (vrow_assn TYPE('l))\<^sup>k *\<^sub>a (vrow_assn TYPE('l))\<^sup>k *\<^sub>a
-      (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (cpnat_assn TYPE('l))\<^sup>k *\<^sub>a
+      (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (wgs_nat TYPE('l))\<^sup>k *\<^sub>a
       (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (vcstate_assn TYPE('l))\<^sup>d \<rightarrow>\<^sub>a vcstate_assn TYPE('l)"
   unfolding PR_CONST_def wvcbody_def
   apply (subst PR_CONST_def[of H, symmetric])
@@ -125,7 +127,7 @@ sepref_def wvcbody_impl is "uncurry7 (PR_CONST (wvcbody TYPE('l::len2) H))"
 
 sepref_def wvcloop_impl is "uncurry7 (PR_CONST (wvcloop TYPE('l::len2) H))"
   :: "(vparams_assn TYPE('l))\<^sup>k *\<^sub>a (vrow_assn TYPE('l))\<^sup>k *\<^sub>a (vrow_assn TYPE('l))\<^sup>k *\<^sub>a
-      (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (cpnat_assn TYPE('l))\<^sup>k *\<^sub>a
+      (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (wgs_nat TYPE('l))\<^sup>k *\<^sub>a
       (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (vcstate_assn TYPE('l))\<^sup>d \<rightarrow>\<^sub>a vcstate_assn TYPE('l)"
   unfolding PR_CONST_def wvcloop_def
   by sepref_solver

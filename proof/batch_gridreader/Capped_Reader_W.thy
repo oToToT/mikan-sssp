@@ -87,7 +87,7 @@ definition wcapped_loop :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow>
 sepref_register "wcapped_step TYPE('l::len2)" "wcapped_loop TYPE('l::len2)"
 
 sepref_def wcapped_step_impl is "uncurry8 (PR_CONST (wcapped_step TYPE('l::len2)))"
-  :: "(cpnat_assn TYPE('l))\<^sup>k *\<^sub>a (bkt_assn TYPE('l))\<^sup>k *\<^sub>a (cpnat_assn TYPE('l))\<^sup>k
+  :: "(wgs_nat TYPE('l))\<^sup>k *\<^sub>a (bkt_assn TYPE('l))\<^sup>k *\<^sub>a (wgs_nat TYPE('l))\<^sup>k
       *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
       *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (wps_assn TYPE('l))\<^sup>k
       \<rightarrow>\<^sub>a wps_assn TYPE('l)"
@@ -96,7 +96,7 @@ sepref_def wcapped_step_impl is "uncurry8 (PR_CONST (wcapped_step TYPE('l::len2)
   by sepref_solver
 
 sepref_def wcapped_loop_impl is "uncurry9 (PR_CONST (wcapped_loop TYPE('l::len2)))"
-  :: "(cpnat_assn TYPE('l))\<^sup>k *\<^sub>a (bkt_assn TYPE('l))\<^sup>k *\<^sub>a (cpnat_assn TYPE('l))\<^sup>k
+  :: "(wgs_nat TYPE('l))\<^sup>k *\<^sub>a (bkt_assn TYPE('l))\<^sup>k *\<^sub>a (wgs_nat TYPE('l))\<^sup>k
       *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
       *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
       *\<^sub>a (wps_assn TYPE('l))\<^sup>k \<rightarrow>\<^sub>a wps_assn TYPE('l)"
@@ -185,7 +185,6 @@ proof -
      apply (rule spec_retK, simp only: if_False)
     by arith
 qed
-
 
 lemma loop_unroll:
   assumes cont: "\<not>hit \<and> k<n \<Longrightarrow> bindT (wcapped_step TYPE('l) mass pts bt L T G D S (k,p,s,hit)) (wcapped_loop TYPE('l) mass pts bt L T G n D S) \<le> capped_word y t"
@@ -279,7 +278,7 @@ definition wcapped_shell :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow
 
 sepref_register "wcapped_shell TYPE('l::len2)"
 sepref_def wcapped_shell_impl is "uncurry8 (PR_CONST (wcapped_shell TYPE('l::len2)))"
-  :: "(cpnat_assn TYPE('l))\<^sup>k *\<^sub>a (bkt_assn TYPE('l))\<^sup>k *\<^sub>a (cpnat_assn TYPE('l))\<^sup>k
+  :: "(wgs_nat TYPE('l))\<^sup>k *\<^sub>a (bkt_assn TYPE('l))\<^sup>k *\<^sub>a (wgs_nat TYPE('l))\<^sup>k
       *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
       *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
       \<rightarrow>\<^sub>a wch_assn TYPE('l)"
@@ -352,7 +351,7 @@ definition wcapped_choose :: "'l::len2 itself \<Rightarrow> nat list \<Rightarro
 sepref_register "wcapped_pick TYPE('l::len2)" "wcapped_choose TYPE('l::len2)"
 
 sepref_def wcapped_pick_impl is "uncurry8 (PR_CONST (wcapped_pick TYPE('l::len2)))"
-  :: "(cpnat_assn TYPE('l))\<^sup>k *\<^sub>a (bkt_assn TYPE('l))\<^sup>k *\<^sub>a (cpnat_assn TYPE('l))\<^sup>k
+  :: "(wgs_nat TYPE('l))\<^sup>k *\<^sub>a (bkt_assn TYPE('l))\<^sup>k *\<^sub>a (wgs_nat TYPE('l))\<^sup>k
       *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
       *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (wps_assn TYPE('l))\<^sup>k
       \<rightarrow>\<^sub>a wch_assn TYPE('l)"
@@ -361,7 +360,7 @@ sepref_def wcapped_pick_impl is "uncurry8 (PR_CONST (wcapped_pick TYPE('l::len2)
   by sepref_solver
 
 sepref_def wcapped_choose_impl is "uncurry8 (PR_CONST (wcapped_choose TYPE('l::len2)))"
-  :: "(cpnat_assn TYPE('l))\<^sup>k *\<^sub>a (bkt_assn TYPE('l))\<^sup>k *\<^sub>a (cpnat_assn TYPE('l))\<^sup>k
+  :: "(wgs_nat TYPE('l))\<^sup>k *\<^sub>a (bkt_assn TYPE('l))\<^sup>k *\<^sub>a (wgs_nat TYPE('l))\<^sup>k
       *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
       *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
       \<rightarrow>\<^sub>a wch_assn TYPE('l)"
@@ -420,7 +419,7 @@ text \<open>A truncated trace can decide a cut only after the last
   are needed only for light answers.\<close>
 
 definition wcapped_emit :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> (nat \<times> nat) list \<Rightarrow> nat
-    \<Rightarrow> deep_config \<Rightarrow> bool \<Rightarrow> nat \<Rightarrow> wch \<Rightarrow> (wrs,ecost) nrest" where
+    \<Rightarrow> grid_config \<Rightarrow> bool \<Rightarrow> nat \<Rightarrow> wch \<Rightarrow> (wrs,ecost) nrest" where
   "wcapped_emit TY mass pts D cfg stop ik x =
     (case cfg of (G,n,S,w) \<Rightarrow> case x of (found,heavy,k,i) \<Rightarrow>
      MIf found (doN {
@@ -437,7 +436,7 @@ definition wcapped_emit :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow>
        (RETURN (False,False,0,0,0,0)))"
 
 definition wcap_read :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> (nat \<times> nat) list \<Rightarrow> nat list
-    \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> deep_config \<Rightarrow> bool \<Rightarrow> nat \<Rightarrow> (wrs,ecost) nrest" where
+    \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> grid_config \<Rightarrow> bool \<Rightarrow> nat \<Rightarrow> (wrs,ecost) nrest" where
   "wcap_read TY mass pts bt L T D cfg stop ik = (case cfg of (G,n,S,w) \<Rightarrow> doN {
      answer \<leftarrow> wcapped_choose TY mass pts bt L T G n D S;
      wcapped_emit TY mass pts D (G,n,S,w) stop ik answer })"
@@ -445,17 +444,17 @@ definition wcap_read :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> (n
 sepref_register "wcapped_emit TYPE('l::len2)" "wcap_read TYPE('l::len2)"
 
 sepref_def wcapped_emit_impl is "uncurry6 (PR_CONST (wcapped_emit TYPE('l::len2)))"
-  :: "(cpnat_assn TYPE('l))\<^sup>k *\<^sub>a (bkt_assn TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
-      *\<^sub>a (deep_config_assn TYPE('l))\<^sup>k *\<^sub>a bool1_assn\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
+  :: "(wgs_nat TYPE('l))\<^sup>k *\<^sub>a (bkt_assn TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
+      *\<^sub>a (grid_config_assn TYPE('l))\<^sup>k *\<^sub>a bool1_assn\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
       *\<^sub>a (wch_assn TYPE('l))\<^sup>k \<rightarrow>\<^sub>a wrs_assn TYPE('l)"
   unfolding PR_CONST_def wcapped_emit_def
   apply (annot_snat_const "TYPE('l)")
   by sepref_solver
 
 sepref_def wcap_read_impl is "uncurry8 (PR_CONST (wcap_read TYPE('l::len2)))"
-  :: "(cpnat_assn TYPE('l))\<^sup>k *\<^sub>a (bkt_assn TYPE('l))\<^sup>k *\<^sub>a (cpnat_assn TYPE('l))\<^sup>k
+  :: "(wgs_nat TYPE('l))\<^sup>k *\<^sub>a (bkt_assn TYPE('l))\<^sup>k *\<^sub>a (wgs_nat TYPE('l))\<^sup>k
       *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
-      *\<^sub>a (deep_config_assn TYPE('l))\<^sup>k *\<^sub>a bool1_assn\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
+      *\<^sub>a (grid_config_assn TYPE('l))\<^sup>k *\<^sub>a bool1_assn\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
       \<rightarrow>\<^sub>a wrs_assn TYPE('l)"
   unfolding PR_CONST_def wcap_read_def by sepref_solver
 

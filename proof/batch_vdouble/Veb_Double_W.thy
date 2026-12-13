@@ -33,10 +33,10 @@ sepref_def wvretry_impl is "wvretry" :: "(wvtrial_assn TYPE('l::len2))\<^sup>k \
 
 sepref_def wvround_impl is "uncurry16 (PR_CONST (wvround TYPE('l::len2)))"
   :: "(snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
-    *\<^sub>a (cpnat_assn TYPE('l))\<^sup>k *\<^sub>a (cpnat_assn TYPE('l))\<^sup>k *\<^sub>a (cpnat_assn TYPE('l))\<^sup>k
-    *\<^sub>a (cpnat_assn TYPE('l))\<^sup>k *\<^sub>a (cpnat_assn TYPE('l))\<^sup>k *\<^sub>a (cpnat_assn TYPE('l))\<^sup>k
-    *\<^sub>a (array_assn (sint_assn' TYPE('l)))\<^sup>k *\<^sub>a (cpnat_assn TYPE('l))\<^sup>k
-    *\<^sub>a (cpnat_assn TYPE('l))\<^sup>k *\<^sub>a (cpnat_assn TYPE('l))\<^sup>k *\<^sub>a (seed_params_assn TYPE('l))\<^sup>k
+    *\<^sub>a (wgs_nat TYPE('l))\<^sup>k *\<^sub>a (wgs_nat TYPE('l))\<^sup>k *\<^sub>a (wgs_nat TYPE('l))\<^sup>k
+    *\<^sub>a (wgs_nat TYPE('l))\<^sup>k *\<^sub>a (wgs_nat TYPE('l))\<^sup>k *\<^sub>a (wgs_nat TYPE('l))\<^sup>k
+    *\<^sub>a (array_assn (sint_assn' TYPE('l)))\<^sup>k *\<^sub>a (wgs_nat TYPE('l))\<^sup>k
+    *\<^sub>a (wgs_nat TYPE('l))\<^sup>k *\<^sub>a (wgs_nat TYPE('l))\<^sup>k *\<^sub>a (seed_params_assn TYPE('l))\<^sup>k
     *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
     *\<^sub>a (array_assn bool1_assn)\<^sup>k *\<^sub>a (wvtrial_assn TYPE('l))\<^sup>d
     \<rightarrow>\<^sub>a wvtrial_assn TYPE('l)"
@@ -45,10 +45,10 @@ sepref_def wvround_impl is "uncurry16 (PR_CONST (wvround TYPE('l::len2)))"
 
 sepref_def wvloop_impl is "uncurry16 (PR_CONST (wvloop TYPE('l::len2)))"
   :: "(snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
-    *\<^sub>a (cpnat_assn TYPE('l))\<^sup>k *\<^sub>a (cpnat_assn TYPE('l))\<^sup>k *\<^sub>a (cpnat_assn TYPE('l))\<^sup>k
-    *\<^sub>a (cpnat_assn TYPE('l))\<^sup>k *\<^sub>a (cpnat_assn TYPE('l))\<^sup>k *\<^sub>a (cpnat_assn TYPE('l))\<^sup>k
-    *\<^sub>a (array_assn (sint_assn' TYPE('l)))\<^sup>k *\<^sub>a (cpnat_assn TYPE('l))\<^sup>k
-    *\<^sub>a (cpnat_assn TYPE('l))\<^sup>k *\<^sub>a (cpnat_assn TYPE('l))\<^sup>k *\<^sub>a (seed_params_assn TYPE('l))\<^sup>k
+    *\<^sub>a (wgs_nat TYPE('l))\<^sup>k *\<^sub>a (wgs_nat TYPE('l))\<^sup>k *\<^sub>a (wgs_nat TYPE('l))\<^sup>k
+    *\<^sub>a (wgs_nat TYPE('l))\<^sup>k *\<^sub>a (wgs_nat TYPE('l))\<^sup>k *\<^sub>a (wgs_nat TYPE('l))\<^sup>k
+    *\<^sub>a (array_assn (sint_assn' TYPE('l)))\<^sup>k *\<^sub>a (wgs_nat TYPE('l))\<^sup>k
+    *\<^sub>a (wgs_nat TYPE('l))\<^sup>k *\<^sub>a (wgs_nat TYPE('l))\<^sup>k *\<^sub>a (seed_params_assn TYPE('l))\<^sup>k
     *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
     *\<^sub>a (array_assn bool1_assn)\<^sup>k *\<^sub>a (wvtrial_assn TYPE('l))\<^sup>d
     \<rightarrow>\<^sub>a wvtrial_assn TYPE('l)"
@@ -141,6 +141,29 @@ ML_val \<open>
 \<close>
 
 subsection \<open>The cost of doubling up to the first answer\<close>
+
+lemma reserve_retry:
+  fixes a b q T :: nat
+  assumes ab: "a \<le> b" and small: "b < q" and cap: "q \<le> T"
+  defines "j \<equiv> min (b+b) T"
+  shows "a \<le> j" "j \<le> T" "j \<le> 2*q"
+    "2*b + (if j < q then 8*q-2*j else 2*j) \<le> 8*q-2*b"
+proof -
+  have jb: "b \<le> j" and hi: "j \<le> b+b" unfolding j_def using small cap by simp_all
+  show "a \<le> j" "j \<le> 2*q" using ab jb hi small by arith+
+  show "j \<le> T" unfolding j_def by simp
+  show "2*b + (if j < q then 8*q-2*j else 2*j) \<le> 8*q-2*b"
+  proof (cases "j < q")
+    case True
+    then have eq: "j = b+b" using cap unfolding j_def by (simp add: min_def split: if_splits)
+    have sum: "8*q-2*j+2*j = 8*q" by (use True in arith)
+    have target: "2*b + (8*q-2*j) + 2*b = 8*q" using sum unfolding eq by (simp add: algebra_simps)
+    show ?thesis unfolding if_P[OF True] by (subst le_diff_conv2, use small in arith) (simp only: target order_refl)
+  next
+    case False
+    show ?thesis unfolding if_not_P[OF False] by (subst le_diff_conv2, use small in arith) (use hi small in arith)
+  qed
+qed
 
 text \<open>Each iteration tries budget h in both directions. It spends
   two epochs and uses at most p times h plus a fixed number of

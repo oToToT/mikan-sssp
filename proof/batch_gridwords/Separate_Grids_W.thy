@@ -1,7 +1,68 @@
 section \<open>Computing the two grids on machine words\<close>
 theory Separate_Grids_W
-  imports "Mikan_Batch_LLVM.Batch_Grid_W" "Mikan_Batch_Grids.Separate_Grids"
+  imports "Mikan_Word_Ops.Shape_W" "Mikan_Batch_Grids.Separate_Grids"
 begin
+
+hide_const (open) Correctness.cost
+
+abbreviation "wgs_nat TY \<equiv> array_assn (snat_assn' TY)"
+
+type_synonym grid_config = "nat \<times> nat \<times> nat \<times> nat"
+
+abbreviation "grid_config_assn TY \<equiv>
+  snat_assn' TY \<times>\<^sub>a snat_assn' TY \<times>\<^sub>a snat_assn' TY \<times>\<^sub>a snat_assn' TY"
+
+definition wpub_pow2 :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> (nat,ecost) nrest" where
+  "wpub_pow2 TY k = doN {
+    ASSERT (k < LENGTH('l) \<and> (1::nat) << k < max_snat LENGTH('l));
+    SPECc2 ''shl'' (<<) 1 k }"
+
+sepref_register "wpub_pow2 TYPE('l::len2)"
+
+sepref_def wpub_pow2_impl is "PR_CONST (wpub_pow2 TYPE('l::len2))"
+  :: "(snat_assn' TYPE('l))\<^sup>k \<rightarrow>\<^sub>a snat_assn' TYPE('l)"
+  unfolding PR_CONST_def wpub_pow2_def
+  apply (annot_snat_const "TYPE('l)")
+  by sepref
+
+lemma wpub_shift_one: "(1::nat) << k = 2 ^ k"
+  by (simp add: shiftl_def push_bit_eq_mult)
+
+definition Kdeep_choice :: "(char list,nat) acost" where
+  "Kdeep_choice = cost ''shl'' 1 + (cost ''add'' 1 + (cost ''icmp_sle'' 1 +
+    (cost ''sub'' 1 + (mop_array_nth_cost + cost ''if'' 1))))"
+
+lemma Kdeep_parts:
+  "cost ''shl'' 1 \<le> Kdeep_choice" "cost ''add'' 1 \<le> Kdeep_choice"
+  "cost ''icmp_sle'' 1 \<le> Kdeep_choice" "cost ''sub'' 1 \<le> Kdeep_choice"
+  "mop_array_nth_cost \<le> Kdeep_choice" "cost ''if'' 1 \<le> Kdeep_choice"
+  unfolding Kdeep_choice_def by (fast intro: acost_le_refl acost_le_add_left_trans acost_le_add_right_trans)+
+
+definition Kbatch_setup :: "(char list,nat) acost" where
+  "Kbatch_setup = Kdeep_choice + cost ''udiv'' 1 + cost ''mul'' 1"
+
+lemma wfR2_Kbatch_setup: "wfR2 Kbatch_setup"
+  unfolding Kbatch_setup_def Kdeep_choice_def by simp
+
+lemma setup_parts:
+  "cost ''shl'' 1 \<le> Kbatch_setup" "cost ''add'' 1 \<le> Kbatch_setup"
+  "cost ''icmp_sle'' 1 \<le> Kbatch_setup" "cost ''sub'' 1 \<le> Kbatch_setup"
+  "mop_array_nth_cost \<le> Kbatch_setup" "cost ''if'' 1 \<le> Kbatch_setup"
+  "cost ''udiv'' 1 \<le> Kbatch_setup" "cost ''mul'' 1 \<le> Kbatch_setup"
+  unfolding Kbatch_setup_def
+  by (fast intro: Kdeep_parts acost_le_refl acost_le_add_left_trans acost_le_add_right_trans)+
+
+lemma wbatch_power:
+  assumes pow: "2^j < max_snat LENGTH('l::len2)"
+  shows "wpub_pow2 TYPE('l) j \<le> SPECT (emb (\<lambda>r. r = 2^j) (lift_acost (1 *m Kbatch_setup)))"
+proof -
+  have "j < LENGTH('l) - 1" using pow unfolding max_snat_def by simp
+  then have shift: "j < LENGTH('l)" by simp
+  show ?thesis unfolding wpub_pow2_def
+    apply (rule spec_assertK, simp only: wpub_shift_one, rule conjI[OF shift pow])
+    using specc2_K[OF setup_parts(1), of "(<<)" "1::nat" j]
+    by (simp only: wpub_shift_one)
+qed
 
 text \<open>Each grid uses the four fields of the wide-grid interface.
   They store the block width parameter, the block count, the number of
@@ -18,7 +79,7 @@ lemmas grid_if = mif_K[OF _ _ setup_parts(6)]
 lemmas grid_div = specc2_K[OF setup_parts(7)]
 lemmas grid_mul = specc2_K[OF setup_parts(8)]
 
-definition wgrid_make :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> (deep_config,ecost) nrest" where
+definition wgrid_make :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> (grid_config,ecost) nrest" where
   "wgrid_make TY D g n = doN {
      ASSERT (4 < max_snat LENGTH('l) \<and> 4*n < max_snat LENGTH('l) \<and> 4*n*g < max_snat LENGTH('l));
      f \<leftarrow> SPECc2 ''mul'' (*) 4 n;
@@ -30,7 +91,7 @@ definition wgrid_make :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> nat \<
 sepref_register "wgrid_make TYPE('l::len2)"
 sepref_def wgrid_make_impl is "uncurry2 (PR_CONST (wgrid_make TYPE('l::len2)))"
   :: "(snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
-     \<rightarrow>\<^sub>a deep_config_assn TYPE('l)"
+     \<rightarrow>\<^sub>a grid_config_assn TYPE('l)"
   unfolding PR_CONST_def wgrid_make_def
   apply (annot_snat_const "TYPE('l)")
   by sepref_solver
@@ -110,9 +171,9 @@ lemma wgrid_select_spec: "wgrid_select inner h c \<le> grid_cost (if inner then 
    apply (rule spec_retK, simp)
   by simp
 
-type_synonym grid_pair = "deep_config \<times> deep_config"
+type_synonym grid_pair = "grid_config \<times> grid_config"
 
-abbreviation "grid_pair_assn TY \<equiv> deep_config_assn TY \<times>\<^sub>a deep_config_assn TY"
+abbreviation "grid_pair_assn TY \<equiv> grid_config_assn TY \<times>\<^sub>a grid_config_assn TY"
 
 definition wgrid_pair :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> bool
     \<Rightarrow> (grid_pair,ecost) nrest" where

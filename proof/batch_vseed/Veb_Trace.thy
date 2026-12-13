@@ -1,7 +1,7 @@
 section \<open>Connecting the ball search to the two readers\<close>
 theory Veb_Trace
   imports "Mikan_Batch_Vball.Veb_Search" "Mikan_Batch_Gridreader.Capped_Reader"
-    "Mikan_Batch_RAM.Batch_Trace" "Mikan_Batch_LLVM.Batch_Reader_W"
+    "Mikan_Batch_LLVM.Batch_Trace"
 begin
 
 context vsearch
@@ -130,7 +130,7 @@ qed
 
 end
 
-text \<open>The seeded scan uses the extra source of Batch_Source.
+text \<open>The seeded scan uses the extra source defined in Batch_CSR.
   Its mass is present in the queue budget and absent from all block
   tests. The seed_trace contract also removes that source from the
   visible vertices.\<close>
