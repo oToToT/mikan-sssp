@@ -1,6 +1,6 @@
 section \<open>Volume and work of the two merges\<close>
 theory Band_Merge_Work
-  imports Band_Block_Bound Band_Levels "Mikan_Staged.Stage_Conservation"
+  imports Band_Block_Bound Band_Levels "Mikan_Staged.Reconstruction_Potential"
 begin
 
 lemma padded_covers_mass:

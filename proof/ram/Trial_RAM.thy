@@ -82,6 +82,11 @@ end
 
 definition hvr :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat" where "hvr D h i = D * (h + i) div h"
 
+fun level_table where
+  "level_table r 0=[]"
+| "level_table r (Suc n)=(let a=level_table r n in
+     a@[if n=0 \<or> r=0 then 0 else Suc (a!drop_bit r n)])"
+
 locale nat_keys =
   fixes r k w :: nat and lt :: "nat list"
   assumes r_pos: "0 < r" and w: "w \<le> r * k" and lt: "lt = level_table r (2^w)"

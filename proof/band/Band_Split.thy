@@ -1,6 +1,6 @@
 section \<open>The band split on settled traces\<close>
 theory Band_Split
-  imports Band_Execution Band_Block_Bound "Mikan_Staged.Budgeted_Divider"
+  imports Band_Execution Band_Block_Bound "Mikan_Staged.Budgeted_Trials"
 begin
 
 text \<open>

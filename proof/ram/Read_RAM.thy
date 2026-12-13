@@ -33,10 +33,10 @@ proof -
     show ?thesis using least q i(2) by (simp add: hrec_def)
   qed
   note C = choose_heap_min[OF ok i(1) low]
-  have ne: "Heap_Model.swap h 0 i \<noteq> []"
+  have ne: "swap h 0 i \<noteq> []"
   proof
-    assume "Heap_Model.swap h 0 i = []"
-    then have "length h = 0" by (metis Heap_Model.length_swap list.size(3))
+    assume "swap h 0 i = []"
+    then have "length h = 0" by (metis length_swap list.size(3))
     then show False using i(1) by simp
   qed
   show ?thesis by (rule that[OF C(1) C(2) ne C(3)[unfolded i(2)]])

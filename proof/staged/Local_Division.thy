@@ -1,5 +1,44 @@
 section \<open>Collecting local residual cuts in two directions\<close>
-theory Local_Division imports Fixed_Shells begin
+theory Local_Division
+  imports Peeling
+begin
+
+locale settled_balls =
+  fixes E :: "(nat \<times> nat) set" and c :: "nat \<Rightarrow> nat \<Rightarrow> int"
+    and U :: "nat set" and s :: nat and outward :: bool and D :: nat
+    and mass :: "nat list" and pts :: "helem list"
+  assumes point: "s\<in>U" "0<mass!s" and finite: "finite U"
+    and distinct: "distinct (map snd pts)"
+    and prefix: "\<And>r. r\<le>2*D \<Longrightarrow> set (map snd (upto (int r) pts)) = oriented_ball E c U s outward r"
+begin
+
+abbreviation "ball r \<equiv> oriented_ball E c U s outward r"
+abbreviation "vol A \<equiv> sum ((!) mass) A"
+abbreviation "part k \<equiv> set (map snd (take k pts))"
+
+lemma prefix_mass: "vol_pts mass (upto (int r) pts) = vol (ball r)" if "r\<le>2*D"
+proof -
+  define xs where "xs = upto (int r) pts"
+  have cut: "xs @ dropWhile (\<lambda>(k,v). k\<le>int r) pts=pts" by (simp add: xs_def upto_def)
+  have dist: "distinct (map snd xs)" using distinct by (subst (asm) cut[symmetric]) simp
+  have "vol_pts mass xs = sum_list (map ((!) mass) (map snd xs))"
+    by (simp add: vol_pts_def comp_def case_prod_unfold)
+  also have "\<dots> = vol (set (map snd xs))" by (rule sum_list_distinct_conv_sum_set[OF dist])
+  finally show ?thesis by (simp only: xs_def prefix[OF that])
+qed
+
+lemma ball_mono: "r\<le>r' \<Longrightarrow> ball r \<subseteq> ball r'" unfolding oriented_ball_def
+  using radius_mono by auto
+
+lemma center_mass: "0<vol (ball r)"
+proof -
+  have center: "s\<in>ball r" by (rule ball_contains_center[OF point(1)])
+  have fin: "finite (ball r)" using finite by (simp add: oriented_ball_def)
+  have "vol {s}\<le>vol (ball r)" by (rule sum_mono2[OF fin]) (use center in auto)
+  then show ?thesis using point(2) by simp
+qed
+
+end
 
 datatype 'v local_trial = Heavy_Directions | Light_Direction bool "'v set" "'v set"
 datatype 'v local_cover = Heavy_Center 'v | Light_Cover bool "'v set list"

@@ -16,21 +16,11 @@ session Mikan_Math in math = HOL +
   sessions
     "HOL-Library"
     Mikan_Spec
-  theories Solver Split_Budget
+  theories Ball_Budget Solver
 
-session Mikan_Shared in shared = Isabelle_LLVM_Time +
-  description "Instruction costs and the mass of a prefix."
-  sessions Mikan_Math
-  theories Shell_Points
-
-session Mikan_Staged in staged = Mikan_Shared +
-  description "
-    Width-sensitive reconstruction with padded covers, and the budget
-    for ball searches and restarts in a staged decomposition.
-  "
-  options [browser_info = false]
-  sessions Mikan_Math
-  theories Completed_Work
+session Mikan_Staged in staged = Mikan_Residue +
+  description "Budgeted searches, padded covers and the reconstruction potential."
+  theories Reconstruction_Potential Budgeted_Trials
 
 session Mikan_Residue in residue = Mikan_Math +
   description "Streamed dyadic certificates, concrete shortened corrections and signed heap recovery from public edge lists."
@@ -41,12 +31,11 @@ session Mikan_Residue in residue = Mikan_Math +
 
 session Mikan_Adaptive in adaptive = Mikan_Staged +
   description "Signed rows, label recovery and compaction for public inputs."
-  sessions Mikan_Math Mikan_Residue
   theories Staged_Public
 
 session Mikan_Band in band = Mikan_Adaptive +
   description "Fallback recursion, correctness and the charge for a band subtree."
-  sessions Mikan_Math Mikan_Staged "List-Index"
+  sessions "List-Index"
   theories Band_Bill
 
 session Mikan_RAM in ram = Isabelle_LLVM_Time +

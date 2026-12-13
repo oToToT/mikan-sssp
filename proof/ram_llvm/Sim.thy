@@ -1,6 +1,6 @@
 section \<open>From counted programs to NREST\<close>
 theory Sim
-  imports "Mikan_RAM.Tick" "Mikan_Shared.NREST_Loops"
+  imports "Mikan_RAM.Tick" NREST_Loops
 begin
 
 text \<open>The relation \<open>simr R K p q\<close> bounds the NREST cost of \<open>q\<close> by
