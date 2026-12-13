@@ -845,3 +845,11 @@ session Mikan_Batch_Vdecision in batch_vdecision = Mikan_Batch_Gridwords +
   sessions Mikan_Batch_Capped
   theories
     Veb_Decision_W
+
+session Mikan_Batch_Vside in batch_vside = Mikan_Batch_Vlocal +
+  description "From a search to a capped side."
+  options [browser_info = false]
+  sessions Mikan_Batch_Gridreader Mikan_Batch_Vtrace Mikan_Batch_Vdecision
+  theories
+    Veb_Side_W
+    Veb_Pair_W
