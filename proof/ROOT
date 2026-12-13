@@ -586,3 +586,12 @@ session Mikan_Batch_Pair in batch_pair = Mikan_Batch_Build +
     Pair_Start_W
     Pair_End_W
     Make_Pair_W
+
+session Mikan_Batch_Credits in batch_credits = Mikan_Batch_Pair +
+  description "Batched merge-node construction across the correction trees."
+  options [browser_info = false]
+  theories
+    Pair_Rate
+    Pair_Tree
+    Pair_Call_W
+    Pair_Total
