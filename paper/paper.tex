@@ -74,7 +74,7 @@
 % ---------------------------------------------------------------------
 % The bounds. Change them here only.
 %   \MikanRate   the bound of this paper
-%   \ExactRate   exact searches inside divisions (the formal solver today)
+%   \ExactRate   exact searches inside divisions (history)
 %   \OnePeelRate exact searches and one peel at a wide cut (history)
 \newcommand{\MikanRate}{\log^{3/2} n}
 \newcommand{\ExactRate}{\log^{3/2} n\,\sqrt{\log\log n}}
@@ -122,7 +122,8 @@
 % number of peels at a wide cut, cost of one queue record
 \newcommand{\npeel}{\nu}
 \newcommand{\qcost}{\kappa}
-\newcommand{\qdiv}{\kappa_{\mathrm{div}}}
+\newcommand{\qdiv}{\kappa_{\mathrm{al}}}
+\newcommand{\low}{\operatorname{low}}
 % the four properties of search labels, and the grain of an edge length
 \newcommand{\PrO}{(\emph{Order})}
 \newcommand{\PrE}{(\emph{Edges})}
@@ -175,8 +176,8 @@ so a walk that crosses the cut the wrong way pays for half the peel and
 few merge rounds suffice. The peels are priced by cheaper merges of
 their own. One test on the growth of a ball finds a cut that is light
 at every width at once, a whole tree of such cuts shares one chain of
-merges, and the searches inside such a tree measure rounded distances,
-which lets their priority queue run in constant time per edge.
+merges, and every search measures rounded distances, which lets its
+priority queue run in constant time per edge.
 
 A close variant of the algorithm is proved correct in Isabelle/HOL,
 together with a bound of the same form, with an explicit constant, on
@@ -1160,10 +1161,11 @@ least half of it, and one edge never raises the time by more than its
 length. That is all a cut uses: the skin and the peel are still hard to
 cross, and the pieces are at most twice as wide as they were meant to
 be, which the algorithm allows for. Second, why is the queue now cheap?
-Every waiting arrival is a multiple of its own grain and lies less than
-four of its grains ahead of the clock. Grains are powers of two, so
-every waiting arrival is a multiple of the smallest grain in use, and
-the next one is among the next four multiples of that grain. The queue
+Every waiting arrival is a multiple of its own grain, so the lowest set
+bit of the arrival is at least that grain, and the arrival lies less
+than four of its grains ahead of the clock. One word records the lowest
+set bits of all waiting arrivals. Its lowest bit divides every waiting
+arrival, and the next arrival is among the next four multiples of it. The queue
 takes a constant number of steps per edge, with no clever data
 structure at all.
 
@@ -1372,8 +1374,9 @@ Work of a call & Cost per credit & What keeps it small\\
 \midrule
 Searches of a division, at all $\tau$ levels & $\tau$ & The growth cap charges a search to the core it removes, and aligned labels make a queue operation cost $O(1)$ (\cref{sec:division})\\
 Merges of a division & $L/\tau+\sqrt L$ & The leaves have lost $\tau$ bits of mass, and peels of all levels share one chain of merges (\cref{sec:division}). Compact leaves are tolerated only when they own little (\cref{sec:call})\\
-Searches for wide cuts & $\log L$ & A search starts from a whole compact leaf, and each core is searched once (\cref{sec:call})\\
+Searches for wide cuts & $1$ & A search starts from a whole compact leaf, each core is searched once, and the queue costs $O(1)$ (\cref{sec:call})\\
 Merges of the wide cuts & $O(\sqrt L)$ & A second, narrower peel inside the peel of each wide cut (\cref{sec:call})\\
+Merges of a heavy ending & $O(\sqrt L)$ & Two thin cuts with peels of $\sqrt L$ shells (\cref{sec:ending})\\
 \midrule
 \textbf{Total}, with $\tau=\sqrt L/4$ & $O(\sqrt L)$ & \\
 \bottomrule
@@ -1383,8 +1386,8 @@ factors are omitted. \Cref{sec:cost} proves every line.}
 \label{tab:bill-overview}
 \end{table}
 
-Every term of the bill is $\Theta(\sqrt L)$ or less, so each of the ideas is
-needed for the final bound. Without aligned labels the first line
+The largest lines of the bill are $\Theta(\sqrt L)$, and each of the
+ideas is needed to bring its line there. Without aligned labels the first line
 becomes $\tau\log L$, and the balance of \cref{fig:balance} gives
 $\sqrt{L\log L}$ per credit, a bound of
 $O(\ExactBound)$. Without the second peel the wide cuts need
@@ -1579,7 +1582,7 @@ $\eta$ & half-width of a peel, in length & $\beta_i$ & mass of the ball of the $
 $\mu,\delta$ & reference mass and deficit of a search & $a,z$ & ball mass at the start, at the end of a block\\
 $h$ & deficit level of a phase & $\npeel$ & number of peels at a wide cut\\
 $K,K^\circ$ & a pad (recursive child) and its core & $B$ & budget of a trial, in records\\
-$y,y^\circ$ & mass of a pad, of its core & $\qcost,\qdiv$ & queue cost per record: exact, in a division\\
+$y,y^\circ$ & mass of a pad, of its core & $\qcost,\qdiv$ & queue cost per record: exact, aligned\\
 $d$ & label of a vertex in a search & $\omega,\grain,\oplus$ & edge length, its grain, an aligned step\\
 \midrule
 \multicolumn{4}{@{}l}{\emph{One split and its bill}}\\
@@ -2372,8 +2375,9 @@ Mikan uses two kinds of labels. In an \emph{exact} search the label is
 the distance: the least length of a walk in $G[R]$ from a seed to $v$,
 or from $v$ to a seed in an in-search. In an \emph{aligned} search the
 label is a rounded distance, which makes the priority queue of the
-search cheaper (\cref{sec:aligned}). Only the searches inside a division
-are aligned. Everything in this section holds for both kinds, because it
+search cheaper (\cref{sec:aligned}). All searches of Mikan are aligned;
+the simple algorithm of \cref{sec:localsplit} uses exact searches.
+Everything in this section holds for both kinds, because it
 uses just four properties of the labels, which are non-negative
 integers. We state them for an
 out-search. For an in-search reverse the edges.
@@ -2768,9 +2772,10 @@ the two full searches.
 \label{sec:queue}
 The cost of a search is its number of records times the cost of the
 priority queue per record. This factor is the only place where the
-queue enters the running time, and Mikan has two queues: one for exact
-labels, which costs $\qcost=O(b)$ per record, and one for aligned
-labels, which costs $O(1)$ (\cref{sec:aligned}).
+queue enters the running time. For exact labels, which the simple
+algorithm of \cref{sec:localsplit} uses, the queue below costs
+$\qcost=O(b)$ per record. Mikan uses aligned labels in all its searches,
+with a queue of cost $O(1)$ per record (\cref{sec:aligned}).
 
 The keys of a ball search are integers in $[0,2D]$, and we will have
 $2D\le n'$. We can therefore index a list of records by the key itself.
@@ -3055,7 +3060,8 @@ $L^2/b$, which grows with $V$, is $O(\log^2n/\log\log n)$. There are
 $O(\log(nW))$ corrections. The machine model, the steps outside the
 corrections (compaction and the final run of Dijkstra's algorithm) and
 the corrections that report a negative cycle are as in the proof of
-\cref{thm:main}.
+\cref{thm:main}, with the queue of \cref{lem:queue} in place of that of
+\cref{lem:alignedqueue}.
 \end{proof}
 
 The simple algorithm already saves a factor $\log\log n$ over the best
@@ -3301,8 +3307,8 @@ find the next non-empty key among up to $n'$ keys. A division runs
 $\Theta(\tau)$ levels of searches over the same mass, so this factor is
 multiplied by the depth, and with exact labels it costs a factor of
 $\sqrt{\log\log n}$ in the final bound (\cref{fig:balance}). It
-disappears if we give up exact distances inside a division. Nothing
-there needs them: a cut needs only the four properties of
+disappears if we give up exact distances, and Mikan does so in all its
+searches. Nothing needs them: a cut needs only the four properties of
 \cref{sec:cuts}.
 
 The idea is to let a long edge arrive only at a round time. Call the
@@ -3426,12 +3432,23 @@ fact in our setting.
 \paragraph{The queue.}
 Keep one list of records per key, as before, and a clock that holds the
 current key. What a queue has to do is to move the clock to the next
-non-empty list. With aligned labels the clock can take large steps
-(\cref{fig:alignedqueue}). A record that waits at a later key was put
-there by an edge of some grain, and its key is a multiple of that grain.
-We remember which grains have records waiting. All grains are powers of
-two, so every waiting key is a multiple of the \emph{smallest} of these
-grains, and the clock may jump to the next multiple of it.
+non-empty list. With aligned labels this takes a constant number of
+steps (\cref{fig:alignedqueue}). For a key $q\ge1$ write $\low(q)$ for
+its lowest set bit, the largest power of two that divides $q$. A record
+that is inserted while the clock is at $t$, over an edge of length
+$\omega$, has the key $q=t\oplus\omega$. This key is a multiple of
+$\grain(\omega)$, so $\low(q)\ge\grain(\omega)$, and
+$q\le t+\omega<t+4\grain(\omega)$ by the choice of the grain. Hence,
+if $q\ge1$,
+\begin{equation}
+\label{eq:window}
+   0\;\le\;q-t\;<\;4\low(q)
+\end{equation}
+when the record is inserted, and this stays true while the clock
+advances towards $q$. One machine word holds the bits $\low(q)$ of all
+waiting keys. Its lowest bit $a$ divides every waiting key, and a
+waiting key with the low bit $a$ is less than $4a$ ahead of the clock,
+so the next non-empty list is at one of the next four multiples of $a$.
 
 \begin{figure}[!ht]
 \centering
@@ -3439,9 +3456,9 @@ grains, and the clock may jump to the next multiple of it.
 \draw[->] (-0.5,0)--(25.2,0) node[right,font=\footnotesize] {key};
 \foreach \i in {0,...,24} \draw (\i,0.06)--(\i,-0.06);
 \foreach \i in {0,8,16,24} \node[font=\footnotesize,below] at (\i,-0.1) {$\i$};
-% records
-\foreach \k/\g/\c in {12/4/Mikan,16/8/LinkBlue,20/4/Mikan,24/8/LinkBlue}{
-  \node[draw,fill=\c!35,minimum size=4.2mm,inner sep=0pt,font=\scriptsize] at (\k,0.42) {$\g$};
+% records, marked with the lowest set bit of their key
+\foreach \k/\g in {12/4,16/16,20/4,24/8}{
+  \node[draw,fill=Mikan!35,minimum size=4.2mm,inner sep=0pt,font=\scriptsize] at (\k,0.42) {$\g$};
 }
 \node[draw,fill=Mikan!35,minimum size=4.2mm,inner sep=0pt,font=\scriptsize] at (20,0.87) {$4$};
 % clock
@@ -3452,94 +3469,85 @@ grains, and the clock may jump to the next multiple of it.
 % word
 \node[anchor=west,font=\footnotesize] at (-0.5,-1.95) {%
 \begin{tabular}{@{}l|ccccc@{}}
-grain & $1$ & $2$ & $4$ & $8$ & $16$\\
+low bit & $1$ & $2$ & $4$ & $8$ & $16$\\
 \hline
-active bit & $0$ & $0$ & $\mathbf1$ & $\mathbf1$ & $0$\\
-last key & & & $20$ & $24$ &
+in the word & $0$ & $0$ & $\mathbf1$ & $\mathbf1$ & $\mathbf1$
 \end{tabular}};
-\node[anchor=west,font=\footnotesize,align=left] at (9.6,-1.95) {The smallest active grain is $4$. Every waiting key is a\\ multiple of $4$, so the keys $10$ and $11$ need not be looked at.\\ After key $20$ the grain $4$ has no record left and its bit is\\ cleared. Then the clock moves in steps of $8$.};
+\node[anchor=west,font=\footnotesize,align=left] at (8.6,-1.95) {The lowest bit of the word is $4$. Every waiting key is a multiple\\ of $4$, and the key $12$ is less than $4\cdot4$ ahead of the clock, so the\\ next key is $12$, $16$, $20$ or $24$, and $10$ and $11$ are never looked at.\\ When the list at $20$ empties, only a key $28$ could still have the\\ low bit $4$, so one look decides whether the bit stays.};
 \end{tikzpicture}
 \caption{The queue of an aligned search. Each box is a waiting record,
-marked with the grain of the edge that inserted it. One machine word
-holds the set of active grains, and one number per grain holds the last
-key at which a record of that grain waits.}
+marked with the lowest set bit of its key. One machine word holds these
+bits. Every waiting key $q$ is less than $4\low(q)$ ahead of the clock,
+so the next key is among four multiples of the lowest bit of the word.}
 \label{fig:alignedqueue}
 \end{figure}
 
 \begin{lemma}[Queue cost of aligned searches]
 \label[lemma]{lem:alignedqueue}
-After an initialization in $O(n')$ time, any sequence of aligned ball
-searches with radii at most $n'$ costs $O(1)$ queue work per inserted
-record and per search, including all interruptions. The queue uses
-additions, comparisons and bitwise operations on words. It needs no
-instruction that finds the position of a bit.
+After an initialization in $O(n'+m')$ time, any sequence of aligned ball
+searches with radii at most $n'$ costs $O(1)$ queue work in the worst
+case per inserted record, per extracted record and per search,
+including all interruptions. The queue uses additions, comparisons and
+bitwise operations on words. It needs no instruction that finds the
+position of a bit.
 \end{lemma}
 \begin{proof}
 Let the radius of the search be at most $n'$. Besides the lists and the
-clock, keep a word in which the bit of value $2^i$ says that the grain $2^i$
-is \emph{active}, and for each grain a number, its \emph{horizon}.
-Both are indexed by the value $2^i$ itself, not by $i$. At the start of
-every search the clock is zero and no grain is active.
+clock, keep a word $\alpha$ that holds the bits $\low(q)$ of the keys
+$q\ge1$ whose lists are non-empty. At the start of every search the
+clock is zero and $\alpha=0$. The lowest set bit of a word $x\ge1$ is
+$x$ \emph{and} $-x$ in two's complement: one negation and one bitwise
+\emph{and}.
 
-\emph{Insertion.} A seed and a proposal over an edge of length zero go
-to the list at the clock. A proposal over an edge of length
-$\omega\ge1$ has a key beyond the clock by~\eqref{eq:alignedstep}. If
-the key exceeds the radius, drop it. Otherwise put the record in the
-list of its key, set the horizon of $2^i=\grain(\omega)$ to this key if
-$2^i$ was not active or if the key is larger than the horizon, and make
-$2^i$ active. We maintain that every record at a key beyond the clock has
-an active grain, a key that is a multiple of this grain, and a key of at
-most the horizon of this grain.
+\emph{Insertion.} The seeds go to the list at zero when the search
+starts. A proposal from the clock $t$ over an edge of length $\omega$
+has the key $q=t\oplus\omega\ge t$ by~\eqref{eq:alignedstep}. If $q$
+exceeds the radius, drop it. Otherwise put the record in the list of
+$q$ and, if $q\ge1$, set the bit $\low(q)$ in $\alpha$. The key
+satisfies~\eqref{eq:window}, as shown above. The clock moves only
+during an extraction, which passes no waiting key, as shown next, and
+every new key is at least the clock. So, by induction over the
+operations, \eqref{eq:window} holds for every waiting key $q\ge1$
+whenever an operation begins.
 
-\emph{Extraction.} While the list at the clock is non-empty, take a
-record from it. When it is empty, repeat the following until a non-empty
-list is reached. If no grain is active, the queue is empty. Otherwise
-let $2^i$ be the smallest active grain, which is the lowest set bit of the
-word and is computed by one negation and one bitwise \emph{and}. If the
-horizon of $2^i$ is at most the clock, no record of this grain is waiting,
-and we make $2^i$ inactive. Otherwise we advance the clock to the next
-multiple of $2^i$. By the invariant every waiting key is a multiple of an
-active grain, hence of $2^i$, so the advance passes no record. It stays
-within the radius, because the horizon of $2^i$ is itself a multiple of
-$2^i$ beyond the clock.
+\emph{Extraction.} If the list at the clock is non-empty, take a record
+from it. Otherwise, if $\alpha=0$, the queue is empty, because the key
+zero can hold records only while the clock is zero. Otherwise let $a$ be
+the lowest set bit of $\alpha$. Every waiting key has a low bit of at
+least $a$, so it is a multiple of $a$, and some waiting key $q$ has
+$\low(q)=a$, so $q<t+4a$ by~\eqref{eq:window}. Round the clock down to a
+multiple $t'$ of $a$, which is more than $t-a$, and advance it by $a$
+until the list at the clock is non-empty. No waiting key is passed, and
+since $q<t'+5a$ the clock reaches $q$, or a smaller key, within four
+advances.
 
-\emph{Cost.} Making a grain inactive is paid for by the insertion that
-made it active. Charge an advance with the grain $2^i$ to the insertion
-that supplied the current horizon of $2^i$. Let this insertion have been
-made at the clock value $r$, over an edge of length $\omega$. Every
-advance charged to it moves the clock to a different multiple of $2^i$
-that is greater than $r$ and at most $r\oplus\omega$. There are
-\[
-   \Bigl\lfloor\frac{r+\omega}{2^i}\Bigr\rfloor-\Bigl\lfloor\frac{r}{2^i}\Bigr\rfloor
-   \;\le\;\Bigl\lfloor\frac{\omega}{2^i}\Bigr\rfloor+1\;\le\;4
-\]
-such multiples, since $\omega<4\cdot2^i$ by the choice of the grain. So an
-insertion pays for at most four advances, whatever other grains do in
-between.
+\emph{Keeping the word exact.} When a record is taken and the list at
+its key $q\ge1$ becomes empty, the clock is at $q$. By~\eqref{eq:window}
+any other waiting key with the low bit $a=\low(q)$ is an odd multiple
+of $a$ in the open interval from $q$ to $q+4a$, that is, $q+2a$. Clear
+the bit $a$ in $\alpha$ unless $q+2a$ is within the radius and its list
+is non-empty. So every insertion and every extraction takes a constant
+number of steps in the worst case.
 
-\emph{Interruption and reuse.} When a search stops early, remove the
-remaining records one by one as above, or empty the lists they are in
-and clear the word. Then reset the clock to zero. After the first way
-the word is zero as well: a horizon beyond the clock always has a record
-in its list, so every bit that remains is cleared when its turn comes.
-Either way costs $O(1)$ per inserted record, and nothing proportional to
-$n'$ is done per search.
+\emph{Interruption and reuse.} When a search stops early, extract the
+remaining records as above, at $O(1)$ each, and reset the clock to zero.
+Then $\alpha=0$ again. Nothing proportional to $n'$ is done per search.
 
 \emph{Grains.} An edge whose length exceeds twice the distance from the
 clock to the radius is dropped before its grain is needed,
 by~\eqref{eq:alignedstep}. So grains are needed for lengths up to
 $2n'$. Tabulate them once, by $\grain(\omega)=1$ for $\omega\le3$ and
 $\grain(\omega)=2\grain(\lfloor\omega/2\rfloor)$ for $\omega\ge4$. The
-lists, the horizons and the table take $O(n')$ words, and the word of
-active grains is less than $2(n'+1)$. Record slots are reserved as in
-\cref{lem:queue}.
+lists and the table take $O(n')$ words, and $\alpha<2(n'+1)$. Record
+slots are reserved as in \cref{lem:queue}.
 \end{proof}
 
 The queue is close in spirit to bucket queues with several
 levels~\cite{Dial69,AhujaMOT90}, with one difference that matters here:
-the level of a record is fixed by the length of its edge and not by the
-distance of its key from the clock, so a record is never moved, and no
-structure over the levels is needed beyond one word.
+the level of a record is fixed by its key and not by the distance of
+its key from the clock, so a record is never moved, and no structure
+over the levels is needed beyond one word. The same queue is checked in
+Isabelle-LLVM (\cref{sec:llvm}).
 
 \subsection{What a division costs}
 \label{sec:divcost}
@@ -3555,8 +3563,8 @@ shells and a half-width $\eta(\gamma')$,
   \Bigl\lceil\frac{2\Delta}{1+\eta(\gamma')}\Bigr\rceil\le512\,\gamma N/\gamma' .
 \end{equation}
 For $D=0$ both limits are $2\Delta<64$. We write $\qdiv$ for the queue
-cost per record of a search inside a division: $\qdiv=O(1)$ with
-aligned labels (\cref{lem:alignedqueue}).
+cost per record of an aligned search: $\qdiv=O(1)$
+(\cref{lem:alignedqueue}).
 
 \begin{lemma}[Cost of a division]
 \label[lemma]{lem:divcost}
@@ -3782,7 +3790,7 @@ leaves in the order of the frontier. For a fat leaf $Z$ let
 $T=Z^\circ\cap R$ be what earlier cuts of this batch have left of its
 exact part. If at most half of $Z^\circ$ survives, skip the leaf.
 Otherwise search from $T$ and to $T$ in $G[R]$, with all vertices of $T$
-as seeds and with exact labels, on the wide grid $(0,D,\gout,\Nwide)$,
+as seeds, on the wide grid $(0,D,\gout,\Nwide)$,
 with two peels, reference mass $M$ and the heavy test $4z>M$. Deficits stay relative to
 $M$ even after several removals. The seed set is large enough for the
 scan of \cref{sec:searchcost}: a fat leaf is compact, so
@@ -3955,12 +3963,13 @@ $\npeel=2$. Sum over the wide cuts.
 \begin{lemma}[Cost of the wide cuts]
 \label[lemma]{lem:widecost}
 All wide searches of a call, including a heavy ending, cost
-$O(\qcost M)$, and the wide chain costs $O(\Nwide(\Psi_{\swide}+M))$.
+$O(\qdiv M)=O(M)$, and the wide chain costs $O(\Nwide(\Psi_{\swide}+M))$.
 \end{lemma}
 \begin{proof}
-A wide cut with a core of mass $y^\circ$ costs $O(\qcost y^\circ)$ by
+A wide cut with a core of mass $y^\circ$ costs $O(\qdiv y^\circ)$ by
 \cref{lem:searchcost}, the cores are disjoint over all attempts, and
-there is at most one heavy ending, which costs $O(\qcost M)$.
+there is at most one heavy ending, which costs $O(\qdiv M)$. By
+\cref{lem:alignedqueue}, $\qdiv=O(1)$.
 Intersecting the exact parts of the fat leaves with the current
 remainder takes one scan of each. They are disjoint within a batch, so
 by \cref{lem:batchshrink} these scans cost $O(M)$ in all.
@@ -4016,7 +4025,7 @@ to the wide cuts, blue bars to divisions.}
 If both directions are heavy, the call ends with a \emph{heavy ending}.
 Split the current $R$ by two thin cuts around $T$ on the ending grid
 $(D,D,\gend,\Hend)$, exactly as in the heavy outcome of a local split
-with the seed set in place of the center and with exact labels. The three pieces of $R$ are
+with the seed set in place of the center. The three pieces of $R$ are
 children of the call, the middle one with parameter
 $\lfloor\Delta/2\rfloor$. All earlier wide cuts survive a heavy ending.
 The ending grid is $(D,D,\gend,\Hend)$ with $\gend=L^{1/2}$ and
@@ -4024,33 +4033,34 @@ $\Hend=384L^{1/2}$, so that $\gend\Hend=384L$. The two thin cuts are
 merged by a chain with one peel width, $\lfloor D/(4\Hend)\rfloor$, with
 the three pieces of $R$ as padded refinement. The middle piece is a leaf
 with the halved parameter, so it must have a small diameter, and here
-the factor two of aligned labels enters for the second time.
+the factor two of aligned labels enters again.
 
 \begin{lemma}[The middle piece of a heavy ending]
 \label[lemma]{lem:middle}
 The middle piece of a heavy ending has weak diameter at most
-$12D\le\lfloor\Delta/2\rfloor$.
+$16D\le\lfloor\Delta/2\rfloor$.
 \end{lemma}
 \begin{proof}
 Take two vertices $v,v'$ of the middle piece (\cref{fig:middle}). It lies
 in the out-pad and in the in-pad of the seed set $T$, so there are seeds
 $u,u'\in T$ with a walk from $v$ to $u$ and a walk from $u'$ to $v'$ of
-positive length at most $2D$ each, because the wide searches are exact.
+positive length at most $4D$ each: their labels are at most $2D$,
+and~\PrS{} at most doubles them.
 The two seeds can be different. Both
 belong to the compact leaf $Z$ of the discarded division, and in that
 division every vertex of $Z$ was within distance $4D$ of its center $x$
 in both directions (\cref{lem:localsplit}). So the whole graph contains
 the walk
 \[
-  v\xrightarrow{\ \le2D\ }u\xrightarrow{\ \le4D\ }x
-   \xrightarrow{\ \le4D\ }u'\xrightarrow{\ \le2D\ }v'
+  v\xrightarrow{\ \le4D\ }u\xrightarrow{\ \le4D\ }x
+   \xrightarrow{\ \le4D\ }u'\xrightarrow{\ \le4D\ }v'
 \]
-of positive length at most $12D\le\tfrac38\Delta$, since
-$D=\lfloor\Delta/32\rfloor$. The two middle stretches may
-leave the current remainder, which weak diameter allows. They are where
-the aligned labels of a division cost a factor of two, and the grid
-length $\lfloor\Delta/32\rfloor$ leaves room for it. With exact searches
-in the division the bound is $8D$.
+of positive length at most $16D\le\lfloor\Delta/2\rfloor$, since
+$D=\lfloor\Delta/32\rfloor$ and $16D$ is an integer. The two middle
+stretches may leave the current remainder, which weak diameter allows.
+Each of the four stretches is twice as long as it would be with exact
+labels, and the grid length $\lfloor\Delta/32\rfloor$ leaves room for
+this. With exact labels the bound is $8D$.
 \end{proof}
 
 \begin{figure}[!ht]
@@ -4063,10 +4073,10 @@ in the division the bound is $8D$.
 \node[vx] (up) at (1.5,-0.3) {$u'$};
 \node[vx] (v) at (-4.2,0.3) {$v$};
 \node[vx] (vp) at (4.2,-0.3) {$v'$};
-\draw[->,thick] (v)--node[above,font=\footnotesize]{$\le2D$}(u);
+\draw[->,thick] (v)--node[above,font=\footnotesize]{$\le4D$}(u);
 \draw[->,thick] (u)--node[above,font=\footnotesize]{$\le4D$}(x);
 \draw[->,thick] (x)--node[above,font=\footnotesize]{$\le4D$}(up);
-\draw[->,thick] (up)--node[above,font=\footnotesize]{$\le2D$}(vp);
+\draw[->,thick] (up)--node[above,font=\footnotesize]{$\le4D$}(vp);
 \end{tikzpicture}
 \caption{Any two vertices of the middle piece of a heavy ending are
 joined through the center $x$ of the compact leaf that supplied the
@@ -4237,10 +4247,10 @@ Attempts per call & & at most $3\lg\tau+1$\\
 \multicolumn{3}{@{}l}{\emph{Thin grid}: heavy cuts inside a division, on radii $[D,2D]$, aligned labels}\\
 \quad blocks & $\Hdiv$ & $384\,L^{3/4}$, with peel width $\gdiv$\\
 \midrule
-\multicolumn{3}{@{}l}{\emph{Wide grid}: cuts between divisions, on $[0,D]$, $\npeel=2$, exact labels}\\
+\multicolumn{3}{@{}l}{\emph{Wide grid}: cuts between divisions, on $[0,D]$, $\npeel=2$, aligned labels}\\
 \quad outer and inner peel width & $\gout,\gin$ & $L^{5/8}$ and $L^{3/8}$\\
 \quad blocks & $\Nwide$ & $2\tau+(\lg\tau+1)\,\lfloor24L/\gout\rfloor\ \le\ 97\,L^{1/2}$\\
-\multicolumn{3}{@{}l}{\emph{Ending grid}: the heavy cut that can end a call, on $[D,2D]$, exact labels}\\
+\multicolumn{3}{@{}l}{\emph{Ending grid}: the heavy cut that can end a call, on $[D,2D]$, aligned labels}\\
 \quad peel width, blocks & $\gend,\Hend$ & $L^{1/2}$ and $384\,L^{1/2}$\\
 \midrule
 \multicolumn{3}{@{}l}{\emph{Small-call grid}: the simple split, on $[0,D]$ and $[D,2D]$, exact labels}\\
@@ -4341,13 +4351,10 @@ after \cref{thm:never}.
 \end{proof}
 
 The proof uses the labels of a search through the four properties of
-\cref{sec:cuts}, and through these only, except in the two diameter
-bounds (\cref{lem:division}(5) and \cref{lem:middle}), where exact labels
-give a smaller bound. So the theorem holds as well when the searches
-inside divisions are exact. The formal solver of
-\cref{sec:verification} goes the other way and uses aligned labels in
-all its searches, with the diameter bounds adjusted; \cref{sec:gap}
-lists this and its other differences from Mikan.
+\cref{sec:cuts}, and through these only. Exact labels have them as
+well, with a stretch of one in place of two, which halves the diameter
+bounds of \cref{lem:division}(5) and \cref{lem:middle}. So the theorem
+holds as well when some or all searches use exact labels.
 
 \subsection{Running time}
 \label{sec:cost}
@@ -4375,7 +4382,7 @@ three pieces of the heavy ending. By \cref{lem:pricing,lem:children},
 Line of the bill & Cost per credit & Proved in\\
 \midrule
 \Divide: all searches of all divisions & $\qdiv\,\tau=O(\sqrt L)$ & \cref{lem:divcost,lem:batchshrink,lem:alignedqueue}\\
-\Batch: all wide searches & $\qcost=O(\log L)$ & \cref{lem:widecost,lem:queue}\\
+\Batch: all wide searches, and a heavy ending & $\qdiv=O(1)$ & \cref{lem:widecost,lem:alignedqueue}\\
 \midrule
 Division chain, on the peels & $O(\sqrt L)$ & \cref{lem:divcost,lem:lightmass}\\
 Division chain, on $A$ & $L/\tau=4\sqrt L$ & \cref{lem:divcost,lem:tolerance}\\
@@ -4409,7 +4416,7 @@ divisions cost $O(\qdiv\tau M)$. Only the accepted division is merged.
 By \cref{lem:tolerance} and~\eqref{eq:M8},
 $\tau\MA\le4\Psi_{\sres}+M\le12\Psi$, so by \cref{lem:divcost} its chain
 costs $O(\sqrt L\,\Psi_{\sres}+L\MA)=O((\sqrt L+L/\tau)\Psi)$. By
-\cref{lem:widecost} the wide cuts cost $O(\qcost M+\Nwide(\Psi_{\swide}+M))$,
+\cref{lem:widecost} the wide cuts cost $O(M+\Nwide(\Psi_{\swide}+M))$,
 and by \cref{lem:endcost} a heavy ending costs $O(\sqrt L\,M)$.
 
 \emph{Preparation.} Marking the peels, restricting the pieces to a
@@ -4420,8 +4427,8 @@ empty domain needs no merge, and a merge with round limit $\lambda$
 makes at most $\lambda+1$ rounds (\cref{lem:rounds}). The two trial
 passes of the call cost $O(M)$.
 
-\emph{Total.} Add the lines and use~\eqref{eq:M8},
-$\qcost=O(b)=O(\sqrt L)$ and $\Nwide\le97\sqrt L$. With aligned labels
+\emph{Total.} Add the lines and use~\eqref{eq:M8} and
+$\Nwide\le97\sqrt L$. With aligned labels
 $\qdiv=O(1)$ (\cref{lem:alignedqueue}), and $\tau=\sqrt L/4$, so
 $\qdiv\tau$ and $L/\tau$ are both $O(\sqrt L)$. A call that returns
 from its trial passes makes at most $16$ passes over its region.
@@ -4447,7 +4454,7 @@ $O(\Nsm M_0\tau)=O(M_0\tau L/b)$.
 \begin{theorem}[Mikan]
 \label{thm:main}
 \Cref{alg:solve} with the split of \cref{sec:call} and aligned searches
-inside its divisions solves the single-source shortest path problem on a
+solves the single-source shortest path problem on a
 graph with $n$ vertices, $m$ edges and integer weights at least $-W$,
 $W\ge1$, deterministically in time
 \[
@@ -4482,9 +4489,9 @@ written in $O(n)$ time. Otherwise $V\le3m'+1=O(m)$, and
 $\bits(V)=O(\log n)$ because the compact graph has at most $n^2$ edges,
 so $L=O(\log n)$. There are
 $O(\log(nW))$ corrections. Compaction and the adjacency lists take
-$O(n+m)$ time by depth-first search and counting sort, the two queues
+$O(n+m)$ time by depth-first search and counting sort, the queue
 and the table of grains are initialized in $O(n'+m')$ time
-(\cref{lem:queue,lem:alignedqueue}), and the final
+(\cref{lem:alignedqueue}), and the final
 Dijkstra pass takes $O((m'+1)\log n)$ time with a binary heap.
 
 These bounds hold also for a correction that reports a negative cycle:
@@ -4509,8 +4516,8 @@ and not only on $W$. The
 radius of a search is at most $2D\le n'$, because the root has the
 parameter $4n'$ (\cref{alg:solve}) and every call caps its parameter at
 $4|S|$ (\cref{alg:potential}), so the keys, the grains
-and the word of active grains of \cref{lem:alignedqueue} fit in a word.
-Both queues use only shifts, bitwise operations and arithmetic on words.
+and the word of low bits of \cref{lem:alignedqueue} fit in a word.
+The queue uses only shifts, bitwise operations and arithmetic on words.
 \end{proof}
 
 \section{A machine-checked proof}
@@ -4758,10 +4765,9 @@ that a ball search with aligned labels and a budget $B$, on a graph in
 compressed sparse row form with an admissibility mask, runs within
 $481\,(B+1)$ cost units and establishes the postcondition of the
 abstract search, including the guarantee for a layer interrupted by the
-budget. The count includes draining the queue. The queue behind it is
-not the one of \cref{lem:alignedqueue} but a simpler one with the same
-interface (\cref{sec:gap}); each of its operations takes at most $64$
-cost units.
+budget. The count includes draining the queue, which is that of
+\cref{lem:alignedqueue}; each of its operations takes at most $64$ cost
+units.
 
 \begin{table}[!ht]
 \centering\small
@@ -4771,7 +4777,7 @@ Program & Formal result & Bound proved, in cost units\\
 \midrule
 \multicolumn{3}{@{}l}{\emph{Operations}}\\
 Queue of \cref{lem:queue}: insert a key, delete the minimum & \isa{wvput\_spec}, \isa{wvdel\_spec} & $40(i+1)$ and $56(i+1)$ for keys of at most $2^i$ bits\\
-Queue for aligned labels: insert, delete the minimum & \isa{waqpush\_llvm}, \isa{waqpop\_llvm} & $64$ and $42$\\
+Queue of \cref{lem:alignedqueue}: insert, delete the minimum & \isa{waqpush\_llvm}, \isa{waqpop\_llvm} & $64$ and $42$\\
 Queue and record setup & \isa{wvqsetup\_public\_llvm} & $17\min\{m,n^2\}+21$\\
 Ball search with a budget $B$ & \isa{wvsball\_llvm} & $481\,(B+1)$\\
 Test of the size cutoff $2^{2\tau}$ & \isa{wgrid\_gate\_llvm} & $(2|S|+4)\cdot14$\\
@@ -4838,27 +4844,6 @@ to the following differences. Each is a step that the final formal
 theorem has to cover, or a choice to be settled in one direction.
 
 \begin{enumerate}
-\item \emph{Aligned labels in every search.} Mikan uses aligned labels
-  inside divisions and exact labels elsewhere. The formal solver uses
-  aligned labels in every search of a cut, including the wide searches
-  and the heavy ending, so it needs only one queue. Correctness is
-  unaffected, since aligned labels have the four properties
-  (\cref{sec:correct}). The diameter bounds grow: each of the four walks
-  through the center in \cref{lem:middle} has length at most $4D$, and
-  the middle piece of a heavy ending has diameter at most
-  $16D\le\lfloor\Delta/2\rfloor$. Its queue for aligned labels is not
-  the one of \cref{lem:alignedqueue}. It keeps the bitwise or of the
-  lowest set bits of the distinct keys in place of the horizons of the
-  grains. Every key $q$ in it satisfies $0\le q-t<4\,\mathrm{low}(q)$,
-  where $t$ is the current minimum and $\mathrm{low}(q)$ the lowest set
-  bit of $q$, so the next minimum is among four multiples of the
-  smallest bit present, and every operation takes constant time in the
-  worst case. The arithmetic of aligned labels is in the theory
-  \isa{Aligned\_Arrival}, and the ball searches of the formal solver
-  use it.
-  \todo{decide which searches use aligned labels and which queue the
-  paper presents, and make the paper, the formal solver and the
-  reference implementation agree}
 \item \emph{Small calls.}
 There is a second way to handle a small call, which needs no separate
 grid. Run one division of $S$ with the division grid, with the leaf
@@ -4994,8 +4979,8 @@ inputs. \Cref{app:experiments} has the details.
   (\path{src/mikan.cpp}). In its namespace \isa{reference}, the entry
   point \isa{aligned\_shortest\_paths} runs Mikan with aligned labels
   (\cref{sec:aligned}). Its queue, under 100 lines
-  (\path{src/ball_aligned_queue.hpp}), is the simpler queue of
-  \cref{sec:gap}, which the formal solver uses as well. The entry point
+  (\path{src/ball_aligned_queue.hpp}), is that of
+  \cref{lem:alignedqueue}, which the formal solver uses as well. The entry point
   \isa{shortest\_paths} uses exact searches and the queue of
   \cref{sec:queue} everywhere. The tests exercise both. Neither has a
   formal proof.
@@ -5103,8 +5088,9 @@ The test suite does three things.
 \end{itemize}
 The queues are compared with a multiset, including ties and repeated
 use after an interrupted search. For the aligned queue the test also
-checks that no key is skipped, that the number of advances of the clock
-stays within four per insertion, and that an interrupted search leaves
+checks that no key is skipped, that an extraction advances the clock at most
+four times, a whole search at most four times per record it inserts,
+and that an interrupted search leaves
 no state behind. The aligned solver is compared with Bellman--Ford on
 the same inputs as the exact one.
 
@@ -5195,8 +5181,8 @@ Thorup~\cite{Thorup04}. Here the repeated closures of a merge use Dial's
 buckets~\cite{Dial69}, and only the ball searches need a more general
 queue. For exact distances we use a van Emde Boas
 structure~\cite{vEBKZ77} on a universe of $O(n')$ keys, at
-$O(\log\log n)$ per record. For the searches inside a division we change
-the keys instead of the queue (\cref{sec:aligned}).
+$O(\log\log n)$ per record. For the searches of Mikan we change the
+keys instead of the queue (\cref{sec:aligned}).
 
 \paragraph{Real weights.}
 The comparison-addition model does not provide the bit operations that
@@ -5749,8 +5735,9 @@ argument, the bound by the length of the edge, for crossing costs and
 peels, and the factor two, for diameters. The grid length
 $\lfloor\Delta/32\rfloor$ had been chosen with slack and absorbs the
 factor two without change: the middle piece of a heavy ending has
-weak diameter at most $12D$ in place of $8D$, and it would be $16D$ if
-the wide searches were aligned as well.
+weak diameter at most $16D$ in place of $8D$ now that the wide searches
+are aligned as well ($12D$ while they were exact), and
+$16D\le\lfloor\Delta/2\rfloor$ uses the slack up exactly.
 
 \subsection{Who did what}
 
@@ -5782,7 +5769,7 @@ Division sharing two merges & Proposed by Claude Code on 11 Dec, worked out on 1
 Tolerance rule and batches & Sketch by a Claude Code subagent on 13 Dec, with a prototype and an adversarial AI referee & Isabelle, in commits co-authored by Codex\\
 Growth cap, separate grids & The author's notes of 13 Dec, recorded in commits co-authored by Codex. \todo{author: origin of the notes} & Arithmetic rechecked by Claude Code. Isabelle, in commits co-authored by Codex.\\
 Second peel & The author's note of 13 Dec, pasted into a session. \todo{author: origin of the note} & Paper proof and C++ written by Claude Code. Tests. Isabelle, in work of the evening of 13 Dec for which the record names no assistant.\\
-Aligned labels and their queue & A note of 13 Dec in the repository, with a proof and an implementation. \todo{author: origin of the note} & Tests of the queue against a sorted set and of the solver against Bellman--Ford. The proof was rederived for this text by Claude Code. Isabelle on 14 Dec, with the simpler queue of \cref{sec:gap}, in uncommitted work.\\
+Aligned labels and their queue & A note of 13 Dec in the repository, with a proof and an implementation. \todo{author: origin of the note} & Tests of the queue against a sorted set and of the solver against Bellman--Ford. The proof was rederived for this text by Claude Code. Isabelle on 14 Dec, together with the queue in its present form, in uncommitted work.\\
 Isabelle proofs & Written by both assistants under the author's direction & The Isabelle kernel\\
 This text & The earlier versions were written with both assistants. This version was restructured by Claude Code from the earlier text on 14 Dec, with the proofs moved and not rederived. & AI referee passes and cold reads (\cref{sec:refereeing}). \todo{author: your own reading of this version} Not peer reviewed.\\
 \bottomrule
