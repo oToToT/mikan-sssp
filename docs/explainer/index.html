@@ -151,9 +151,10 @@ cut is the first index <i>i</i> of the middle half whose skin is light, that is,
 <section id="s5">
 <h2><span class="num">5</span>Aligned labels: let long edges arrive at round times</h2>
 <p>A division repeats its searches at every level, so the cost of the queue per record matters. Mikan's searches
-inside a division do not compute exact distances. An edge of length ω has a <em>grain</em>, the largest power of
+do not compute exact distances. An edge of length ω has a <em>grain</em>, the largest power of
 two that is at most ω/2, and a label <i>r</i> proposes <i>r</i> + ω <em>rounded down to a multiple of the grain</em>.
-Long edges arrive only at round times, so a queue can step from one round time to the next in constant time.
+Long edges arrive only at round times: every waiting label <i>q</i> is less than four times its lowest set bit
+ahead of the current one, so a queue finds the next label among four candidates, in constant time.
 Step through the search on the graph of Appendix B and compare each label with the distance.</p>
 <div class="controls">
   <button id="step6">settle next vertex</button>
