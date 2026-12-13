@@ -492,3 +492,7 @@ session Mikan_Cycle_Step in cycle_step = Mikan_Cycle_Search +
 session Mikan_Cycle_Find in cycle_find = Mikan_Cycle_Step +
   description "Linear time for an array of cycle edge indices."
   theories Cycle_Find_W
+
+session Mikan_Cycle_Rows in cycle_rows = Mikan_Cycle_Find +
+  description "A minimum-mean negative cycle on packed rows."
+  theories Cycle_Lift
