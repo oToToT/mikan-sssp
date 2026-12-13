@@ -870,3 +870,7 @@ session Mikan_Batch_Vcollect in batch_vcollect = Mikan_Batch_Vside +
   description "Processing the ordered centres with a local trial."
   sessions Mikan_Batch_Vdecision
   theories Veb_Collection
+
+session Mikan_Batch_Vdouble in batch_vdouble = Mikan_Batch_Vseed +
+  description "Doubling the budget of a seeded search."
+  theories Veb_Recover_W
