@@ -146,3 +146,20 @@ session Mikan_Transfer_LLVM in transfer_llvm = Mikan_Merge_LLVM +
 session Mikan_Local_Layout in local_layout = Mikan_Batch_Vcollect +
   description "Stable selection and assembly of the local cuts."
   theories Local_Output_W
+
+session Mikan_Local_Basis in local_basis = Mikan_Batch_Gridheavy +
+  description "Stable distribution of side cuts and auxiliary arrays."
+  sessions Mikan_Merge_LLVM
+  theories Side_RAM
+
+session Mikan_Local_Plan in local_plan = Mikan_Local_Basis +
+  description "Constructing a local plan, including both endings."
+  theories Local_Heavy_W Local_Side_W
+
+session Mikan_Local_Ends in local_ends = Mikan_Local_Plan +
+  description "Size and source annotations of the local split."
+  theories Local_Center_W Local_Light_W
+
+session Mikan_Local_Call in local_call = Mikan_Local_Ends +
+  description "A costed layout of a single capped division step."
+  theories Local_Call_W
