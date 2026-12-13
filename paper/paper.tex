@@ -479,7 +479,7 @@ running time, including the cycle witnesses of \cref{sec:witness}.
 \cref{sec:implementation} the implementation, \cref{sec:related} related
 work, and \cref{sec:open} open problems. In the appendices,
 \cref{app:found} tells how the algorithm was found,
-\cref{app:example} works two steps by hand, and the remaining appendices
+\cref{app:example} works two searches and a whole call by hand, and the remaining appendices
 give details.
 
 \section{Background: prices, scaling, cuts and merges}
@@ -6132,19 +6132,15 @@ round limit assumes. On inputs that fit in a computer the merges need
 few rounds, so the limits are checked through this property and not by
 being reached.
 
-\section{Two steps by hand}
+\section{Two searches and a whole call by hand}
 \label[appendix]{app:example}
 
-This appendix works two steps of the algorithm by hand: a search for a
-cut with the block test of \cref{sec:cuts}, and an aligned search of
-\cref{sec:aligned}. The parameters are toy values, far below those of
-\cref{tab:params}, so that every number fits on the page. A short script
-(\path{paper/byhand.py}) recomputes every number
-below from the definitions of the paper and checks the stated
-properties, including the aligned labels against a search over all walks.
-\todo{add a trace of one whole call, with its division, merges and
-rounds, from the reference solver with the coarse test parameters, once
-the solver is frozen; move the script into the repository}
+We first work through a block test (\cref{sec:cuts}) and an aligned
+search (\cref{sec:aligned}) with small parameters. Then we trace a
+whole call of \proc{Potential} with the coarse grids of the reference
+tests. Run \path{python3 paper/byhand.py} to check the arithmetic,
+compare the search labels with all simple paths and reproduce the
+division and merge rounds.
 
 \subsection{Finding a cut}
 
@@ -6152,8 +6148,8 @@ Take $L=4$, a grid with peel width $\gamma=2$, so that a block has
 $4\gamma=8$ shells, one peel ($\npeel=1$), and the reference mass
 $\mu=1024$. The deficit is $\delta(x)=\lfloor\lg(1024/x)\rfloor$, which is
 $3$ for every mass $x$ from $65$ to $128$. In words, the block test
-accepts a block if its growth $z-a$ is at most its start mass $a$ (the
-growth cap) and at most the allowance $\lfloor a\gamma\delta(z)/(12\npeel
+on a local grid accepts a light block if its growth $z-a$ is at most
+the allowance $\lfloor a\gamma\delta(z)/(12\npeel
 L)\rfloor$, where the deficit is taken at the end mass $z$. The cut rule
 then takes the first shell of the middle half that gains at most
 $\beta_i\delta(\beta_i)/(24L)$. Every mass at which this example
@@ -6168,9 +6164,9 @@ center sees the ball masses $\beta_0,\beta_1,\dots$ of
 \toprule
 Block & Shells & $a=\beta_j$ & $z=\beta_{j+8}$ & $z-a$ & Allowance & Outcome\\
 \midrule
-0 & $0,\dots,8$ & 40 & 76 & 36 & $\min\{40,\lfloor40\cdot2\cdot3/48\rfloor\}=5$ & rejected\\
-1 & $8,\dots,16$ & 76 & 100 & 24 & $\min\{76,\lfloor76\cdot2\cdot3/48\rfloor\}=9$ & rejected\\
-2 & $16,\dots,24$ & 100 & 110 & 10 & $\min\{100,\lfloor100\cdot2\cdot3/48\rfloor\}=12$ & accepted\\
+0 & $0,\dots,8$ & 40 & 76 & 36 & $\lfloor40\cdot2\cdot3/48\rfloor=5$ & rejected\\
+1 & $8,\dots,16$ & 76 & 100 & 24 & $\lfloor76\cdot2\cdot3/48\rfloor=9$ & rejected\\
+2 & $16,\dots,24$ & 100 & 110 & 10 & $\lfloor100\cdot2\cdot3/48\rfloor=12$ & accepted\\
 \bottomrule
 \end{tabular}
 
@@ -6200,8 +6196,8 @@ $\beta_{i+1}-\beta_i\le\beta_i\,\delta(\beta_i)/(24L)=3\beta_i/96$:
 \Cref{lem:goodcut} promises more than the test checks, and here it
 holds: the window of $\gamma=2$ shells to each side gains
 $\beta_{21}-\beta_{17}=109-102=7$, within
-$\beta_{19}\,\delta(\beta_{19})\,\gamma/(12L)=13.5$, and the growth cap
-gives $z=110\le2\beta_{19}=216$. So the core is the ball of radius
+$\beta_{19}\,\delta(\beta_{19})\,\gamma/(12L)=13.5$. Here even the optional
+cap $z\le2a$ would hold since $110\le200$. So the core is the ball of radius
 $r_{19}$ with mass $108$, the skin is the next shell with mass $1$, and
 the peel is the four shells from $r_{17}$ to $r_{21}$ with mass $7$. A
 peel of $7$ around a core of $108$ is what makes the merge on the peel
@@ -6276,10 +6272,118 @@ this is $12\le13\le13$. \emph{Stretch}: the label $12$ of $c$ is attained
 by the walk $s,a,c$ of length $14\le2\cdot12$, and the label $18$ of $e$
 by the walk $s,a,c,e$ of length $21\le2\cdot18$. The distances, $13$ and
 $20$, lie between the label and the length of that walk.
-\emph{Domains} needs a second search and is not shown. The example also
-shows why aligned labels are not distances in any graph: the increment
-along the edge from $c$ to $e$ is $6$ from the label $12$, and it
-would be $7$ from a label of $13$.
+For \emph{Domains}, remove $a$ and repeat the search. The labels of
+$b$ and $d$ stay at $8$ and $10$. The best proposal for $c$ now comes
+from $d$ and is $13$, and the label of $e$ increases to $20$. The same
+edge from $c$ to $e$ takes $6$ units of time on departure at $12$ and
+$7$ on departure at $13$. No single additive length for that edge
+represents both traversals.
+
+\subsection{A whole correction}
+\label{sec:example-call}
+
+Consider $448$ vertices, numbered $0$ to $447$, with an edge of cost
+$8$ from each vertex to the next. Add the five edges shown below, with
+costs $-2$ on the three backward edges and $2$ on the two shortcuts.
+List the path edges first. A search from vertex zero then visits the
+vertices in numerical order, which is also the reverse DFS finish order.
+
+\begin{center}
+\begin{tikzpicture}[x=1.75cm,y=1cm]
+\foreach \i in {0,1,2,3,4} \node[vx] (v\i) at (\i,0) {$\i$};
+\node (tail) at (5.15,0) {$5,\ldots,447$};
+\foreach \i/\j in {0/1,1/2,2/3,3/4}
+  \draw[->] (v\i) -- node[above,font=\small] {$8$} (v\j);
+\draw[->] (v4) -- node[above,font=\small] {$8$} (tail);
+\foreach \i/\j in {1/0,2/1,4/3}
+  \draw[->,DarkRed] (v\i) to[bend left=42] node[below,font=\small] {$-2$} (v\j);
+\draw[->,LinkBlue] (v0) to[bend left=32] node[above,font=\small] {$2$} (v3);
+\draw[->,LinkBlue] (v0) to[bend left=46] node[above,font=\small] {$2$} (v4);
+\end{tikzpicture}
+\end{center}
+
+These are restricted costs. Each simple cycle uses one backward edge
+and its reverse, for cost $6$. The call starts with
+$\Delta=4\cdot448=1792$. Its invariant holds by size. We show only
+prices $0$ through $4$, since all the others stay at zero.
+
+\paragraph{Trial passes.}
+Start all labels at zero and scan tails in order. After the first pass
+the labels are $(-2,-2,0,-2,0)$. The change at $1$ came too late to
+reach $0$ in the same pass. The second pass leaves
+$(-4,-2,0,-2,0)$. Both passes changed a label, so the call splits.
+
+\paragraph{The first cut.}
+There are $452$ edges, hence volume $1352$. The first five masses
+are $5,5,4,5,5$. The last vertex has mass $2$ and the others mass $3$.
+We use \isa{coarse\_batch\_parameters\_for\_testing} from
+\path{src/mikan.cpp}. It replaces $12L$ in the tests by $1$, takes
+$\gamma=2$ and uses $\bits(1352)+2=13$ light blocks. The depth
+parameter remains $\tau=4$. Thus $D=\lfloor\Delta/32\rfloor=56$
+and the light radii are $r_i=\lfloor56i/104\rfloor$.
+
+The first block ends at $r_8=4$. From $0$ the outward ball through
+this radius is $\{0,3,4\}$ of mass $15$, the inward ball
+$\{0,1,2\}$ of mass $14$. Neither fits the budgets $5$ and $10$.
+At budget $20$ the outward search finishes the block. It is light
+since $8\cdot15<1352$. Its growth $15-5=10$ is below the allowance
+$5\cdot2\cdot\delta(15)=60$. Since $r_2=r_3=1$, the very first
+candidate has empty skin. Its core and pad are both $\{0\}$.
+The peel of half-width $1$ takes labels in $(0,2]$, exactly
+$3$ and $4$.
+
+\paragraph{Division.}
+At every subsequent center the only edge to a later vertex has cost
+$8$. The backward edges lead to removed vertices. Each outward cut
+therefore takes one vertex, with empty skin and peel. Each local
+split stops once it removes a quarter of its starting mass. The
+division continues on the remaining suffix until its mass is at most
+$\lfloor1352/16\rfloor=84$.
+
+\begin{center}\small
+\begin{tabular}{@{}l*{10}{r}@{}}
+\toprule
+Starting mass & 1352 & 1013 & 758 & 566 & 422 & 314 & 233 & 173 & 128 & 95\\
+Singletons & 110 & 85 & 64 & 48 & 36 & 27 & 20 & 15 & 11 & 8\\
+Remaining mass & 1013 & 758 & 566 & 422 & 314 & 233 & 173 & 128 & 95 & 71\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+All $424$ singletons and the last $24$ vertices as a group are below
+the limit. There is no compact leaf, so the first division is accepted.
+Each child returns zero on its first trial pass. Including the root,
+this gives $426$ calls.
+
+\paragraph{Merges.}
+The first merge has just two singleton pieces, $\{3\},\{4\}$.
+The descent $4\to3$ gives prices $(-2,0)$ on the peel in one
+round. In the last cover insert the priced peel between $\{0\}$ and
+$\{1\}$. The other pieces keep their numerical order. The crossing
+costs guaranteed by the grid are $1$ and $2$, giving limits
+$3584$ and $1792$ before the size cap. Starting again at zero,
+the whole-region merge uses two rounds.
+
+\begin{center}\small
+\begin{tabular}{@{}lrrrrrl@{}}
+\toprule
+Operation & 0 & 1 & 2 & 3 & 4 & Improving walks or edges\\
+\midrule
+First closure & $-4$ & $-2$ & 0 & $-2$ & 0 & $2\to1\to0$ and $4\to3$\\
+First sweep & $-4$ & $-2$ & 0 & $-2$ & $-2$ & $0\to4$\\
+Second closure & $-4$ & $-2$ & 0 & $-4$ & $-2$ & $4\to3$\\
+Second sweep & $-4$ & $-2$ & 0 & $-4$ & $-2$ & None\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The edge $0\to4$ must go up in color, even with the extra copy of
+$4$. The synchronous sweep takes this edge but cannot use the new
+label until the second round. The last sweep certifies feasibility.
+The test \isa{verify\_call\_example\_for\_testing} at commit
+\texttt{c29021b7bc13} checks the prices and counters. The script
+computes the closures independently, using every non-increasing pair
+of colors.
 
 \section{The queue of exact searches}
 \label[appendix]{app:veb}
