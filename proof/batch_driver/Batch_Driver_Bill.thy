@@ -45,7 +45,7 @@ abbreviation "driver_result n X t mem \<equiv>
     (t + epochs_for (pass_list X e_pass)) mem"
 
 theorem driver_bound:
-  fixes mem :: "nat \<Rightarrow> wrws \<Rightarrow> bool"
+  fixes mem :: "nat \<Rightarrow> seek_ws \<Rightarrow> bool"
   assumes X: "X \<subseteq> V" and inv: "call_inv E c X d"
     and on: "(2::nat)^(2*2^e_pass) \<le> G.vol X" and b: "6 \<le> b"
     and data: "length mass = N" "Tm < length btab"

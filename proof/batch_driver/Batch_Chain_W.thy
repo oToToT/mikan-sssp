@@ -60,7 +60,7 @@ text \<open>Reserve two independent epoch ranges. One is for searches inside
   of epochs it consumes.\<close>
 
 theorem driver_chain:
-  fixes mem :: "nat \<Rightarrow> wrws \<Rightarrow> bool"
+  fixes mem :: "nat \<Rightarrow> seek_ws \<Rightarrow> bool"
   assumes X: "X \<subseteq> V" and inv: "call_inv E c X d"
     and on: "(2::nat)^(2*2^e_pass) \<le> G.vol X" and b: "6 \<le> b"
     and data: "length mass = N" "Tm < length btab"

@@ -1,18 +1,20 @@
 section \<open>Iteration over the residual divisions\<close>
 theory Batch_Driver_W
-  imports "Mikan_Batch_Layout.Batch_Transition_W" "Mikan_Deep_LLVM.Deep_Driver_W"
+  imports "Mikan_Batch_Layout.Batch_Transition_W" "Mikan_Deep_LLVM.Deep_Driver_W" "Mikan_Deep_LLVM.Deep_Seek_W"
 begin
 
 text \<open>The loop owns the current domain. The residual division reads
   that domain and builds a node. The transition either keeps the node
   or destroys it. In the latter case it also replaces the domain.
-  The theorem below is parametric in the division routine.\<close>
+  The recursive traversal takes ownership of the search configuration
+  and returns it together with the scratch arrays. Thread that pair
+  through the loop. Only the depth limit is passed separately.\<close>
 
-type_synonym wdiv_cfg = "wb_config \<times> nat \<times> nat \<times> nat \<times> nat"
-type_synonym wdivide = "wdiv_cfg \<Rightarrow> wflat_vertices \<Rightarrow> wrws \<Rightarrow> (wsized_node \<times> wrws,ecost) nrest"
-type_synonym wdriver = "(wresolved \<times> wbatch_env) \<times> wrws"
-abbreviation "wdiv_cfg_assn TY \<equiv> wb_config_assn TY \<times>\<^sub>a wbcw TY \<times>\<^sub>a wbcw TY \<times>\<^sub>a wbcw TY \<times>\<^sub>a wbcw TY"
-abbreviation "wdriver_assn TY \<equiv> (wresolved_assn TY \<times>\<^sub>a wbatch_env_assn TY) \<times>\<^sub>a wrws_assn TY"
+type_synonym wdiv_cfg = nat
+type_synonym wdivide = "wdiv_cfg \<Rightarrow> wflat_vertices \<Rightarrow> seek_ws \<Rightarrow> (wsized_node \<times> seek_ws,ecost) nrest"
+type_synonym wdriver = "(wresolved \<times> wbatch_env) \<times> seek_ws"
+abbreviation "wdiv_cfg_assn TY \<equiv> wbcw TY"
+abbreviation "wdriver_assn TY \<equiv> (wresolved_assn TY \<times>\<^sub>a wbatch_env_assn TY) \<times>\<^sub>a seek_ws_assn TY"
 
 definition wagain :: "wdriver \<Rightarrow> (bool,ecost) nrest" where
   "wagain x = (case x of (((vs,retry,nd,pa,qa),env),work) \<Rightarrow> RETURN retry)"
@@ -39,7 +41,7 @@ context
   fixes H :: wdivide and HI
   assumes H_rule [sepref_fr_rules]: "(uncurry2 HI, uncurry2 (PR_CONST H)) \<in>
     (wdiv_cfg_assn TYPE('l::len2))\<^sup>k *\<^sub>a (wflat_vertices_assn TYPE('l))\<^sup>k
-    *\<^sub>a (wrws_assn TYPE('l))\<^sup>d \<rightarrow>\<^sub>a wsized_node_assn TYPE('l) \<times>\<^sub>a wrws_assn TYPE('l)"
+    *\<^sub>a (seek_ws_assn TYPE('l))\<^sup>d \<rightarrow>\<^sub>a wsized_node_assn TYPE('l) \<times>\<^sub>a seek_ws_assn TYPE('l)"
 begin
 
 sepref_register "PR_CONST H" "wdriver_body TYPE('l::len2) H" "wdriver TYPE('l::len2) H"
