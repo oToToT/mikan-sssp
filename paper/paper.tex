@@ -162,9 +162,9 @@ in $O\bigl(\MikanBound\bigr)$ Time}
 We give a deterministic algorithm for the single-source shortest path
 problem on a directed graph with $n$ vertices, $m$ edges and integer
 weights at least $-W$. It runs in $O(\MikanBound)$ time and either
-returns the distances from the source or detects a reachable negative
-cycle. A witness can be returned within the same
-bound. Compared with Duong's deterministic bound the saving is a
+returns the distances from the source or returns a reachable negative
+cycle. Within the same bound the cycle can be chosen to have minimum
+mean among all reachable cycles. Compared with Duong's deterministic bound the saving is a
 factor $\sqrt{\log n\,\log\log n}$ and, on sparse graphs, a further
 factor of $\log\log n$.
 
@@ -226,14 +226,14 @@ random choices are.
 There is a deterministic word-RAM algorithm that, given a directed
 multigraph with $n$ vertices, $m$ edges, integer weights at least $-W$
 and a source $s$, computes all distances from $s$, marking the
-vertices that $s$ does not reach, or reports that $s$ reaches a negative
-cycle. Its worst-case running time is
+vertices that $s$ does not reach, or returns a reachable negative cycle
+of minimum mean. Its worst-case running time is
 \[
   O\bigl(\MikanBound\bigr).
 \]
 \end{theorem}
 
-This is \cref{thm:main} in \cref{sec:cost}. We call the algorithm
+This follows from \cref{thm:main,thm:cycle}. We call the algorithm
 \emph{Mikan}. In asymptotic bounds every logarithm is taken to be at
 least one. The model is the word RAM with unit-cost arithmetic,
 including multiplication and integer division, bitwise operations,
@@ -482,7 +482,8 @@ the logarithmic factors go. \Cref{sec:framework} states the framework
 precisely. \Cref{sec:onecut,sec:division,sec:call} present the
 algorithm in three steps, a cut, a division and a call, each with its
 lemmas and its cost, and \cref{sec:analysis} proves correctness and the
-running time. \Cref{sec:verification} describes the formal proof,
+running time, including the cycle witnesses of \cref{sec:witness}.
+\Cref{sec:verification} describes the formal proof,
 \cref{sec:implementation} the implementation, \cref{sec:related} related
 work, and \cref{sec:open} open problems. In the appendices,
 \cref{app:found} tells how the algorithm was found,
@@ -1961,9 +1962,10 @@ and takes values in $[-2(|Q|-1),0]$.
 \end{lemma}
 \begin{proof}
 For an edge with $c(u,v)\ge0$ the difference $\varphi(v)-\varphi(u)$, if
-positive, can only shrink. For $c(u,v)<0$ feasibility requires a drop
-$\varphi(u)-\varphi(v)$ of at most two. Either every gap between the two
-values is unchanged, or at least one of them remains of size two.
+positive, can only shrink. For $c(u,v)<0$ the drop
+$\varphi(u)-\varphi(v)$ must be at least $-c(u,v)$, which is at most
+two. Either every gap between the two values is unchanged, or one of
+the gaps after squeezing has size two.
 \end{proof}
 
 Every merge squeezes its pieces first. Sorting by bucket takes time
@@ -4587,6 +4589,172 @@ $\Nwide\le97\sqrt L$. For a small split $b(1+\gdiv)=O(L/b)$, so
 properties of \cref{sec:cuts}, and the rest of the proof of
 \cref{thm:main} applies unchanged.
 \end{proof}
+
+\subsection{Returning a negative cycle}
+\label{sec:witness}
+
+We give two ways to turn the report into a simple cycle of original
+edges. The C++ solver reads the labels of the first failed call. This
+takes linear extra time and can also give a path from the source. The
+verified LLVM solver uses only the interface of a correction. Its
+second pass finds a cycle of \emph{minimum mean}, without knowing which
+call failed. Both procedures start from the compact graph. A retained
+edge has a representative in the input, and replacing parallel edges
+by the cheapest one preserves reachability and can only lower the
+weight of a walk of a given length.
+
+\paragraph{Reading the failed call.}
+The idea of closing a long path by the diameter invariant is also used
+by Duong~\cite[Section~5]{Duong26}. Here the path need not be the one
+that produced a label. This lets us reconstruct it without recording
+the history of the recursion or the copy graph.
+
+\begin{lemma}[Witness from a failed call]
+\label[lemma]{lem:failed-witness}
+Upon the first failure in \cref{alg:potential}, one can return a path
+from the source and a simple negative cycle starting at its endpoint
+in $O(n'+m')$ extra time.
+\end{lemma}
+\begin{proof}
+Write $U$ for the current domain, either the call itself or the domain
+of one of its merges. Use the labels after the failing pass, projection
+or sweep, completing the projection to all vertices before tracing.
+Start at a vertex that crossed the floor, or, if the limit ran out, at
+a vertex that decreased in the last pass or sweep. From a vertex $v$
+with a negative label, scan its incoming row for any edge in $G[U]$
+with
+\[
+                   \ell(u)+c(u,v)\le\ell(v).
+\]
+Such an edge exists. Consider the last decrease of $v$. For a relaxation
+this follows because the tail label could only decrease afterwards. In
+a projection, take the last edge on a copy walk giving the improved
+label. Its prefix gives a candidate at $u$ in the same projection, and
+the offsets cancel. A walk with no edges cannot improve the initial
+key of a copy.
+
+Stop on reaching zero or repeating a vertex. In the latter case the
+repeated part gives a simple cycle of cost at most zero. In the former
+case, reading the edges forward gives a simple path $P$ of cost at most
+the final label at the starting vertex, hence $c(P)<0$. A simple path
+cannot explain a floor violation since $c\ge-2$. Nor can it explain a
+decrease on pass $|U|$, since before that pass every simple path has
+already been accounted for. If the trial passes stopped at $\Delta<2$
+with $|U|>16$, a decrease in the second pass requires $|P|\ge2$ and
+the call invariant gives a return walk of positive length at most one.
+
+It remains to consider exhaustion of a merge. The closure before its
+last sweep already accounts for all walks requiring at most
+$\min(\lambda,|U|-1)$ ascents. It cannot account for $P$, which beats
+the label before the sweep. Thus the cap $|U|-1$ did not bind. The
+crossing argument of \cref{lem:rounds} gives
+\[
+      2\Delta\le\lambda t\le\pos c(P)\le c(P)+2|P|<2|P|.
+\]
+The alternative $2(|S|-1)\le\Delta$ is impossible. The diameter
+alternative therefore gives a return walk of positive length at most
+$\Delta<|P|$. These geometric properties still hold at a failure.
+The cuts, padding and diameters use only $\pos c$, and the earlier
+pieces returned feasible prices.
+
+In either path case find a return path by Dial's algorithm on $\pos c$
+in the \emph{whole} compact graph, stopping at distance $|P|$. The
+resulting closed walk costs less than its edge count. Erase simple
+cycles from it with a stack recording the position of each live vertex.
+At least one erased cycle $C$ satisfies $c(C)<|C|$. This also holds
+for the cycle found directly by repetition. The proof of
+\cref{lem:restricted} applied to $C$ alone gives $w(C)<0$.
+One can therefore test each erased cycle simply by adding its original
+weights.
+
+Each predecessor row is scanned at most once. The bucket search uses
+at most $n'$ buckets and the stack processes two simple paths or one
+simple cycle. Finally run breadth-first search from the source to the
+first vertex of the cycle, rotate the cycle to start there and restore
+the stored input edge indices. All these operations take linear time.
+\end{proof}
+
+\paragraph{A minimum-mean witness from corrections.}
+For a non-empty closed walk $C$ its mean is $w(C)/|C|$.
+Bringmann, Cassis and Fischer~\cite[Section~6]{BringmannCF23} use the
+separation of simple cycle means and an additive threshold for their
+randomized algorithm. We keep an approximate threshold as we bring in
+the bits. Each bit costs at most two corrections. In particular we need
+no binary search making a full shortest path computation at each probe.
+
+\begin{theorem}[Minimum-mean witness]
+\label{thm:cycle}
+If the source reaches a negative cycle, a simple cycle of minimum mean
+among all reachable non-empty closed walks can be returned in the
+time and word size of \cref{thm:main}.
+\end{theorem}
+\begin{proof}
+Write $N=n'$, $a=2+3\bits(N)$, $B=2^a>3N^3$ and
+$J_*=\bits(\max(1,W_-))+a$. At level $j$ put
+\[
+ q_j(e)=\left\lfloor B w(e)/2^j\right\rfloor,\qquad
+ r(u,v)=q_j(u,v)+h+p(u)-p(v).
+\]
+Start at $J_*$ with $p=0$ and $h=2$. Every $q_{J_*}$ is at least $-1$.
+At the end of each level maintain the following two properties.
+\begin{enumerate}
+\item $h\ge0$ and $r\ge0$ on all edges.
+\item Either $h\le2$ or some simple cycle has mean under $r$ less
+  than three.
+\end{enumerate}
+
+To move down one level, double $h$ and $p$. The new $r$ is twice the
+old $r$ plus a bit in $\{0,1\}$ on each edge. Now make two attempts,
+skipping an attempt if $h\le2$. Call \proc{Potential} on all vertices
+with parameter $4N$ and costs
+\[
+                 c(e)=\min(4N+4,r(e)-2).
+\]
+On success add the returned potential to $p$ and decrease $h$ by two.
+On failure keep both unchanged and treat the failure as the result of
+this probe only.
+
+The first property is preserved by feasibility and $c\le r-2$. For the
+second, a failed attempt implies by \cref{thm:never} that $c$ is not
+restricted, since $c\ge-2$. Splitting a violating closed walk into
+simple cycles gives one with $c(C)<|C|$. It uses no capped edge by the
+cap estimate in \cref{lem:restricted}, so its mean under $r$ is below
+three. A later success only lowers that mean. If both attempts succeed,
+a cycle previously below three was below seven after doubling and is
+again below three. If instead the old $h$ was at most two, one success
+already restores $h\le2$.
+
+At level zero, sum $r\ge0$ around any simple negative cycle. Its
+integer weight is at most $-1$, so $hN\ge B$ and $h>3N$. The second
+property now supplies a cycle of total reduced cost less than $3N$.
+Consequently the edges with $r(e)<3N$ contain a cycle. Find a simple
+one by depth-first search, taking the stack segment closed by a back
+edge. The test is equivalent to $c(e)<3N-2$, so capped costs suffice.
+Every cycle found this way has mean in
+\[
+             \left[-\frac hB,\ \frac{3N-h}{B}\right).
+\]
+The lower bound holds for every cycle. The interval is negative and
+has length $3N/B<1/N^2$. Distinct means of simple cycles differ by at
+least $1/N^2$, by cross multiplication. Hence the cycle found has
+minimum mean. Every closed walk splits into simple cycles and its mean
+is a weighted average of their means. Restoring the original edges
+preserves the optimum by the observation at the start of this subsection.
+
+There are $O(\log(nW))$ levels. Each has at most two ordinary
+corrections on costs at least $-2$, plus linear work. Each successful
+attempt adds prices of magnitude at most $2N$. Doubling gives
+$h=O(2^{J_*})$ and $|p(v)|=O(N2^{J_*})$, with $2^{J_*}=O(N^3W)$.
+Thus the time and word bounds follow from \cref{thm:main}.
+\end{proof}
+
+For a minimum-mean cycle without a promise of negativity, first check
+for a cycle by depth-first search. If one exists, subtract one more
+than the largest weight from every edge. All cycle means shift by the
+same amount and every cycle becomes negative. This version uses
+$W=O(1+W_{\max})$. For the whole graph one can discard isolated
+vertices and use a fresh source joined to all remaining vertices,
+adding $O(m)$ edges after an $O(n+m)$ scan.
 
 \section{A machine-checked proof}
 \label{sec:verification}
