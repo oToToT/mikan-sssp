@@ -16,11 +16,7 @@ session Mikan_Math in math = HOL +
   sessions
     "HOL-Library"
     Mikan_Spec
-  theories
-    Merge_Closure_Work
-    Solver
-    Split_Budget
-    Stable_Rows
+  theories Merge_Closure_Work Solver Split_Budget
 
 session Mikan_Shared in shared = Isabelle_LLVM_Time +
   description "
@@ -29,10 +25,7 @@ session Mikan_Shared in shared = Isabelle_LLVM_Time +
   "
   options [browser_info = false]
   sessions Mikan_Spec Mikan_Math
-  theories
-    Credits
-    Dijkstra_Core
-    Shell_Points
+  theories Shell_Points Solver_Refinement
 
 session Mikan_Staged in staged = Mikan_Shared +
   description "
@@ -74,9 +67,7 @@ session Mikan_RAM in ram = Mikan_Band +
   "
   options [browser_info = false]
   sessions Mikan_Math Mikan_Staged "HOL-Data_Structures"
-  theories
-    Audit
-    Public_Mag
+  theories Audit Public_RAM Shape_Mag
 
 session Mikan_Word_Ops in ram_llvm = Mikan_RAM +
   description "
@@ -96,9 +87,7 @@ session Mikan_Batch in batch = Mikan_Deep +
   description "Capped ball growth and batched removal of compact leaves."
   options [browser_info = false]
   sessions Mikan_Math Mikan_Staged Mikan_Adaptive Mikan_Band
-  theories
-    Batch_Merges
-    Batch_Public
+  theories Batch_Merges
 
 session Mikan_Deep_RAM in deep_ram = Mikan_RAM +
   description "Input-size estimates and checks of counted operations."
