@@ -446,3 +446,15 @@ session Mikan_Public_Rate in public_rate = Mikan_Public_Entry +
 session Mikan_Public_Words in public_words = Mikan_Public_Rate +
   description "Polynomial arithmetic and address bounds on the word RAM."
   theories Public_Words
+
+session Mikan_Cycle_Walks in cycle_walks = Mikan_Public_Words +
+  description "A negative simple cycle from a failed test on reduced costs."
+  theories Cycle_Walks
+
+session Mikan_Cycle_Threshold in cycle_threshold = Mikan_Cycle_Walks +
+  description "At most two correction attempts per bit suffice to find a near-critical price."
+  theories Cycle_Threshold
+
+session Mikan_Cycle_Price in cycle_price = Mikan_Cycle_Threshold +
+  description "Word lengths for prices and near-critical costs."
+  theories Cycle_Price
