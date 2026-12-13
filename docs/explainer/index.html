@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mikan, step by step</title>
+<style>
+  :root {
+    --ink: #1c1c1c; --soft: #5b5b5b; --line: #d9d6d0; --paper: #fbfaf7; --card: #ffffff;
+    --mikan: #f58c14; --peel: #fbc98a; --peel2: #fde3c0; --core: #a9a9a9; --skin: #dedede;
+    --blue: #003885; --red: #a60000; --green: #4d8c40; --ok: #dcebd8; --bad: #f3d6d6;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink);
+         font: 17px/1.55 Georgia, "Iowan Old Style", "Times New Roman", serif; }
+  main { max-width: 900px; margin: 0 auto; padding: 28px 20px 80px; }
+  h1 { font-size: 2rem; margin: 0.2em 0 0.1em; }
+  h2 { font-size: 1.35rem; margin: 0 0 0.3em; }
+  p { margin: 0.5em 0; }
+  .lead { color: var(--soft); max-width: 46em; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+            padding: 20px 22px; margin: 26px 0; }
+  .num { display: inline-block; width: 1.7em; height: 1.7em; line-height: 1.7em; text-align: center;
+         border-radius: 50%; background: var(--mikan); color: #fff; font-weight: bold; margin-right: 0.4em;
+         font-family: system-ui, sans-serif; font-size: 0.9em; }
+  .take { border-left: 4px solid var(--mikan); padding: 2px 0 2px 12px; margin: 12px 0 0; font-style: italic; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; margin: 10px 0;
+              font: 14px/1.3 system-ui, sans-serif; }
+  .controls label { display: flex; align-items: center; gap: 8px; }
+  .controls output { display: inline-block; min-width: 2.6em; font-variant-numeric: tabular-nums; font-weight: 600; }
+  input[type=range] { width: 170px; accent-color: var(--mikan); }
+  button, select { font: 14px system-ui, sans-serif; padding: 5px 12px; border-radius: 6px;
+                   border: 1px solid #b9b5ad; background: #fff; cursor: pointer; }
+  button:hover { background: #f3f1ec; }
+  svg { width: 100%; height: auto; display: block; background: #fff; border: 1px solid var(--line); border-radius: 6px; }
+  svg text { font: 12px system-ui, sans-serif; fill: var(--ink); }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 10px 0 0;
+           font: 14px/1.3 system-ui, sans-serif; }
+  .stat { border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; }
+  .stat b { display: block; font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+  .sw { display: inline-block; width: 0.9em; height: 0.9em; border-radius: 2px; vertical-align: -1px; margin-right: 4px;
+        border: 1px solid rgba(0,0,0,0.25); }
+  .legend { font: 13px system-ui, sans-serif; color: var(--soft); display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; }
+  .note { font-size: 0.9rem; color: var(--soft); }
+  footer { color: var(--soft); font-size: 0.9rem; margin-top: 30px; }
+  code { font-size: 0.9em; }
+</style>
+</head>
+<body>
+<main>
+<h1>Mikan, step by step</h1>
+<p class="lead">An interactive companion to Section 2 of the paper
+<em>Mikan: Deterministic Negative-Weight Shortest Paths</em>. Five small experiments, one idea each.
+The numbers here are simplified so that they fit on a screen. The paper has the real ones.</p>
+
+<section id="s1">
+<h2><span class="num">1</span>Prices make weights non-negative</h2>
+<p>Give every vertex a <em>price</em> <i>p</i>, and charge <i>w</i>(<i>u</i>,<i>v</i>) + <i>p</i>(<i>u</i>) − <i>p</i>(<i>v</i>)
+for an edge. Every walk between the same two vertices changes by the same amount, so the cheapest walk stays the cheapest.
+Drag the prices and try to make every edge non-negative.</p>
+<div class="controls" id="c1"></div>
+<svg id="v1" viewBox="0 0 640 230" role="img" aria-label="A four-vertex graph with adjustable prices"></svg>
+<div class="stats" id="st1"></div>
+<p class="take">It is enough to find prices that make every edge non-negative. Then Dijkstra's algorithm does the rest.</p>
+</section>
+
+<section id="s2">
+<h2><span class="num">2</span>A ball, its core, its skin and its peel</h2>
+<p>Click a vertex to choose a center. The <em>core</em> is everything within distance <i>r</i> of it.
+The <em>skin</em> is the thin layer just outside. The recursion solves the skin twice, once with the core and once
+with the rest, so it should hold few vertices. The <em>peel</em> is a wider band on both sides of the cut. It is only
+used when the pieces are merged, so it may be thick.</p>
+<div class="controls">
+  <label>radius <i>r</i> <input type="range" id="r2" min="1" max="40" value="14"><output id="r2o"></output></label>
+  <label>peel half-width <input type="range" id="w2" min="0" max="12" value="3"><output id="w2o"></output></label>
+  <button id="new2">new graph</button>
+</div>
+<svg id="v2" viewBox="0 0 640 400" role="img" aria-label="A graph with a ball around a center"></svg>
+<div class="legend">
+  <span><span class="sw" style="background:var(--core)"></span>core</span>
+  <span><span class="sw" style="background:#fff;border:2px dashed #000"></span>skin (one shell)</span>
+  <span><span class="sw" style="background:var(--peel)"></span>peel</span>
+  <span><span class="sw" style="background:#fff"></span>rest</span>
+</div>
+<div class="stats" id="st2"></div>
+<p class="take">A thin skin for the recursion, a wide peel for the merge: two layers around the same cut.</p>
+</section>
+
+<section id="s3">
+<h2><span class="num">3</span>Why a thick layer saves rounds</h2>
+<p>A merge follows a cheapest walk for free while it stays in a piece or moves to an earlier piece. Each time the walk
+is forced the wrong way across the layer, the merge needs one more <em>round</em>. A cheapest walk has a limited
+budget of length, and each wrong crossing spends at least the thickness of the layer.</p>
+<div class="controls">
+  <label>length budget 2Δ <input type="range" id="b3" min="20" max="120" value="60"><output id="b3o"></output></label>
+  <label>thickness of the layer <input type="range" id="w3" min="1" max="30" value="3"><output id="w3o"></output></label>
+</div>
+<svg id="v3" viewBox="0 0 640 250" role="img" aria-label="A walk drawn by its distance from the center"></svg>
+<div class="stats" id="st3"></div>
+<p class="take">Rounds ≈ budget ÷ thickness. With the skin as the layer a merge needs many rounds. With the peel it needs few.</p>
+</section>
+
+<section id="s4">
+<h2><span class="num">4</span>Finding the cut: test blocks, not shells</h2>
+<p>The radii are divided into thin <em>shells</em>, and Mikan looks at the mass of the ball only at the ends of
+<em>blocks</em> of 4γ shells. If the ball grows little across a block, the block is <em>flat</em>: its middle half
+contains a cut whose skin and whose peel are both light. If it grows a lot, the block is rejected, and the growth is
+itself progress, because a ball cannot grow forever.</p>
+<div class="controls">
+  <label>growth of the ball
+    <select id="p4">
+      <option value="mixed">fast, then slow</option>
+      <option value="slow">slow everywhere</option>
+      <option value="steady">steady doubling</option>
+      <option value="stairs">every block barely too steep</option>
+      <option value="random">random</option>
+    </select></label>
+  <label>peel half-width γ <input type="range" id="g4" min="1" max="6" value="3"><output id="g4o"></output></label>
+  <button id="step4">test next block</button>
+  <button id="run4">run</button>
+  <button id="reset4">reset</button>
+</div>
+<svg id="v4" viewBox="0 0 640 300" role="img" aria-label="Mass of a ball by radius, with tested blocks"></svg>
+<div class="legend">
+  <span><span class="sw" style="background:var(--bad)"></span>rejected block</span>
+  <span><span class="sw" style="background:var(--ok)"></span>accepted block</span>
+  <span><span class="sw" style="background:var(--peel)"></span>peel of the cut</span>
+  <span><span class="sw" style="background:var(--red)"></span>cut</span>
+</div>
+<div class="stats" id="st4"></div>
+<p class="note">Rule used here: a block from mass <i>a</i> to mass <i>z</i> is accepted if <i>z</i> − <i>a</i> ≤ min(<i>a</i>, <i>a</i>·γ·δ/(12<i>L</i>)),
+where δ is the number of times <i>z</i> could still double inside the region and <i>L</i> = 40. The first term is the
+<em>growth cap</em>: it keeps the search no larger than twice the core that the cut removes.</p>
+<p class="take">Where the ball grows little there is a cut with a light skin and a light peel. Where it grows a lot, that growth is progress.</p>
+</section>
+
+<section id="s5">
+<h2><span class="num">5</span>Where the logarithms go</h2>
+<p>Everything is measured in one number, the <em>cost per credit</em>: the work of a call divided by the progress of
+its children. The time of one scaling round is about <i>m</i>·<i>L</i> times this number, where <i>L</i> ≈ log<sub>2</sub> of the
+size of the graph. Each row adds one ingredient. Move the slider to see when each one starts to win.</p>
+<div class="controls">
+  <label><i>L</i> = 2<sup><output id="l5e" style="min-width:1.4em"></output></sup>
+    <input type="range" id="l5" min="4" max="40" value="30"></label>
+  <span id="l5n" class="note"></span>
+</div>
+<svg id="v5" viewBox="0 0 640 310" role="img" aria-label="Cost per credit of seven versions of the algorithm"></svg>
+<p class="note">Constants are ignored, so read the trend and not the values. In this simplified picture the last
+row is the smallest only from about <i>L</i> = 2<sup>16</sup>, the last three rows are below all others only from about
+<i>L</i> = 2<sup>30</sup>, and for any graph that fits in a computer <i>L</i> is at most 2<sup>8</sup>. The improvement is asymptotic.</p>
+<p class="take">A peel removes one log log factor, sharing merges among many levels removes more, a second peel balances the last two costs, and a search that lets long edges arrive at round times removes the last log log.</p>
+</section>
+
+<footer>
+This page is self-contained and loads nothing from the network. It accompanies <code>paper/paper.pdf</code> in the
+repository. The pictures are simplified. Statements and proofs are in the paper.
+</footer>
+</main>
+
+<script>
+"use strict";
+// ---------- helpers ----------
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
+function stat(label, value) { return '<div class="stat">' + label + '<b>' + value + '</b></div>'; }
+function rng(seed) {            // mulberry32
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function $(id) { return document.getElementById(id); }
+function arrow(svg, id, color) {
+  const d = el("defs", {});
+  const m = el("marker", { id: id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" });
+  m.appendChild(el("path", { d: "M0,0 L10,5 L0,10 z", fill: color }));
+  d.appendChild(m); svg.appendChild(d);
+}
+
+// ---------- 1. prices ----------
+const G1 = {
+  pos: { s: [70, 120], v1: [290, 50], v2: [290, 190], v3: [520, 50] },
+  edges: [["s", "v1", 2], ["s", "v2", 5], ["v2", "v1", -4], ["v1", "v3", 1]],
+  price: { s: 0, v1: 0, v2: 0, v3: 0 }
+};
+function draw1() {
+  const svg = $("v1"); clear(svg);
+  arrow(svg, "a1", "#333"); arrow(svg, "a1r", "#a60000");
+  let neg = 0;
+  for (const [u, v, w] of G1.edges) {
+    const c = w + G1.price[u] - G1.price[v];
+    if (c < 0) neg++;
+    const [x1, y1] = G1.pos[u], [x2, y2] = G1.pos[v];
+    const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;
+    svg.appendChild(el("line", { x1: x1 + 20 * ux, y1: y1 + 20 * uy, x2: x2 - 22 * ux, y2: y2 - 22 * uy,
+      stroke: c < 0 ? "#a60000" : "#333", "stroke-width": c < 0 ? 2.5 : 1.5, "marker-end": c < 0 ? "url(#a1r)" : "url(#a1)" }));
+    const mx = (x1 + x2) / 2 - 14 * uy, my = (y1 + y2) / 2 + 14 * ux;
+    svg.appendChild(el("text", { x: mx, y: my + 4, "text-anchor": "middle", style: "font-size:14px;font-weight:600;fill:" + (c < 0 ? "#a60000" : "#1c1c1c") }, String(c)));
+  }
+  for (const v in G1.pos) {
+    const [x, y] = G1.pos[v];
+    svg.appendChild(el("circle", { cx: x, cy: y, r: 19, fill: "#fff", stroke: "#333", "stroke-width": 1.5 }));
+    svg.appendChild(el("text", { x: x, y: y + 4, "text-anchor": "middle", style: "font-size:14px;font-style:italic" }, v === "s" ? "s" : v[0] + String.fromCharCode(0x2080 + Number(v[1]))));
+    svg.appendChild(el("text", { x: x, y: y + (y > 120 ? 38 : -26), "text-anchor": "middle", style: "fill:#003885;font-size:13px" }, "p = " + G1.price[v]));
+  }
+  $("st1").innerHTML = stat("negative edges", neg) +
+    stat("cost of s → v₂ → v₁ → v₃", (2 + G1.price.s - G1.price.v3) + " = 2 + p(s) − p(v₃)") +
+    stat("status", neg === 0 ? "feasible prices" : "not yet");
+}
+function init1() {
+  const box = $("c1");
+  for (const v of ["v1", "v2", "v3"]) {
+    const lab = document.createElement("label");
+    lab.innerHTML = "p(" + v[0] + "<sub>" + v[1] + "</sub>) ";
+    const inp = document.createElement("input");
+    inp.type = "range"; inp.min = -2; inp.max = 7; inp.value = 0; inp.id = "p1" + v;
+    const out = document.createElement("output"); out.textContent = "0";
+    inp.addEventListener("input", function () { G1.price[v] = Number(inp.value); out.textContent = inp.value; draw1(); });
+    lab.appendChild(inp); lab.appendChild(out); box.appendChild(lab);
+  }
+  const b = document.createElement("button"); b.textContent = "use the distances as prices";
+  b.addEventListener("click", function () {
+    const d = { v1: 1, v2: 5, v3: 2 };
+    for (const v in d) { G1.price[v] = d[v]; $("p1" + v).value = d[v]; $("p1" + v).nextSibling.textContent = d[v]; }
+    draw1();
+  });
+  box.appendChild(b);
+  draw1();
+}
+
+// ---------- 2. ball, core, skin, peel ----------
+const S2 = { seed: 7, center: 0, pts: [], adj: [], dist: [] };
+function makeGraph(seed) {
+  const R = rng(seed), pts = [];
+  while (pts.length < 150) {
+    const x = 25 + R() * 590, y = 20 + R() * 360;
+    let ok = true;
+    for (const p of pts) if (Math.hypot(p[0] - x, p[1] - y) < 26) { ok = false; break; }
+    if (ok) pts.push([x, y]);
+  }
+  const adj = pts.map(function () { return []; });
+  for (let i = 0; i < pts.length; i++) {
+    const near = [];
+    for (let j = 0; j < pts.length; j++) if (j !== i) near.push([Math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1]), j]);
+    near.sort(function (a, b) { return a[0] - b[0]; });
+    for (let k = 0; k < 3; k++) {
+      const len = Math.max(1, Math.round(near[k][0] / 14));
+      adj[i].push([near[k][1], len]);
+      adj[near[k][1]].push([i, len]);      // both directions, so that every ball is easy to see
+    }
+  }
+  return { pts: pts, adj: adj };
+}
+function dijkstra(adj, src) {
+  const n = adj.length, dist = new Array(n).fill(Infinity), done = new Array(n).fill(false);
+  dist[src] = 0;
+  for (let it = 0; it < n; it++) {
+    let u = -1;
+    for (let i = 0; i < n; i++) if (!done[i] && (u < 0 || dist[i] < dist[u])) u = i;
+    if (u < 0 || dist[u] === Infinity) break;
+    done[u] = true;
+    for (const [v, w] of adj[u]) if (dist[u] + w < dist[v]) dist[v] = dist[u] + w;
+  }
+  return dist;
+}
+function mass(adj, v) { return 1 + adj[v].length; }
+function draw2() {
+  const svg = $("v2"); clear(svg);
+  const r = Number($("r2").value), w = Number($("w2").value);
+  $("r2o").textContent = r; $("w2o").textContent = w;
+  const d = S2.dist;
+  let core = 0, skin = 0, peel = 0, total = 0;
+  const seen = new Set();
+  for (let u = 0; u < S2.pts.length; u++) for (const [v] of S2.adj[u]) {
+    const key = u < v ? u + "-" + v : v + "-" + u;
+    if (seen.has(key)) continue; seen.add(key);
+    svg.appendChild(el("line", { x1: S2.pts[u][0], y1: S2.pts[u][1], x2: S2.pts[v][0], y2: S2.pts[v][1], stroke: "#cfcbc3", "stroke-width": 1 }));
+  }
+  for (let v = 0; v < S2.pts.length; v++) {
+    const m = mass(S2.adj, v); total += m;
+    const inCore = d[v] <= r, inSkin = d[v] === r + 1, inPeel = d[v] > r - w && d[v] <= r + w;
+    if (inCore) core += m;
+    if (inSkin) skin += m;
+    if (inPeel) peel += m;
+    const fill = inPeel ? "#fbc98a" : (inCore ? "#a9a9a9" : "#ffffff");
+    const c = el("circle", { cx: S2.pts[v][0], cy: S2.pts[v][1], r: v === S2.center ? 9 : 7, fill: fill,
+      stroke: v === S2.center ? "#a60000" : "#333", "stroke-width": v === S2.center ? 3 : (inSkin ? 2.2 : 1),
+      "stroke-dasharray": inSkin ? "3 2" : "none", style: "cursor:pointer" });
+    c.addEventListener("click", function () { S2.center = v; S2.dist = dijkstra(S2.adj, v); draw2(); });
+    const t = el("title", {}, "distance " + d[v] + ", mass " + m);
+    c.appendChild(t); svg.appendChild(c);
+  }
+  $("st2").innerHTML = stat("mass of the core", core) + stat("skin: solved twice", skin) +
+    stat("peel: merged, not solved again", peel) + stat("mass of the region", total);
+}
+function init2() {
+  const g = makeGraph(S2.seed); S2.pts = g.pts; S2.adj = g.adj;
+  let best = 0;
+  for (let i = 0; i < g.pts.length; i++) if (Math.hypot(g.pts[i][0] - 320, g.pts[i][1] - 200) < Math.hypot(g.pts[best][0] - 320, g.pts[best][1] - 200)) best = i;
+  S2.center = best; S2.dist = dijkstra(S2.adj, best);
+  draw2();
+}
+
+// ---------- 3. rounds ----------
+function draw3() {
+  const svg = $("v3"); clear(svg);
+  const B = Number($("b3").value), w = Number($("w3").value);
+  $("b3o").textContent = B; $("w3o").textContent = w;
+  const X0 = 60, X1 = 620, Y0 = 215, scale = 4.2, r = 12;
+  const y = function (d) { return Y0 - d * scale; };
+  svg.appendChild(el("rect", { x: X0, y: y(r), width: X1 - X0, height: r * scale, fill: "#a9a9a9", opacity: 0.55 }));
+  svg.appendChild(el("rect", { x: X0, y: y(r + w), width: X1 - X0, height: w * scale, fill: "#fbc98a" }));
+  svg.appendChild(el("line", { x1: X0, y1: Y0, x2: X0, y2: 15, stroke: "#333" }));
+  svg.appendChild(el("line", { x1: X0, y1: Y0, x2: X1, y2: Y0, stroke: "#333" }));
+  svg.appendChild(el("text", { x: 14, y: y(r / 2) + 4 }, "core"));
+  svg.appendChild(el("text", { x: 14, y: y(r + w / 2) + 4 }, "layer"));
+  svg.appendChild(el("text", { x: 14, y: Math.max(22, y(r + w + 4)) }, "rest"));
+  svg.appendChild(el("text", { x: (X0 + X1) / 2, y: 240, "text-anchor": "middle" }, "along the walk →     (height = distance from the center)"));
+  const trips = Math.floor(B / w);
+  const shown = Math.min(trips, 40);
+  const stepX = (X1 - X0 - 20) / (2 * Math.max(shown, 1) + 1);
+  let x = X0 + 8, pts = [[x, y(r + w + 3)]];
+  for (let i = 0; i < shown; i++) {
+    x += stepX; pts.push([x, y(r - 4)]);
+    x += stepX; pts.push([x, y(r + w + 3)]);
+  }
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const up = pts[i + 1][1] < pts[i][1];
+    svg.appendChild(el("line", { x1: pts[i][0], y1: pts[i][1], x2: pts[i + 1][0], y2: pts[i + 1][1],
+      stroke: up ? "#a60000" : "#333", "stroke-width": up ? 2.2 : 1.3 }));
+  }
+  $("st3").innerHTML = stat("cost of one wrong crossing", "≥ " + w) +
+    stat("crossings the budget allows", trips + (trips > shown ? " (40 drawn)" : "")) +
+    stat("rounds of the merge", "≤ " + (trips + 1));
+}
+
+// ---------- 4. block test ----------
+const L4 = 40, K4 = 144;
+const S4 = { prof: [], tested: [], next: 0, done: null, timer: null };
+function profile(kind) {
+  const R = rng(11), lg = [10];
+  for (let i = 1; i <= K4; i++) {
+    let inc;
+    if (kind === "slow") inc = 0.012;
+    else if (kind === "steady") inc = 0.11;
+    else if (kind === "stairs") inc = 0;
+    else if (kind === "random") inc = R() < 0.12 ? 0.5 * R() : 0.01 * R();
+    else inc = i < 52 ? 0.16 : (i < 60 ? 0.05 : 0.008);
+    lg.push(Math.min(L4 - 1, lg[i - 1] + inc));
+  }
+  return lg;
+}
+// Every block grows just a little more than the test allows.
+function stairs(gamma) {
+  const lg = [10];
+  for (let i = 1; i <= K4; i++) {
+    const delta = Math.floor(L4 - lg[i - 1]);
+    const perBlock = Math.log2(1 + 1.15 * gamma * delta / (12 * L4));
+    lg.push(Math.min(L4 - 1, lg[i - 1] + perBlock / (4 * gamma)));
+  }
+  return lg;
+}
+// One block from shell `start`: the accepted cut or the reason for rejection.
+function testBlock(lg, start, gamma) {
+  const end = start + 4 * gamma;
+  if (end + 1 > K4) return { kind: "out" };
+  const a = Math.pow(2, lg[start]), z = Math.pow(2, lg[end]);
+  if (lg[end] > L4 - 1 - 1e-9) return { kind: "heavy", start: start, end: end };
+  const delta = Math.floor(L4 - lg[end]);
+  const allowance = Math.min(a, a * gamma * delta / (12 * L4));
+  if (z - a > allowance) return { kind: "reject", start: start, end: end, factor: z / a, cap: z - a > a };
+  let cut = start + gamma, best = Infinity;
+  for (let i = start + gamma; i < start + 3 * gamma; i++) {
+    const s = Math.pow(2, lg[i + 1]) - Math.pow(2, lg[i]);
+    if (s < best) { best = s; cut = i; }
+  }
+  return { kind: "accept", start: start, end: end, cut: cut, skin: best, core: Math.pow(2, lg[cut]),
+           peel: Math.pow(2, lg[cut + gamma]) - Math.pow(2, lg[cut - gamma]) };
+}
+function reset4() {
+  if (S4.timer) { clearInterval(S4.timer); S4.timer = null; }
+  const gamma = Number($("g4").value);
+  $("g4o").textContent = gamma;
+  const kind = $("p4").value;
+  S4.prof = kind === "stairs" ? stairs(gamma) : profile(kind);
+  S4.tested = []; S4.next = 0; S4.done = null;
+  draw4();
+}
+function step4() {
+  if (S4.done) return false;
+  const gamma = Number($("g4").value);
+  const res = testBlock(S4.prof, S4.next, gamma);
+  if (res.kind === "out") { S4.done = "out"; draw4(); return false; }
+  S4.tested.push(res);
+  if (res.kind === "reject") { S4.next = res.end; draw4(); return true; }
+  S4.done = res.kind; draw4(); return false;
+}
+function draw4() {
+  const svg = $("v4"); clear(svg);
+  const gamma = Number($("g4").value);
+  const X0 = 55, X1 = 625, Y0 = 262, Y1 = 18;
+  const x = function (i) { return X0 + (X1 - X0) * i / K4; };
+  const y = function (l) { return Y0 - (Y0 - Y1) * (l - 8) / (L4 - 8); };
+  for (const b of S4.tested) {
+    svg.appendChild(el("rect", { x: x(b.start), y: Y1, width: x(b.end) - x(b.start), height: Y0 - Y1,
+      fill: b.kind === "reject" ? "#f3d6d6" : (b.kind === "accept" ? "#dcebd8" : "#e6e6e6") }));
+    if (b.kind === "accept") {
+      svg.appendChild(el("rect", { x: x(b.cut - gamma), y: Y1, width: x(b.cut + gamma) - x(b.cut - gamma), height: Y0 - Y1, fill: "#fbc98a", opacity: 0.85 }));
+      svg.appendChild(el("line", { x1: x(b.cut), y1: Y1, x2: x(b.cut), y2: Y0, stroke: "#a60000", "stroke-width": 2.5 }));
+      svg.appendChild(el("text", { x: x(b.cut) + 5, y: Y1 + 14, style: "fill:#a60000;font-weight:600" }, "cut"));
+    }
+    if (b.kind === "heavy") svg.appendChild(el("text", { x: x(b.start) + 4, y: Y1 + 14 }, "heavy"));
+  }
+  for (let i = 0; i <= K4; i += 4 * gamma) svg.appendChild(el("line", { x1: x(i), y1: Y1, x2: x(i), y2: Y0, stroke: "#bbb", "stroke-dasharray": "3 3" }));
+  svg.appendChild(el("line", { x1: X0, y1: Y0, x2: X1, y2: Y0, stroke: "#333" }));
+  svg.appendChild(el("line", { x1: X0, y1: Y0, x2: X0, y2: Y1, stroke: "#333" }));
+  svg.appendChild(el("line", { x1: X0, y1: y(L4 - 1), x2: X1, y2: y(L4 - 1), stroke: "#003885", "stroke-dasharray": "6 3" }));
+  svg.appendChild(el("text", { x: X1 - 4, y: y(L4 - 1) - 5, "text-anchor": "end", style: "fill:#003885" }, "half of the region: the ball is heavy"));
+  svg.appendChild(el("text", { x: (X0 + X1) / 2, y: 290, "text-anchor": "middle" }, "radius, in shells (one block = " + 4 * gamma + " shells)"));
+  const t = el("text", { x: 16, y: (Y0 + Y1) / 2, "text-anchor": "middle", transform: "rotate(-90 16 " + (Y0 + Y1) / 2 + ")" }, "mass of the ball (log scale)");
+  svg.appendChild(t);
+  let d = "";
+  for (let i = 0; i <= K4; i++) {
+    d += (i ? " L" : "M") + x(i).toFixed(1) + "," + y(S4.prof[i]).toFixed(1);
+    if (i < K4) d += " L" + x(i + 1).toFixed(1) + "," + y(S4.prof[i]).toFixed(1);
+  }
+  svg.appendChild(el("path", { d: d, fill: "none", stroke: "#111", "stroke-width": 2 }));
+  const rej = S4.tested.filter(function (b) { return b.kind === "reject"; });
+  const acc = S4.tested.find(function (b) { return b.kind === "accept"; });
+  let bits = 0;
+  for (const b of rej) bits += Math.log2(b.factor);
+  let html = stat("blocks rejected", rej.length) + stat("growth during rejections", "× 2^" + bits.toFixed(1));
+  if (acc) html += stat("skin ÷ core", (100 * acc.skin / acc.core).toFixed(2) + " %") + stat("peel ÷ core", (100 * acc.peel / acc.core).toFixed(1) + " %");
+  else if (S4.done === "heavy") html += stat("result", "heavy ball: Mikan cuts from the other side");
+  else if (S4.done === "out") html += stat("result", "out of shells in this picture");
+  else html += stat("result", "press “test next block”");
+  $("st4").innerHTML = html;
+}
+
+// ---------- 5. ledger ----------
+const ROWS5 = [
+  ["one merge per cut", function (L, g) { return L; }, "#9aa7bd"],
+  ["+ a peel at every cut", function (L, g) { return L / g; }, "#7f93b5"],
+  ["+ many levels share the merges", function (L, g) { return L / (g * g); }, "#5f7fae"],
+  ["+ large pieces handled in a batch", function (L, g) { return Math.pow(L, 7 / 8) / Math.sqrt(g); }, "#3f69a4"],
+  ["+ growth cap, separate grids", function (L, g) { return Math.sqrt(L) * g; }, "#fcd9ae"],
+  ["+ a second peel (machine-checked)", function (L, g) { return Math.sqrt(L * g); }, "#fbbf7a"],
+  ["+ arrivals at round times (Mikan)", function (L, g) { return Math.sqrt(L); }, "#f58c14"]
+];
+function draw5() {
+  const svg = $("v5"); clear(svg);
+  const e = Number($("l5").value), L = Math.pow(2, e), g = e;   // g = log2 L
+  $("l5e").textContent = e;
+  $("l5n").textContent = e <= 6 ? "a graph of size about 2^" + L : "a graph of size 2^(2^" + e + ")";
+  const vals = ROWS5.map(function (r) { return r[1](L, g); });
+  const lo = 0, hi = Math.log2(Math.max.apply(null, vals)) * 1.05 + 0.5;
+  const X0 = 300, X1 = 600;
+  ROWS5.forEach(function (r, i) {
+    const yy = 22 + i * 40, v = vals[i], wdt = Math.max(2, (X1 - X0) * (Math.log2(Math.max(v, 1)) - lo) / (hi - lo));
+    svg.appendChild(el("text", { x: X0 - 10, y: yy + 16, "text-anchor": "end", style: i === ROWS5.length - 1 ? "font-weight:700" : "" }, r[0]));
+    svg.appendChild(el("rect", { x: X0, y: yy, width: wdt, height: 24, fill: r[2], stroke: "#333", "stroke-width": 0.8 }));
+    svg.appendChild(el("text", { x: X0 + wdt + 6, y: yy + 16 }, v >= 1000 ? "2^" + Math.log2(v).toFixed(1) : v.toFixed(v < 10 ? 1 : 0)));
+  });
+  svg.appendChild(el("text", { x: X0, y: 302, style: "fill:#5b5b5b" }, "cost per credit (log scale, constants ignored)"));
+}
+
+// ---------- wiring ----------
+function start() {
+  init1();
+  init2();
+  $("r2").addEventListener("input", draw2);
+  $("w2").addEventListener("input", draw2);
+  $("new2").addEventListener("click", function () { S2.seed += 1; init2(); });
+  $("b3").addEventListener("input", draw3);
+  $("w3").addEventListener("input", draw3);
+  draw3();
+  $("p4").addEventListener("change", reset4);
+  $("g4").addEventListener("input", reset4);
+  $("reset4").addEventListener("click", reset4);
+  $("step4").addEventListener("click", step4);
+  $("run4").addEventListener("click", function () {
+    if (S4.timer) return;
+    S4.timer = setInterval(function () { if (!step4()) { clearInterval(S4.timer); S4.timer = null; } }, 350);
+  });
+  reset4();
+  $("l5").addEventListener("input", draw5);
+  draw5();
+}
+if (typeof document !== "undefined") start();
+</script>
+</body>
+</html>
