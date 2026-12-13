@@ -674,3 +674,10 @@ session Mikan_Batch_Thin in batch_thin = Mikan_Batch_Capped +
   theories
     Thin_Grid
     Thin_Price
+
+session Mikan_Batch_Plan in batch_plan = Mikan_Batch_Thin +
+  description "The plan of a local split inside a batched division."
+  options [browser_info = false]
+  theories
+    Capped_Plan
+    Capped_Division
