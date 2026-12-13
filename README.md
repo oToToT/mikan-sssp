@@ -30,8 +30,8 @@ comparisons concern worst-case upper bounds. Duong's algorithm also returns
 a negative cycle as a witness.
 
 [Section 8](paper/paper.pdf#page=50) proves the bound (Theorem 8.6). Its
-last step, [aligned labels](paper/paper.pdf#page=40) in the searches
-inside a division (Section 6.3), is available as
+last step, [aligned labels](paper/paper.pdf#page=40) in every search
+(Section 6.3), is available as
 `reference::aligned_shortest_paths`. With exact distances in every search
 the bound has one more factor of $\sqrt{\log\log n}$. That
 algorithm is `reference::shortest_paths` in the [C++ reference](src/mikan.cpp).
@@ -81,12 +81,13 @@ because a path can travel farther before it must switch pieces.
    A second merge prices the wide peels from the narrow ones, and a third
    runs on all vertices. A slightly shallower division then balances
    the costs at $\sqrt{L\log L}$ per unit of credit.
-6. **Let long edges arrive at round times.** Inside a division a search
-   needs labels that rise along an edge by at most its length and stay
-   within a factor two of the distance. Rounding the arrival over an edge
+6. **Let long edges arrive at round times.** A search needs labels
+   that rise along an edge by at most its length and stay within a
+   factor two of the distance. Rounding the arrival over an edge
    of length $w$ down to a multiple of a power of two near $w/2$ keeps
-   both properties. All waiting keys then lie on one coarse grid, and a
-   [queue with one word of active levels](src/ball_aligned_queue.hpp)
+   both properties. Every waiting key is then less than four times its
+   lowest set bit ahead of the current one, and a
+   [queue with one word of low bits](src/ball_aligned_queue.hpp)
    costs constant time per edge. The division returns to depth
    $\sqrt L/4$ and every cost is $O(\sqrt L)$ per unit of credit.
 
@@ -193,7 +194,7 @@ int main() {
 
 The C++ reference uses the separate grids at mass 256 and above, with
 $\tau=4$ for every graph that fits in the current implementation. Smaller
-calls use the band split. The [tests](src/mikan.cpp) exercise both ways
+calls are split by a division of depth one. The [tests](src/mikan.cpp) exercise both ways
 a batch can end and check the resulting distances and cycle decisions
 against Bellman–Ford. Coarser grids exercise positive peel widths.
 
