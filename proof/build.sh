@@ -20,7 +20,7 @@ if [ "$#" -eq 0 ]; then
   directory_option=-D
 fi
 
-set -- "$root/proof/isabelle.sh" build -b -e -v -j "$jobs" -o threads="$threads" \
+set -- "$root/proof/isabelle.sh" build -b -v -j "$jobs" -o threads="$threads" \
   -d "$root/tools/nix/afp/thys" \
   -d "$root/proof/third_party/isabelle_llvm_time/thys" \
   "$directory_option" "$root/proof" \

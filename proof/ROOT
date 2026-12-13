@@ -17,40 +17,10 @@ session Mikan_Math in math = HOL +
     "HOL-Library"
     Mikan_Spec
   theories
-    Recursion_Cost
-    Correctness
-    Scan_Model
-    Heap_Model
-    Dijkstra_Model
-    Ball_Model
-    Shell_Model
-    Split_Model
-    Ball_Budget
-    Center_Budget
-    Split_Valid
-    Split_Budget
-    Dial_Model
-    Merge_Model
-    Merge_Copy_Work
     Merge_Closure_Work
-    Merge_Valid
-    Potential_Model
-    Scaling_Model
-    Compact_Solver
-    Reachable_Compaction
-    DFS_Model
-    Adjacency_Rows
-    Stable_Rows
-    Merge_Incidence
-    Input_Graph
-    Coalesce_Row
     Solver
-    Probe_Sweep_Model
-    Dense_Probe
-    Sparse_Solver
-    Public_Solver
-    DFS_Work
-    DFS_Frames
+    Split_Budget
+    Stable_Rows
 
 session Mikan_Shared in shared = Isabelle_LLVM_Time +
   description "
@@ -60,11 +30,7 @@ session Mikan_Shared in shared = Isabelle_LLVM_Time +
   options [browser_info = false]
   sessions Mikan_Spec Mikan_Math
   theories
-    NREST_Loops
     Credits
-    Array_Refinement
-    Heap
-    Solver_Refinement
     Dijkstra_Core
     Shell_Points
 
@@ -76,46 +42,30 @@ session Mikan_Staged in staged = Mikan_Shared +
   options [browser_info = false]
   sessions Mikan_Math
   theories
-    Shell_Limit
-    Staged_Merge
-    Ordered_Cuts
-    Peeling
-    Peel_Padding
-    Stage_Radii
-    Residual
-    Radix_Search
-    Ball_Queue
     Completed_Work
     Radix_Work
 
 session Mikan_Residue in residue = Mikan_Math +
   description "Streamed dyadic certificates, concrete shortened corrections and signed heap recovery from public edge lists."
   sessions Mikan_Spec "HOL-Library"
-  theories Residue_Code
-  export_files (in "../generated") [2] "Mikan_Residue.Residue_Code:code/residue_sssp.ML"
+  theories
+    Adaptive_Heap
+    Residue_Scan
 
 session Mikan_Adaptive in adaptive = Mikan_Staged +
   description "Public unbounded staged SSSP, reconstruction from computed restarts and aggregate stage charges."
   options [browser_info = false]
   sessions Mikan_Math Mikan_Residue
-  theories Staged_Code
-  export_files (in "../generated") [2] "Mikan_Adaptive.Staged_Code:code/staged_sssp.ML"
+  theories
+    Staged_Public
 
 session Mikan_Band in band = Mikan_Adaptive +
   description "Band splits, budgeted band searches, two-level merging, the bill of one scale and the public band SSSP solver."
   options [browser_info = false]
   sessions Mikan_Math Mikan_Staged
   theories
-    Band_Merge_Work
-    Band_Split
-    Band_Budget
-    Band_Cursor
-    Band_Rows
-    Band_Bill
-    Band_Public
     Band_Cost
-    Band_Code
-  export_files (in "../generated") [2] "Mikan_Band.Band_Code:code/band_sssp.ML"
+    Band_Cursor
 
 session Mikan_RAM in ram = Mikan_Band +
   description "
@@ -125,41 +75,8 @@ session Mikan_RAM in ram = Mikan_Band +
   options [browser_info = false]
   sessions Mikan_Math Mikan_Staged "HOL-Data_Structures"
   theories
-    Tick
-    Radix_RAM
-    Radix_Keys
-    Search_RAM
-    Read_RAM
-    Reader_RAM
-    Trial_RAM
-    Collect_RAM
-    Heavy_RAM
-    Shape_RAM
-    Merge_RAM
-    Exec_RAM
-    Band_RAM
-    Scale_RAM
-    Finish_RAM
-    Core_RAM
-    Front_RAM
-    Public_RAM
-    Search_Mag
-    Reader_Mag
-    Trial_Mag
-    Collect_Mag
-    Heavy_Mag
-    Merge_Mag
-    Shape_Mag
-    Exec_Mag
-    Band_Mag
-    Scale_Mag
-    Finish_Mag
-    Core_Mag
-    Front_Mag
-    Public_Mag
-    Public_Rate
     Audit
-    Flat_Steps
+    Public_Mag
 
 session Mikan_Word_Ops in ram_llvm = Mikan_RAM +
   description "
@@ -168,23 +85,9 @@ session Mikan_Word_Ops in ram_llvm = Mikan_RAM +
   "
   options [browser_info = false]
   theories
-    Sim
-    Sim_Loops
-    Sim_Lists
-    Dyn
-    Heap_W
-    Dijkstra_W
-    Finish_W
-    Radix_W
-    Search_W
-    Reader_W
-    Bucket_W
-    Trial_W
-    Collect_W
-    Heavy_W
-    Shape_W
-    Merge_W
     Exec_W
+    Finish_W
+    Shape_W
 
 session Mikan_RAM_LLVM in "ram_llvm/band" = Mikan_Word_Ops +
   description "Recursive band solver, public input and scaling operations, and their instruction costs."
@@ -199,187 +102,58 @@ session Mikan_LLVM in mikan_llvm = Mikan_RAM_LLVM +
     for 64-bit inputs.
   "
   options [browser_info = false]
-  theories Mikan_W Mikan_Alloc_Width
+  theories
+    Mikan_W
 
 session Mikan_Deep in deep = Mikan_Band +
   description "Wide restart cuts, residual division and cost of the deep split."
   sessions Mikan_Math Mikan_Staged Mikan_Adaptive
   theories
-    Deep_Assembly
-    Deep_Call_Tree
-    Deep_Combined_Accounting
-    Deep_Correction_Bill
-    Deep_Heavy_Accounting
-    Deep_Residual_Accounting
-    Deep_Rows
     Deep_Scale_Bill
-    Deep_Search_Accounting
-    Deep_Slots
-    Deep_Stored_Scans
-    Deep_Wide_Accounting
 
 session Mikan_Batch in batch = Mikan_Deep +
   description "Capped ball growth and batched removal of compact leaves."
   options [browser_info = false]
   sessions Mikan_Math Mikan_Staged Mikan_Adaptive Mikan_Band
   theories
-    Batch_Blocks
-    Batch_Parameters
-    Batch_Frontier
-    Batch_Removal
-    Batch_Seeds
-    Batch_Decision
-    Batch_Charges
-    Batch_Output
-    Batch_Wide_Bill
-    Batch_Heavy
-    Batch_Shape
-    Batch_Public
-    Batch_Kids
-    Batch_Seed_Bill
     Batch_Merges
-    Batch_Tree
-    Batch_Node
-    Batch_Rows_Bill
-    Batch_Correction
-    Batch_Scales
+    Batch_Public
 
 session Mikan_Deep_RAM in deep_ram = Mikan_RAM +
   description "Word-RAM operations for the deep split."
   options [browser_info = false]
   sessions Mikan_Deep
   theories
-    Deep_Audit
-    Deep_Choice
-    Deep_Setup
-    Deep_Center
-    Deep_Probe
-    Deep_Grid
-    Deep_Records
-    Deep_Rebase
-    Deep_Candidate
-    Deep_Wide_Reads
-    Deep_Reader
-    Deep_Wide_Bridge
-    Deep_Select
-    Deep_Visit
-    Deep_Saved
-    Deep_Pass
-    Deep_Pass_Bill
-    Deep_Replay
-    Deep_Branch
-    Deep_Route
-    Deep_Seek
-    Deep_Seek_Bill
-    Deep_Number
-    Deep_Arrange
-    Deep_Wide_Grid
     Deep_Input_Bill
-    Deep_Fallback
-    Deep_Region
-    Deep_Front
+    Deep_Wide_Grid
 
 session Mikan_Deep_LLVM in deep_llvm = Mikan_LLVM +
   description "Timed LLVM refinements for the deep split."
   options [browser_info = false]
   sessions Mikan_Deep Mikan_Deep_RAM
   theories
-    Deep_Choice_W
-    Deep_Setup_W
-    Deep_Center_W
     Deep_Probe_W
-    Deep_Rebase_W
-    Deep_Candidate_W
-    Deep_Reader_W
-    Deep_Select_W
     Deep_Visit_W
     Deep_Wide_Grid_W
-    Deep_Saved_W
-    Deep_Pass_W
-    Deep_Replay_W
-    Deep_Branch_W
-    Deep_Route_W
-    Deep_Seek_Loop
-    Deep_Seek_W
-    Deep_Locate_W
-    Deep_Retry_W
-    Deep_Judge_W
-    Deep_Turn_W
-    Deep_Driver_W
-    Deep_Launch_W
-    Deep_Launch_Bill
-    Deep_Loop_W
-    Deep_Loop_Total
-    Deep_Loop_Fit
-    Deep_Group_W
-    Deep_Wide_Lists_W
-    Deep_Prepare_W
-    Deep_Number_W
-    Deep_Wide_Rest_W
-    Deep_Scatter_W
-    Deep_Fallback_W
-    Deep_Region_W
-    Deep_Front_W
 
 session Mikan_Batch_RAM in batch_ram = Mikan_Deep_RAM +
   description "Batched correction charges on the original input and word-RAM operations."
   options [browser_info = false]
   sessions Mikan_Batch Mikan_Deep Mikan_RAM
   theories
-    Batch_Input_Bill
-    Batch_Setup
-    Batch_Grid
-    Batch_Reader
-    Batch_Prefix
-    Batch_Source
-    Batch_Layers
-    Batch_Rank
-    Batch_Probe
-    Batch_Doubling
-    Batch_CSR
-    Batch_Install
-    Batch_Pair
-    Batch_Loop
-    Batch_Instance
-    Batch_Replay
-    Batch_Trace
-    Batch_Slices
     Batch_Target
 
-session Mikan_Batch_Local in batch_local = Mikan_Deep_LLVM +
-  description "Computing the peel width for a local split of the residual tree."
-  options [browser_info = false]
-  theories
-    Local_Grid_W
-    Local_Tail_W
-    Local_Split_W
-
-session Mikan_Batch_LLVM in batch_llvm = Mikan_Batch_Local +
+session Mikan_Batch_LLVM in batch_llvm = Mikan_Deep_LLVM +
   description "Timed LLVM refinements for the batched split."
   options [browser_info = false]
   sessions Mikan_Batch_RAM Mikan_Batch Mikan_Deep_RAM
   theories
-    Batch_Setup_W
-    Batch_Grid_W
-    Batch_Reader_W
-    Batch_Probe_W
-    Batch_Install_W
-    Batch_Vote_W
-    Batch_Pair_W
-    Batch_Loop_W
-    Batch_Instance_W
-    Batch_Replay_W
-    Batch_Slices_W
-    Batch_View_W
     Batch_Rows_W
-    Batch_Search_Cost_W
 
 session Mikan_Batch_Grids in batch_grids = Mikan_Batch +
   description "Local and wide capped searches with independent peel widths."
   options [browser_info = false]
   theories
-    Separate_Grids
-    Grid_Price
     Grid_Scale
 
 session Mikan_Batch_Capped in batch_capped = Mikan_Batch_RAM +
@@ -387,46 +161,36 @@ session Mikan_Batch_Capped in batch_capped = Mikan_Batch_RAM +
   options [browser_info = false]
   sessions Mikan_Batch_Grids
   theories
-    Capped_Local
-    Capped_Geometry
     Capped_Budget
 
 session Mikan_Batch_Thin in batch_thin = Mikan_Batch_Capped +
   description "A common heavy shell grid for the local and wide plans."
   options [browser_info = false]
   theories
-    Thin_Grid
     Thin_Price
 
 session Mikan_Batch_Plan in batch_plan = Mikan_Batch_Thin +
   description "The plan of a local split inside a batched division."
   options [browser_info = false]
   theories
-    Capped_Plan
     Capped_Division
 
 session Mikan_Batch_Charge in batch_charge = Mikan_Batch_Plan +
   description "Accounting for all capped cuts on the way to the frontier."
   options [browser_info = false]
   theories
-    Capped_Charge
     Flat_Charge
 
 session Mikan_Batch_Retry in batch_retry = Mikan_Batch_Charge +
   description "Geometric retries and both possible endings on the separate grids."
   options [browser_info = false]
   theories
-    Grid_Frontier
-    Grid_Trace
-    Grid_Output
     Grid_Wide_Bill
 
 session Mikan_Batch_Shape in batch_shape = Mikan_Batch_Retry +
   description "Combining the two plans and their recursive requests."
   options [browser_info = false]
   theories
-    Grid_Shape
-    Grid_Merges
     Grid_Work
 
 session Mikan_Batch_Signed in batch_signed = Mikan_Batch_Shape +
@@ -439,21 +203,12 @@ session Mikan_Batch_Total in batch_total = Mikan_Batch_Signed +
   description "Charges for the computed two-grid recursion on all scaling rounds."
   options [browser_info = false]
   theories
-    Grid_Tree
-    Grid_Rows_Bill
-    Grid_Correction
-    Grid_Scales
     Grid_Input
 
 session Mikan_Batch_Veb in batch_veb = Mikan_Batch_Grids +
   description "The linear layout and set invariant of the ball queue."
   options [browser_info = false]
   theories
-    Veb_Layout
-    Veb_Rep
-    Veb_Update
-    Veb_Insert
-    Veb_Min
     Veb_Delete
 
 session Mikan_Batch_Vword in batch_vword = Mikan_Batch_LLVM +
@@ -461,8 +216,6 @@ session Mikan_Batch_Vword in batch_vword = Mikan_Batch_LLVM +
   options [browser_info = false]
   sessions Mikan_Batch_Veb
   theories
-    Veb_Read_W
-    Veb_Address_W
     Veb_Alone_W
     Veb_Key_W
 
@@ -470,24 +223,18 @@ session Mikan_Batch_Vops in batch_vops = Mikan_Batch_Vword +
   description "Timed recursive updates of the integer set."
   options [browser_info = false]
   theories
-    Veb_Rec_W
-    Veb_Call_W
-    Veb_Put_W
-    Veb_Del_W
     Veb_Operations_W
 
 session Mikan_Batch_Vsearch in batch_vsearch = Mikan_Word_Ops +
   description "Ball search with an abstract minimum queue."
   options [browser_info = false]
   theories
-    Veb_Search
     Veb_Search_W
 
 session Mikan_Batch_Vqueue in batch_vqueue = Mikan_Batch_Veb +
   description "Queues with several entries per key."
   options [browser_info = false]
   theories
-    Veb_Buckets
     Veb_Queue
 
 session Mikan_Batch_Gridwords in batch_gridwords = Mikan_Batch_LLVM +
@@ -495,7 +242,6 @@ session Mikan_Batch_Gridwords in batch_gridwords = Mikan_Batch_LLVM +
   options [browser_info = false]
   sessions Mikan_Batch_Grids
   theories
-    Separate_Grids_W
     Grid_Gate_W
 
 session Mikan_Batch_Vqinit in batch_vqinit = Mikan_Batch_Vword +
@@ -503,7 +249,6 @@ session Mikan_Batch_Vqinit in batch_vqinit = Mikan_Batch_Vword +
   options [browser_info = false]
   sessions Mikan_Batch_Vqueue
   theories
-    Veb_Storage_W
     Veb_Init_W
 
 session Mikan_Batch_Vqword in batch_vqword = Mikan_Batch_Vops +
@@ -511,8 +256,6 @@ session Mikan_Batch_Vqword in batch_vqword = Mikan_Batch_Vops +
   options [browser_info = false]
   sessions Mikan_Batch_Vqinit
   theories
-    Veb_Queue_W
-    Veb_Cost_W
     Veb_Drain_W
 
 session Mikan_Batch_Gridreader in batch_gridreader = Mikan_Batch_Gridwords +
@@ -520,14 +263,12 @@ session Mikan_Batch_Gridreader in batch_gridreader = Mikan_Batch_Gridwords +
   options [browser_info = false]
   sessions Mikan_Batch_Capped
   theories
-    Capped_Reader
     Capped_Reader_W
 
 session Mikan_Batch_Vqsetup in batch_vqsetup = Mikan_Batch_Vqinit +
   description "Queue parameters for the compact instance."
   options [browser_info = false]
   theories
-    Veb_Parameters
     Veb_Setup_W
 
 session Mikan_Batch_Vtrace in batch_vtrace = Mikan_Batch_Gridwords +
@@ -542,7 +283,6 @@ session Mikan_Batch_Vball in batch_vball = Mikan_Batch_Vqword +
   options [browser_info = false]
   sessions Mikan_Batch_Vsearch
   theories
-    Veb_Ball_W
     Veb_Budget_W
 
 session Mikan_Batch_Vseed in batch_vseed = Mikan_Batch_Vball +
@@ -550,8 +290,6 @@ session Mikan_Batch_Vseed in batch_vseed = Mikan_Batch_Vball +
   options [browser_info = false]
   sessions Mikan_Batch_Vqsetup Mikan_Batch_Vtrace Mikan_Batch_LLVM Mikan_Batch_RAM
   theories
-    Veb_Workspace
-    Veb_Probe_W
     Veb_Rows_W
 
 session Mikan_Batch_Vlocal in batch_vlocal = Mikan_Batch_Vball +
@@ -559,7 +297,6 @@ session Mikan_Batch_Vlocal in batch_vlocal = Mikan_Batch_Vball +
   options [browser_info = false]
   sessions Mikan_Batch_Vseed Mikan_Batch_Vqsetup Mikan_Batch_Vtrace Mikan_Batch_Gridreader Mikan_Batch_Capped
   theories
-    Veb_Local_W
     Local_Grid_W
 
 session Mikan_Batch_Vdecision in batch_vdecision = Mikan_Batch_Gridwords +
@@ -574,7 +311,6 @@ session Mikan_Batch_Vside in batch_vside = Mikan_Batch_Vlocal +
   options [browser_info = false]
   sessions Mikan_Batch_Gridreader Mikan_Batch_Vtrace Mikan_Batch_Vdecision
   theories
-    Veb_Side_W
     Veb_Pair_W
 
 session Mikan_Batch_Gridheavy in batch_gridheavy = Mikan_Batch_Gridreader +
@@ -582,23 +318,26 @@ session Mikan_Batch_Gridheavy in batch_gridheavy = Mikan_Batch_Gridreader +
   options [browser_info = false]
   sessions Mikan_Batch_Thin Mikan_Batch_RAM
   theories
-    Thin_Records
     Thin_Records_W
 
 session Mikan_Batch_Vtrial in batch_vtrial = Mikan_Batch_Vside +
   description "Budget doubling for a single centre."
-  theories Local_Cost_W
+  theories
+    Local_Cost_W
 
 session Mikan_Batch_Vcollect in batch_vcollect = Mikan_Batch_Vside +
   description "Processing the ordered centres with a local trial."
   sessions Mikan_Batch_Vdecision
-  theories Veb_Collection
+  theories
+    Veb_Collection
 
 session Mikan_Batch_Vdouble in batch_vdouble = Mikan_Batch_Vseed +
   description "Doubling the budget of a seeded search."
-  theories Veb_Recover_W
+  theories
+    Veb_Recover_W
 
 session Mikan_Batch_Vview in batch_vview = Mikan_Batch_Vdouble +
   description "Filtering the retained records of a multi-source search."
   sessions Mikan_Batch_Gridheavy
-  theories Veb_Slices_W
+  theories
+    Veb_Slices_W
