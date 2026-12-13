@@ -16,7 +16,7 @@ end-to-end LLVM instruction bound for this solver remain open.
 Run from the repository root with Git and Nix installed.
 
 ```sh
-proof/setup.sh                     # pinned Isabelle2026, AFP and LLVM with Time
+proof/setup.sh                     # pinned Isabelle2026, AFP, Graph Library and LLVM with Time
 proof/build.sh                     # all proofs in ROOT
 proof/build.sh Mikan_Batch_Total   # just HOL correctness and correction charges
 proof/graph_library/build.sh       # compare the contract with Bellman–Ford
@@ -34,7 +34,7 @@ under `tools/home`. The defaults are `MIKAN_ISABELLE_JOBS=2` and
   requires a reachable negative cycle or the shortest distances, including
   unreachable vertices. Parallel edges and self-loops are allowed.
 * [The Graph Library check](graph_library/Library_Agreement.thy) compares the
-  contract with Bellman–Ford. The separate build script uses Isabelle2025-2.
+  contract with Bellman–Ford. The default Isabelle2026 build includes this check.
 * [`grid_correction_bill`](batch_total/Grid_Correction.thy) bounds one
   correction tree, including the band fallback, discarded attempts and
   merges on the [two grids](batch_grids/Grid_Work.thy).
@@ -62,5 +62,7 @@ refinement theorems state their word-width and workspace hypotheses.
   and [heavy cuts](batch_gridheavy/Thin_Records_W.thy) connect searches to divisions.
 
 The C++ library and tests use checked-in [baseline exports](generated/).
-To reproduce those files, run `proof/setup.sh` and `proof/build.sh` at
-commit `f269c2e9e990` in a separate checkout. This build leaves them untouched.
+This build leaves them untouched. For the paper’s earlier solvers and the
+sources of these exports, run `proof/setup.sh` and `proof/build.sh` in a
+separate checkout of `f269c2e9e990`. Generated LLVM identifiers and function
+order can vary.

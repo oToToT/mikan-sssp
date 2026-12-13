@@ -17,23 +17,6 @@
         "type": "github"
       }
     },
-    "afp-2025-2": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1792158933,
-        "narHash": "sha256-NF11kIEzabvXTMA69GbChpjxN4jYv2XAMfnv/Qnp9Ag=",
-        "owner": "isabelle-prover",
-        "repo": "mirror-afp-2025-2",
-        "rev": "fa30b560ab754bfbb7a721ee45a921d4b3c04358",
-        "type": "github"
-      },
-      "original": {
-        "owner": "isabelle-prover",
-        "repo": "mirror-afp-2025-2",
-        "rev": "fa30b560ab754bfbb7a721ee45a921d4b3c04358",
-        "type": "github"
-      }
-    },
     "graph-library": {
       "flake": false,
       "locked": {
@@ -70,7 +53,6 @@
     "root": {
       "inputs": {
         "afp": "afp",
-        "afp-2025-2": "afp-2025-2",
         "graph-library": "graph-library",
         "nixpkgs": "nixpkgs"
       }

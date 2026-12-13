@@ -16,49 +16,29 @@
   libxrender,
   libxtst,
   zlib,
-  # The proofs use Isabelle2026; the Graph Library comparison needs 2025-2.
-  version ? "2026",
 }:
 
 let
-  # SHA256 sums as published on each release's download page.
+  version = "2026";
+  # SHA256 sums as published on the Isabelle download page.
   releases = {
-    "2026" = {
-      aarch64-darwin = {
-        file = "Isabelle2026_macos_arm.tar.gz";
-        sha256 = "7244e596d44ee9fbb8b988ef2990474b3385fa4a7ec1343867b224a13b6ddc28";
-        root = "Isabelle2026.app/Contents/Resources";
-      };
-      x86_64-linux = {
-        file = "Isabelle2026_linux.tar.gz";
-        sha256 = "858c995b32216b3876bf395c3be843147d1f1eee404bc6c958d7534ee335e48d";
-        root = "Isabelle2026";
-      };
-      aarch64-linux = {
-        file = "Isabelle2026_linux_arm.tar.gz";
-        sha256 = "edfb1670d8bdfa42488829ca0379c219b874a1e7548340c9951ffd2250da5a7f";
-        root = "Isabelle2026";
-      };
+    aarch64-darwin = {
+      file = "Isabelle2026_macos_arm.tar.gz";
+      sha256 = "7244e596d44ee9fbb8b988ef2990474b3385fa4a7ec1343867b224a13b6ddc28";
+      root = "Isabelle2026.app/Contents/Resources";
     };
-    "2025-2" = {
-      aarch64-darwin = {
-        file = "Isabelle2025-2_macos.tar.gz";
-        sha256 = "8f187496e295f169952e944745af9e4ae00c9c1cd2ed4cadbcf7d898e444913e";
-        root = "Isabelle2025-2.app";
-      };
-      x86_64-linux = {
-        file = "Isabelle2025-2_linux.tar.gz";
-        sha256 = "a20a507bc7c1270d8be96a9f3fbec06345387789d2dc2c4d3df6260d47bfb33c";
-        root = "Isabelle2025-2";
-      };
-      aarch64-linux = {
-        file = "Isabelle2025-2_linux_arm.tar.gz";
-        sha256 = "650a9669b4a087675afb34294d82ded2f0704d47d580dd9ed45cddc9f1764bdd";
-        root = "Isabelle2025-2";
-      };
+    x86_64-linux = {
+      file = "Isabelle2026_linux.tar.gz";
+      sha256 = "858c995b32216b3876bf395c3be843147d1f1eee404bc6c958d7534ee335e48d";
+      root = "Isabelle2026";
+    };
+    aarch64-linux = {
+      file = "Isabelle2026_linux_arm.tar.gz";
+      sha256 = "edfb1670d8bdfa42488829ca0379c219b874a1e7548340c9951ffd2250da5a7f";
+      root = "Isabelle2026";
     };
   };
-  release = releases.${version}.${stdenv.hostPlatform.system};
+  release = releases.${stdenv.hostPlatform.system};
   isLinux = stdenv.hostPlatform.isLinux;
 in
 stdenv.mkDerivation (

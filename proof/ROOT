@@ -112,3 +112,8 @@ session Mikan_Batch_Vview in batch_vview = Mikan_Batch_Vdouble +
 session Mikan_Batch_Gridheavy in batch_gridheavy = Mikan_Batch_Gridreader +
   description "Constructing a heavy node from two full searches on either grid."
   theories Thin_Records_W
+
+session Mikan_Graph_Library in graph_library = Mikan_Batch_Signed +
+  description "The shortest path specification agrees with the Isabelle Graph Library and its Bellman-Ford algorithm."
+  sessions Graph_Algorithms_Dev
+  theories Library_Agreement

@@ -8,19 +8,13 @@
       url = "github:isabelle-prover/mirror-afp-2026/02bdc37b13f895ff8343ec4ba42ed603a9555dc1";
       flake = false;
     };
-    # The Isabelle Graph Library and the AFP for Isabelle2025-2, the release it
-    # needs, for proof/graph_library.
-    afp-2025-2 = {
-      url = "github:isabelle-prover/mirror-afp-2025-2/fa30b560ab754bfbb7a721ee45a921d4b3c04358";
-      flake = false;
-    };
     graph-library = {
       url = "github:mabdula/Isabelle-Graph-Library/a757f36c1ab6ffd7636893d127b114bd6a2d6d2d";
       flake = false;
     };
   };
 
-  outputs = { self, nixpkgs, afp, afp-2025-2, graph-library }:
+  outputs = { self, nixpkgs, afp, graph-library }:
     let
       # The platforms with an Isabelle2026 release that nixpkgs supports.
       systems = [ "aarch64-darwin" "aarch64-linux" "x86_64-linux" ];
@@ -37,15 +31,16 @@
         # The proof toolchain (proof/setup.sh).
         isabelle = pkgs.callPackage ./proof/isabelle.nix { };
         afp = pkgs.runCommand "afp-2026" { } "ln -s ${afp} $out";
-        # The Graph Library comparison (proof/graph_library/build.sh). The
-        # library's sessions build PDF documents, which needs LaTeX, and a
-        # session's own options win over `isabelle build -o`; switch them off.
-        isabelle-2025-2 = pkgs.callPackage ./proof/isabelle.nix { version = "2025-2"; };
-        afp-2025-2 = pkgs.runCommand "afp-2025-2" { } "ln -s ${afp-2025-2} $out";
         graph-library = pkgs.runCommand "isabelle-graph-library" { } ''
           cp -r ${graph-library} $out
           chmod -R u+w $out
-          find $out -name ROOT -exec sed -i 's/document = pdf/document = false/' {} +
+          # Isabelle2026 added set difference with the library's vertex-removal
+          # symbol. Hide the new notation where the library defines its own.
+          substituteInPlace "$out/Set_Graphs/Undirected_Graphs/Undirected_Set_Graphs.thy" \
+            --replace-fail 'definition remove_vertices_graph' \
+            'no_notation set_difference (infixl "\<setminus>" 65)
+
+          definition remove_vertices_graph'
         '';
       });
     };

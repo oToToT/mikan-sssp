@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
-# Check the proofs.
+# Check the two-grid correctness and cost proofs.
 #
 #   proof/build.sh                   # build every session in proof/ROOT
 #   proof/build.sh Mikan_Spec        # build only the named sessions
 #   MIKAN_BUILD_TIMEOUT=300s proof/build.sh Mikan_Batch_Total
 #   MIKAN_ISABELLE_JOBS=1 proof/build.sh
 #
-# The first run also builds HOL-Analysis and the Isabelle-LLVM with Time
-# framework, including its AFP dependencies. That takes a while; later runs
-# reuse the heaps cached in tools/home.
+# The full build includes the Graph Library and Isabelle-LLVM with Time.
+# Later runs reuse the heaps cached in tools/home.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -22,6 +21,7 @@ fi
 
 set -- "$root/proof/isabelle.sh" build -b -v -j "$jobs" -o threads="$threads" \
   -d "$root/tools/nix/afp/thys" \
+  -d "$root/tools/nix/graph-library" \
   -d "$root/proof/third_party/isabelle_llvm_time/thys" \
   "$directory_option" "$root/proof" \
   "$@"
