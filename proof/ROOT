@@ -135,6 +135,14 @@ session Mikan_Merge_RAM in merge_ram = Mikan_Word_Ops +
   description "Bucket closure, batched restrictions and the regional trial on word-sized data."
   theories Exec_Mag
 
+session Mikan_Merge_LLVM in merge_llvm = Mikan_Merge_RAM +
+  description "Timed bucket closure, regional trial, label transfer and merge."
+  theories Merge_W
+
+session Mikan_Transfer_LLVM in transfer_llvm = Mikan_Merge_LLVM +
+  description "Timed transfers of labels to overlapping pieces and regional trials."
+  theories Transfer_Cost
+
 session Mikan_Local_Layout in local_layout = Mikan_Batch_Vcollect +
   description "Stable selection and assembly of the local cuts."
   theories Local_Output_W
