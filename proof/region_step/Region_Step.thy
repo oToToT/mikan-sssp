@@ -136,8 +136,11 @@ proof -
       by (simp only: of_nat_add of_nat_mult[symmetric] distrib_left; linarith)
   next
     case False
+    have a: "R.Gr.tn * R.G.vol X \<le> 2 * bandb * (R.grid_division_searches X 1 X + R.Gr.tn * R.G.vol X)"
+      by (rule order_trans[OF le_add2], rule mult_le_mono1[of 1, unfolded mult_1])
+         (use R.b_pos in arith)
     show ?thesis unfolding region_charge_def flag if_not_P[OF False] small_bill_at_def R.small_bill_def
-      by (simp only: R.G.vol_def of_nat_add; linarith)
+      by (rule order_trans[OF of_nat_mono[OF add_left_mono[OF a]]], simp add: sum_nonneg)
   qed
   have pay: "R.split_price X + kid_time ?price (R.recursive_requests X) + 64 \<le> t"
     unfolding t_def ks[symmetric] by (rule clock_pay[OF low X inv d large go _ funds], assumption,
