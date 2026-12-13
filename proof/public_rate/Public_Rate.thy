@@ -7,8 +7,9 @@ hide_const (open) Correctness.cost
 lemma one_scale_covers:
   "v * band_levels v \<le> scale_units v" "v \<le> scale_units v"
 proof -
-  have l: "band_levels v \<le> ((2::nat)^band_bits v)^12"
-    unfolding band_levels_def by (rule power_increasing) simp_all
+  have r: "1 \<le> grid_rate (band_bits v)" by (simp add: grid_rate_def)
+  have l: "band_levels v \<le> grid_rate (band_bits v) * band_levels v"
+    using mult_le_mono1[OF r, of "band_levels v"] by simp
   have c: "v \<le> 3 * (48000000 + 7 * 2^25) * v" by simp
   show h: "v * band_levels v \<le> scale_units v"
     unfolding scale_units_def by (rule mult_le_mono[OF c l])
@@ -76,16 +77,16 @@ lemma inside_nat: "inside_cost \<le> 2^32 * scale_units rvol * (P.round_count+1)
 
 lemma empty_price:
   assumes empty: "A = []"
-  shows "real inside_cost \<le> 2^84"
+  shows "real inside_cost \<le> 2^88"
 proof -
   have len: "length C = 0" using compact_arc_count empty by simp
   have u: "rvol \<le> 1" using compact_volume_count empty by simp
-  have b: "grid_bill rvol \<le> 2^48"
+  have b: "grid_bill rvol \<le> 2^52"
   proof -
     have "rvol \<le> 3 * min 0 (1*1) + 1" using u by simp
     then have "grid_bill rvol \<le> real (3 * min 0 (1*1) + 1) * grid_input_rate 1"
       by (rule grid_volume_input[OF order_refl])
-    then show ?thesis using grid_input_rate_log[of 1] by (simp add: grid_log_def)
+    then show ?thesis using grid_input_rate_log[of 1] by (simp add: grid_order_def grid_log_def)
   qed
   have r: "rN \<le> 1" using n_le_arcs len by simp
   have w: "rW \<le> 1" using wb_le empty unfolding weight_bound_def by simp
@@ -95,9 +96,9 @@ proof -
   have "real inside_cost \<le> 2^32 * grid_bill rvol * real (P.round_count+1)"
     using of_nat_mono[OF inside_nat, where 'a=real]
     by (simp add: scale_units_real distrib_left del: of_nat_sum)
-  also have "\<dots> \<le> 2^32 * (2^48) * 4"
+  also have "\<dots> \<le> 2^32 * (2^52) * 4"
     by (intro mult_mono kr b) (simp_all add: grid_bill_def del: of_nat_sum)
-  also have "\<dots> \<le> 2^84" by simp
+  also have "\<dots> \<le> 2^88" by simp
   finally show ?thesis .
 qed
 
@@ -114,11 +115,11 @@ proof -
 qed
 
 lemma inside_log:
-  "real inside_cost \<le> 2^86 * (1 + real (min (length A) (n*n)) *
-     grid_log (real n) powr (3/2) * grid_log (real n * real (weight_bound A)))"
+  "real inside_cost \<le> 2^90 * (1 + real (min (length A) (n*n)) *
+     grid_order n * grid_log (real n * real (weight_bound A)))"
 proof -
   let ?m = "min (length A) (n*n)"
-  let ?L = "grid_log (real n) powr (3/2)"
+  let ?L = "grid_order n"
   let ?J = "grid_log (real n * real (weight_bound A))"
   have p: "0 \<le> ?L" "0 \<le> ?J" by (simp_all add: grid_log_def)
   have q: "0 \<le> real ?m * ?L * ?J" by (intro mult_nonneg_nonneg p) simp
@@ -137,10 +138,10 @@ proof -
     also have "\<dots> \<le> 2^32 * (real (3 * ?m + 1) * grid_input_rate n) * (5 * ?J)"
       by (intro mult_mono grid_volume_input[OF _ compact_volume_count] log_rounds)
          (use n p in \<open>simp_all add: grid_input_rate_def grid_bill_def del: of_nat_sum\<close>)
-    also have "\<dots> \<le> 2^32 * (4 * real ?m * (2^48 * ?L)) * (5 * ?J)"
+    also have "\<dots> \<le> 2^32 * (4 * real ?m * (2^52 * ?L)) * (5 * ?J)"
       by (intro mult_mono m grid_input_rate_log[OF n]) (use p in \<open>simp_all add: grid_input_rate_def\<close>)
-    also have "\<dots> = 2^32 * 4 * 2^48 * 5 * (real ?m * ?L * ?J)" by (simp only: mult_ac)
-    also have "\<dots> \<le> 2^86 * (1 + real ?m * ?L * ?J)"
+    also have "\<dots> = 2^32 * 4 * 2^52 * 5 * (real ?m * ?L * ?J)" by (simp only: mult_ac)
+    also have "\<dots> \<le> 2^90 * (1 + real ?m * ?L * ?J)"
       by (rule mult_mono) (use q in simp_all)
     finally show ?thesis .
   qed
@@ -150,22 +151,22 @@ end
 
 definition public_growth :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> real" where
   "public_growth n m W = 1 + real n + real m +
-     real (min m (n*n)) * grid_log (real n) powr (3/2) * grid_log (real n * real W)"
+     real (min m (n*n)) * grid_order n * grid_log (real n * real W)"
 
 lemma total_time_arithmetic:
   fixes n m t :: nat and z :: real
-  assumes a: "real t \<le> 2^86 * (1+z)" and z: "0 \<le> z"
+  assumes a: "real t \<le> 2^90 * (1+z)" and z: "0 \<le> z"
   shows "real (3 * m + 2 + (33*n + 37 * m + 27 + t + 1)) \<le>
-    2^87 * (1 + real n + real m + z)"
+    2^91 * (1 + real n + real m + z)"
   using a z by (simp add: distrib_left; linarith)
 
 theorem public_time_log:
-  "real (public_time n A s) \<le> 2^87 * public_growth n (length A) (weight_bound A)"
+  "real (public_time n A s) \<le> 2^91 * public_growth n (length A) (weight_bound A)"
 proof -
   let ?z = "real (min (length A) (n*n)) *
-     grid_log (real n) powr (3/2) * grid_log (real n * real (weight_bound A))"
+     grid_order n * grid_log (real n * real (weight_bound A))"
   have z: "0 \<le> ?z" by (intro mult_nonneg_nonneg) (simp_all add: grid_log_def)
-  have "real (search_cost n A s) \<le> 2^86 * (1+?z)"
+  have "real (search_cost n A s) \<le> 2^90 * (1+?z)"
   proof (cases "valid_unbounded_input n A s")
     case False then show ?thesis using z by (simp add: search_cost_def)
   next
@@ -182,7 +183,7 @@ qed
 definition entry_credits where "entry_credits n A s = public_time n A s *m Kentry"
 
 definition instruction_constant where
-  "instruction_constant = 2^87 * real (Sum_any (the_acost Kentry))"
+  "instruction_constant = 2^91 * real (Sum_any (the_acost Kentry))"
 
 theorem public_instruction_bound:
   "wfR2 (entry_credits n A s)"
