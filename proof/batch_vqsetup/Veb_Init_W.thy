@@ -3,6 +3,30 @@ theory Veb_Init_W
   imports "Mikan_Batch_Vops.Veb_Address_W" "Mikan_Deep_RAM.Deep_Input_Bill"
 begin
 
+definition Kflat_copy :: "(char list, nat) acost" where
+  "Kflat_copy = (mop_array_nth_cost + mop_array_upd_cost + for_it_cost) + (cost'_narray_new 1 + for_exit_cost)"
+
+lemma wfR2_Kflat_copy: "wfR2 Kflat_copy"
+  unfolding Kflat_copy_def for_it_cost_def for_exit_cost_def by simp
+
+lemma Kflat_copy_loop:
+  "mop_array_nth_cost + mop_array_upd_cost + for_it_cost \<le> 1 *m Kflat_copy"
+  unfolding costmult_one Kflat_copy_def by (rule acost_le_add_right_trans[OF acost_le_refl])
+
+lemma Kflat_copy_alloc:
+  "cost'_narray_new n + for_exit_cost \<le> (n + 1) *m Kflat_copy"
+proof -
+  have D: "for_exit_cost \<le> (n + 1) *m for_exit_cost"
+    using costmult_mono_left[of 1 "n+1" for_exit_cost] by (simp add: costmult_one)
+  have "cost'_narray_new n + for_exit_cost \<le> (n + 1) *m cost'_narray_new 1 + (n + 1) *m for_exit_cost"
+    by (rule acost_add_mono_nat[OF narray_new_K[OF acost_le_refl] D])
+  also have "\<dots> = (n + 1) *m (cost'_narray_new 1 + for_exit_cost)"
+    by (rule costmult_add_distrib[symmetric])
+  also have "\<dots> \<le> (n + 1) *m Kflat_copy"
+    unfolding Kflat_copy_def by (rule costmult_mono_right[OF acost_le_add_left])
+  finally show ?thesis .
+qed
+
 abbreviation "vq_assn T \<equiv> wgs_nat T \<times>\<^sub>a wgs_nat T \<times>\<^sub>a snat_assn' T \<times>\<^sub>a array_assn (wpair_assn T)"
 
 subsection \<open>Allocating and freeing a reusable ball queue\<close>
@@ -119,6 +143,70 @@ text \<open>The tree depends on the compact vertex count N. An extra
   search radius. The record array has space for the initial source
   and one insertion per edge, including the entire reserved row.\<close>
 
+lemma bits_pow_le: "0 < n \<Longrightarrow> 2 ^ Suc (bits n) \<le> 4 * n"
+proof -
+  assume n: "0 < n"
+  have step: "bits n = Suc (bits n - 1)" using bits_pos[OF n] by simp
+  have "2 ^ Suc (bits n) = (4::nat) * 2 ^ (bits n - 1)"
+    by (subst step) (simp add: power_Suc mult.assoc[symmetric])
+  also have "\<dots> \<le> 4 * n" by (rule mult_le_mono2[OF two_power_bits_le[OF n]])
+  finally show ?thesis .
+qed
+
+abbreviation "wpub_size n A \<equiv> n + length A + mag A + 2"
+abbreviation "wpub_budget n A \<equiv> (2::nat)^62 * wpub_size n A ^ 4"
+
+definition wpub_wide :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> arc list \<Rightarrow> bool" where
+  "wpub_wide TY n A \<longleftrightarrow> (2::nat)^189 * wpub_size n A ^ 12 < max_snat LENGTH('l)"
+
+lemma wpub_wide_from_bits:
+  assumes W: "190 + 12 * bits (wpub_size n A) \<le> LENGTH('l::len2)"
+  shows "wpub_wide TYPE('l) n A"
+proof -
+  let ?x = "wpub_size n A"
+  let ?b = "bits ?x"
+  have X: "?x < (2::nat)^?b" by (rule less_two_power_bits)
+  have b: "?x ^ 12 < ((2::nat)^?b) ^ 12"
+    by (rule power_strict_mono[OF X]) simp_all
+  have "(2::nat)^189 * ?x ^ 12 < 2^189 * (2^?b)^12"
+    by (rule mult_strict_left_mono[OF b]) simp
+  also have "\<dots> = 2^(189+12*?b)"
+    by (simp only: power_mult[symmetric] power_add[symmetric] mult.commute)
+  also have "\<dots> \<le> max_snat LENGTH('l)"
+    unfolding max_snat_def by (rule power_increasing) (use W in presburger, simp)
+  finally show ?thesis unfolding wpub_wide_def .
+qed
+
+lemma wpub_budget_linear:
+  "512 * wpub_size n A \<le> wpub_budget n A"
+proof -
+  let ?x = "wpub_size n A"
+  have x: "1 \<le> ?x" by simp
+  have X: "?x^1 \<le> ?x^4" by (rule power_increasing[OF _ x]) simp
+  have Q: "?x \<le> ?x^4" using X by simp
+  show ?thesis by (rule mult_le_mono[OF _ Q]) simp_all
+qed
+
+lemma wpub_budget_cube:
+  assumes W: "wpub_wide TYPE('l::len2) n A"
+  shows "(wpub_budget n A + 8) * (wpub_budget n A + 8) * (wpub_budget n A + 8) < max_snat LENGTH('l)"
+proof -
+  let ?x = "wpub_size n A"
+  let ?B = "wpub_budget n A"
+  have x1: "1 \<le> ?x" by simp
+  have hx: "512*1 \<le> 512 * ?x" by (rule mult_le_mono2[OF x1])
+  have "8 \<le> (512*1::nat)" by simp
+  then have big: "8 \<le> ?B" by (rule le_trans[OF _ le_trans[OF hx wpub_budget_linear]])
+  have D: "?B + 8 \<le> 2 * ?B" unfolding mult_2 by (rule add_left_mono[OF big])
+  have "(?B+8) * (?B+8) * (?B+8) \<le> (2*?B)*(2*?B)*(2*?B)"
+    by (intro mult_le_mono D)
+  also have "\<dots> = (2 * ?B)^3" by (simp add: power3_eq_cube)
+  also have "\<dots> = (2^63 * ?x^4)^3" by (simp only: mult.assoc[symmetric]) simp
+  also have "\<dots> = (2::nat)^189 * ?x^12" by (simp only: power_mult_distrib power_mult[symmetric]) simp
+  also have "\<dots> < max_snat LENGTH('l)" using W unfolding wpub_wide_def .
+  finally show ?thesis .
+qed
+
 abbreviation "vq_sentinel N \<equiv> (2::nat)^bits N"
 abbreviation "vq_capacity (N::nat) m \<equiv> N + m + 1"
 abbreviation "vq_words TY N m \<equiv>
@@ -224,7 +312,7 @@ lemma vq_public_words:
   assumes W: "wpub_wide TYPE('l::len2) n A"
   shows "vq_words TYPE('l) rN (length C)"
 proof -
-  note small = wpub_compact_input_sizes
+  note small = compact_vertex_count compact_arc_count
   have fit: "wpub_size n A \<le> wpub_budget n A"
     by (rule le_trans[OF _ wpub_budget_linear]) (use mult_le_mono1[of "1::nat" 512 "wpub_size n A"] in simp)
   have bounds: "rN \<le> wpub_budget n A" "length C \<le> wpub_budget n A"

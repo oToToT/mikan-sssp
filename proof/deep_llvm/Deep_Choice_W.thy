@@ -1,7 +1,33 @@
 section \<open>Choosing the restart exponent on machine words\<close>
 theory Deep_Choice_W
-  imports "Mikan_LLVM.Mikan_W" "Mikan_Deep_RAM.Deep_Choice"
+  imports "Mikan_Word_Ops.Exec_W" "Mikan_RAM.Public_RAM" "Mikan_Deep_RAM.Deep_Choice"
 begin
+
+definition wpub_pow2 :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> (nat,ecost) nrest" where
+  "wpub_pow2 TY k = doN {
+    ASSERT (k < LENGTH('l) \<and> (1::nat) << k < max_snat LENGTH('l));
+    SPECc2 ''shl'' (<<) 1 k }"
+
+sepref_register "wpub_pow2 TYPE('l::len2)"
+
+sepref_def wpub_pow2_impl is "PR_CONST (wpub_pow2 TYPE('l::len2))"
+  :: "(snat_assn' TYPE('l))\<^sup>k \<rightarrow>\<^sub>a snat_assn' TYPE('l)"
+  unfolding PR_CONST_def wpub_pow2_def
+  apply (annot_snat_const "TYPE('l)")
+  by sepref
+
+lemma wpub_shift_one: "(1::nat) << k = 2 ^ k"
+  by (simp add: shiftl_def push_bit_eq_mult)
+
+lemma wpub_band_table:
+  assumes bt: "bt = btab_dp (Suc v)"
+  shows "length bt = Suc v" "\<And>x. x \<le> v \<Longrightarrow> bt ! x = bits x"
+proof -
+  show "length bt = Suc v" unfolding bt using btab_dp[of "Suc v"] by blast
+  fix x assume x: "x \<le> v"
+  have l: "x < Suc v" using x by simp
+  show "bt ! x = bits x" unfolding bt using btab_dp[of "Suc v"] l by blast
+qed
 
 definition wdeep_test :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> (bool,ecost) nrest" where
   "wdeep_test TY cap h j = doN {

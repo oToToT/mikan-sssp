@@ -1,6 +1,6 @@
 section \<open>Machine words for the restart limit and the region test\<close>
 theory Deep_Setup_W
-  imports Deep_Choice_W "Mikan_Deep_RAM.Deep_Setup"
+  imports Deep_Choice_W "Mikan_Word_Ops.Heavy_W" "Mikan_Deep_RAM.Deep_Setup"
 begin
 
 abbreviation "deep_config_assn TY \<equiv>

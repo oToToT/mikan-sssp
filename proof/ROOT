@@ -89,22 +89,6 @@ session Mikan_Word_Ops in ram_llvm = Mikan_RAM +
     Finish_W
     Shape_W
 
-session Mikan_RAM_LLVM in "ram_llvm/band" = Mikan_Word_Ops +
-  description "Recursive band solver, public input and scaling operations, and their instruction costs."
-  options [browser_info = false]
-  theories
-    Band_W
-    Public_W
-
-session Mikan_LLVM in mikan_llvm = Mikan_RAM_LLVM +
-  description "
-    End-to-end LLVM refinement of Mikan, including a 1024-bit instance
-    for 64-bit inputs.
-  "
-  options [browser_info = false]
-  theories
-    Mikan_W
-
 session Mikan_Deep in deep = Mikan_Band +
   description "Wide restart cuts, residual division and cost of the deep split."
   sessions Mikan_Math Mikan_Staged Mikan_Adaptive
@@ -127,7 +111,7 @@ session Mikan_Deep_RAM in deep_ram = Mikan_RAM +
     Deep_Input_Bill
     Deep_Wide_Grid
 
-session Mikan_Deep_LLVM in deep_llvm = Mikan_LLVM +
+session Mikan_Deep_LLVM in deep_llvm = Mikan_Word_Ops +
   description "Timed LLVM refinements for the deep split."
   options [browser_info = false]
   sessions Mikan_Deep Mikan_Deep_RAM
