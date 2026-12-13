@@ -1,12 +1,8 @@
 chapter Mikan
 
 session Mikan_Spec in spec = HOL +
-  description "
-    One shortest-path contract for signed 64-bit and unbounded distances,
-    with a sparse encoding. This session requires only plain HOL.
-  "
-  theories
-    SSSP_Spec
+  description "Shortest paths and reachable negative cycles."
+  theories SSSP_Spec
 
 session Mikan_Math in math = Mikan_Spec +
   description "Input compaction, graph algorithms, bounded trials and merge correctness."
