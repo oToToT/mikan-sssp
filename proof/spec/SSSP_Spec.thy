@@ -3,13 +3,6 @@ theory SSSP_Spec
   imports Main
 begin
 
-text \<open>
-  The dense and sparse interfaces in \<open>include/mikan/mikan.hpp\<close> accept signed
-  64-bit weights. For a valid graph and source, a reachable negative cycle takes
-  precedence over distance overflow. Only the final shortest distances must fit
-  in a signed 64-bit integer. Walk weights use unbounded integers.
-\<close>
-
 subsection \<open>Input graph\<close>
 
 text \<open>Vertices are numbered from zero. Each arc records its tail, head and signed
@@ -17,15 +10,8 @@ text \<open>Vertices are numbered from zero. Each arc records its tail, head and
 
 type_synonym arc = "nat \<times> nat \<times> int"
 
-definition fits_signed_64_bits :: "int \<Rightarrow> bool" where
-  "fits_signed_64_bits value \<longleftrightarrow> - (2 ^ 63) \<le> value \<and> value \<le> 2 ^ 63 - 1"
-
-definition valid_input_graph :: "nat \<Rightarrow> arc list \<Rightarrow> bool" where
-  "valid_input_graph vertex_count arcs \<longleftrightarrow>
-     (\<forall>(tail, head, weight) \<in> set arcs.
-        tail < vertex_count \<and> head < vertex_count \<and> fits_signed_64_bits weight)"
-
-text \<open>For unbounded weights only the source and the arc endpoints need checking.\<close>
+text \<open>Weights are arbitrary integers. Only the source and the arc
+  endpoints need checking.\<close>
 
 definition valid_unbounded_input :: "nat \<Rightarrow> arc list \<Rightarrow> nat \<Rightarrow> bool" where
   "valid_unbounded_input vertex_count arcs source \<longleftrightarrow>
@@ -60,8 +46,8 @@ subsection \<open>One contract for shortest paths\<close>
 
 text \<open>The result has one optional distance per vertex. The predicate
   \<open>distance_fits\<close> specifies which distances the caller can represent.
-  The C++ interface uses \<open>fits_signed_64_bits\<close>. The mathematical solver
-  accepts every integer.\<close>
+  The unbounded solver accepts every integer and never returns
+  \<open>Overflow\<close>.\<close>
 
 datatype shortest_path_result = Negative_Cycle | Overflow | Distances "int option list"
 

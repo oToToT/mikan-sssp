@@ -9,7 +9,7 @@ text \<open>Vertex 0 in the compact graph names the source. DFS collects the rea
 
 locale compact_graph =
   fixes n :: nat and A :: "arc list" and source :: nat and names :: "nat list" and C :: "arc list"
-  assumes original: "valid_input_graph n A" and source: "source < n"
+  assumes original: "valid_unbounded_input n A source"
     and names: "distinct names" "names \<noteq> []" "names ! 0 = source"
     and live: "\<And>i. i < length names \<Longrightarrow> reachable A source (names ! i)"
     and lift_edge: "\<And>i j w. (i,j,w) \<in> set C \<Longrightarrow>
@@ -20,38 +20,8 @@ begin
 
 abbreviation "N \<equiv> length names"
 
-lemma lower_walk:
-  assumes "is_arc_walk A x p y" "x = names ! i" "i < N"
-  shows "\<exists>j q. j < N \<and> names ! j = y \<and> is_arc_walk C i q j \<and> walk_weight q \<le> walk_weight p"
-  using assms
-proof (induction p arbitrary: i x)
-  case Nil then show ?case by (intro exI[of _ i] exI[of _ "[]"]) simp
-next
-  case (Cons e p)
-  obtain a v w where e: "e = (a,v,w)" by (cases e)
-  have step: "(names ! i,v,w) \<in> set A" "is_arc_walk A v p y" using Cons.prems by (auto simp: e)
-  obtain k w' where h: "(i,k,w') \<in> set C" "names ! k = v" "w' \<le> w"
-    using min_edge[OF Cons.prems(3) step(1)] by blast
-  have k: "k < N" using lift_edge[OF h(1)] by simp
-  obtain j q where q: "j < N" "names ! j = y" "is_arc_walk C k q j" "walk_weight q \<le> walk_weight p"
-    using Cons.IH[OF step(2) h(2)[symmetric] k] by blast
-  show ?case using q h by (intro exI[of _ j] exI[of _ "(i,k,w') # q"]) (auto simp: e weight_Cons)
-qed
-
 lemma name_unique: "i < N \<Longrightarrow> j < N \<Longrightarrow> names ! i = names ! j \<Longrightarrow> i = j"
   using names(1) by (simp add: nth_eq_iff_index_eq)
-
-lemma reach_name:
-  assumes "reachable A source v"
-  shows "\<exists>j<N. names ! j = v \<and> reachable C 0 j"
-proof -
-  obtain p where p: "is_arc_walk A source p v" using assms unfolding reachable_def by blast
-  have z: "0 < N" using names(2) by simp
-  show ?thesis using lower_walk[OF p names(3)[symmetric] z] unfolding reachable_def by blast
-qed
-
-lemma all_compact_reachable: "i < N \<Longrightarrow> reachable C 0 i"
-  using reach_name live name_unique by metis
 
 definition restore :: "shortest_path_result \<Rightarrow> shortest_path_result" where
   "restore r = (case r of Distances ds \<Rightarrow>
@@ -102,14 +72,16 @@ definition dfs where "dfs = while_option (\<lambda>s. fst s \<noteq> []) dfs_ste
 end
 
 locale input_graph = dfs_data +
-  assumes wf: "valid_input_graph n es" and valid: "source < n"
+  assumes wf: "valid_unbounded_input n es source"
 begin
+
+lemma valid: "source < n" using wf by (simp add: valid_unbounded_input_def)
 
 lemma head_iff: "v \<in> set (heads u) \<longleftrightarrow> (\<exists>w. (u,v,w) \<in> set es)"
   by (auto simp: heads_def image_iff split: prod.splits)
 
 lemma head_valid: "v \<in> set (heads u) \<Longrightarrow> v < n"
-  using wf unfolding head_iff valid_input_graph_def by fastforce
+  using wf unfolding head_iff valid_unbounded_input_def list_all_iff by fastforce
 
 lemma live_head: "reachable es x u \<Longrightarrow> v \<in> set (heads u) \<Longrightarrow> reachable es x v"
   unfolding reachable_def head_iff using walk_snoc_arc by blast
@@ -231,76 +203,78 @@ proof -
     using compact_id_nth[OF assms(1) i(1)] i by simp_all
 qed
 
+definition least_weight where "least_weight A u v=Min(set(map (snd o snd) (filter (\<lambda>(x,y,z). x=u \<and> y=v) A)))"
+
+lemma minimum_arc:
+  assumes a: "(u,v,w)\<in>set A"
+  shows "(u,v,least_weight A u v)\<in>set A" "least_weight A u v\<le>w"
+proof -
+  let ?ws="set(map (snd o snd) (filter (\<lambda>(x,y,z). x=u \<and> y=v) A))"
+  have mem: "z\<in>?ws \<longleftrightarrow> (u,v,z)\<in>set A" for z by (force simp: image_iff split: prod.splits)
+  have w: "w\<in>?ws" using mem a by blast
+  have min: "Min ?ws\<in>?ws" by (rule Min_in) (use w in auto)
+  show "(u,v,least_weight A u v)\<in>set A" using min unfolding least_weight_def mem .
+  show "least_weight A u v\<le>w" unfolding least_weight_def by (rule Min_le[OF _ w]) simp
+qed
+
+definition weighted_records :: "arc list \<Rightarrow> nat list \<Rightarrow> arc list" where
+  "weighted_records es ns = concat (map (\<lambda>i. map (\<lambda>v. (i, compact_id ns v, least_weight es (ns ! i) v))
+                      (rev (remdups (rev (dfs_data.heads es (ns ! i)))))) [0..<length ns])"
+
 context input_graph
 begin
 
-definition weights_between where
-  "weights_between u v = image (\<lambda>(_,_,w). w) {e \<in> set es. fst e = u \<and> fst (snd e) = v}"
+lemma record_iff: "(i,j,w) \<in> set (weighted_records es ns) \<longleftrightarrow>
+    i < length ns \<and> (\<exists>v\<in>set (heads (ns ! i)). j = compact_id ns v \<and> w = least_weight es (ns ! i) v)"
+  by (auto simp: weighted_records_def)
 
-lemma weights_between_iff: "w \<in> weights_between u v \<longleftrightarrow> (u,v,w) \<in> set es"
-  by (auto simp: weights_between_def image_iff)
-
-definition records :: "nat list \<Rightarrow> arc list" where
-  "records ns = concat (map (\<lambda>i. map (\<lambda>v. (i, compact_id ns v, Min (weights_between (ns ! i) v)))
-                      (rev (remdups (rev (heads (ns ! i)))))) [0..<length ns])"
-
-lemma record_iff: "(i,j,w) \<in> set (records ns) \<longleftrightarrow>
-    i < length ns \<and> (\<exists>v\<in>set (heads (ns ! i)). j = compact_id ns v \<and> w = Min (weights_between (ns ! i) v))"
-  by (auto simp: records_def)
-
-lemma least_edge:
-  assumes "v \<in> set (heads u)"
-  shows "(u,v,Min (weights_between u v)) \<in> set es"
-    "(u,v,w) \<in> set es \<Longrightarrow> Min (weights_between u v) \<le> w"
-proof -
-  have f: "finite (weights_between u v)" by (simp add: weights_between_def)
-  have ne: "weights_between u v \<noteq> {}" using assms unfolding head_iff by (metis weights_between_iff empty_iff)
-  show "(u,v,Min (weights_between u v)) \<in> set es" using Min_in[OF f ne] unfolding weights_between_iff .
-  show "(u,v,w) \<in> set es \<Longrightarrow> Min (weights_between u v) \<le> w" by (rule Min_le[OF f]) (simp add: weights_between_iff)
-qed
+lemma compact_head:
+  assumes live: "set ns = {v. reachable es source v}"
+    and i: "i < length ns" and v: "v \<in> set (heads (ns ! i))"
+  shows "v \<in> set ns"
+  using live_head[of source "ns ! i" v] nth_mem[OF i] live v by blast
 
 lemma records_rep:
   assumes distinct: "distinct ns" and nz: "ns \<noteq> []" "ns ! 0 = source"
     and live: "set ns = {v. reachable es source v}"
-  shows "compact_graph n es source ns (records ns)"
+  shows "compact_graph n es source ns (weighted_records es ns)"
 proof -
-  have closed: "v \<in> set ns" if "i < length ns" "v \<in> set (heads (ns ! i))" for v i
-    using live_head[of source "ns ! i" v] nth_mem[OF that(1)] live that(2) by blast
+  note closed = compact_head[OF live]
   show ?thesis
   proof unfold_locales
-    show "valid_input_graph n es" "source < n" by (rule wf, rule valid)
+    show "valid_unbounded_input n es source" by (rule wf)
     show "distinct ns" "ns \<noteq> []" "ns ! 0 = source" by (rule distinct, rule nz(1), rule nz(2))
     show "\<And>i. i < length ns \<Longrightarrow> reachable es source (ns ! i)" using live nth_mem by blast
     show "i < length ns \<and> j < length ns \<and> (ns ! i, ns ! j,w) \<in> set es"
-      if rec: "(i,j,w) \<in> set (records ns)" for i j w
+      if rec: "(i,j,w) \<in> set (weighted_records es ns)" for i j w
     proof -
-      obtain v where h: "i < length ns" "v \<in> set (heads (ns ! i))" "j = compact_id ns v" "w = Min (weights_between (ns ! i) v)"
+      obtain v where h: "i < length ns" "v \<in> set (heads (ns ! i))" "j = compact_id ns v" "w = least_weight es (ns ! i) v"
         using rec by (auto simp: record_iff)
-      show ?thesis using compact_id_member[OF distinct closed[OF h(1,2)]] h least_edge(1)[OF h(2)] by simp
+      obtain w' where edge: "(ns ! i,v,w') \<in> set es" using h(2) head_iff by blast
+      show ?thesis using compact_id_member[OF distinct closed[OF h(1,2)]] h minimum_arc(1)[OF edge] by simp
     qed
-    show "\<exists>j w'. (i,j,w') \<in> set (records ns) \<and> ns ! j = v \<and> w' \<le> w"
+    show "\<exists>j w'. (i,j,w') \<in> set (weighted_records es ns) \<and> ns ! j = v \<and> w' \<le> w"
       if i: "i < length ns" and e: "(ns ! i,v,w) \<in> set es" for i v w
     proof -
       have h: "v \<in> set (heads (ns ! i))" using e by (auto simp: head_iff)
-      have rec: "(i,compact_id ns v,Min (weights_between (ns ! i) v)) \<in> set (records ns)"
+      have rec: "(i,compact_id ns v,least_weight es (ns ! i) v) \<in> set (weighted_records es ns)"
         using i h by (auto simp: record_iff)
-      show ?thesis using rec compact_id_member(2)[OF distinct closed[OF i h]] least_edge(2)[OF h e] by blast
+      show ?thesis using rec compact_id_member(2)[OF distinct closed[OF i h]] minimum_arc(2)[OF e] by blast
     qed
   qed
 qed
 
 lemma record_keys:
   assumes "distinct ns" "set ns = {v. reachable es source v}"
-  shows "distinct (map (\<lambda>(u,v,w). (u,v)) (records ns))"
+  shows "distinct (map (\<lambda>(u,v,w). (u,v)) (weighted_records es ns))"
 proof -
-  have closed: "v \<in> set ns" if "i < length ns" "v \<in> set (heads (ns ! i))" for v i
-    using live_head[of source "ns ! i" v] nth_mem[OF that(1)] assms(2) that(2) by blast
+  note closed = compact_head[OF assms(2)]
   have inj: "inj_on (compact_id ns) (set (heads (ns ! i)))" if i: "i < length ns" for i
     by (rule inj_onI) (metis compact_id_member(2)[OF assms(1)] closed[OF i])
   let ?vs = "\<lambda>i. rev (remdups (rev (heads (ns ! i))))"
   let ?row = "\<lambda>i. map (\<lambda>v. (i, compact_id ns v)) (?vs i)"
-  have eq: "map (\<lambda>(u,v,w). (u,v)) (records ns) = concat (map ?row [0..<length ns])"
-    by (simp add: records_def map_concat comp_def)
+  have eq: "map (\<lambda>(u,v,w). (u,v)) (weighted_records es ns) = concat (map ?row [0..<length ns])"
+    by (simp add: weighted_records_def map_concat comp_def)
   show ?thesis unfolding eq
   proof (rule distinct_flat_rows)
     show "distinct [0..<length ns]" by simp

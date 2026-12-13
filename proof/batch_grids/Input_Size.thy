@@ -183,19 +183,13 @@ proof -
   finally show ?thesis by simp
 qed
 
-lemma cg: "compact_graph n (erase_weights A) source ns (records ns)" by (rule records_rep[OF ns reached])
-
 lemma wb_le: "weight_bound C \<le> weight_bound A"
 proof -
-  interpret D: compact_graph n "erase_weights A" source ns "records ns" by (rule cg)
   have sub: "set (weights C) \<subseteq> set (weights A)"
   proof
     fix z assume "z \<in> set (weights C)"
     then obtain i j where e: "(i, j, z) \<in> set C" by auto
-    obtain x where x: "(i, j, x) \<in> set (records ns)" and z: "z = least_weight A (ns ! i) (ns ! j)" using e arc_rep by blast
-    obtain w' where "(ns ! i, ns ! j, w') \<in> set A" using D.lift_edge[OF x] by (auto simp: erased_edge)
-    then have "(ns ! i, ns ! j, z) \<in> set A" unfolding z by (rule minimum_arc(1))
-    then show "z \<in> set (weights A)" by force
+    show "z \<in> set (weights A)" using D.lift_edge[OF e] by force
   qed
   have sub2: "set (map (\<lambda>z. nat (- z)) (weights C)) \<subseteq> set (map (\<lambda>z. nat (- z)) (weights A))"
     using image_mono[OF sub, of "\<lambda>z. nat (- z)"] by (simp only: set_map)
@@ -217,17 +211,16 @@ qed
 
 lemma compact_arc_count: "length C \<le> min (length A) (n*n)"
 proof -
-  interpret G: compact_graph n "erase_weights A" source ns "records ns" by (rule cg)
-  let ?keys = "map (\<lambda>(u,v,w). (u,v)) (records ns)"
+  let ?keys = "map (\<lambda>(u,v,w). (u,v)) C"
   let ?input = "map (\<lambda>(u,v,w). (compact_id ns u,compact_id ns v)) A"
   have len: "length C = card (set ?keys)"
-    using distinct_card[OF record_keys[OF ns(1) reached]] by (simp add: weighted_records_def)
+    using distinct_card[OF record_keys[OF ns(1) reached]] by simp
   have subset: "set ?keys \<subseteq> set ?input \<inter> ({..<n} \<times> {..<n})"
   proof
     fix uv assume "uv \<in> set ?keys"
-    then obtain i j x where rec: "(i,j,x) \<in> set (records ns)" "uv = (i,j)" by auto
+    then obtain i j x where rec: "(i,j,x) \<in> set C" "uv = (i,j)" by auto
     obtain z where a: "(ns!i,ns!j,z) \<in> set A" and ij: "i < rN" "j < rN"
-      using G.lift_edge[OF rec(1)] by (auto simp: erased_edge)
+      using D.lift_edge[OF rec(1)] by auto
     have "uv \<in> set ?input"
       using a compact_id_nth[OF ns(1) ij(1)] compact_id_nth[OF ns(1) ij(2)] rec(2)
       by (auto simp: image_iff intro!: bexI[of _ "(ns!i,ns!j,z)"])
