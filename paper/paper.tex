@@ -3177,8 +3177,9 @@ $(Z_1,Z_2,\dots)$.
 \item The division is a cut tree on $A$ with the leaves $Z_i^\circ$, and
   its peels of half-width $\eta_{\mathrm{div}}$ are the exact peels.
 \item The leaves, with their parameters, conserve $\Phi(\vol(A),\Delta)$.
-\item The division has at most $6\tau+1$ levels, and every compact leaf
-  has weak diameter at most $8D\le\lfloor\Delta/2\rfloor$.
+\item The division has at most $6\tau+1$ levels, and every middle piece,
+  in particular every compact leaf, has weak diameter at most
+  $8D\le\lfloor\Delta/2\rfloor$.
 \end{enumerate}
 \end{lemma}
 \begin{proof}
@@ -4311,10 +4312,10 @@ costs under the call invariant, each satisfies the call invariant.
 \begin{proof}
 For a small call there are no wide cuts, and the claims are those of
 \cref{lem:division} for its division of depth one: the leaves conserve
-$\Phi(M,\Delta)$, each has at most half the mass of $S$ or is a compact
-leaf with the halved parameter, and a compact leaf has weak diameter at
-most $8D\le\lfloor\Delta/2\rfloor$, while the other leaves are subsets
-of $S$. Otherwise consider first
+$\Phi(M,\Delta)$, each has at most half the mass of $S$ or is a middle
+piece with the halved parameter, a middle piece has weak diameter at
+most $8D\le\lfloor\Delta/2\rfloor$, and the other leaves keep $\Delta$
+and are subsets of $S$. Otherwise consider first
 the wide cuts. Their cores are disjoint, across all batches, and each has
 mass at most $M/4$ and a light skin relative to $M$
 (\cref{lem:widedecision}). By \cref{lem:phi}(1) the wide pads and the
