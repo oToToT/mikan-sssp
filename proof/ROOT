@@ -423,3 +423,11 @@ session Mikan_Deep_LLVM in deep_llvm = Mikan_LLVM +
     Deep_Fallback_W
     Deep_Region_W
     Deep_Front_W
+
+session Mikan_Batch_RAM in batch_ram = Mikan_Deep_RAM +
+  description "Batched correction charges on the original input and word-RAM operations."
+  options [browser_info = false]
+  sessions Mikan_Batch Mikan_Deep Mikan_RAM
+  theories
+    Batch_Input_Bill
+    Batch_Setup
