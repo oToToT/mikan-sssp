@@ -636,3 +636,10 @@ session Mikan_Batch_Clock in batch_clock = Mikan_Batch_Accounting +
     Batch_Clock
     Clock_Total
     Clock_Split
+
+session Mikan_Batch_Fallback in batch_fallback = Mikan_Batch_Clock +
+  description "Timed fallback to the band solver with the recursive clock."
+  options [browser_info = false]
+  theories
+    Batch_Leaf
+    Batch_Gate_W
