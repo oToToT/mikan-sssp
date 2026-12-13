@@ -721,3 +721,10 @@ session Mikan_Batch_Total in batch_total = Mikan_Batch_Signed +
     Grid_Correction
     Grid_Scales
     Grid_Input
+
+session Mikan_Batch_Veb in batch_veb = Mikan_Batch_Grids +
+  description "The linear layout and set invariant of the ball queue."
+  options [browser_info = false]
+  theories
+    Veb_Layout
+    Veb_Rep
