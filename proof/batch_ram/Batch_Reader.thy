@@ -34,7 +34,12 @@ qed
 lemma batch_heavy_test:
   fixes T z :: nat
   shows "((2*T+1)+7) div 8 \<le> z \<longleftrightarrow> T < 4*z"
-  by presburger
+proof -
+  have "((2*T+1)+7) div 8 \<le> z \<longleftrightarrow> ((2*T+1)+7) div 8 < Suc z" by (simp only: less_Suc_eq_le)
+  also have "\<dots> \<longleftrightarrow> (2*T+1)+7 < Suc z * 8" by (rule div_less_iff_less_mult) simp
+  also have "\<dots> \<longleftrightarrow> T < 4*z" by (simp only: mult_Suc; arith)
+  finally show ?thesis .
+qed
 
 lemma batch_pick_parts:
   assumes ch: "capped_pick L T G s heavy n = Some z"

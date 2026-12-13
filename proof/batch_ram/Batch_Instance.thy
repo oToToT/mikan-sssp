@@ -140,7 +140,7 @@ proof -
   have fine: "2*D+mag (cst @ [0]) \<le> 2*B+2" unfolding z using co by arith
   have ts: "t+8*P.pool_mass \<le> 2*B+2" "Suc (t+8*P.pool_mass) \<le> 2*B+2"
       "Suc (Suc (t+8*P.pool_mass)) \<le> 2*B+2" using bound by arith+
-  have ctr: "2 * G.vol X + 1 \<le> 2*B+2" using grid(5) by arith
+  have ctr: "2 * G.vol X + 1 \<le> 2*B+2" by (intro add_le_mono mult_le_mono2 bconst_T1[OF C X_limit]) simp
   have row_size: "num_rows \<le> 2*B+2" using n by arith
   have prod: "D * (4*B.bG*Suc rounds_n) \<le> B" by (rule order_trans[OF le_add1 grid(4)])
   have grow: "a \<le> B \<Longrightarrow> a \<le> 2*B+2" for a by arith
