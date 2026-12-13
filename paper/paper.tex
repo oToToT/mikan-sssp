@@ -5409,54 +5409,64 @@ the same inputs as the exact one.
 \subsection{Measurements}
 \label{sec:measure}
 
-These measurements say whether the code runs at a sensible speed and
-which parts of the split ordinary inputs reach. They are not evidence
-for the bound. We ran the reference solver on five inputs, with the two
-shortcuts disabled so that the split is reached. \Cref{tab:times} shows how long
-it took, and \cref{tab:counters} in \cref{app:experiments} what it did.
-No input produced a wide cut, a discarded division, or a merge with more
-than three rounds. The round limits of the analysis, which are in the
-thousands, are never approached.
+These measurements illustrate which parts of the split the solver
+reaches. The inputs, counters and protocol are in
+\cref{app:experiments}. First we compare three ways to split a call
+in the C++ reference, starting with the same edge list and disabling
+all three preliminary distance checks. We include the public LLVM
+baseline as a point of reference. It retains its own checks.
 
+\input{measurements.tex}
 \begin{table}[!ht]
 \centering\small
-\begin{tabular}{@{}lrrr@{}}
+\begin{tabular}{@{}lrrrr@{}}
 \toprule
-& \multicolumn{2}{c}{C++, split by} & Generated LLVM\\
-\cmidrule(lr){2-3}
-Graph & Mikan & one merge & one merge\\
+& \multicolumn{3}{c}{C++ scaling} & Public LLVM\\
+\cmidrule(lr){2-4}
+Graph & Aligned & Exact & One merge & One merge\\
 \midrule
-Acyclic, original edge order & 39 \,(39--68) & 40 \,(40--58) & 45 \,(44--58)\\
-Spoked chain & 85 \,(83--107) & 35 \,(34--44) & 27 \,(26--35)\\
-Random, feasible prices & 380 \,(369--508) & 547 \,(535--603) & 560 \,(550--699)\\
-Reachable negative cycle & 23 \,(22--29) & 21 \,(21--26) & 21 \,(20--22)\\
-Large spoked chain & 1{,}798 \,(1{,}755--2{,}044) & 728 \,(724--823) & 607 \,(605--665)\\
+\SplitTimes
 \bottomrule
 \end{tabular}
-\caption{Median milliseconds per solve over five trials, with the range
-in parentheses, on an Apple M5 with Apple Clang~21, measured on 14
-December 2026 with exact searches. Other jobs were running at a load
-average of about three, so small differences mean nothing. ``One
-merge'' is the solver of the first row of \cref{tab:ladder}.
-\todo{measure the aligned entry point without the shortcuts}}
+\caption{Median milliseconds per solve over five trials on an Apple M5.
+The first two columns use \cref{alg:split}. The third uses the
+older local split with one merge. The last column runs the checked-in
+code of the earlier solver. Each solver starts with an edge list and produces
+a dense answer.}
 \label{tab:times}
 \end{table}
 
-On the spoked chains the Mikan split is about 2.5 times slower than the
-split with one merge. On the random input it was faster in this run.
-We have not investigated either difference, and with empty peels
-neither says anything about the ideas of this paper. A fair summary is
-that the constants of Mikan are in the same range as those of its
-simpler predecessor, and that both are far from competitive: with the
-shortcuts enabled the random input takes 6\,ms, and in earlier
-experiments simple variants of Bellman--Ford were faster than the
-scaling solver by factors of several hundred on ordinary inputs.
-\todo{rerun the comparison with Bellman--Ford variants and with the
-engineered implementation of Cassis et al.~\cite{CassisKNR25} on the
-current solver} Inputs that are hard for Bellman--Ford and reach the
-peels need tens of thousands of vertices or more (\cref{tab:regimes}) and a large diameter in
-positive length at the same time. Constructing such inputs is open
-(\cref{sec:open}). \Cref{app:experiments} gives the protocol.
+The aligned split took a little over twice as long as the local split
+on the two spoked chains and about half as long on the input with
+feasible prices. The exact and aligned splits were much closer. No
+input induced a wide cut or discarded division, and no whole-region
+merge used more than four rounds. This limits what the comparison can
+say about the design choices that improve the worst-case bound.
+
+\Cref{tab:practical} measures the public aligned reference with its
+preliminary tests enabled. On the input with feasible prices they cut
+the median from 286\,ms to 6.24\,ms. The textbook Bellman--Ford
+algorithm finished this input in 0.54\,ms. On the large spoked chain
+it reached the time limit, while two other label-correcting methods
+finished in under 4\,ms. Performance depends strongly on the input
+and edge order.
+
+\begin{table}[!ht]
+\centering\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Graph & Aligned & BF & FIFO & BFCT & GR & BCF\\
+\midrule
+\PublicTimes
+\bottomrule
+\end{tabular}
+\caption{Public reference and comparison solvers, median milliseconds
+over five trials. BF scans the edge list in input order. FIFO uses a
+queue. BFCT adds subtree disassembly. GR is Goldberg--Radzik~\cite{GoldbergR93}.
+BCF is the implementation of Cassis et al.~\cite{CassisKNR25}.
+An entry $>2000$ denotes a timeout on the warmup.}
+\label{tab:practical}
+\end{table}
 
 \section{Related work}
 \label{sec:related}
@@ -6433,66 +6443,83 @@ the listings to the synthesized implementation and its time bound.
 \centering\small
 \begin{tabular}{@{}lrrrrrrrr@{}}
 \toprule
-Graph & $n$ & $m$ & Scales & Calls & Divisions & Tolerated & Wide cuts & Rounds\\
+Graph & $n$ & $m$ & Scales & Calls & Divisions & Tolerated & Wide & Rounds\\
 \midrule
-Spoked chain & 16{,}384 & 49{,}149 & 17 & 231{,}457 & 15 & 15 & 0 & 1\\
-Random, feasible prices & 20{,}000 & 100{,}000 & 26 & 396{,}271 & 45 & 0 & 0 & 3\\
-Reachable negative cycle & 20{,}000 & 80{,}002 & 2 & 2{,}238 & 1 & 0 & 0 & 0\\
-Large spoked chain & 262{,}144 & 786{,}429 & 21 & 4{,}691{,}901 & 19 & 19 & 0 & 1\\
+\CallCounts
 \bottomrule
 \end{tabular}
-\caption{What the reference solver did. ``Tolerated'' counts divisions
-accepted with a large compact leaf, and ``Rounds'' is the largest number
-of rounds that a merge on a whole region used. The counts do
-not depend on the machine. The acyclic input of \cref{tab:times}
-needs no scaling round and is left out.}
+\caption{Aligned C++ scaling without preliminary distance tests.
+Tolerated counts accepted divisions with nonzero fat compact mass.
+Wide counts wide cuts. Rounds is the largest number of rounds of a
+whole-region merge. The counters agree across repetitions.}
 \label{tab:counters}
 \end{table}
 
-On the spoked chains one division per scale meets a large compact leaf
-and tolerates it.
+Each scale on a spoked chain that reaches a division tolerates a
+fat compact leaf. The acyclic graph enters scaling when the preliminary
+checks are disabled, but its root always returns from the trial passes.
+The public reference solves that graph with no scaling.
 
 \paragraph{Protocol.}
-The measurements of \cref{sec:measure} were taken on 14 December 2026
-on an Apple M5 (arm64 macOS) with Apple Clang~21, the C++ code in
-Release mode and the generated LLVM code at \isa{-O2}. Each process
-builds its graph, runs the solver once to warm up, and times one more
-call. Every timed answer was compared with the answer of the generated
-code. There were five trials per configuration, and the order of the
-configurations rotated from trial to trial. The checks of forced
-ascents, which are compiled only into test builds, were disabled. Other
-jobs were running on the machine at a load average of about three, which
-is why \cref{tab:times} gives ranges and why we draw no conclusion from
-small differences. A first run on the previous day under a load average
-above ten gave times about 2.5 times larger with the same ratios between
-the solvers and the same counters. The timed solver uses exact
-searches. The commands are
+We ran \path{tests/benchmark_practical.cpp} at commit
+\texttt{2373e3d76339} on 14 December 2026 on an Apple M5 (arm64 macOS)
+with Apple Clang~21. The C++ code used Release mode (\texttt{-O3})
+with forced-ascent checks disabled and Clang compiled the baseline IR
+at \texttt{-O2}. The build included the BCF code of Cassis et
+al.~\cite{CassisKNR25} at revision \texttt{27baa3002ec2} of
+\url{https://github.com/PaoloLRinaldi/negative_weight_SSSP}.
+We used their settings for the augmented graph comparison,
+\texttt{diam\_apprx=1}, \texttt{k\_factor=40}, \texttt{cutedges=5}
+and the default seeds. The BCF code computes a potential on every
+component. The source reaches all vertices of all seven inputs.
+
+The harness builds each graph once. It runs each solver once for
+warmup and five more times in rotating order. The timer starts with
+the edge list, including constructing the adjacency index when
+needed, and ends when the dense answer is available. Inputs are
+copied outside the timer to give each library call a fresh index.
+The BCF timer includes converting the edge list to the library's
+representation. We compare every completed answer with the generated
+baseline after timing. For negative answers we compare the decision.
+Only the four Bellman--Ford variants have a two-second cutoff per
+call. Five warmups timed out and those pairs were skipped. The other
+65 pairs completed all five trials.
+
+After checking out the BCF repository under \path{tools/sea2025},
+run the following commands.
 \begin{verbatim}
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DMIKAN_VERIFIED=ON \
-      -DCMAKE_CXX_FLAGS=-UMIKAN_TESTING
-cmake --build build --target benchmark_verified_solver
-build/benchmark_verified_solver --sample-mikan spoked  # Mikan split, counters
-build/benchmark_verified_solver --sample-local spoked  # one merge, C++
-build/benchmark_verified_solver --sample spoked        # one merge, LLVM
+      -DCMAKE_CXX_FLAGS=-UMIKAN_TESTING \
+      -DMIKAN_CASSIS_DIR="$PWD/tools/sea2025"
+cmake --build build --target benchmark_practical
+build/benchmark_practical --paper --limit 2 > build/times.csv
+python3 paper/measurements.py build/times.csv
 \end{verbatim}
-with the families \isa{dag}, \isa{spoked}, \isa{priced}, \isa{cycle}
-and \isa{large}.
+The raw measurements including warmups are in
+\path{docs/results/paper-splits.csv}. The paper build checks the
+tables against this file.
 
 \paragraph{Inputs.}
-The acyclic input has 50{,}000 vertices and 200{,}000 edges with
-weights in $[-100,100)$, in random edge order. A \emph{spoked chain} is
-a path with forward edges of weight $-1$ and backward edges of weight
-$2$, and an edge of weight $2n$ from the source to every other vertex.
-The random input has prices that make it feasible, so it has negative
-edges and no negative cycle. The input with a negative cycle is such a
-graph with two edges of weight $-10^6$ added.
+The generators are in \path{tests/benchmark_inputs.hpp}. The source
+is vertex zero. The DAG first lists a path through the vertices in
+order, with weights in $[-99,0]$, then random forward edges with
+weights in $[-100,99]$. A \emph{spoked chain} lists edges from the
+source to all other vertices at weight $2n$ in decreasing order of
+target, the forward path at weight $-1$ in two decreasing parity
+classes, then the reverse path at weight $2$. The random input chooses
+integer prices in $[0,999]$ and adds their head-minus-tail difference
+to non-negative lengths, starting with a rooted tree. The negative
+input uses another such graph and adds two opposite edges of weight
+$-10^6$.
 
 \paragraph{Endpoint residues.}
-On the example of \cref{fig:residue} with 16{,}384 vertices, the test of
-\cref{app:residue} removes all seventeen scaling rounds. The median
-time of the C++ solver with one merge per split was 6.8\,ms, against
-43.4\,ms when the weight of the self-loop is increased by one (five
-trials, same conditions as above).
+On the input of \cref{fig:residue} with 16{,}384 vertices, the test of
+\cref{app:residue} saves sixteen bits and the feasibility test then
+removes the remaining round. Increasing one positive self-loop by one
+leaves all shortest distances unchanged and restores all seventeen
+rounds. Without preliminary distance checks the aligned solver took
+5.81\,ms and 83.7\,ms respectively. With the checks enabled both
+finished in about 1.2\,ms.
 
 \paragraph{Earlier measurements.}
 Earlier versions of this paper reported further comparisons, taken on

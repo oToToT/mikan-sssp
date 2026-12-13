@@ -5,6 +5,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 tools="$root/tools"
 python3 "$root/paper/proof_statements.py" --check
+python3 "$root/paper/measurements.py" --check
 nix build "$root#tex" --out-link "$tools/tex"
 mkdir -p "$tools/paper" "$tools/tex-home"
 export HOME="$tools/tex-home" TEXMFVAR="$tools/tex-home/texmf-var" \
