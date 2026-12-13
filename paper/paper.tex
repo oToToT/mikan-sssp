@@ -162,10 +162,11 @@ in $O\bigl(\MikanBound\bigr)$ Time}
 We give a deterministic algorithm for the single-source shortest path
 problem on a directed graph with $n$ vertices, $m$ edges and integer
 weights at least $-W$. It runs in $O(\MikanBound)$ time and either
-returns the distances from the source or reports that the source reaches
-a negative cycle. This improves the best deterministic bound by a factor
-of $\sqrt{\log n}$, and by a further factor of $\log\log n$ on sparse
-graphs.
+returns the distances from the source or detects a reachable negative
+cycle. A witness can be returned within the same
+bound. Compared with Duong's deterministic bound the saving is a
+factor $\sqrt{\log n\,\log\log n}$ and, on sparse graphs, a further
+factor of $\log\log n$.
 
 Like the recent near-linear algorithms, ours covers the graph by
 overlapping pieces, solves them recursively and merges the solutions.
@@ -179,12 +180,11 @@ at every width at once, a whole tree of such cuts shares one chain of
 merges, and every search measures rounded distances, which lets its
 priority queue run in constant time per edge.
 
-A close variant of the algorithm is proved correct in Isabelle/HOL,
-together with a bound of the same form, with an explicit constant, on
-the work charged to a model of its recursion. A bound on the
-instructions of the whole program is not yet proved; \cref{sec:verification} states
-exactly what is covered.
-\todo{replace this paragraph by the scope of the final formal theorem}
+We formalize the edge-list algorithm in Isabelle/HOL and refine it
+to Isabelle-LLVM with time. The proof covers input validation, the
+recursive solver, the final distance computation and the return of
+distances or a negative-cycle report. It bounds the instruction cost
+and the word width in terms of the original input.
 \end{abstract}
 
 \begingroup
@@ -261,8 +261,8 @@ Duong~\cite{Duong26} & 2026 & $(m+n\log\log n)\log^2n\,\log(nW)$ & deterministic
 \end{tabular}
 \caption{Bounds for integer weights, omitting $O(\cdot)$ and an additive
 $n$. All algorithms compute exact distances when there is no negative
-cycle. Mikan detects a negative cycle that the source reaches, and
-Duong's algorithm also returns such a cycle as a witness. Haeupler,
+cycle. Mikan and Duong's algorithm can both return a reachable
+negative cycle as a witness. Haeupler,
 Jiang and Saranurak~\cite{HaeuplerJS26} take a different route, through
 path covers. Their bound is that of their main theorem, and they remark
 that a weaker kind of cover gives $m\log^5n\,\log(nW)$.}
@@ -283,7 +283,7 @@ that a weaker kind of cover gives $m\log^5n\,\log(nW)$.}
   -2/1/black!30/{Li, Mowry, Rao 2026}/{$1$, times $\log\log n$},
   -3/3/LinkBlue!45/{Li 2026}/{$3$},
   -4/2/LinkBlue!45/{Duong 2026}/{$2$},
-  -5/1.5/Mikan/{\textbf{Mikan}}/{$\tfrac32$}}{
+  -5/1.5/Mikan/{\textbf{Mikan}}/{$\tfrac32$, divided by $\sqrt{\log\log n}$}}{
   \fill[\c] (0,\y+0.32) rectangle (\w,\y-0.32);
   \draw (0,\y+0.32) rectangle (\w,\y-0.32);
   \node[font=\footnotesize,anchor=east] at (-0.1,\y) {\l};
@@ -301,9 +301,10 @@ weights bit by bit. Shorter is better.}
 \end{figure}
 
 For $m\ge n\log\log n$, \cref{thm:intro} saves a factor of
-$\sqrt{\log n}$ over Duong's bound and leaves a gap of
-$\sqrt{\log n}/\log\log n$ to the best randomized bound. For
-$m=\Theta(n)$ it saves a factor of $\sqrt{\log n}\,\log\log n$. These are comparisons between upper
+$\sqrt{\log n\,\log\log n}$ over Duong's bound and leaves a gap of
+$\sqrt{\log n}/(\log\log n)^{3/2}$ to Li, Mowry and Rao. For
+$m=\Theta(n)$ the saving over Duong is
+$\sqrt{\log n}\,(\log\log n)^{3/2}$. These comparisons concern upper
 bounds. On ordinary inputs simple variants of Bellman--Ford are much
 faster than any of these algorithms, including ours
 (\cref{sec:implementation}), and the contribution of this paper is to
@@ -353,7 +354,8 @@ sections of the paper.
   the number of rounds does not depend on the depth of the tree of
   cuts~\cite{Duong26}. The same holds for peels, so a division can share
   one chain of merges for all its levels, and we make divisions much
-  deeper, with $\Theta(\sqrt{\log n})$ levels. The searches for the cuts
+  deeper, with a target depth of order $\sqrt{\log n/\log\log n}$
+  in the worst case. The searches for the cuts
   are repeated at every level. They do not need exact distances: we let an
   edge arrive only at multiples of a power of two near half its length,
   and then the priority queue of a search takes constant time per edge.
@@ -364,10 +366,15 @@ sections of the paper.
   wide peel, which is priced with the help of a second, narrower peel
   inside it.
 \end{description}
-A division of depth $\tau$ makes its leaves $2^\tau$ times lighter,
-which pays for its merge, but every level costs another search. The
-balance is at $\tau=\Theta(\sqrt{\log n})$, where one correction costs
-$O(m\log^{3/2}n)$.
+On a local cut both directions use one remainder. Each ball gets
+to charge the work beyond its core to the decrease in mass of a
+child that the algorithm keeps. This lets the ball grow by many
+bits in one block, reducing the number of blocks to
+$O(\log n/\log\log n)$. When the small leaves have lost $\tau$ bits,
+they can pay for the final merge at a rate of
+$O(\log n/(\tau\log\log n))$ per bit. Balancing this with the searches
+over $O(\tau)$ levels gives a correction cost of $O(m\,\MikanRate)$
+for $m\ge1$.
 
 \begin{figure}[!ht]
 \centering
@@ -827,13 +834,15 @@ shows that light skins do not inflate the total
 \begin{equation}
 \label{eq:currency}
    \text{time of one correction}\;=\;O(VL)\times
-   \max_{\text{calls}}\;\frac{\text{work of the call outside its children}}{\text{credits earned by its children}} .
+   \max_{\text{large splits}}\;\frac{\text{work of the call outside its children}}{\text{credits earned by its children}} .
 \end{equation}
+Here we are counting the splitting calls above a size cutoff.
+We charge the smaller subtrees and terminal calls separately.
 We call the ratio the \emph{cost per credit}. With one merge per cut it
 is about $L$, the number of rounds of the merge on the whole region,
 and one correction costs about $VL^2$, that is,
 $m\log^2n$. Everything in the rest of this paper is about this one
-number. For Mikan it is $O(\sqrt L)$.
+number. For Mikan it is $O(\sqrt{L/\log L})$.
 
 \begin{figure}[!ht]
 \centering
@@ -1093,25 +1102,22 @@ the searches, which are repeated at every level, and the compact
 leaves of \cref{sec:ov-call}.
 
 \paragraph{Searches at every level.}
-A division of $\tau$ levels searches for cuts at every level, over
-mass that adds up to $\tau$ times the region. Two changes make these
-searches cheap. First, a small ball has a generous allowance, since its
-deficit $\delta$ is large, and a flat block may still multiply it
-several times. So a block is also rejected if the ball more than
-doubles across it. Then, when a cut is found, the search has looked at
-no more than about twice the mass of the core that the cut removes. The
-removed cores are disjoint, so all the searches of one level cost
-together about as much as scanning the region once.
+Each level of a division looks for cuts over roughly the same total
+mass. A small ball can still grow several times over within an accepted
+block because its deficit $\delta$ is large. We want those large jumps
+on rejected blocks to keep the grid short. How do we pay for them
+when the block is accepted? We charge the core once, and the excess
+to the progress of its padded child. The block test bounds that
+excess by a small multiple of the child's mass times its deficit.
+All the children count, since both directions work inside the same
+remainder and every cut removes its core. Over the entire division
+the excesses telescope with the same potential as the skins.
 
-One cost is left, and it hides inside Dijkstra's algorithm. Growing a
-ball means taking, again and again, the nearest vertex that has not
-been visited yet. A program keeps the candidates in a \emph{priority
-queue}, and finding the nearest one among many takes more than a
-constant number of steps. For the numbers that occur here the best
-integer queues need about $\log\log n$ steps for each vertex they hand
-out~\cite{Thorup04}. A division grows balls
-over the same vertices once at each of its many levels, so this small
-factor is paid at every level.
+One cost is left. Growing a ball means taking the nearest unvisited
+vertex from a priority queue again and again. A van Emde Boas queue
+takes $O(\log\log n)$ time per operation. A division searches over
+the same vertices at several levels, multiplying this cost by the
+depth of the division.
 
 Mikan avoids it by not measuring exactly (\cref{fig:tourclock}). Think
 of a search as a clock: a vertex is visited at the time that equals its
@@ -1172,13 +1178,12 @@ structure at all.
 \paragraph{How deep?}
 A deeper division makes the leaves smaller, which pays for the merge
 on the whole region, but every level costs another round of searches
-over the same mass (\cref{fig:balance}). The merge costs about $L/\tau$
-per credit: it scans the region once per block, about $L$ times, and
-every unit of mass in a small leaf has earned $\tau$ bits. The searches
-cost $\tau$ per credit times the cost of handing out one vertex. With
-exact labels and the best integer queues this costs $\Theta(\log L)$, and the two terms balance at
-$\sqrt{L\log L}$. With aligned labels an operation costs $O(1)$, and
-they balance at $\sqrt L$, for the depth $\tau=\sqrt L/4$.
+over the same mass (\cref{fig:balance}). Put $b=(\lg L)/8$. The last
+merge scans the region once per block, about $L/b$ times. For leaves
+that earn $\tau$ bits per unit of mass, the cost per credit is about
+$L/(b\tau)$. A van Emde Boas queue gives a search term $b\tau$, so
+the two terms meet at $\sqrt L$. Aligned labels reduce the search
+term to $\tau$. The two terms now meet at $\sqrt{L/b}$.
 
 \begin{figure}[!ht]
 \centering
@@ -1186,27 +1191,25 @@ they balance at $\sqrt L$, for the depth $\tau=\sqrt L/4$.
 \draw[->] (0,0)--(10.9,0) node[below left,font=\small] {depth $\tau$ of a division};
 \draw[->] (0,0)--(0,4.6) node[above,font=\small] {cost per credit};
 \draw[very thick,LinkBlue] plot[domain=1.3:10.4,samples=40] (\x,{5.6/\x});
-\node[font=\footnotesize,text=LinkBlue,anchor=west] at (1.5,4.3) {$L/\tau$: the merge on the whole region};
+\node[font=\footnotesize,text=LinkBlue,anchor=west] at (1.5,4.3) {$L/(b\tau)$ for the merge on the whole region};
 \draw[very thick,DarkRed] plot[domain=0.2:6.6,samples=2] (\x,{0.62*\x});
-\node[font=\footnotesize,text=DarkRed,anchor=west] at (6.75,4.0) {$\tau\log L$: exact labels};
+\node[font=\footnotesize,text=DarkRed,anchor=west] at (6.75,4.0) {$b\tau$ for exact labels};
 \draw[very thick,Leaf] plot[domain=0.2:10.4,samples=2] (\x,{0.105*\x});
-\node[font=\footnotesize,text=Leaf!70!black,anchor=west] at (8.0,1.45) {$\tau$: aligned labels};
+\node[font=\footnotesize,text=Leaf!70!black,anchor=west] at (8.0,1.45) {$\tau$ for aligned labels};
 \fill (3.005,1.863) circle (2pt);
 \draw[densely dotted] (3.005,0)--(3.005,1.863)--(0,1.863);
-\node[font=\footnotesize,below] at (3.005,0) {$\sqrt{L/\log L}$};
-\node[font=\footnotesize,left] at (0,1.863) {$\sqrt{L\log L}$};
+\node[font=\footnotesize,below] at (3.005,0) {$\sqrt L/b$};
+\node[font=\footnotesize,left] at (0,1.863) {$\sqrt L$};
 \fill (7.303,0.767) circle (2pt);
 \draw[densely dotted] (7.303,0)--(7.303,0.767)--(0,0.767);
-\node[font=\footnotesize,below] at (7.303,0) {$\sqrt L$\vphantom{$\sqrt{L/b}$}};
-\node[font=\footnotesize,left] at (0,0.767) {$\sqrt L$};
+\node[font=\footnotesize,below] at (7.303,0) {$\sqrt{L/b}$};
+\node[font=\footnotesize,left] at (0,0.767) {$\sqrt{L/b}$};
 \end{tikzpicture}
 \caption{The balance behind the depth $\tau$ of a division, not to
 scale. A deeper division makes the leaves smaller, which pays for the
 merge, but every level costs one more search over the same mass. With
-exact labels a queue operation costs $\Theta(\log L)$, and the lines
-meet at a cost per credit of about $\sqrt{L\log L}$. With aligned labels
-an operation costs $O(1)$, the division can go deeper, and the lines
-meet at $\sqrt L$.}
+a van Emde Boas queue the two terms meet at $\sqrt L$ per credit.
+With aligned labels they meet at $\sqrt{L/b}$.}
 \label{fig:balance}
 \end{figure}
 
@@ -1285,8 +1288,8 @@ follow, each with fewer rounds on more mass than the one before: on the
 narrow peels with a round per shell, on the wide peels with a round per
 narrow peel, and on everything with a round per wide peel. The block
 test finds a cut that is light at all three widths, at the price of
-accepting only blocks that are twice as flat. Only the wide cuts get
-two peels. The cuts inside a division keep one.
+accepting only blocks that are twice as flat. Wide cuts and the two thin cuts at a heavy ending use two peels.
+Cuts inside a division keep one.
 
 \subsection{The whole algorithm, and where the factors go}
 \label{sec:ov-bill}
@@ -1372,13 +1375,13 @@ controlled by one of the ideas above.
 \toprule
 Work of a call & Cost per credit & What keeps it small\\
 \midrule
-Searches of a division, at all $\tau$ levels & $\tau$ & The growth cap charges a search to the core it removes, and aligned labels make a queue operation cost $O(1)$ (\cref{sec:division})\\
-Merges of a division & $L/\tau+\sqrt L$ & The leaves have lost $\tau$ bits of mass, and peels of all levels share one chain of merges (\cref{sec:division}). Compact leaves are tolerated only when they own little (\cref{sec:call})\\
-Searches for wide cuts & $1$ & A search starts from a whole compact leaf, each core is searched once, and the queue costs $O(1)$ (\cref{sec:call})\\
-Merges of the wide cuts & $O(\sqrt L)$ & A second, narrower peel inside the peel of each wide cut (\cref{sec:call})\\
-Merges of a heavy ending & $O(\sqrt L)$ & Two thin cuts with peels of $\sqrt L$ shells (\cref{sec:ending})\\
+Division searches & $O(\tau)$ & A common remainder lets us charge exploration beyond each core to the progress of the corresponding pad. Aligned labels give constant time per queue operation (\cref{sec:division})\\
+Merges of a division & $O(L/(b\tau))$ & The leaves pay for a chain of merges shared across levels. Compact leaves are tolerated when they own little (\cref{sec:call})\\
+Searches for wide cuts & $O(1)$ & The growth cap and disjoint cores bound the total mass explored (\cref{sec:call})\\
+Merges of the wide cuts & $O(\tau)$ & A second, narrower peel inside the peel of each wide cut (\cref{sec:call})\\
+Merges of a heavy ending & $O(L^{3/8})$ & Two thin cuts with two nested peels each (\cref{sec:ending})\\
 \midrule
-\textbf{Total}, with $\tau=\sqrt L/4$ & $O(\sqrt L)$ & \\
+\textbf{Total} & $O(\sqrt{L/b})$ & $\tau=\Theta(\sqrt{L/b})$\\
 \bottomrule
 \end{tabular}
 \caption{The bill of one call, in the units of \eqref{eq:currency}. Constant
@@ -1386,13 +1389,10 @@ factors are omitted. \Cref{sec:cost} proves every line.}
 \label{tab:bill-overview}
 \end{table}
 
-The largest lines of the bill are $\Theta(\sqrt L)$, and each of the
-ideas is needed to bring its line there. Without aligned labels the first line
-becomes $\tau\log L$, and the balance of \cref{fig:balance} gives
-$\sqrt{L\log L}$ per credit, a bound of
-$O(\ExactBound)$. Without the second peel the wide cuts need
-$\Theta(\sqrt L\log L)$ blocks. Without divisions every call makes a
-single level of cuts, and the cost per credit is $L/\log L$
+The largest terms are of order $\sqrt{L/b}$. Keeping the growth
+cap also on local cuts would replace $L/(b\tau)$ by $L/\tau$ in
+this calculation. Without divisions, a call would make a single
+level of cuts and spend $O(L/\log L)$ per credit
 (\cref{thm:simple}). \Cref{app:found} shows how the bound came down as
 these ideas were found, one at a time.
 
@@ -1408,12 +1408,12 @@ From Duong~\cite{Duong26} and the work it builds on & New in this paper\\
 \midrule
 Scaling to restricted costs~\cite{Goldberg95,BringmannCF23}, the recursion on regions, and the merge by rounds of Dijkstra's algorithm and Bellman--Ford passes (his Lemma~4.6, our \cref{lem:rounds}) &
 The peel, the cut tree with peels and its crossing cost (\cref{lem:cuttree}), and the chain of merges (\cref{thm:chain})\\
-The local split with its light and heavy outcomes (his Lemma~4.9), which is our \cref{sec:localsplit} up to the test for a cut &
+Local splits with light and heavy outcomes (his Lemma~4.9) &
 The block test, which finds a cut that is light at several widths, and its block count (\cref{lem:goodcut,lem:phases})\\
 Paying for duplication by decreases in mass and diameter (the potential $\Phi$), with the size-sensitive allowance of Li, Mowry and Rao~\cite{LiMR26} &
-The growth cap (\cref{lem:searchcost}) and aligned labels with their queue (\cref{lem:labels,lem:alignedqueue})\\
+A shared remainder, the charge for growth beyond the core (\cref{lem:searchcost}) and aligned labels with their queue (\cref{lem:labels,lem:alignedqueue})\\
 A division of $\Theta(\log\log n)$ levels of padded cuts merged at once, by a bound on ascents that does not depend on the depth (his Lemmas~4.6 and~4.11) &
-A division with exact parts that shares one chain of merges with peels across $\Theta(\sqrt{\log n})$ levels, with skins and peels that telescope over the levels (\cref{lem:division,lem:lightmass})\\
+A division with exact parts that shares one chain of merges with peels across $O(\sqrt{\log n/\log\log n})$ levels, with skins and peels that telescope over the levels (\cref{lem:division,lem:lightmass})\\
 Restarting the division at a large compact set, fewer than $2^\tau$ times &
 The tolerance rule, the wide cuts from whole leaves (\cref{lem:tolerance,lem:batchshrink}) and the second peel\\
 \bottomrule
@@ -4571,6 +4571,23 @@ and the word of low bits of \cref{lem:alignedqueue} fit in a word.
 The queue uses only shifts, bitwise operations and arithmetic on words.
 \end{proof}
 
+\begin{corollary}[Exact ball searches]
+\label{cor:exact}
+With exact ball searches the same construction gives a deterministic
+time bound $O(n+m\log^{3/2} n\,\log(nW))$.
+\end{corollary}
+\begin{proof}
+Take $\tau$ to be the largest power of two with $16b^2\tau^2\le L$.
+We still have $\tau\ge\gdiv$, since $4b\le 2^{2b}$. Thus the seed
+bound $\gout\le 2^{\tau+1}$ still holds. The two search terms in
+\cref{tab:bill} become $O(b(\tau+\gdiv))$ and $O(b)$ by
+\cref{lem:queue}. Both are $O(\sqrt L)$, as are $L/(b\tau)$ and
+$\Nwide\le97\sqrt L$. For a small split $b(1+\gdiv)=O(L/b)$, so
+\cref{lem:smallcalls} still holds. Exact labels have all four
+properties of \cref{sec:cuts}, and the rest of the proof of
+\cref{thm:main} applies unchanged.
+\end{proof}
+
 \section{A machine-checked proof}
 \label{sec:verification}
 
@@ -5185,7 +5202,7 @@ call a correction and reduced the logarithmic overhead. Li, Mowry and
 Rao~\cite{LiMR26} use a decomposition whose loss depends on the size of
 the recursive instance. For $m\ge n\log\log n$ the ratio of our bound to
 their randomized bound in \cref{tab:algorithms} is
-$\sqrt{\log n}/\log\log n$. Almost-linear algorithms also follow from
+$\sqrt{\log n}/(\log\log n)^{3/2}$. Almost-linear algorithms also follow from
 minimum-cost flow~\cite{ChenKLPGS22,BrandCKLPGSS23}.
 
 \paragraph{Deterministic decompositions.}
@@ -5254,10 +5271,10 @@ Idea & Closest earlier work & What is different here\\
 \midrule
 One merge for many levels of cuts (\cref{thm:chain,lem:divchain}) &
 Duong~\cite{Duong26} bounds the ascents of any refinement tree of padded splits independently of its depth (his Lemma~4.6), and merges a division of $\Theta(\log\log n)$ levels at once (his Lemma~4.11). His staged reconstruction (Lemma~4.13) merges nested sets one after the other. &
-The peel: a band around a cut that is merged first, so that the next merge needs only the crossing cost of the band. Divisions with $\Theta(\sqrt{\log n})$ levels, exact parts, and a second peel at wide cuts.\\
+The peel: a band around a cut that is merged first, so that the next merge needs only the crossing cost of the band. Divisions of depth $O(\sqrt{\log n/\log\log n})$, exact parts, and a second peel at wide cuts and heavy endings.\\
 The block test and its count (\cref{lem:goodcut,lem:phases}) &
 Anand~\cite{Anand26}, for layout problems, tests doubling at the ends of equal intervals of radii and averages inside one (his Lemma~3.3 and Corollary~3.5), with a size-sensitive charge. Bringmann et~al.~\cite{BringmannFHL25} find one slowly growing layer per scale of volume (their Lemma~4.1). Elkin et~al.~\cite{ElkinHRG22} grow balls deterministically with a preferred radius per vertex. &
-A cut that must be light at its skin and at every band at once, a threshold per block that depends on the mass of the block, the count $O(2^j+jL/\gamma)$ of blocks, and the growth cap that charges a search to the core it removes. We found none of these.\\
+A cut that must be light at its skin and at every band at once, a threshold per block that depends on the mass of the block, the count $O(2^j+jL/\gamma)$ of blocks, and charging exploration beyond the core to a pad retained by a split with a shared remainder.\\
 Aligned labels and their queue (\cref{lem:labels,lem:alignedqueue}) &
 Radix heaps and multi-level buckets~\cite{AhujaMOT90} group keys by their distance from the current minimum. Thorup~\cite{Thorup99} groups edges by the power of two below their weight. Earliest arrival in a network where waiting never helps is computed by the label-setting algorithm~\cite{Dreyfus69,Dean04}. &
 We found no rule that rounds the arrival over an edge to a multiple of a power of two chosen by the length of the edge. Its purpose is also new: a label with the four properties of \cref{sec:cuts}, not an approximate distance that is reported.\\
@@ -5280,23 +5297,19 @@ network whose edges are crossed at fixed departure times
 \label{sec:open}
 
 \paragraph{Exact radii at the same cost.}
-The last factor of $\sqrt{\log\log n}$ went away by changing what the
-searches of a division measure (\cref{sec:aligned}). Can it be removed
-while keeping exact distances, with a priority queue of constant cost on
-the keys that a ball search produces? The aligned queue relies on every key being a
-multiple of the grain of its edge, and we do not see how to obtain that
-for exact keys.
+With exact radii \cref{cor:exact} loses a factor of
+$\sqrt{\log\log n}$ against \cref{thm:main}. Can a constant-time
+queue for the exact keys of a ball search close the gap?
+The aligned queue uses the divisibility of every key by the grain
+of its incoming edge, which exact keys need not satisfy.
 
-\paragraph{Below $\log^{3/2}n$.}
-In the bill of \cref{tab:bill} the largest terms are now
-$\Theta(\sqrt L)$, and there are several of them, so a further
-improvement has to address more than a queue. Within this family
-of algorithms $\sqrt L$ per credit looks like a natural limit. The
-$\tau$ levels of a division each search the whole set, which costs
-$\tau$ per unit of mass, and a division that is discarded earns nothing
-for it. The merge of an accepted division costs $L/\tau$ per unit of
-credit. The two meet at $\tau=\sqrt L$ when mass and credit are
-comparable. We see three directions, none of which we have carried out.
+\paragraph{Below the current exponent.}
+The largest terms in \cref{tab:bill} are the searches over $\tau$
+levels and the $O(L/b)$ passes over the remainder paid for by
+$\tau$ bits of progress. The two meet at
+$\tau=\Theta(\sqrt{L/b})$ when mass and credit are comparable.
+This is a limitation of the analysis. It gives no lower bound on
+the problem. Three possible directions are the following.
 \begin{itemize}
 \item \emph{Shared searches.} The levels of a division search the same
   vertices again and again, in smaller and smaller domains. A bound on
@@ -5308,14 +5321,15 @@ comparable. We see three directions, none of which we have carried out.
   credit at every level, whose peels are saturated by a few edges. A
   proof would need a bound on the merge rounds that are actually used,
   below the worst-case limit of \cref{lem:rounds}.
-\item \emph{Fewer blocks.} The $L$ in the term $L/\tau$ is the number of
-  blocks of the division grid. For a test that charges a peel to its own
-  core it cannot be much smaller: the staircase of
-  \cref{prop:staircase} forces $\Omega(L/\log L)$ blocks. Relaxing the
-  growth cap to a larger factor saves the logarithm of that factor in the
-  phase count and loses the factor itself in the cost of the searches.
+\item \emph{Fewer blocks.} Charging excess exploration to the pad
+  already removes the local growth cap. The resulting
+  $\Theta(L/\log L)$ blocks match the obstruction of
+  \cref{prop:staircase} for tests that charge a peel to its own
+  core. A rule that pools this charge across many cores could escape
+  that particular example.
 \end{itemize}
-A gap of $\sqrt{\log n}/\log\log n$ to the best randomized
+For $m\ge n\log\log n$ a gap of
+$\sqrt{\log n}/(\log\log n)^{3/2}$ to the randomized
 bound~\cite{LiMR26} remains. What a randomized algorithm gains is a cut
 that needs no light layer at all, since a random radius is crossed
 $O(1)$ times in expectation. We do not know a deterministic substitute,
@@ -5331,19 +5345,12 @@ together, without paying for a full correction at each scale?
 Bringmann, Cassis and Fischer~\cite{BringmannCF23} ask whether
 $\log(nW)$ can be replaced by $\log W$.
 
-\paragraph{A witness.}
-Mikan reports that the source reaches a negative cycle but does not
-return one. Duong's algorithm does. We have not examined what a witness
-costs here.
-
 \paragraph{Formal proofs.}
-The open formal work is listed in \cref{fig:stack,sec:gap}. The largest
-piece is the composition of the timed LLVM programs into one bound for
-the whole solver. All cuts of one call and one node of the recursion
-are composed; the recursion and the scaling loop are not. A smaller
-piece is a theorem that the tree of calls charged in
-\cref{sec:formalcharge} is the recursion tree of the solver. Once both
-are done, the charge theorem becomes a statement about instructions.
+The time theorem bounds instruction charges for the
+Isabelle-LLVM program. Certifying the remaining steps through a
+particular optimizing compiler and allocation policy would extend the
+guarantee to a particular executable. A separate question is how much
+the sufficient word width in \cref{sec:verification} can be reduced.
 
 \paragraph{Practice.}
 The parameters of Mikan are far from practical
