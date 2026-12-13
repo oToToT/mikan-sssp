@@ -1521,14 +1521,26 @@ public:
     deep_parameters(bits_gained, std::size_t{1} << (2 * bits_gained));
   }
 
-  void check_deep_for_testing() {
+  void coarse_batch_parameters_for_testing() {
+    // With G >= unit every rejected light block more than doubles the
+    // mass. Use the actual bit length and distinct short grids so that
+    // both kinds of peel have positive thickness on small fixtures.
+    const auto length = bits(volume(g.order));
+    band_unit = 1;
+    local_grid = {2, length + 2, 3, true};
+    wide_grid = {4, length, 2, true};
+  }
+
+  void check_multilevel_for_testing() {
     for (V i = 0; i < cost.size(); ++i) cost[i] = g.edges[i].weight;
-    const auto labels = deep(g.order, 4 * g.order.size(), 0);
+    const auto d = 4 * g.order.size();
+    const auto labels = constructor == Constructor::batch ? batch(g.order, d, 0)
+                                                          : deep(g.order, d, 0);
     Vertices position(g.order.size());
     for (V i = 0; i < position.size(); ++i) position[g.order[i]] = i;
     for (const auto &edge : g.edges)
       if (labels[position[edge.to]] > labels[position[edge.from]] + edge.weight)
-        throw std::runtime_error("deep reconstruction returned an infeasible potential");
+        throw std::runtime_error("multilevel reconstruction returned an infeasible potential");
   }
 
   void check_stages_for_testing(bool shorten_probe = false) {
@@ -1850,7 +1862,7 @@ static DirectedGraph deep_fixture(int shape, int prices, V n, std::uint64_t seed
 }
 
 void verify_deep_for_testing() {
-  SolverStats stats;
+  SolverStats stats, batch_stats, coarse;
   // The clique fixtures of the staged check at the real parameters, where
   // bands have width zero: restarts, wide cuts and the heavy outcome.
   for (V clusters : {1, 3, 8, 32}) {
@@ -1864,7 +1876,9 @@ void verify_deep_for_testing() {
       input.add_edge(start, (start + width) % n, 4 * n);
     }
     Graph graph(input, 0);
-    for (unsigned gained : {2, 4}) Scaling(graph, stats, gained, Constructor::deep).check_deep_for_testing();
+    for (unsigned gained : {2, 4})
+      Scaling(graph, stats, gained, Constructor::deep).check_multilevel_for_testing();
+    Scaling(graph, batch_stats, 0, Constructor::batch).check_multilevel_for_testing();
   }
   if (!stats.deep_frontiers || !stats.deep_restarts || !stats.deep_heavy || !stats.deep_wide_cuts)
     throw std::runtime_error("deep fixtures missed a constructor outcome");
@@ -1877,6 +1891,10 @@ void verify_deep_for_testing() {
         const auto input = deep_fixture(shape, prices, n, 1 + n % 7);
         Graph graph(input, 0);
         const std::size_t L = std::max(1U, bits(graph.order.size() + 2 * graph.edges.size() - 1));
+        Scaling(graph, batch_stats, 0, Constructor::batch).check_multilevel_for_testing();
+        Scaling batched(graph, coarse, 0, Constructor::batch);
+        batched.coarse_batch_parameters_for_testing();
+        batched.check_multilevel_for_testing();
         for (int grid = 0; grid < 4; ++grid)
           for (unsigned gained : {2, 4, 8}) {
             Scaling instance(graph, wide, gained, Constructor::deep);
@@ -1884,7 +1902,7 @@ void verify_deep_for_testing() {
             if (grid == 1) instance.coarse_deep_parameters_for_testing(1, 2, 2, gained);
             if (grid == 2) instance.coarse_deep_parameters_for_testing(2, 4, 3, gained);
             if (grid == 3) instance.coarse_deep_parameters_for_testing(3, 3, 1, gained);
-            instance.check_deep_for_testing();
+            instance.check_multilevel_for_testing();
           }
       }
   if (!wide.deep_frontiers || !wide.deep_restarts || !wide.deep_heavy)
@@ -1895,6 +1913,13 @@ void verify_deep_for_testing() {
     throw std::runtime_error("deep fixtures missed two wide cuts of one direction");
   if (wide.band_inner_rounds < 3 || wide.band_outer_rounds < 3 || !wide.deep_checked_merges)
     throw std::runtime_error("deep fixtures did not exercise the merge rounds");
+  if (!batch_stats.batch_heavy || !batch_stats.batch_retries || !batch_stats.batch_wide_cuts ||
+      !batch_stats.batch_tolerated)
+    throw std::runtime_error("batched fixtures missed a constructor outcome");
+  if (!coarse.deep_checked_merges || !coarse.deep_wide_bands || !coarse.deep_band_levels)
+    throw std::runtime_error("batched fixtures missed a positive-width merge");
+  if (!batch_stats.batch_skipped && !coarse.batch_skipped)
+    throw std::runtime_error("batched fixtures never skipped a depleted seed set");
   // Whole solves through every scaling round, against Bellman-Ford.
   std::uint64_t state = 99;
   const auto next = [&] {
@@ -1922,9 +1947,11 @@ void verify_deep_for_testing() {
     const auto oracle = bellman_ford(input, 0);
     Graph graph(input, 0);
     const std::size_t L = std::max(1U, bits(graph.order.size() + 2 * graph.edges.size() - 1));
-    for (int grid = 0; grid < 3; ++grid) {
+    for (int grid = 0; grid < 5; ++grid) {
       const unsigned gained = 2 << (trial % 3);
-      Scaling instance(graph, wide, gained, Constructor::deep);
+      Scaling instance(graph, grid < 3 ? wide : grid == 3 ? batch_stats : coarse,
+                       grid < 3 ? gained : 0, grid < 3 ? Constructor::deep : Constructor::batch);
+      if (grid == 4) instance.coarse_batch_parameters_for_testing();
       if (grid == 0) instance.shrink_deep_parameters_for_testing(24 * L, gained);
       if (grid == 1) instance.coarse_deep_parameters_for_testing(1, 2, 2, gained);
       if (grid == 2) instance.coarse_deep_parameters_for_testing(2, 4, 3, gained);
@@ -1936,11 +1963,11 @@ void verify_deep_for_testing() {
         cycle = true;
       }
       if (cycle != (oracle.status == SsspStatus::reachable_negative_cycle))
-        throw std::runtime_error("deep solve disagrees with Bellman-Ford on the cycle");
+        throw std::runtime_error("multilevel solve disagrees with Bellman-Ford on the cycle");
       if (cycle) continue;
       for (auto [original, compact] : graph.ids)
         if (narrow_distance(values[compact]) != oracle.distance[original].value)
-          throw std::runtime_error("deep solve disagrees with Bellman-Ford on a distance");
+          throw std::runtime_error("multilevel solve disagrees with Bellman-Ford on a distance");
     }
   }
 }
