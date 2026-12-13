@@ -759,3 +759,11 @@ session Mikan_Batch_Vqueue in batch_vqueue = Mikan_Batch_Veb +
   theories
     Veb_Buckets
     Veb_Queue
+
+session Mikan_Batch_Gridwords in batch_gridwords = Mikan_Batch_LLVM +
+  description "Word parameters for the separate grids."
+  options [browser_info = false]
+  sessions Mikan_Batch_Grids
+  theories
+    Separate_Grids_W
+    Grid_Gate_W
