@@ -11,11 +11,11 @@ Parallel edges and self-loops are allowed.
 
 ## Main result
 
-**Theorem 1.1** of the [paper](paper/paper.pdf#page=2) gives the following
+**Theorem 1.1** of the [paper](paper/paper.pdf#page=4) gives the following
 deterministic worst-case running time on a word RAM.
 
 $$
-O\!\left(n + m\,\log^{3/2} n\,\log\log n\,\log(nW)\right).
+O\!\left(n + m\,\log^{3/2} n\,\log(nW)\right).
 $$
 
 Here $n$ is the number of vertices, $m$ is the number of edges, and every
@@ -23,15 +23,23 @@ edge weight is at least $-W$, with $W \ge 1$. Only negative weights enter
 $W$. We take logarithms to be at least one. The word size also accounts
 for the largest absolute input weight.
 
-The **batched split with separate widths** saves a factor of $\sqrt{\log n}/\log\log n$ over
+This saves a factor of $\sqrt{\log n}$ over
 [Duong's bound](https://arxiv.org/abs/2609.05590v2) when $m \ge n\log\log n$.
-For $m = \Theta(n)$ the factor is $\sqrt{\log n}$. These
+For $m = \Theta(n)$ the factor is $\sqrt{\log n}\,\log\log n$. These
 comparisons concern worst-case upper bounds. Duong's algorithm also returns
 a negative cycle as a witness.
 
-[Section 11](paper/paper.pdf#page=35) proves the bound and describes the
-two grids and the integer queue used by the [C++ reference](src/mikan.cpp).
-[The proof guide](proof/README.md) maps the arguments to the checked theorems.
+[Section 8](paper/paper.pdf#page=50) proves the bound (Theorem 8.6). Its
+last step, [aligned labels](paper/paper.pdf#page=40) in the searches
+inside a division (Section 6.3), is available as
+`reference::aligned_shortest_paths`. With exact distances in every search
+the bound has one more factor of $\sqrt{\log\log n}$. That
+algorithm is `reference::shortest_paths` in the [C++ reference](src/mikan.cpp).
+Isabelle checks correctness and charges of Mikan, with the residue test
+added; [Section 9](paper/paper.pdf#page=54) of the paper states exactly
+what is checked.
+[The proof guide](proof/README.md) maps the arguments to the checked
+theorems.
 
 ## How the algorithm saves work
 
@@ -44,7 +52,7 @@ because a path can travel farther before it must switch pieces.
    the **skin**, across a cut in the recursion. A separate merge solves
    a wider **peel** around the cut using the answers already computed.
    This lets the algorithm spend many rounds on a small set of vertices
-   and few rounds on the whole graph. Theorem 1.2 gives the intermediate
+   and few rounds on the whole graph. This alone gives the intermediate
    bound $O(n + (m+1)\log^2 n\log(nW)/\log\log n)$.
 2. **Share merges across levels.** The *deep split* makes several levels
    of cuts with a common peel width. It can then merge directly from the
@@ -67,13 +75,32 @@ because a path can travel farther before it must switch pieces.
    [van Emde Boas queue](src/ball_veb_queue.hpp), this lets a division
    aim for $\sqrt L/4$ bits of progress at once, with $L$ of order
    $\log V$ for compact graph volume $V$.
+5. **Give a cut between divisions two peels.** A wider peel shortens the
+   grid between divisions, but the merge that prices a peel needs one
+   round per shell. A narrow peel inside the wide one takes that merge.
+   A second merge prices the wide peels from the narrow ones, and a third
+   runs on all vertices. A slightly shallower division then balances
+   the costs at $\sqrt{L\log L}$ per unit of credit.
+6. **Let long edges arrive at round times.** Inside a division a search
+   needs labels that rise along an edge by at most its length and stay
+   within a factor two of the distance. Rounding the arrival over an edge
+   of length $w$ down to a multiple of a power of two near $w/2$ keeps
+   both properties. All waiting keys then lie on one coarse grid, and a
+   [queue with one word of active levels](src/ball_aligned_queue.hpp)
+   costs constant time per edge. The division returns to depth
+   $\sqrt L/4$ and every cost is $O(\sqrt L)$ per unit of credit.
 
-[Section 2 of the paper](paper/paper.pdf#page=4) starts with a four-vertex
-example and illustrates the merges. [Appendix A](paper/paper.pdf#page=55)
+[Section 2 of the paper](paper/paper.pdf#page=7) starts with a four-vertex
+example and illustrates the merges. [Section 3](paper/paper.pdf#page=11)
+gives an illustrated overview of the new ideas. [Appendix A](paper/paper.pdf#page=71)
 traces how the algorithm developed, including why we doubled the original merge
 limit when proving correctness.
 
 ## What is proved
+
+The formal results cover Mikan, including both peels of a wide cut, the
+balanced depth and the third merge. [Section 9](paper/paper.pdf#page=54) of
+the paper states what is checked and what remains.
 
 [`grid_public_correct`](proof/batch_signed/Grid_Public.thy) proves correctness
 for signed edge lists with unbounded integer weights.
@@ -81,8 +108,8 @@ for signed edge lists with unbounded integer weights.
 answers against the Isabelle Graph Library's negative cycles and Bellman–Ford
 distances. Isabelle/HOL also
 [bounds the total correction charges](proof/batch_total/Grid_Input.thy)
-by $O(m\log^{3/2}n\log\log n\log(nW))$, including failed attempts,
-fallback calls and merges. [Section 11](paper/paper.pdf#page=35) of the paper
+by $O(m\log^{3/2}n\log(nW))$, including failed attempts,
+fallback calls and merges. [Section 8](paper/paper.pdf#page=52) of the paper
 accounts for implementing these charges on a word RAM.
 
 Isabelle-LLVM with Time covers [individual operations](proof/README.md#word-operations-and-isabelle-llvm-with-time),
