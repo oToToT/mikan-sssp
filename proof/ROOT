@@ -464,3 +464,4 @@ session Mikan_Batch_LLVM in batch_llvm = Mikan_Deep_LLVM +
     Batch_Instance_W
     Batch_Replay_W
     Batch_Slices_W
+    Batch_View_W
