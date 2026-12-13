@@ -798,3 +798,11 @@ session Mikan_Batch_Vqsetup in batch_vqsetup = Mikan_Batch_Vqinit +
   theories
     Veb_Parameters
     Veb_Setup_W
+
+session Mikan_Batch_Vball in batch_vball = Mikan_Batch_Vqword +
+  description "Ball search with a concrete word queue."
+  options [browser_info = false]
+  sessions Mikan_Batch_Vsearch
+  theories
+    Veb_Ball_W
+    Veb_Budget_W
