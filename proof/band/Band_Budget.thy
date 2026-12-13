@@ -188,11 +188,11 @@ fun band_early :: "'v band_side \<Rightarrow> 'v band_side \<Rightarrow> 'v band
 text \<open>The final budget pays for both directions and all earlier attempts.\<close>
 
 locale band_doubling =
-  fixes T :: nat and g :: "bool\<Rightarrow>nat\<Rightarrow>'v band_side" and vol :: "'v set\<Rightarrow>nat"
+  fixes T :: nat and g :: "bool\<Rightarrow>nat\<Rightarrow>'v band_side" and vol :: "'v set\<Rightarrow>'v set\<Rightarrow>nat"
   assumes positive: "0<T" and at_cap: "\<And>out. g out T\<noteq>Side_More"
     and stable: "\<And>out b z. g out b=z \<Longrightarrow> z\<noteq>Side_More \<Longrightarrow> g out T=z"
-    and insufficient: "\<And>out b A B N. g out b=Side_More \<Longrightarrow> g out T=Side_Light A B N \<Longrightarrow> b<vol B"
-    and pad: "\<And>out A B N. g out T=Side_Light A B N \<Longrightarrow> 1\<le>vol B"
+    and insufficient: "\<And>out b A B N. g out b=Side_More \<Longrightarrow> g out T=Side_Light A B N \<Longrightarrow> b<vol A B"
+    and pad: "\<And>out A B N. g out T=Side_Light A B N \<Longrightarrow> 1\<le>vol A B"
 begin
 
 abbreviation "result b \<equiv> band_early (g True b) (g False b)"
@@ -214,7 +214,7 @@ lemma valid_answer:
 
 lemma earlier_budget:
   assumes miss: "result b=None" and win: "g out T=Side_Light A B N"
-  shows "b<vol B"
+  shows "b<vol A B"
 proof -
   have "g out b=Side_More" using stable[where b=b] miss win by (cases out; cases "g True b"; cases "g False b"; auto)
   then show ?thesis by (rule insufficient[OF _ win])
@@ -223,7 +223,7 @@ qed
 lemma run_post:
   assumes b: "1\<le>b" "b\<le>T" "T\<le>b*2^k"
   shows "\<exists>r last_budget spent. run (Suc k) b=(Some r,last_budget,spent) \<and> result last_budget=Some r \<and> last_budget\<le>T \<and>
-    spent+2*b\<le>6*last_budget \<and> (\<forall>out A B N. r=Band_Cut out A B N \<longrightarrow> last_budget\<le>max b (2*vol B))"
+    spent+2*b\<le>6*last_budget \<and> (\<forall>out A B N. r=Band_Cut out A B N \<longrightarrow> last_budget\<le>max b (2*vol A B))"
   using b
 proof (induction k arbitrary: b)
   case 0
@@ -242,12 +242,12 @@ next
     have budget: "T\<le>?b*2^k" using Suc.prems(3) by (cases "T\<le>2*b") (simp_all add: min_absorb1 min_absorb2 algebra_simps)
     obtain r last_budget spent where rec: "run (Suc k) ?b=(Some r,last_budget,spent)" and hit: "result last_budget=Some r" "last_budget\<le>T"
       and bound: "spent+2*?b\<le>6*last_budget"
-      and max: "\<forall>out A B N. r=Band_Cut out A B N \<longrightarrow> last_budget\<le>max ?b (2*vol B)"
+      and max: "\<forall>out A B N. r=Band_Cut out A B N \<longrightarrow> last_budget\<le>max ?b (2*vol A B)"
       using Suc.IH[OF _ _ budget] Suc.prems(1) positive by auto
-    have shrink: "last_budget\<le>2*vol B" if r: "r=Band_Cut out A B N" for out A B N
+    have shrink: "last_budget\<le>2*vol A B" if r: "r=Band_Cut out A B N" for out A B N
     proof -
       have w: "g out T=Side_Light A B N" using valid_answer(2)[of last_budget out A B N] hit(1) r by simp
-      have p: "b<vol B" by (rule earlier_budget[OF None w])
+      have p: "b<vol A B" by (rule earlier_budget[OF None w])
       show ?thesis using max[rule_format, OF r] p by simp
     qed
     have total: "(2*b+spent)+2*b\<le>6*last_budget"
@@ -267,14 +267,14 @@ qed
 
 theorem budgeted_center:
   "\<exists>r last_budget spent. run (Suc(bits T)) 1=(Some r,last_budget,spent) \<and> result last_budget=Some r \<and>
-    spent\<le>6*T \<and> (\<forall>out A B N. r=Band_Cut out A B N \<longrightarrow> spent\<le>12*vol B)"
+    spent\<le>6*T \<and> (\<forall>out A B N. r=Band_Cut out A B N \<longrightarrow> spent\<le>12*vol A B)"
 proof -
   obtain r last_budget spent where run: "run (Suc(bits T)) 1=(Some r,last_budget,spent)" and hit: "result last_budget=Some r" "last_budget\<le>T"
-    and a: "spent+2*1\<le>6*last_budget" and m: "\<forall>out A B N. r=Band_Cut out A B N \<longrightarrow> last_budget\<le>max 1 (2*vol B)"
+    and a: "spent+2*1\<le>6*last_budget" and m: "\<forall>out A B N. r=Band_Cut out A B N \<longrightarrow> last_budget\<le>max 1 (2*vol A B)"
     using run_post[where b=1 and k="bits T"] positive less_two_power_bits[of T] by auto
-  have light: "spent\<le>12*vol B" if r: "r=Band_Cut out A B N" for out A B N
+  have light: "spent\<le>12*vol A B" if r: "r=Band_Cut out A B N" for out A B N
   proof -
-    have "1\<le>vol B" using pad[of out A B N] valid_answer(2)[of last_budget out A B N] hit(1) r by simp
+    have "1\<le>vol A B" using pad[of out A B N] valid_answer(2)[of last_budget out A B N] hit(1) r by simp
     then show ?thesis using m[rule_format, OF r] a by arith
   qed
   show ?thesis using run hit a light by (intro exI[of _ r] exI[of _ last_budget] exI[of _ spent]) auto
@@ -503,7 +503,7 @@ abbreviation "at_band P U W s out \<equiv> side_at P out (if out then U else W) 
 
 lemma band_budget_instance:
   assumes P: "P\<subseteq>V" and U: "U\<subseteq>P" "W\<subseteq>P" and s: "s\<in>U\<inter>W"
-  shows "band_doubling (G.vol P) (at_band P U W s) (\<lambda>B. Suc B.bG * G.vol B)"
+  shows "band_doubling (G.vol P) (at_band P U W s) (\<lambda>_ B. Suc B.bG * G.vol B)"
 proof
   show "0<G.vol P" using G.vol_pos[OF P] s U by force
   have sub: "(if out then U else W)\<subseteq>P" and elt: "s\<in>(if out then U else W)" for out using U s by simp_all
@@ -541,7 +541,7 @@ lemma band_measured:
     "budget_trial P U W s = Band_Cut out A B Z \<Longrightarrow> full_side P out (if out then U else W) s = Side_Light A B Z"
     "budget_trial P U W s = Band_Heavy \<Longrightarrow> full_side P True U s = Side_Heavy \<and> full_side P False W s = Side_Heavy"
 proof -
-  interpret C: band_doubling "G.vol P" "at_band P U W s" "\<lambda>B. Suc B.bG * G.vol B" by (rule band_budget_instance[OF P U s])
+  interpret C: band_doubling "G.vol P" "at_band P U W s" "\<lambda>_ B. Suc B.bG * G.vol B" by (rule band_budget_instance[OF P U s])
   have same: "band_run P U W s = C.run (Suc (bits (G.vol P))) 1" by (simp add: band_run_def C.run_def)
   obtain r last n where run: "band_run P U W s = (Some r,last,n)" and hit: "C.result last = Some r"
     and bill: "n \<le> 6*G.vol P" "\<forall>out A B Z. r = Band_Cut out A B Z \<longrightarrow> n \<le> 12*(Suc B.bG * G.vol B)"
