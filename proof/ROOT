@@ -562,3 +562,11 @@ session Mikan_Batch_Walk in batch_walk = Mikan_Batch_Traverse +
     Walk_Dispatch
     Walk_Call
     Walk_Bill
+
+session Mikan_Batch_Output in batch_output = Mikan_Batch_Walk +
+  description "Preparing the two stored tables for the merge executor."
+  options [browser_info = false]
+  theories
+    Trim_W
+    Number_Walk_W
+    Finish_Walk_W
