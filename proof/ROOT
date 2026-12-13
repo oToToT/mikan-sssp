@@ -468,3 +468,9 @@ session Mikan_Batch_LLVM in batch_llvm = Mikan_Deep_LLVM +
     Batch_View_W
     Batch_Rows_W
     Batch_Search_Cost_W
+
+session Mikan_Batch_Division in batch_division = Mikan_Batch_LLVM +
+  description "Visiting the exact sets of a batched division."
+  options [browser_info = false]
+  theories
+    Batch_Intersect_W
