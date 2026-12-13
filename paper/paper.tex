@@ -2900,7 +2900,7 @@ centers.
 
 \paragraph{The simple algorithm.}
 The \emph{simple split} of a call $(S,\Delta)$ is one local split of $S$
-with $D=\lfloor\Delta/64\rfloor$ on the \emph{small-call grid}, which
+with $D=\lfloor\Delta/64\rfloor$ on the \emph{simple grid}, which
 consists of the light grid $(0,D,\gsm,\Nsm)$ and the thin grid
 $(D,D,\gsm,\Hsm)$, where
 \[
@@ -2913,17 +2913,18 @@ $\npeel=1$ and without the growth cap, and its plan is the chain of
 \cref{thm:chain} with one peel width: two merges, on the union of the
 peels and on $S$, with the padded cover and the exact parts that the
 split returns. \Cref{alg:potential} with this split is the \emph{simple
-algorithm}. In Mikan the same split handles the \emph{small calls}, of
-mass below a cutoff (\cref{sec:small}).
+algorithm}. Mikan does not use this split. It shows what one cut
+achieves on its own, and its parts, the local split and the block test,
+are those of the divisions of \cref{sec:division}.
 
 The rest of this section proves that the simple algorithm is correct
 and runs in time $O(n+m\log^2n\,\log(nW)/\log\log n)$. A search must decide
 before it runs out of blocks, and the short grid needs one observation
 beyond \cref{lem:phases}.
 
-\begin{lemma}[Few blocks on the small-call grid]
+\begin{lemma}[Few blocks on the simple grid]
 \label[lemma]{lem:smallgrid}
-A search on the small-call grid accepts a block or declares its side
+A search on the simple grid accepts a block or declares its side
 heavy within $\Nsm$ blocks. Moreover $b\,\Nsm\le87L$ and
 $\gsm^2\le256L$.
 \end{lemma}
@@ -2942,7 +2943,7 @@ $\gsm^2=256\,L^{1/2}$.
 \end{proof}
 
 This lemma is where a rejected block is seen to gain $b=\Theta(\log L)$
-bits at once, which a single shell cannot do. It makes the small-call
+bits at once, which a single shell cannot do. It makes the simple
 grid shorter than $L$ by a factor $b$.
 
 \begin{lemma}[What a local split delivers]
@@ -4214,14 +4215,24 @@ merges of each chain supply the prices of the peels.}
 \end{figure}
 
 \paragraph{Small calls.}
-A call of mass below $2^{2\tau}$, and every call below it, uses the
-simple split of \cref{sec:localsplit} in place of \cref{alg:split}. Small
-calls cost little in total, because the spendable potential of a small
-region is small (\cref{lem:smallcalls}). They are kept apart for two
-reasons. A call of small mass cannot remove $\tau$ bits, and the wider
-peels of the small-call grid make its merges cheaper than those of a
-division. For every input that fits in a computer the cutoff $2^{2\tau}$
-is $256$ units of mass.
+A call of mass $\mu<2^{2\tau}$, and every call below it, splits by a
+\emph{division of depth one} in place of \cref{alg:split}: one division
+of $S$ with $D=\lfloor\Delta/32\rfloor$ on the division grid and the
+thin grid, with the leaf rule
+$\vol(Q)\le\mu/2$ in place of $\vol(Q)\le M/2^\tau$, merged at once by
+the division chain. It keeps every compact leaf and makes no wide cuts.
+Every leaf has at most half the mass of $S$ or is a middle piece with
+the halved parameter, and \cref{lem:division,lem:lightmass,lem:divchain,lem:divcost}
+hold with $1$ in place of $\tau$, by the same proofs. Small calls are
+kept apart because of the wide cuts: a wide search with two peels needs
+a seed set of mass more than $\gout/8$, and the fat leaves of a call of
+mass at least $2^{2\tau}$ provide one (\cref{sec:wide}).
+The division of depth one reuses the searches, the division and the
+merge of the large calls. The simple split of \cref{sec:localsplit}
+would be faster by a factor of $b$, which the bound does not need.
+They cost little in total, because the spendable potential of a small
+region is small (\cref{lem:smallcalls}). For every input that fits in a
+computer the cutoff $2^{2\tau}$ is $256$ units of mass.
 
 \subsection{Parameters}
 \label{sec:params}
@@ -4238,7 +4249,7 @@ $\bits(V)$ by shifts.
 \midrule
 Depth of a division & $\tau$ & $L^{1/2}/4$\\
 Size cutoff & & calls of mass below $2^{2\tau}$ are \emph{small calls}\\
-Grid length & $D$ & $\lfloor\Delta/32\rfloor$, and $\lfloor\Delta/64\rfloor$ in small calls\\
+Grid length & $D$ & $\lfloor\Delta/32\rfloor$\\
 Attempts per call & & at most $3\lg\tau+1$\\
 \midrule
 \multicolumn{3}{@{}l}{\emph{Division grid}: light cuts inside a division, on radii $[0,D]$, aligned labels}\\
@@ -4252,15 +4263,12 @@ Attempts per call & & at most $3\lg\tau+1$\\
 \quad blocks & $\Nwide$ & $2\tau+(\lg\tau+1)\,\lfloor24L/\gout\rfloor\ \le\ 97\,L^{1/2}$\\
 \multicolumn{3}{@{}l}{\emph{Ending grid}: the heavy cut that can end a call, on $[D,2D]$, aligned labels}\\
 \quad peel width, blocks & $\gend,\Hend$ & $L^{1/2}$ and $384\,L^{1/2}$\\
-\midrule
-\multicolumn{3}{@{}l}{\emph{Small-call grid}: the simple split, on $[0,D]$ and $[D,2D]$, exact labels}\\
-\quad peel width & $\gsm$ & $16\,L^{1/4}$\\
-\quad light and heavy blocks & $\Nsm,\Hsm$ & $1+\lfloor L/b\rfloor+L^{7/8}+7b\lfloor12L/\gsm\rfloor$ and $24\,L^{3/4}$\\
 \bottomrule
 \end{tabular}
 \caption{The parameters of Mikan, with $L=2^{8b}\ge\bits(V)$. For every
 graph that fits in a computer, $b=1$, $L=256$ and $\tau=4$. All cuts other
-than wide cuts have one peel ($\npeel=1$).}
+than wide cuts have one peel ($\npeel=1$). Small calls use the division
+grid and the thin grid.}
 \label{tab:params}
 \end{table}
 
@@ -4301,9 +4309,12 @@ $7/8$ of the mass of $S$ or at most half its parameter. On restricted
 costs under the call invariant, each satisfies the call invariant.
 \end{lemma}
 \begin{proof}
-For a small call this is \cref{lem:localsplit}, with
-$4D\le\lfloor\Delta/2\rfloor$ for the middle piece as in the proof of
-\cref{thm:simple}. Otherwise consider first
+For a small call there are no wide cuts, and the claims are those of
+\cref{lem:division} for its division of depth one: the leaves conserve
+$\Phi(M,\Delta)$, each has at most half the mass of $S$ or is a compact
+leaf with the halved parameter, and a compact leaf has weak diameter at
+most $8D\le\lfloor\Delta/2\rfloor$, while the other leaves are subsets
+of $S$. Otherwise consider first
 the wide cuts. Their cores are disjoint, across all batches, and each has
 mass at most $M/4$ and a light skin relative to $M$
 (\cref{lem:widedecision}). By \cref{lem:phi}(1) the wide pads and the
@@ -4326,8 +4337,8 @@ On restricted costs under the call invariant, every merge of a plan of
 \cref{sec:call} returns a feasible potential within its limit.
 \end{theorem}
 \begin{proof}
-The plan of a small call is that of the simple split, whose two merges
-return feasible potentials by the proof of \cref{thm:simple}. The plan
+The plan of a small call is the division chain of its division of
+depth one, which returns a feasible potential by \cref{lem:divchain}. The plan
 of a larger call consists of the division chain or, after a heavy
 ending, the two merges of the ending, followed by the wide chain. These
 return feasible potentials by \cref{lem:divchain}, by \cref{lem:endcost}
@@ -4437,18 +4448,24 @@ from its trial passes makes at most $16$ passes over its region.
 \begin{lemma}[Small calls]
 \label[lemma]{lem:smallcalls}
 Let a call of mass $M_0<2^{2\tau}$ have a parent of mass at least
-$2^{2\tau}$, or be the root. Its whole subtree costs $O(M_0\,\tau L/b)$.
+$2^{2\tau}$, or be the root. Its whole subtree costs $O(M_0\,\tau L)$.
 \end{lemma}
 \begin{proof}
-Every call of the subtree is small and costs $O(\Nsm\Psi)$ outside its
-recursive calls, or $O(\mu)$ for a call of mass $\mu$ that returns from
-its trial passes (\cref{lem:simplecall}).
+Every call of the subtree is small. A small call of mass $\mu$ that
+returns from its trial passes costs $O(\mu)$. One that splits costs
+$O(L\Psi)$ outside its recursive calls, where $\Psi$ is the credit of
+its children: its division has $A=S$ and $\MA=\mu$, and $\mu\le8\Psi$
+by \cref{lem:pricing}, since the leaves cover $S$, conserve $\Phi$ and
+each has at most half the mass or half the parameter. By
+\cref{lem:divcost} with $1$ in place of $\tau$ and $\qdiv=O(1)$, its
+searches cost $O(\mu)$ and its chain costs
+$O(\sqrt L\,\Psi+L\mu)=O(L\Psi)$. Preparation and the trial passes cost
+$O(\mu)$ as in \cref{lem:bill}.
 Now consider the subtree. Its root has parameter at most $4|S|\le4M_0$
 after capping, so its spendable potential is
 $F(M_0,4M_0)=O(M_0\lg M_0)=O(M_0\tau)$. The telescoping argument of \cref{cor:tree}
 bounds the credits of the subtree by $O(M_0\tau)$ and the mass of its
-leaves by $O(M_0)$. With $b\Nsm\le87L$ the subtree costs
-$O(\Nsm M_0\tau)=O(M_0\tau L/b)$.
+leaves by $O(M_0)$. So the subtree costs $O(LM_0\tau)$.
 \end{proof}
 
 \begin{theorem}[Mikan]
@@ -4481,7 +4498,7 @@ $O(VL)$, so these calls cost $O(VL^{3/2})$ together, as in
 The small calls whose parent is not small form an antichain of the tree,
 so by conservation their masses sum to at most
 $\Phi(V,4n')\le\tfrac{143}{128}V$. By \cref{lem:smallcalls} their
-subtrees cost $O(V\tau L/b)$ together, which is $O(VL^{3/2})$ since
+subtrees cost $O(V\tau L)$ together, which is $O(VL^{3/2})$ since
 $\tau\le\sqrt L$.
 
 So a correction costs $O(VL^{3/2})$. If $m=0$ the answer is
@@ -4572,7 +4589,7 @@ into one bound on the instructions of the whole program is open.
 \draw[<-,densely dashed,DarkRed] (fun)--node[right,font=\footnotesize]{charges its recursion (open)}(chg);
 \draw[<-,densely dashed] (chg)--node[right,font=\footnotesize]{price the same operations}(ops);
 \draw[<-,densely dashed,DarkRed] (ops)--node[right,font=\footnotesize]{composed into}(e2e);
-\node[sd,densely dashed,draw=DarkRed,fill=DarkRed!6,text=DarkRed] (gap) at (6.4,-2.4) {\textbf{Mikan}: exact wide searches,\\ small-call grid (\cref{sec:gap})};
+\node[sd,densely dashed,draw=DarkRed,fill=DarkRed!6,text=DarkRed] (gap) at (6.4,-2.4) {\textbf{Mikan}: exact wide searches,\\ simple grid (\cref{sec:gap})};
 \draw[densely dashed,DarkRed] (gap.west)--(fun.east);
 \draw[densely dashed,DarkRed] (gap.west)--(chg.east);
 \node[sd,densely dashed,draw=black!50] (cpp) at (6.4,-5.6) {C++ reference solver\\ tested, not verified (\cref{sec:implementation})};
@@ -4727,9 +4744,8 @@ call is charged at most $48\,000\,000\,\sqrt L$ per unit of credit
 (\isa{grid\_work\_bound}), and one correction at most
 $3\,(48\,000\,000+7\cdot2^{25})\,V L^{3/2}$
 (\isa{grid\_correction\_bill}). The second term covers the calls that
-return from their trial passes and the small subtrees, which the formal
-solver splits by a division of depth one (\cref{sec:gap},
-\isa{small\_node\_price}). The charges are definitions: the price of a
+return from their trial passes and the small subtrees, which are split
+by divisions of depth one (\cref{sec:small}, \isa{small\_node\_price}). The charges are definitions: the price of a
 merge or of a search is written down, not derived from a cost semantics.
 What connects them to instructions are the timed programs of
 \cref{sec:llvm}.
@@ -4844,34 +4860,6 @@ to the following differences. Each is a step that the final formal
 theorem has to cover, or a choice to be settled in one direction.
 
 \begin{enumerate}
-\item \emph{Small calls.}
-There is a second way to handle a small call, which needs no separate
-grid. Run one division of $S$ with the division grid, with the leaf
-rule $\vol(Q)\le M/2$ in place of
-$\vol(Q)\le M/2^\tau$, keep every compact leaf, and merge at once with
-the division chain. There are no wide cuts. This is the split of a large
-call with the depth $1$ in place of $\tau$: every leaf has at most half
-the mass or half the parameter, a constant number of levels suffices
-because a child that is not a middle piece has at most $7/8$ of the mass
-of its node, and conservation and the peel bounds hold unchanged. It is
-slower than the small-call grid by a factor of $b$, which the bound can
-afford (\cref{lem:smallcalls}), and it lets an implementation and a
-formal proof reuse the search, division and merge of the large calls.
-The formal solver handles its small calls in this way, and so does the
-reference implementation in the working tree of 14 December 2026.
-  The cost of a subtree of small calls is then $O(M_0\tau L)$ in place
-  of the $O(M_0\tau L/b)$ of \cref{lem:smallcalls}: for a division of
-  depth one the grid length is $D=\lfloor\Delta/32\rfloor$ as in a large
-  call, and the whole region is divided, so $M=\MA=\mu$.
-  \Cref{lem:lightmass} and its heavy case then bound the peels and skins
-  of the division, and \cref{lem:divcost} with $\MA=\mu\le8\Psi$ in place
-  of \cref{lem:tolerance} gives merges of cost
-  $O(\Ndiv(\gdiv^2/L+1)\Psi)=O(L\Psi)$. The searches of the constant
-  number of levels cost $O(b\mu)$. So a call costs $O(L\Psi)$ in place
-  of $O(\Nsm\Psi)$, and the subtree $O(M_0\tau L)$, which is still
-  $O(M_0L^{3/2})$ and within the bound.
-  \todo{decide whether Mikan uses the small-call grid or the division
-  of depth one, and make the paper and the formal solver agree}
 \item \emph{The residue test.} The scaling layer of the formal solver
   runs the residue test of \cref{app:residue} before the corrections,
   which \cref{alg:solve} does not. It costs linear time and changes no
@@ -4921,7 +4909,7 @@ A scan that skips runs of empty shells needs a division per cursor and a proof f
 The scan tests every middle index with four forward cursors. Its extra cost is paid by the seeds of the search (\cref{sec:searchcost}).\\
 Small calls &
 A second grid and a second kind of split for small calls would double the timed refinements. &
-The formal solver splits a small call by a division of depth one (\cref{sec:gap}). The bound has room for the factor $b$ this costs.\\
+A small call is split by a division of depth one (\cref{sec:small}). The bound has room for the factor $b$ this costs.\\
 \bottomrule
 \end{tabular}
 \caption{Changes to the algorithm that came out of the formal proof.}
@@ -5029,12 +5017,13 @@ Grid & Peel width $\gamma$ & Blocks & Shells $k=4\gamma N$ & The peel is empty b
 Division & $\gdiv=4$ & $\Ndiv=24{,}576$ & 393{,}216 & $\Delta<3{,}145{,}728$, about 786{,}000 vertices\\
 Wide, outer peel & $\gout=32$ & $\Nwide=584$ & 74{,}752 & $\Delta<74{,}752$, about 18{,}700 vertices\\
 Wide, inner peel & $\gin=8$ & & & $\Delta<299{,}008$, about 74{,}800 vertices\\
-Small calls & $\gsm=64$ & $\Nsm=721$ & 184{,}576 & always: a small call has $\Delta\le4|S|<1024$\\
+Simple (\cref{thm:simple}) & $\gsm=64$ & $\Nsm=721$ & 184{,}576 & $\Delta<184{,}576$, about 46{,}100 vertices\\
 \bottomrule
 \end{tabular}
 \caption{The parameters for $b=1$, where $L=256$, $\tau=4$ and a call
 is small below mass $2^{2\tau}=256$. The last column uses
-$\Delta\le4n'$.}
+$\Delta\le4n'$. Small calls divide on the division grid, whose peel is
+always empty for them, since $\Delta\le4|S|<1024$.}
 \label{tab:regimes}
 \end{table}
 
@@ -5044,7 +5033,7 @@ $\Delta\le4n'$.}
 % axis: log10 of the number of vertices
 \draw[->] (2,0)--(9.6,0) node[right,font=\small] {vertices};
 \foreach \e in {2,...,9}{\draw (\e,0.08)--(\e,-0.08) node[below,font=\footnotesize] {$10^{\e}$};}
-\foreach \y/\x/\t in {0.5/4.27/{outer peel of a wide cut},1.2/9.4/{peel of a small call},1.9/4.87/{inner peel of a wide cut},2.6/5.90/{peel inside a division}}{
+\foreach \y/\x/\t in {0.5/4.27/{outer peel of a wide cut},1.2/9.4/{peel of a small call (division grid)},1.9/4.87/{inner peel of a wide cut},2.6/5.90/{peel inside a division}}{
   \draw[black!30,line width=5pt] (2,\y)--(\x,\y);
   \draw[peelin,line width=5pt] (\x,\y)--(9.4,\y);
   \node[font=\footnotesize,anchor=south west] at (6.2,\y+0.06) {\t};
@@ -5062,9 +5051,8 @@ recursion the regions are smaller and the peels are empty again.}
 \end{figure}
 
 Two consequences follow. First, on inputs of ordinary size almost all
-calls work with empty peels, and Mikan then behaves like the simple
-algorithm of \cref{sec:localsplit}: the second merge of each split runs
-with the crossing cost of the skin. Second, the cases that matter for
+calls work with empty peels, and every merge of Mikan then runs with
+the crossing cost of the skin alone. Second, the cases that matter for
 the bound have to be \emph{forced} in tests.
 
 \subsection{Tests}
@@ -5504,8 +5492,8 @@ division cost $O(\log L)$ per record, and the best depth gives
 $O(\ExactBound)$. Without the second peel as well, $\Nwide=O(b\sqrt L)$
 is the largest term, the best depth is $\sqrt L/4$, and the bound is
 $O(\OnePeelBound)$. Without the wide chain and the division, every call
-is a small call, and the cost per credit is $\Nsm=O(L/b)$: this is
-\cref{thm:simple}. With a test on single shells there is no peel and
+uses the simple split of \cref{sec:localsplit}, and the cost per credit
+is $\Nsm=O(L/b)$: this is \cref{thm:simple}. With a test on single shells there is no peel and
 only one merge per call. Its number of rounds is the number of shells,
 which is $\Theta(L\log L)$ in the worst case, and a correction costs
 $O(VL^2\log L)$. This was the starting point.
