@@ -3098,7 +3098,7 @@ light (\cref{sec:divchain}), the aligned labels that make its searches
 cheap (\cref{sec:aligned}), and its cost (\cref{sec:divcost}). How a
 call chooses $A$, and what it does with leaves that stay large, is the
 subject of \cref{sec:call}. The depth $\tau$ is a parameter here. Mikan
-uses $\tau=\sqrt L/4$.
+uses the largest power of two satisfying $16b\tau^2\le L$.
 
 \begin{figure}[!ht]
 \centering
@@ -3142,11 +3142,10 @@ exact parts partition $A$ and are what the merge will use
 or if $Q$ is the marked middle piece of a heavy outcome. At any other
 node run the local split of \cref{sec:localsplit} inside $G[Q]$, with the
 division grid $(0,D,\gdiv,\Ndiv)$ and the thin grid $(D,D,\gdiv,\Hdiv)$.
-In Mikan all searches of this split are aligned, those for the light
-cuts and those for the two thin cuts at a heavy center, and its block
-test keeps the growth cap of~\eqref{eq:block}, which bounds the cost of
-the searches (\cref{lem:searchcost}).
-Its tests use the local mass $\vol(Q)$. If $K$ is a child of this split
+All searches of this split are aligned. The block test has no growth
+cap. It uses the local mass $\vol(Q)$, also after removing light
+cores. The thin cuts at a heavy center use the remaining mass.
+If $K$ is a child of this split
 and $K^\circ$ its exact part, then $(K,\ K^\circ\cap Q^\circ)$ is a child
 node. The \emph{exact peel} of a cut is its peel intersected with
 $Q^\circ$, trimmed to the common half-width
@@ -3163,15 +3162,23 @@ The division uses the \emph{division grid} $(0,D,\gdiv,\Ndiv)$ and the
 \emph{thin grid} $(D,D,\gdiv,\Hdiv)$, with
 \[
    \gdiv=L^{1/4},\qquad \Hdiv=384\,L^{3/4},\qquad
-   \Ndiv=\max\{\Hdiv,\ L+8b\lfloor12L/\gdiv\rfloor\}\le384L ,
+   \Ndiv=\lfloor384L/b\rfloor.
 \]
-so that $\gdiv\Hdiv=384L$ as~\eqref{eq:thin} requires. A search on the
-division grid decides within $\Ndiv$ blocks: its first ball contains
-the center, so its mass is at least $1\ge\mu/2^L$, and \cref{lem:phases}
-with $2^j=L$ gives a decision within $L+8b\lfloor12L/\gdiv\rfloor$
-blocks. Unlike the short grid of the simple split, this grid has $O(L)$
-blocks, because with the growth cap a rejected block may gain only one
-bit. The leaves pay for this, because they have lost $\tau$ bits.
+Then $\gdiv\Hdiv=384L$ and $\Hdiv\le\Ndiv$ since $b\le\gdiv$.
+The narrower width than in \cref{lem:smallgrid} needs a slightly
+larger threshold in the same argument. Put $x=2^b$ and
+$h^*=16x^7=2^{7b+4}$. While $z\,2^{h^*}<\mu$, a rejected block
+has $z-a>a\,h^*\gdiv/(12L)>a x$. After at most
+$1+\lfloor L/b\rfloor$ blocks either the decision is made or the
+ball has mass at least $\mu/2^{h^*}$. By \cref{lem:phases} we
+therefore need at most
+\[
+  1+\lfloor L/b\rfloor+16x^7+(7b+4)\lfloor12L/\gdiv\rfloor
+\]
+blocks in all. Multiply by $b$. The first two terms together give
+at most $2L$, the third at most $16L$, and the last at most $132L$
+since $b(7b+4)\le11x^2$. Thus $\Ndiv$ suffices, also when $h^*>L$
+and the first regime is empty.
 
 A leaf $Z$ is \emph{small} if $\vol(Z)\le M/2^\tau$ and \emph{compact}
 otherwise. Every compact leaf is a middle piece, so it has a halved
@@ -3233,7 +3240,7 @@ single half-width $\eta_{\mathrm{div}}$.
 \end{proof}
 
 The merges scan the peels of all levels, so their cost depends on how
-much the skins and peels of all $\Theta(\tau)$ levels weigh together.
+much the skins and peels of all $O(\tau)$ levels weigh together.
 Measure them against the credit of the leaves. Let $\Psi_{\sres}$ be
 the credit of the leaves of the division relative to the call
 $(M,\Delta)$ (in \cref{sec:cost}, of whichever pieces replace the final
@@ -3250,14 +3257,12 @@ $Y_{\sres}\le\dfrac{\gdiv\Psi_{\sres}}{4L}$.
 Inside the division, measure every child of a node $Q$ against its
 own node: a child of mass $y$ and parameter $\Delta'$ has the
 \emph{local credit} $y(\lg(\vol(Q)/y)+\tfrac18\lg(\Delta/\Delta'))$. Let
-$\Psi_Q$ be the sum over the children of $Q$. For a light outcome the
-argument in the proof of \cref{lem:simplecall}, with $\vol(Q)$ in place
-of $\mu$ and the width $\gdiv$, bounds the skins of the local split by
-$\Psi_Q/(12L)$ and its peels by $\gdiv\Psi_Q/(6L)$. For a heavy outcome
-the two skins have mass at most
-$\vol(Q)/(384L)$ and the two peels at most $2\vol(Q)/\Hdiv$ by
-\cref{lem:thin}, and $\vol(Q)\le8\Psi_Q$ by \cref{lem:pricing}, which
-gives the same two bounds since $\gdiv\Hdiv=384L$. Trimming a peel and
+$\Psi_Q$ be the sum over the children of $Q$. The argument of
+\cref{lem:simplecall} applies to each light pad and, if present, to
+the final triple separately. The triple earns at least an eighth of
+the remaining mass and $\gdiv\Hdiv=384L$. Thus the total skin mass
+is at most $\Psi_Q/(12L)$ and the total peel mass at most
+$\gdiv\Psi_Q/(6L)$. Trimming a peel and
 intersecting it with an exact part only make it smaller. The excesses of
 the local splits sum to $X_{\sres}$, because the mass of every internal
 node enters the sum once with each sign. It remains to bound the local
@@ -3283,7 +3288,7 @@ $\tfrac54\cdot\tfrac1{12}\le\tfrac19$ and $\tfrac54\cdot\tfrac16\le\tfrac14$.
 \end{proof}
 
 The lemma is what keeps the depth of a division out of the merges. A
-division has $\Theta(\tau)$ levels, and each level has its own skins
+division has $O(\tau)$ levels, and each level has its own skins
 and peels. Measured by local credit they telescope, so all levels
 together weigh no more than a single level would (\cref{fig:telescope}).
 
@@ -3581,21 +3586,31 @@ cost per record of an aligned search: $\qdiv=O(1)$
 
 \begin{lemma}[Cost of a division]
 \label[lemma]{lem:divcost}
-The searches of a division of $A$ cost $O(\qdiv\,\tau\,\vol(A))$, and
-the two merges of its chain cost
+The searches and the construction of the division of $A$ cost
+$O(\qdiv(\tau+\gdiv)\MA)$, including when it is discarded.
+The two merges of its chain cost
 \[
   O\Bigl(\frac{\gdiv^2\Ndiv}{L}\,\Psi_{\sres}+\Ndiv\,\MA\Bigr)
-  \;=\;O\bigl(\sqrt L\,\Psi_{\sres}+L\,\MA\bigr).
+  \;=\;O\Bigl(\frac{\sqrt L}{b}\,\Psi_{\sres}+\frac{L}{b}\,\MA\Bigr).
 \]
 \end{lemma}
 \begin{proof}
-\emph{Searches.} At a node of mass $\mu$ the cores of the light cuts on
-each side are disjoint, and at most one center is heavy on both sides.
-By \cref{lem:searchcost} and the queue of its labels the local split
-costs $O(\qdiv\mu)$. One level of the division has total mass at most
-$\Phi(\vol(A),\Delta)\le\tfrac{143}{128}\vol(A)$ by conservation, and
-there are at most $6\tau+1$ levels (\cref{lem:division}). Carrying the
-exact parts along costs one mark per occurrence of a vertex.
+\emph{Searches.} At a node $Q$ of mass $\mu$, the light cores
+are disjoint and there is at most one heavy ending. The allowance of
+\cref{lem:searchcost} gives $O(\mu+\gdiv\Psi_Q/L)$ records and tests.
+This includes writing the full peels before clipping, since every
+written vertex was settled. The first term sums to $O(\tau\MA)$ by
+conservation and the level bound of \cref{lem:division}. For the
+second term, the telescoping calculation of \cref{lem:lightmass}
+also gives
+\[
+   \sum_Q\Psi_Q\le\tfrac{143}{128} F(\MA,\Delta)\le2L\MA.
+\]
+This bound uses no credit from future recursive calls. We may thus
+discard the entire division and still pay for every search. Keeping
+the exact parts and clipping the peels requires a constant number of
+membership tests per occurrence. Empty rows cost constant time per
+cut, and every light step removes a center.
 
 \emph{The chain.} Its first merge runs on the union of the exact peels.
 Its pieces are the padded leaves restricted to this union: one copy of
@@ -3605,21 +3620,20 @@ by~\eqref{eq:roundbounds} and \cref{lem:lightmass} the merge costs
 $O(\gdiv\Ndiv\,(Y_{\sres}+X_{\sres}))=O(\Ndiv\,\gdiv^2\Psi_{\sres}/L)$.
 The pieces of the second merge are the exact parts and the exact peels,
 of mass $\MA+Y_{\sres}$, and its limit is $O(\Ndiv)$, so it costs
-$O(\Ndiv(\MA+\gdiv\Psi_{\sres}/L))$. Finally $\gdiv^2\Ndiv/L\le384\sqrt L$.
+$O(\Ndiv(\MA+\gdiv\Psi_{\sres}/L))$. Finally $\gdiv^2\Ndiv/L\le384\sqrt L/b$.
 \end{proof}
 
 The merge on $A$ shows why the division grid has narrow peels. The
 peels need not be wide. They need only be light enough that the first
 merge, with $O(\gdiv\Ndiv)$ rounds, costs no more than the second.
 
-Two terms of the lemma decide the depth of a division. The searches
-cost $O(\tau)$ per unit of mass of the call, since $\qdiv=O(1)$. The
-term $L\,\MA$ is paid by the leaves: a small leaf has lost $\tau$ bits,
-so it earns $\tau$ units of credit per unit of mass, and if all leaves
-were small, $\MA$ would be $O(\Psi_{\sres}/\tau)$ and the term would be
-$O(L/\tau)$ per credit. The two terms balance at $\tau=\Theta(\sqrt L)$
-(\cref{fig:balance}). Compact leaves earn much less, and the next
-section shows how a call keeps them from spoiling this balance.
+Two terms decide the depth. With $\qdiv=O(1)$ the searches cost
+$O(\tau+\gdiv)$ per unit of mass of the call. If every leaf loses
+$\tau$ bits, then $\MA\le\Psi_{\sres}/\tau$ and the last merge
+costs $O(L/(b\tau))$ per credit. The terms balance at
+$\tau=\Theta(\sqrt{L/b})$ (\cref{fig:balance}), where $\gdiv=O(\tau)$.
+Compact leaves can earn much less, and the next section shows how
+a call keeps them from spoiling this balance.
 
 \section{One call}
 \label{sec:call}
