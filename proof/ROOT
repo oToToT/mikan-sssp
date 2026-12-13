@@ -853,3 +853,11 @@ session Mikan_Batch_Vside in batch_vside = Mikan_Batch_Vlocal +
   theories
     Veb_Side_W
     Veb_Pair_W
+
+session Mikan_Batch_Gridheavy in batch_gridheavy = Mikan_Batch_Gridreader +
+  description "Heavy cuts from the retained full records."
+  options [browser_info = false]
+  sessions Mikan_Batch_Thin Mikan_Batch_RAM
+  theories
+    Thin_Records
+    Thin_Records_W
