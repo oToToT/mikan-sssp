@@ -47,13 +47,13 @@ lemma wvlocal_spec:
     and epoch: "t+1 < max_snat LENGTH('l)"
     and ok: "vq_local m t W"
   shows "wvlocal TYPE('l) (vq_sentinel N) (bits N) (st out) (to out) (eid out) cst ua mass (int (2*D)) s bud W
-      \<le> vspec Kveb (vlocal_post m t out U s bud) (3722*b*(bud+1)+1)"
+      \<le> vspec Kveb (vlocal_post m t out U s bud) (481*(bud+1)+1)"
 proof -
   have sn: "s < N" using U s region by blast
   interpret S: bsearch N "st out" "to out" "eid out" cst "\<lambda>v. v \<in> U" mass s "int (2*D)" t
     by unfold_locales (use csr sn in auto)
   obtain lab seen q where W: "W=(lab,seen,q,t)" "length lab=N" "length seen=N" "\<forall>v<N. seen!v<t"
-    "vqrep (vq_sentinel N) (bits N) (vq_capacity N m) q {#} 0" by (rule vworkspace_epoch[OF ok])
+    "aqrep (vq_sentinel N) (bits N) (vq_capacity N m) q {#} 0" by (rule vworkspace_epoch[OF ok])
   note bounds = vq_machine[OF C fit m]
   have active: "\<forall>v<N. (v \<in> U) = ua!v" using ua(1) by (auto simp: marked_def)
   have nodes: "2*N+1 < max_snat LENGTH('l)" using bounds(2) by arith
@@ -62,7 +62,7 @@ proof -
   have key: "nat (int (2*D)) < vq_sentinel N" using vq_diameter(3) by (simp only: nat_int)
   have b: "0 < b" using b_pos by arith
   note search = S.wvsball_spec[OF degree ua(2) active mass nodes weights bounds(1) key
-    vq_depth_at[OF T] b bounds(3) W(2-5), where B=bud]
+    bounds(3) W(2-5), where B=bud]
   note advance = wsuc_simr[OF epoch Kvs_ops(11)[where Kq=Kveb], unfolded simr_def tick_simps]
   show ?thesis unfolding W(1) wvlocal_def prod.case
     apply (rule spec_bindK[OF search], assumption)
@@ -340,7 +340,7 @@ theorem wvside_spec:
     and ua: "marked ua = U" "length ua = N" and bud: "bud \<le> G.vol P"
     and epoch: "t+1 < max_snat LENGTH('l)" and ok: "vq_local m t W"
   shows "wvside TYPE('l) side_params (side_row out) ua (G.vol P) s bud W
-    \<le> side_spec (vside_post P t out U s bud) (3722*b*(bud+1)+1+(106*bud+113))"
+    \<le> side_spec (vside_post P t out U s bud) (481*(bud+1)+1+(106*bud+113))"
 proof -
   note run = wvlocal_spec[OF subset_trans[OF U P] s ua mass_len depth bounds(1) word(1) bounds(2,3)
     epoch ok, where out=out and bud=bud]
@@ -400,7 +400,7 @@ proof -
         conjunct2[OF right] simp_thms)
 qed
 
-abbreviation "side_rate bud \<equiv> 3722*b*(bud+1)+1+(106*bud+113)"
+abbreviation "side_rate bud \<equiv> 481*(bud+1)+1+(106*bud+113)"
 abbreviation "pair_rate bud \<equiv> side_rate bud+(side_rate bud+(1+0))"
 
 theorem wvattempt_spec:

@@ -1,7 +1,8 @@
 section \<open>Timed heavy construction on either grid\<close>
 theory Thin_Records_W
-  imports Thin_Records
+  imports Thin_Records "Mikan_Batch_Grids.Capped_Plan"
 begin
+hide_const (open) Correctness.cost
 
 text \<open>The word procedure @{const whsets} takes its width and block
   count as arguments. This wrapper unpacks the heavy configuration and
@@ -11,7 +12,7 @@ definition wthin_end :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> na
     \<Rightarrow> (nat \<times> nat) list \<Rightarrow> (nat \<times> nat) list \<Rightarrow> nat list \<Rightarrow> nat list
     \<Rightarrow> (wnode \<times> nat list \<times> nat list,ecost) nrest" where
   "wthin_end TY mass D d cfg Ps np T pts qts pa qa = (case cfg of (g,h,hs,w) \<Rightarrow> doN {
-     result \<leftarrow> whsets TY mass D d g h hs Ps np T pts qts pa qa;
+     result \<leftarrow> whsets TY mass D d g h hs w Ps np T pts qts pa qa;
      wforget pts;
      wforget qts;
      RETURN result })"
@@ -96,20 +97,23 @@ proof -
     using cube_fit(1)[OF fit] w h H(2) hp by arith+
 qed
 
-definition thin_result where
-  "thin_result Ps P S pa qa x \<longleftrightarrow> wnode_full (fst x) \<and>
-    nabs (fst (hab Ps x)) = thin_node P S \<and> nsorted (fst (hab Ps x)) \<and> snd x = (pa,qa)"
+definition thin_result_at where
+  "thin_result_at radius Ps P S pa qa x \<longleftrightarrow> wnode_full (fst x) \<and>
+    nabs (fst (hab Ps x)) = thin_at radius P S \<and> nsorted (fst (hab Ps x)) \<and> snd x = (pa,qa)"
+
+abbreviation "thin_result \<equiv> thin_result_at peel"
 
 theorem whsets_thin:
-  assumes P: "P \<subseteq> V" and Ps: "sorted_wrt (<) Ps" "set Ps = P"
+  assumes narrow: "radius \<le> peel"
+    and P: "P \<subseteq> V" and Ps: "sorted_wrt (<) Ps" "set Ps = P"
     and big: "\<And>ori. G.vol P \<le> 8 * G.vol (set_ball P S ori D)"
     and tr: "thin_trace P S True (map hrec pts)" "thin_trace P S False (map hrec qts)"
     and m: "length mass = N"
     and pa: "length pa = N" "\<forall>v<N. pa!v = 0" and qa: "length qa = N" "\<forall>v<N. qa!v = 0"
     and H: "G.vol P \<le> H" "D \<le> H" "128*B.hS \<le> H"
     and fit: "(H+8)*(H+8)*(H+8) < max_snat LENGTH('l::len2)"
-  shows "whsets TYPE('l) mass D d width blocks B.hS Ps (length Ps) (G.vol P) pts qts pa qa \<le>
-     SPECT (emb (thin_result Ps P S pa qa) (lift_acost ((316 * G.vol P + 280) *m Kthin)))"
+  shows "whsets TYPE('l) mass D d width blocks B.hS radius Ps (length Ps) (G.vol P) pts qts pa qa \<le>
+     SPECT (emb (thin_result_at radius Ps P S pa qa) (lift_acost ((316 * G.vol P + 280) *m Kthin)))"
 proof -
   let ?M = "max_snat LENGTH('l)"
   note F = cube_fit[OF fit]
@@ -124,31 +128,33 @@ proof -
       "\<forall>z\<in>set pts. snd z < length pa" "\<forall>z\<in>set qts. snd z < length qa"
     using a(3) b(3) by (simp_all add: m pa(1) qa(1))
   have VP: "\<forall>z\<in>set Ps. z < length pa \<and> z < length qa" unfolding pa(1) qa(1) Ps(2) using P region by blast
+  have fit_radius: "radius \<le> D" using narrow by (rule order_trans) simp
   note W = whsets_full_simr[where T="G.vol P", OF refl refl v(1,2) order_trans[OF a(1) H(1)] order_trans[OF a(2) H(1)]
-    order_trans[OF b(1) H(1)] order_trans[OF b(2) H(1)] HM thin_fit[OF H(2,3) fit] length pos v(3,4) refl f VP Khs_parts wfR2_Khs]
-  note r = record_node_spec[OF P Ps big tr pa qa]
+    order_trans[OF b(1) H(1)] order_trans[OF b(2) H(1)] HM thin_fit[OF H(2,3) fit] fit_radius length pos v(3,4) refl f VP Khs_parts wfR2_Khs]
+  note r = record_node_spec[OF narrow P Ps big tr pa qa]
   have lim: "68*length Ps + 124*length (map hrec pts) + 124*length (map hrec qts) + 280 \<le> 316*G.vol P + 280"
     using np a(1) b(1) by arith
   have snd: "snd (hab Ps x) = snd x" for x by (simp only: hab_def case_prod_unfold snd_conv prod.collapse)
   show ?thesis
     apply (rule spec_postK[OF spec_moreK[OF W[unfolded simr_def] order_trans[OF r(4) lim]]])
     subgoal premises h for x
-      using r(1-3)[unfolded conjunct1[OF h] snd] conjunct2[OF h] unfolding thin_result_def by blast
+      using r(1-3)[unfolded conjunct1[OF h] snd] conjunct2[OF h] unfolding thin_result_at_def by blast
     done
 qed
 
 theorem wthin_end_spec:
-  assumes P: "P \<subseteq> V" and Ps: "sorted_wrt (<) Ps" "set Ps = P"
+  assumes narrow: "radius \<le> peel"
+    and P: "P \<subseteq> V" and Ps: "sorted_wrt (<) Ps" "set Ps = P"
     and big: "\<And>ori. G.vol P \<le> 8 * G.vol (set_ball P S ori D)"
     and tr: "thin_trace P S True (map hrec pts)" "thin_trace P S False (map hrec qts)"
     and m: "length mass = N"
     and pa: "length pa = N" "\<forall>v<N. pa!v = 0" and qa: "length qa = N" "\<forall>v<N. qa!v = 0"
     and H: "G.vol P \<le> H" "D \<le> H" "128*B.hS \<le> H"
     and fit: "(H+8)*(H+8)*(H+8) < max_snat LENGTH('l::len2)"
-  shows "wthin_end TYPE('l) mass D d (grid_words D width blocks) Ps (length Ps) (G.vol P) pts qts pa qa \<le>
-     SPECT (emb (thin_result Ps P S pa qa) (lift_acost ((316 * G.vol P + 280) *m Kthin)))"
+  shows "wthin_end TYPE('l) mass D d (width,blocks,4*width*blocks,radius) Ps (length Ps) (G.vol P) pts qts pa qa \<le>
+     SPECT (emb (thin_result_at radius Ps P S pa qa) (lift_acost ((316 * G.vol P + 280) *m Kthin)))"
 proof -
-  note h = whsets_thin[OF P Ps big tr m pa qa H fit]
+  note h = whsets_thin[OF narrow P Ps big tr m pa qa H fit]
   show ?thesis unfolding wthin_end_def prod.case wforget_ret nres_bind_left_identity
     by (simp only: f_nres_bind_right_identity nres_bind_right_identity length[symmetric], rule h)
 qed
@@ -180,7 +186,19 @@ theorem wthin_local_spec:
     and fit: "(H+8)*(H+8)*(H+8) < max_snat LENGTH('l::len2)"
   shows "wthin_end TYPE('l) mass D d (grid_words D Gr.G0 Gr.H0) Ps (length Ps) (G.vol P) pts qts pa qa \<le>
      SPECT (emb (Inner.thin_result Ps P S pa qa) (lift_acost ((316 * G.vol P + 280) *m Kthin)))"
-  by (rule Inner.wthin_end_spec[OF P Ps big tr m _ _ _ _ thin_parameters[OF P H] fit])
+  by (rule Inner.wthin_end_spec[OF order_refl P Ps big tr m _ _ _ _ thin_parameters[OF P H] fit])
+     (use scratch in \<open>simp_all add: zeroed_def\<close>)
+
+theorem wthin_clipped_spec:
+  assumes P: "P \<subseteq> V" and Ps: "sorted_wrt (<) Ps" "set Ps = P"
+    and big: "\<And>ori. G.vol P \<le> 8 * G.vol (set_ball P S ori D)"
+    and tr: "thin_trace P S True (map hrec pts)" "thin_trace P S False (map hrec qts)"
+    and m: "length mass = N"
+    and scratch: "zeroed pa" "zeroed qa" and H: "bconst H"
+    and fit: "(H+8)*(H+8)*(H+8) < max_snat LENGTH('l::len2)"
+  shows "wthin_end TYPE('l) mass D d (Gr.G0,Gr.H0,4*Gr.G0*Gr.H0,cap_peel) Ps (length Ps) (G.vol P) pts qts pa qa \<le>
+     SPECT (emb (Inner.thin_result_at cap_peel Ps P S pa qa) (lift_acost ((316 * G.vol P + 280) *m Kthin)))"
+  by (rule Inner.wthin_end_spec[OF cap_width(3) P Ps big tr m _ _ _ _ thin_parameters[OF P H] fit])
      (use scratch in \<open>simp_all add: zeroed_def\<close>)
 
 theorem wthin_wide_spec:
@@ -192,16 +210,18 @@ theorem wthin_wide_spec:
     and fit: "(H+8)*(H+8)*(H+8) < max_snat LENGTH('l::len2)"
   shows "wthin_end TYPE('l) mass D d (grid_words D Gr.G1 Gr.H1) Ps (length Ps) (G.vol P) pts qts pa qa \<le>
      SPECT (emb (Wide.thin_result Ps P S pa qa) (lift_acost ((316 * G.vol P + 280) *m Kthin)))"
-  by (rule Wide.wthin_end_spec[OF P Ps big tr m _ _ _ _ thin_parameters[OF P H] fit])
+  by (rule Wide.wthin_end_spec[OF order_refl P Ps big tr m _ _ _ _ thin_parameters[OF P H] fit])
      (use scratch in \<open>simp_all add: zeroed_def\<close>)
 
 lemmas wthin_local_llvm =
   llvm_costed_refinement[OF wthin_end_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wthin_local_spec]
+lemmas wthin_clipped_llvm =
+  llvm_costed_refinement[OF wthin_end_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wthin_clipped_spec]
 lemmas wthin_wide_llvm =
   llvm_costed_refinement[OF wthin_end_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wthin_wide_spec]
 
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms wthin_local_llvm wthin_wide_llvm thin_grid.whsets_thin_llvm
+  if null (Thm_Deps.all_oracles @{thms wthin_local_llvm wthin_wide_llvm wthin_clipped_llvm thin_grid.whsets_thin_llvm
       thin_from_local thin_from_seed wfR2_Kthin}) then () else error "Unexpected oracle in heavy construction"
 \<close>
 

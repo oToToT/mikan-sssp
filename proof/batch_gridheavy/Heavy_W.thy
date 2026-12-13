@@ -305,10 +305,8 @@ subsection \<open>The radii and the thresholds\<close>
 
 definition wrads :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat
     \<Rightarrow> (nat \<times> nat \<times> nat \<times> nat \<times> nat \<times> nat \<times> nat \<times> nat \<times> nat, ecost) nrest" where
-  "wrads TY D h hs i j = doN {
-     ASSERT (4 < max_snat LENGTH('l) \<and> 4 * h < max_snat LENGTH('l) \<and> i + 1 < max_snat LENGTH('l) \<and> j + 1 < max_snat LENGTH('l));
-     h4 \<leftarrow> SPECc2 ''mul'' (*) 4 h;
-     hw \<leftarrow> wdivz D h4;
+  "wrads TY D hw hs i j = doN {
+     ASSERT (i + 1 < max_snat LENGTH('l) \<and> j + 1 < max_snat LENGTH('l));
      ri \<leftarrow> whvr TY D hs i;
      i1 \<leftarrow> SPECc2 ''add'' (+) i 1;
      ri1 \<leftarrow> whvr TY D hs i1;
@@ -394,14 +392,14 @@ sepref_def wnode_impl is "uncurry12 (PR_CONST (wnode TYPE('l::len2)))"
 
 subsection \<open>The sets of the heavy node\<close>
 
-definition whsets :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat
+definition whsets :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat
     \<Rightarrow> (nat \<times> nat) list \<Rightarrow> (nat \<times> nat) list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> (wnode \<times> nat list \<times> nat list, ecost) nrest" where
-  "whsets TY mass D d g h hs Ps np T pts qts pa qa = doN {
+  "whsets TY mass D d g h hs bandw Ps np T pts qts pa qa = doN {
      i \<leftarrow> wpick TY mass pts D g h hs T;
      j \<leftarrow> wpick TY mass qts D g h hs T;
      pa \<leftarrow> wposw TY pts pa;
      qa \<leftarrow> wposw TY qts qa;
-     (hw, ri, ri1, rih, ril, rj, rj1, rjh, rjl) \<leftarrow> wrads TY D h hs i j;
+     (hw, ri, ri1, rih, ril, rj, rj1, rjh, rjl) \<leftarrow> wrads TY D bandw hs i j;
      (coc, x1) \<leftarrow> wadv TY mass pts ri (0, 0);
      (cop, x2) \<leftarrow> wadv TY mass pts ri1 (0, 0);
      (cph, x3) \<leftarrow> wadv TY mass pts rih (0, 0);
@@ -426,9 +424,10 @@ definition whsets :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> nat \
 
 sepref_register "whsets TYPE('l::len2)"
 
-sepref_def whsets_impl is "uncurry12 (PR_CONST (whsets TYPE('l::len2)))"
+sepref_def whsets_impl is "uncurry13 (PR_CONST (whsets TYPE('l::len2)))"
   :: "(array_assn (snat_assn' TYPE('l::len2)))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
       *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
+      *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
       *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
       *\<^sub>a (bkt_assn TYPE('l))\<^sup>k *\<^sub>a (bkt_assn TYPE('l))\<^sup>k *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>d
       *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>d
@@ -1065,7 +1064,7 @@ qed
 subsection \<open>The pieces of the node\<close>
 
 definition blk_rd :: "(char list, nat) acost" where
-  "blk_rd = cost ''mul'' 1 + blk_dz + blk_wr + blk_wr + blk_wr + blk_wr + cost ''add'' 4 + blk_sz + blk_sz"
+  "blk_rd = blk_wr + blk_wr + blk_wr + blk_wr + cost ''add'' 4 + blk_sz + blk_sz"
 
 definition blk_sl :: "(char list, nat) acost" where "blk_sl = cost ''icmp_sle'' 1 + cost ''if'' 1"
 
@@ -1074,13 +1073,13 @@ definition blk_nd :: "(char list, nat) acost" where
      + 8 *m mop_array_upd_cost"
 
 lemma wrads_spec:
-  assumes A: "4 < max_snat LENGTH('l::len2)" "4 * h < max_snat LENGTH('l)" "Suc i < max_snat LENGTH('l)" "Suc j < max_snat LENGTH('l)"
+  assumes A: "Suc i < max_snat LENGTH('l::len2)" "Suc j < max_snat LENGTH('l)"
     "hs + Suc i < max_snat LENGTH('l)" "D * (hs + Suc i) < max_snat LENGTH('l)"
     "hs + Suc j < max_snat LENGTH('l)" "D * (hs + Suc j) < max_snat LENGTH('l)"
-    "hvr D hs i + D div (4 * h) < max_snat LENGTH('l)" "hvr D hs j + D div (4 * h) < max_snat LENGTH('l)"
-  shows "wrads TYPE('l) D h hs i j \<le> SPECT (emb (\<lambda>r. r = (D div (4 * h), hvr D hs i, hvr D hs (Suc i),
-      hvr D hs i + D div (4 * h), hvr D hs i - D div (4 * h), hvr D hs j, hvr D hs (Suc j),
-      hvr D hs j + D div (4 * h), hvr D hs j - D div (4 * h))) (lift_acost blk_rd))"
+    "hvr D hs i + bandw < max_snat LENGTH('l)" "hvr D hs j + bandw < max_snat LENGTH('l)"
+  shows "wrads TYPE('l) D bandw hs i j \<le> SPECT (emb (\<lambda>r. r = (bandw, hvr D hs i, hvr D hs (Suc i),
+      hvr D hs i + bandw, hvr D hs i - bandw, hvr D hs j, hvr D hs (Suc j),
+      hvr D hs j + bandw, hvr D hs j - bandw)) (lift_acost blk_rd))"
 proof -
   have di: "D * (hs + i) \<le> D * (hs + Suc i)" "D * (hs + j) \<le> D * (hs + Suc j)" by (intro mult_le_mono2; simp)+
   have Wi: "whvr TYPE('l) D hs i \<le> SPECT (emb (\<lambda>r. r = hvr D hs i) (lift_acost blk_wr))"
@@ -1094,8 +1093,6 @@ proof -
   show ?thesis
     unfolding wrads_def SPECc2_def
     apply (rule gwp_specifies_I)
-    apply (refine_vcg \<open>-\<close>)
-    apply (rule gwp_use_spec[OF wdivz_spec])
     apply (refine_vcg \<open>-\<close>)
     apply (rule gwp_use_spec[OF Wi])
     apply (refine_vcg \<open>-\<close>)
@@ -1220,16 +1217,16 @@ text \<open>\<open>rhsets\<close> with the band constants passed in, the pick gr
   and the filters written as \<open>hfilt\<close>; the core \<open>k3\<close> is filtered twice, once for each place
   the node keeps it.\<close>
 
-definition ghsets :: "nat list \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> helem list
+definition ghsets :: "nat list \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> helem list
     \<Rightarrow> helem list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> (rnode \<times> nat list \<times> nat list) tick" where
-  "ghsets mass Ps D d g h hs T ps qs pa qa = do {
+  "ghsets mass Ps D d g h hs bandw T ps qs pa qa = do {
      i \<leftarrow> gpick mass ps D g h hs T;
      j \<leftarrow> gpick mass qs D g h hs T;
      pa1 \<leftarrow> rposw ps pa;
      qa1 \<leftarrow> rposw qs qa;
-     (hw, ri, ri1, rih, ril, rj, rj1, rjh, rjl) \<leftarrow> step 9 (D div (4 * h), hvr D hs i, hvr D hs (Suc i),
-        hvr D hs i + D div (4 * h), hvr D hs i - D div (4 * h), hvr D hs j, hvr D hs (Suc j),
-        hvr D hs j + D div (4 * h), hvr D hs j - D div (4 * h));
+     (hw, ri, ri1, rih, ril, rj, rj1, rjh, rjl) \<leftarrow> step 9 (bandw, hvr D hs i, hvr D hs (Suc i),
+        hvr D hs i + bandw, hvr D hs i - bandw, hvr D hs j, hvr D hs (Suc j),
+        hvr D hs j + bandw, hvr D hs j - bandw);
      coc \<leftarrow> adv mass ps ri (0, 0);
      cop \<leftarrow> adv mass ps ri1 (0, 0);
      cph \<leftarrow> adv mass ps rih (0, 0);
@@ -1290,6 +1287,7 @@ lemma whsets_full_simr:
     and B: "length ps \<le> B" "vol_pts mass ps \<le> B" "length qs \<le> B" "vol_pts mass qs \<le> B" "B < max_snat LENGTH('l::len2)"
     and F: "D * (hs + hs) < max_snat LENGTH('l)" "hs + hs < max_snat LENGTH('l)" "512 < max_snat LENGTH('l)"
       "4 * g < max_snat LENGTH('l)" "128 * hs < max_snat LENGTH('l)" "512 * h < max_snat LENGTH('l)"
+    and bandw: "bandw \<le> D"
     and hs: "hs = 4 * g * h" and g1: "1 \<le> g" and h1: "1 \<le> h"
     and pa: "\<forall>x\<in>set pts. snd x < length pa" and qa: "\<forall>x\<in>set qts. snd x < length qa"
     and np: "np = length Ps" "np + np + 1 < max_snat LENGTH('l)" and VP: "\<forall>v\<in>set Ps. v < length pa \<and> v < length qa"
@@ -1297,8 +1295,8 @@ lemma whsets_full_simr:
       "blk_k1 \<le> K" "cost ''if'' 1 \<le> K" "blk_pw + for_it_cost \<le> K" "blk_pc + for_it_cost \<le> K" "for_exit_cost \<le> K"
       "blk_rd \<le> K" "blk_sl \<le> K" "blk_fb + for_it_cost \<le> K" "cost'_narray_new 0 + for_exit_cost \<le> K" "blk_nd \<le> K"
     and wfK: "wfR2 K"
-  shows "simr (\<lambda>r v. v = hab Ps r \<and> wnode_full (fst r)) (K + cost ''if'' 1) (ghsets mass Ps D d g h hs T ps qs pa qa)
-    (whsets TYPE('l) mass D d g h hs Ps np T pts qts pa qa)"
+  shows "simr (\<lambda>r v. v = hab Ps r \<and> wnode_full (fst r)) (K + cost ''if'' 1) (ghsets mass Ps D d g h hs bandw T ps qs pa qa)
+    (whsets TYPE('l) mass D d g h hs bandw Ps np T pts qts pa qa)"
 proof -
   let ?K = "K + cost ''if'' 1"
   have up: "simr R K p q \<Longrightarrow> simr R ?K p q" for R and p :: "'x tick" and q by (erule simr_mono) (rule K_le_if)
@@ -1315,19 +1313,17 @@ proof -
   note QK = wpick_simr[OF P(2) V(2) B(3,4,5) F(1,2) F4 F(4) hs g1 K(1-7) wfK]
   have K4: "blk_pw + for_it_cost \<le> 4 *m K" "blk_pc + for_it_cost \<le> 4 *m K" "for_exit_cost \<le> 1 *m K"
     using le_nK[OF K(8), of 4] le_nK[OF K(9), of 4] K(10) by simp_all
-  have RD: "simr (=) K (step 9 (D div (4 * h), hvr D hs i, hvr D hs (Suc i), hvr D hs i + D div (4 * h), hvr D hs i - D div (4 * h),
-      hvr D hs j, hvr D hs (Suc j), hvr D hs j + D div (4 * h), hvr D hs j - D div (4 * h))) (wrads TYPE('l) D h hs i j)"
+  have RD: "simr (=) K (step 9 (bandw, hvr D hs i, hvr D hs (Suc i), hvr D hs i + bandw, hvr D hs i - bandw,
+      hvr D hs j, hvr D hs (Suc j), hvr D hs j + bandw, hvr D hs j - bandw)) (wrads TYPE('l) D bandw hs i j)"
     if i: "i < hs" and j: "j < hs" for i j
   proof (rule simr_step[where R = "(=)", OF wrads_spec])
     have di: "D * (hs + Suc i) \<le> D * (hs + hs)" "D * (hs + Suc j) \<le> D * (hs + hs)" using i j by (intro mult_le_mono2; simp)+
     have hv: "hvr D hs i \<le> 2 * D" "hvr D hs j \<le> 2 * D" using i j hs4(4) by (intro hvr_le; simp)+
-    have dv: "D div (4 * h) \<le> D" by simp
-    show "4 * h < max_snat LENGTH('l)" "Suc i < max_snat LENGTH('l)" "Suc j < max_snat LENGTH('l)"
+    show "Suc i < max_snat LENGTH('l)" "Suc j < max_snat LENGTH('l)"
       "hs + Suc i < max_snat LENGTH('l)" "hs + Suc j < max_snat LENGTH('l)" using i j hs4 F(2) by linarith+
     show "D * (hs + Suc i) < max_snat LENGTH('l)" "D * (hs + Suc j) < max_snat LENGTH('l)" using di F(1) by linarith+
-    show "hvr D hs i + D div (4 * h) < max_snat LENGTH('l)" "hvr D hs j + D div (4 * h) < max_snat LENGTH('l)"
-      using hv dv DD F(1) by linarith+
-    show "4 < max_snat LENGTH('l)" by (rule F4)
+    show "hvr D hs i + bandw < max_snat LENGTH('l)" "hvr D hs j + bandw < max_snat LENGTH('l)"
+      using hv bandw DD F(1) by linarith+
     show "blk_rd \<le> 9 *m K" by (rule le_nK[OF K(11)]) simp
   qed
   have SAp: "simr (=) K (adv mass ps r (0, 0)) (wadv TYPE('l) mass pts r (0, 0))" for r

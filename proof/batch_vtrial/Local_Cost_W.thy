@@ -174,13 +174,10 @@ proof -
 qed
 
 lemma local_step_price:
+  fixes bud n :: nat
   assumes bud: "1 \<le> bud"
-  shows "1+(1+((0+(pair_rate bud+(1+0)))+n+1)) \<le> 7900*b*(2*bud)+n"
-proof -
-  have x: "b \<le> b*bud" using mult_le_mono2[OF bud, of b] by simp
-  have y: "bud \<le> b*bud" using mult_le_mono1[OF b_pos, of bud] by simp
-  show ?thesis using x y bud by (simp only: algebra_simps; linarith)
-qed
+  shows "1+(1+((0+(pair_rate bud+(1+0)))+n+1)) \<le> 7900*(2*bud)+n"
+  using bud by (simp only: algebra_simps; linarith)
 
 end
 
@@ -229,7 +226,7 @@ lemma local_loop_budget:
     and old: "\<not>fst x"
     and run: "double_until (G.vol P) ((\<lambda>n. vattempt P U W s n)) j bud = (Some answer,bfinal,bill0)"
   shows "vloop TYPE('l) ua wa P s (j,bud,x,X) \<le>
-    trial_cost (loop_post P t bill0 answer) (7900*b*bill0+3)"
+    trial_cost (loop_post P t bill0 answer) (7900*bill0+3)"
   using bud epoch ok old run
 proof (induction j arbitrary: bud t bill0 X x bfinal)
   case 0 then show ?case by simp
@@ -245,7 +242,7 @@ next
   have time: "t+2 < max_snat LENGTH('l)" using Suc.prems(3) bill0 bud(1) by arith
   note step = wvretry_spec[OF P U s ua wa bud(2) time Suc.prems(4), where j="Suc j" and old=x]
   let ?goal = "loop_post P t bill0 answer"
-  have cont: "vloop TYPE('l) ua wa P s state \<le> trial_cost ?goal (7900*b*?rest+3)"
+  have cont: "vloop TYPE('l) ua wa P s state \<le> trial_cost ?goal (7900*?rest+3)"
     if branch: "step_post P t U W s (Suc j) bud state" for state
   proof -
     obtain y Y where pair: "pair_post P t U W s bud (y,Y)"
@@ -280,8 +277,8 @@ next
     qed
   qed
 
-  let ?n = "7900*b*?rest+3"
-  have total: "7900*b*(2*bud)+?n = 7900*b*bill0+3"
+  let ?n = "7900*?rest+3"
+  have total: "7900*(2*bud)+?n = 7900*bill0+3"
   proof -
     have eq: "2*bud+?rest=bill0" using bill0 by arith
     show ?thesis by (simp only: add.assoc[symmetric] distrib_left[symmetric] eq)
@@ -331,11 +328,45 @@ proof -
   show ?thesis by (simp only: cap_run_def[symmetric] cap_budget_trial_def run fst_conv snd_conv option.case)
 qed
 
+text \<open>The budget charged here includes both directions on every attempt.
+  Its half bounds the number of retained records. The epoch advances on
+  both searches, so even a failed attempt is covered by the same sum.\<close>
+
+theorem wvtrial_spec:
+  assumes P: "P \<subseteq> V" and U: "U \<subseteq> P" "W \<subseteq> P" and s: "s \<in> U \<inter> W"
+    and ua: "marked ua = U" "length ua = N" and wa: "marked wa = W" "length wa = N"
+    and epoch: "t + cap_spent P U W s < max_snat LENGTH('l)" and ok: "vq_local m t X"
+  shows "wvtrial TYPE('l) side_params (side_row True) (side_row False) ua wa (G.vol P) s X \<le>
+    trial_cost (trial_post P t (cap_spent P U W s) (cap_budget_trial P U W s))
+      (7900*cap_spent P U W s + 7)"
+proof -
+  let ?pay = "cap_spent P U W s"
+  let ?x = "(False,False,False,[],0,0,0,0)::wtr"
+  have single: "{s} \<subseteq> P" using U s by blast
+  have head: "s \<in> P" using single by simp
+  have bud: "1 \<le> G.vol {s}" "G.vol {s} \<le> G.vol P"
+    by (rule G.vol_pos[OF subset_trans[OF single P]], simp, rule G.vol_mono[OF single P])
+  have miss: "\<not> fst ?x" by simp
+  have empty: "mop_dempty (wpair_assn TYPE('l)) TYPE('l) \<le> trial_cost (\<lambda>r. r=[]) 1"
+    by (rule spec_oneK[OF _ Kvtrial_ops(8)]) (simp add: mop_dempty_def)
+  note run = local_loop_budget[OF P U s ua wa bud epoch ok miss local_run_eq[OF P U s]]
+  have total: "7900*?pay + 7 = (1+(1+(1+0))) + (1+((7900*?pay+3)+0))" by arith
+  show ?thesis unfolding wvtrial_def total
+    apply (rule spec_bindK[OF wvstart_spec[OF P head]], hypsubst, simp only: prod.case)
+    apply (rule spec_bindK[OF empty], hypsubst)
+    apply (rule spec_bindK[OF run])
+    apply (simp only: case_prod_unfold loop_post_def, rule spec_retK, assumption)
+    done
+qed
+
+lemmas wvtrial_llvm =
+  llvm_costed_refinement[OF wvtrial_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wvtrial_spec]
+
 end
 
 ML_val \<open>
   if null (Thm_Deps.all_oracles @{thms local_grid_ram.wvattempt_llvm local_grid_ram.local_loop_budget
-      local_grid_ram.wvstart_spec local_grid_ram.local_run_eq})
+      local_grid_ram.wvstart_spec local_grid_ram.local_run_eq local_grid_ram.wvtrial_llvm})
   then () else error "Unexpected oracle in Local_Cost_W"
 \<close>
 

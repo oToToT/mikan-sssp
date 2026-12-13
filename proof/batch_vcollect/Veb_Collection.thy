@@ -413,7 +413,7 @@ next
 qed
 
 abbreviation "vc_answer P ss U W \<equiv> band_collect G.vol P (cap_budget_trial P) ss U W"
-abbreviation "vc_price ss pay \<equiv> 30*(length ss+1) + (8000*b+10)*pay"
+abbreviation "vc_price ss pay \<equiv> 40*(length ss+1) + (8000+10)*pay"
 
 definition vc_final where
   "vc_final P al n cap t ans (state::vcstate) \<longleftrightarrow>
@@ -421,6 +421,7 @@ definition vc_final where
        length ua=N \<and> length wa=N \<and> marked ua\<subseteq>P \<and> marked wa\<subseteq>P \<and>
        t \<le> u \<and> u \<le> t+al \<and> vq_local m u X \<and>
        length cs=cap \<and> cuts_ok nc cs zs \<and> nc\<le>n \<and> fkab fk sc=Some base \<and> fk\<le>4 \<and>
+       (\<forall>z\<in>set zs. rgood P z) \<and> 2*sum_list (map rsize zs) \<le> al \<and>
        map_option (rcabs ua wa) (map_option (fold rj zs) base) = ans \<and>
        collect_more P al n P P (map_option (fold rj zs) base))"
 
