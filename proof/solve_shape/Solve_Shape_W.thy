@@ -11,14 +11,34 @@ definition wrun_short :: "'l::len2 itself \<Rightarrow> 'a node_ws wbsolve_callb
      arg \<leftarrow> wno_extra TY 0;
      wexecute_node TY H vs n nd arg env }"
 
-type_synonym wshape_args = "nat list \<times> nat \<times> wsized_node \<times> nat \<times> wsized_node \<times> wsized_node"
-abbreviation "shape_args_assn TY \<equiv> mnat_assn TY \<times>\<^sub>a wbcw TY \<times>\<^sub>a wsized_node_assn TY \<times>\<^sub>a
+definition woptional :: "'l::len2 itself \<Rightarrow> wsized_node \<Rightarrow> (wextra,ecost) nrest" where
+  "woptional TY y = (case y of (nk,no,nd) \<Rightarrow> doN {
+     empty \<leftarrow> SPECc2 ''icmp_eq'' (=) nk 0;
+     MIf empty (doN { wdrop_node TY nd; wno_extra TY 0 })
+       (wmake_extra TY (nk,no,nd)) })"
+
+sepref_register "woptional TYPE('l::len2)"
+
+sepref_def woptional_impl is "(PR_CONST (woptional TYPE('l::len2)))"
+  :: "(wsized_node_assn TYPE('l))\<^sup>d \<rightarrow>\<^sub>a wextra_assn TYPE('l)"
+  unfolding PR_CONST_def woptional_def
+  apply (annot_snat_const "TYPE('l)")
+  by sepref_solver
+
+definition wrun_residual :: "'l::len2 itself \<Rightarrow> 'a node_ws wbsolve_callback \<Rightarrow>
+    nat list \<Rightarrow> nat \<Rightarrow> wresidual \<Rightarrow> 'a node_ws \<Rightarrow> ('a node_reply, ecost) nrest" where
+  "wrun_residual TY H vs n pair env = (case pair of (inner,y) \<Rightarrow> doN {
+     arg \<leftarrow> woptional TY y;
+     wexecute_node TY H vs n inner arg env })"
+
+type_synonym wshape_args = "nat list \<times> nat \<times> wresidual \<times> nat \<times> wsized_node \<times> wsized_node"
+abbreviation "shape_args_assn TY \<equiv> mnat_assn TY \<times>\<^sub>a wbcw TY \<times>\<^sub>a wresidual_assn TY \<times>\<^sub>a
    wbcw TY \<times>\<^sub>a wsized_node_assn TY \<times>\<^sub>a wsized_node_assn TY"
 
 definition wrun_grid :: "'l::len2 itself \<Rightarrow> 'a node_ws wbsolve_callback \<Rightarrow>
     nat list \<Rightarrow> nat \<Rightarrow> wshape_args \<Rightarrow> 'a node_ws \<Rightarrow> ('a node_reply, ecost) nrest" where
   "wrun_grid TY H vs n args env = (case args of (us,nu,inner,i,wide,mid) \<Rightarrow> doN {
-     (ok,ls,g,W,z) \<leftarrow> wrun_short TY H us nu inner env;
+     (ok,ls,g,W,z) \<leftarrow> wrun_residual TY H us nu inner env;
      mop_free us;
      arg \<leftarrow> wmake_extra TY mid;
      wrun_wide TY H vs n wide arg (g,W,0,i,ok,ls,z) })"
@@ -35,13 +55,19 @@ begin
 
 lemmas shape_nodes[sepref_fr_rules] = wexecute_node_impl.refine[OF H_rule] wrun_wide_impl.refine[OF H_rule]
 sepref_register "wexecute_node TYPE('l::len2) H" "wrun_wide TYPE('l::len2) H"
-  "wrun_short TYPE('l::len2) H" "wrun_grid TYPE('l::len2) H"
+  "wrun_short TYPE('l::len2) H" "wrun_grid TYPE('l::len2) H" "wrun_residual TYPE('l::len2) H"
 
 sepref_def wrun_short_impl is "uncurry3 (PR_CONST (wrun_short TYPE('l::len2) H))"
   :: "(mnat_assn TYPE('l))\<^sup>k *\<^sub>a (wbcw TYPE('l))\<^sup>k *\<^sub>a (wsized_node_assn TYPE('l))\<^sup>d
     *\<^sub>a (node_ws_assn TYPE('l) A)\<^sup>d \<rightarrow>\<^sub>a node_out_assn TYPE('l) A"
   unfolding PR_CONST_def wrun_short_def
   apply (annot_snat_const "TYPE('l)")
+  by sepref_solver
+
+sepref_def wrun_residual_impl is "uncurry3 (PR_CONST (wrun_residual TYPE('l::len2) H))"
+  :: "(mnat_assn TYPE('l))\<^sup>k *\<^sub>a (wbcw TYPE('l))\<^sup>k *\<^sub>a (wresidual_assn TYPE('l))\<^sup>d
+    *\<^sub>a (node_ws_assn TYPE('l) A)\<^sup>d \<rightarrow>\<^sub>a node_out_assn TYPE('l) A"
+  unfolding PR_CONST_def wrun_residual_def
   by sepref_solver
 
 sepref_def wrun_grid_impl is "uncurry3 (PR_CONST (wrun_grid TYPE('l::len2) H))"
@@ -58,8 +84,54 @@ lemma dispatch_cost_open: "Kdispatch \<le> C \<Longrightarrow> Kopen_schedule \<
 
 abbreviation "short_fee vs U \<equiv> vs + 2073 * (U::nat)"
 
+abbreviation "residual_fee vs U \<equiv> vs + 2080 * (U::nat)"
+
+definition extra_input where
+  "extra_input Ps nd extra y \<longleftrightarrow>
+     (extra=None \<and> y=no_layout) \<or>
+     (\<exists>P t bi xs h bm. extra=Some (xs,h,bm) \<and>
+       sized_node Ps (Band_Node P (node_kids nd) t bi xs h bm) y \<and> fst y \<noteq> 0)"
+
 context node_schedule
 begin
+
+lemma optional_bound:
+  assumes src: "extra_input Ps nd extra y"
+    and fit: "units < max_snat LENGTH('l::len2)" and k: "Kdispatch \<le> C"
+  shows "woptional TYPE('l) y \<le> SPECT (emb (\<lambda>r. r=extra_code extra) (lift_acost ((8*units) *m C)))"
+proof -
+  note cmp = specc2_K[OF acost_le_trans_nat[OF dispatch_parts(3) k]]
+  note branch = mif_K[OF _ _ acost_le_trans_nat[OF dispatch_parts(4) k]]
+  note K = costmult_mono_right[OF dispatch_cost_open[OF k]]
+  from src[unfolded extra_input_def] show ?thesis
+  proof
+    assume "extra=None \<and> y=no_layout"
+    then have a: "extra=None" "y=no_layout" by auto
+    show ?thesis unfolding a woptional_def prod.case
+      apply (rule spec_moreK)
+       apply (rule spec_bindK[OF cmp], hypsubst)
+       apply (rule branch)
+        apply (rule spec_bindK[OF wdrop_node_spec])
+        apply (rule spec_weaken[OF empty_schedule K])
+       apply simp
+      using sizes(1)[unfolded a] by linarith
+  next
+    assume "\<exists>P t bi xs h bm. extra=Some (xs,h,bm) \<and>
+       sized_node Ps (Band_Node P (node_kids nd) t bi xs h bm) y \<and> fst y \<noteq> 0"
+    then obtain P t bi xs h bm where s: "extra=Some (xs,h,bm)"
+      "sized_node Ps (Band_Node P (node_kids nd) t bi xs h bm) y" "fst y \<noteq> 0" by blast
+    note use_extra = spec_weaken[OF make_extra_bound[OF s(1,2) fit] K]
+    obtain nk no n where y: "y=(nk,no,n)" by (cases y, blast)
+    have nz: "nk \<noteq> 0" using s(3) y by simp
+    show ?thesis unfolding y woptional_def prod.case
+      apply (rule spec_moreK)
+       apply (rule spec_bindK[OF cmp], hypsubst)
+       apply (rule branch)
+        apply (simp add: nz)
+       apply (rule use_extra[unfolded y])
+      using sizes(1) by linarith
+  qed
+qed
 
 lemma run_short_bound:
   assumes x: "sized_node primary_vertices nd x" "extra=None" and cost: "Kdispatch \<le> C" "wfR2 C"
@@ -89,6 +161,33 @@ proof -
     by (rule mono, assumption+)
 qed
 
+lemma run_residual_bound:
+  assumes x: "sized_node primary_vertices nd (fst x)" "extra_input Ps nd extra (snd x)" and cost: "Kdispatch \<le> C" "wfR2 C"
+    and init: "node_memory N join_graph (R p) env"
+    and mono: "\<And>a b z. a \<le> b \<Longrightarrow> R a z \<Longrightarrow> R b z"
+    and rec: "all_prepaid H C B (\<lambda>a. node_memory N join_graph (R a)) S price child_requests"
+    and cap: "p + residual_fee (kid_time price child_requests) units \<le> B"
+    and fit: "length to \<le> B" "2*B+1 < max_snat LENGTH('l::len2)"
+    and room: "word_limit B (2048*units)"
+  shows "wrun_residual TYPE('l) H primary_vertices (length primary_vertices) x env \<le>
+    SPECT (emb (node_reply N join_graph (R (p+residual_fee (kid_time price child_requests) units)) answer)
+      (lift_acost (residual_fee (kid_time price child_requests) units *m C)))"
+proof -
+  have lim: "p + kid_time price child_requests \<le> B" using cap by linarith
+  note run = paid_node[OF x(1) acost_le_trans_nat[OF dispatch_parts(1) cost(1)] cost(2)
+        init _ rec lim fit room]
+  note arg = optional_bound[OF x(2) fit_units[OF room fit(2)] cost(1)]
+  have time: "8*units + (kid_time price child_requests + 2072*units) \<le> residual_fee (kid_time price child_requests) units"
+    using sizes(1) by linarith
+  have more: "p+kid_time price child_requests \<le> p+residual_fee (kid_time price child_requests) units" by simp
+  show ?thesis unfolding wrun_residual_def case_prod_unfold
+    apply (rule spec_moreK[OF _ time], rule spec_bindK[OF arg], hypsubst)
+    apply (rule spec_postK[OF run])
+    apply (rule mono, assumption+)
+    apply (rule node_reply_mono[where R=R, OF _ more])
+    by (rule mono, assumption+)
+qed
+
 end
 abbreviation "scheduled_vertices X \<equiv> sorted_list_of_set (X::nat set)"
 
@@ -106,7 +205,9 @@ abbreviation "main_join \<equiv> signed_rows.combine N (st True) (to True) (eid 
 abbreviation "main_room M u \<equiv> mag cst + 5*N + 16*(2048*u) + 4 \<le> (M::nat)"
 abbreviation "main_schedules X nd extra S \<equiv> node_schedule N (st True) (to True)
     (eid True) cst E c X d nd extra S G.vol"
-abbreviation "inner_answer X S \<equiv> execute_band scheduled_vertices main_join S (grid_inner X Gr.en)"
+abbreviation "inner_answer X S \<equiv> execute_layers scheduled_vertices main_join S (rest_set X)
+   (grid_inner_requests X Gr.en) (inner_limit (grid_inner X Gr.en))
+   (scheduled_rows (grid_inner X Gr.en) (inner_extra X))"
 abbreviation "outer_solve X S \<equiv> reuse_answer (rest_set X) (inner_answer X S) S"
 abbreviation "deep_answer X S \<equiv> execute_deep_shape scheduled_vertices main_join S (grid_shape X Gr.en)"
 abbreviation "short_answer X S \<equiv> execute_band scheduled_vertices main_join S (small_node X)"
@@ -142,6 +243,29 @@ proof -
     have r: "a<length ((rest_set X,d)#rs)" using i by (simp add: ks a)
     show ?thesis unfolding ks a nth_append_length_plus using ex r j by (cases a) auto
   qed
+qed
+
+lemma residual_argument:
+  assumes src: "extra_layout Ps (rest_set X) (grid_end X Gr.en) y"
+  shows "extra_input Ps (grid_inner X Gr.en) (inner_extra X) y"
+proof (cases "grid_end X Gr.en")
+  case None with src show ?thesis by (simp add: extra_input_def extra_layout_def)
+next
+  case (Some T)
+  let ?U = "rest_set X"
+  let ?N = "narrow_node ?U T"
+  have sz: "sized_node Ps ?N y" using src by (simp only: Some extra_layout_def option.case)
+  have n: "fst y \<noteq> 0" using sz
+    by (simp add: sized_node_def case_prod_unfold deep_band_node_def Wide.thin_plan_def)
+  have plan: "?N = Band_Node ?U (grid_inner_requests X Gr.en) B.ht (128*B.hS)
+        (node_outer ?N) Wide.narrow_peel grid_narrow_rounds"
+    unfolding grid_inner_def Some option.case Wide.thin_node_def deep_band_node_def band_node.sel by (rule refl)
+  have s: "sized_node Ps (Band_Node ?U (grid_inner_requests X Gr.en) B.ht (128*B.hS)
+        (node_outer ?N) Wide.narrow_peel grid_narrow_rounds) y"
+    by (subst plan[symmetric], rule sz)
+  have a: "inner_extra X=Some (node_outer ?N,Wide.narrow_peel,grid_narrow_rounds)"
+    by (simp only: Some option.map deep_band_node_def band_node.sel)
+  show ?thesis unfolding extra_input_def using a s n by blast
 qed
 
 lemma middle_plan:
@@ -180,7 +304,7 @@ lemma basic_schedule:
 lemma double_schedule:
   assumes X: "X \<subseteq> V" and inv: "call_inv E c X d" and M: "0 < G.vol X"
     and A: "replies_ok E c S (grid_requests X Gr.en)"
-  shows "main_schedules X (grid_inner X Gr.en) None S"
+  shows "main_schedules X (grid_inner X Gr.en) (inner_extra X) S"
     "main_schedules X (grid_wide X Gr.en) (wide_extra X) (outer_solve X S)"
     "J.schedule_answer (outer_solve X S) (grid_wide X Gr.en) (wide_extra X) = deep_answer X S"
 proof -
@@ -190,15 +314,20 @@ proof -
   have sub: "node_domain ?inner \<subseteq> X" unfolding plan(1) by (rule grid_wide_plan(2)[OF X inv M e])
   have kid: "replies_ok E c S (grid_inner_requests X Gr.en)"
     using A by (simp add: schedule_requests replies_ok_def)
-  show "main_schedules X ?inner None S"
-    by (rule valid_schedule[OF X inv sub _ kid], simp only: regular_schedule plan(2))
+  show "main_schedules X ?inner (inner_extra X) S"
+    by (rule valid_schedule[OF X inv sub inner_admissible[OF X inv M] kid])
   have order: "distinct (scheduled_vertices A) \<and> set (scheduled_vertices A) = A" if "A\<subseteq>X" for A
     using G.finite_sub[OF subset_trans[OF that X]] by simp
   have x: "X \<subseteq> {..<N}" "finite X" "call_inv E c X d" "1 \<le> d"
     using X inv G.finite_sub region diam by auto
+  have stages: "padded_refinement E c (pad_width ?inner) (node_domain ?inner) (map fst (node_kids ?inner))"
+    "1 \<le> pad_width ?inner" "2*d \<le> Suc (inner_limit ?inner) * pad_width ?inner"
+    "layers_ok E c d (node_kids ?inner) (node_domain ?inner)
+      (all_layers ?inner (grid_residual_layers X Gr.en))"
+    using plan(2) grid_residual_lawful[OF X inv M e] by (cases ?inner; simp add: band_lawful_def)+
   have inner_ok: "region_answer E c (rest_set X) (scheduled_vertices (rest_set X)) (inner_answer X S)"
-    unfolding plan(1)[symmetric]
-    by (rule J.execute_band_correct[OF plan(2) sub x], rule order, assumption, rule replies_at[OF kid], assumption)
+    unfolding schedule_residual unfolding plan(1)[symmetric]
+    by (rule J.execute_layers_correct[OF stages sub x], rule order, assumption, rule replies_at[OF kid], assumption)
   have ans: "replies_ok E c (outer_solve X S) (wide_kids X)"
   proof (unfold replies_ok_def, intro ballI, unfold case_prod_unfold)
     fix z assume z: "z\<in>set (wide_kids X)"
@@ -211,7 +340,7 @@ proof -
     by (rule valid_schedule[OF X inv _ wide_admissible[OF X inv M] ans],
         simp add: grid_wide_def deep_band_node_def)
   show "J.schedule_answer (outer_solve X S) (grid_wide X Gr.en) (wide_extra X) = deep_answer X S"
-    by (simp only: grid_shape_def execute_deep_shape.simps execute_deep_def Let_def schedule_middle plan(1))
+    by (simp only: grid_shape_def execute_deep_shape.simps execute_deep_def Let_def schedule_middle schedule_residual plan(1))
 qed
 
 end
@@ -231,12 +360,12 @@ abbreviation "shape_mem R a \<equiv> node_memory N main_graph (R a)"
 abbreviation "shape_reply R p a y \<equiv> node_reply N main_graph (R (p+a)) y"
 abbreviation "request_fee price X \<equiv> kid_time price (grid_requests X Gr.en)"
 abbreviation "basic_time price X \<equiv> short_fee (kid_time price (node_kids (small_node X))) (short_units X)"
-abbreviation "inside_time price X \<equiv> short_fee (kid_time price (grid_inner_requests X Gr.en)) (inner_units X)"
+abbreviation "inside_time price X \<equiv> residual_fee (kid_time price (grid_inner_requests X Gr.en)) (inner_units X)"
 abbreviation "outside_time price X \<equiv> kid_time price (outside (rest_set X) (wide_kids X)) + 2076*wide_units X"
 abbreviation "shape_time price X \<equiv> inside_time price X + (5*wide_units X + outside_time price X)"
 
 lemma shape_time_sum:
-  "shape_time price X = request_fee price X + 2073*inner_units X + 2081*wide_units X"
+  "shape_time price X = request_fee price X + 2080*inner_units X + 2081*wide_units X"
   by (simp only: schedule_requests map_append sum_list_append; linarith)
 
 context
@@ -268,7 +397,7 @@ qed
 theorem grid_shape_bound:
   assumes X: "X \<subseteq> V" and inv: "call_inv E c X d" and M: "0 < G.vol X"
     and A: "replies_ok E c S (grid_requests X Gr.en)"
-    and x: "sized_node (scheduled_vertices (rest_set X)) (grid_inner X Gr.en) inner"
+    and x: "residual_layout (scheduled_vertices (rest_set X)) (rest_set X) (grid_end X Gr.en) (grid_inner X Gr.en) inner"
       "dispatch_index X i" "sized_node (scheduled_vertices X) (grid_wide X Gr.en) wide"
       "sized_node (scheduled_vertices X) (full_middle X) mid"
     and K: "Kdispatch \<le> C" "wfR2 C"
@@ -288,7 +417,7 @@ proof -
   let ?it = "inside_time price X"
   let ?ot = "outside_time price X"
   note both = double_schedule[OF signed X inv M A]
-  interpret I: node_schedule N "st True" "to True" "eid True" cst E c X d ?I None S G.vol by (rule both(1))
+  interpret I: node_schedule N "st True" "to True" "eid True" cst E c X d ?I "inner_extra X" S G.vol by (rule both(1))
   interpret W: node_schedule N "st True" "to True" "eid True" cst E c X d ?W "wide_extra X"
       "outer_solve X S" G.vol by (rule both(2))
   have e: "2 \<le> Gr.tn" using Gr.nested_balance(1) by arith
@@ -298,10 +427,11 @@ proof -
      "all_prepaid F C B (shape_mem R) S price (outside (rest_set X) (wide_kids X))"
     unfolding all_prepaid_def using rec[unfolded schedule_requests all_prepaid_def set_append ball_Un] by blast+
   have c1: "p+?it \<le> B" and c2: "p+?it+?ot \<le> B" using cap by linarith+
-  have s1: "sized_node I.primary_vertices ?I inner" unfolding dom by (rule x(1))
+  have s1: "sized_node I.primary_vertices ?I (fst inner)"
+     "extra_input I.primary_vertices ?I (inner_extra X) (snd inner)"
+    unfolding dom using x(1)[unfolded residual_layout_def] by (blast intro: residual_argument)+
   have s2: "sized_node W.primary_vertices ?W wide" unfolding wdom by (rule x(3))
-  note run = I.run_short_bound[where R=R, OF s1 refl K init _ kids(1) c1 fit room(1),
-     unfolded J.regular_answer, unfolded dom]
+  note run = I.run_residual_bound[where R=R, OF s1 K init _ kids(1) c1 fit room(1), unfolded dom]
   have extra: "wmake_extra TYPE('l) mid \<le> SPECT
       (emb (\<lambda>a. a=extra_code (wide_extra X)) (lift_acost ((5*wide_units X) *m C)))"
     apply (rule spec_weaken[OF W.make_extra_bound[OF refl _ W.fit_units[OF room(2) fit(2)]]
