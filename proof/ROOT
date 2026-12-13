@@ -658,3 +658,12 @@ session Mikan_Batch_Grids in batch_grids = Mikan_Batch +
     Separate_Grids
     Grid_Price
     Grid_Scale
+
+session Mikan_Batch_Capped in batch_capped = Mikan_Batch_RAM +
+  description "Capped local searches on the residual grid."
+  options [browser_info = false]
+  sessions Mikan_Batch_Grids
+  theories
+    Capped_Local
+    Capped_Geometry
+    Capped_Budget
