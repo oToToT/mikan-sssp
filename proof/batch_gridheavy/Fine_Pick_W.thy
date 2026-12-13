@@ -155,6 +155,17 @@ lemma pass_max: "MIf (x \<le> y) (RETURNT y) (RETURNT x) \<le> gap_cost (\<lambd
 definition gpick where
   "gpick mass ps D G H hs T = step (92*length ps+110) (fine_pick (shell_mass mass ps D hs) G H T)"
 
+lemma gap_offsets_fit:
+  fixes i g end_pos limit :: nat
+  assumes "1*(i+g+2*g) \<le> end_pos" "end_pos+end_pos < limit"
+  shows "i < limit \<and> i+g < limit \<and> 2*g < limit"
+proof -
+  have e: "end_pos < limit" by (rule le_less_trans[OF le_add1 assms(2)])
+  have t: "i+g+2*g < limit" by (rule le_less_trans[OF assms(1)[unfolded mult_1] e])
+  have l: "i+g < limit" by (rule le_less_trans[OF le_add1 t])
+  show ?thesis by (rule conjI[OF le_less_trans[OF le_add1 l] conjI[OF l le_less_trans[OF le_add2 t]]])
+qed
+
 context peel_widths
 begin
 
@@ -213,7 +224,7 @@ proof -
      apply (rule spec_assertK, use bounds(1) in arith)
      apply (rule spec_bindK[OF pass_div], hypsubst)
      apply (rule spec_bindK[OF middle[unfolded eq]], hypsubst)
-     apply (rule spec_assertK, use last F(2) in arith)
+     apply (rule spec_assertK, rule gap_offsets_fit[OF last F(2)])
      apply (rule spec_bindK[OF pass_mul], hypsubst)
      apply (rule spec_bindK[OF pass_add], hypsubst)
      apply (rule spec_bindK[OF pass_mul], hypsubst)
