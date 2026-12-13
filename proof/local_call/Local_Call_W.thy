@@ -13,15 +13,6 @@ type_synonym local_cfg_words =
 abbreviation "local_cfg_assn TY \<equiv> snat_assn' TY \<times>\<^sub>a snat_assn' TY \<times>\<^sub>a grid_config_assn TY \<times>\<^sub>a
    vparams_assn TY \<times>\<^sub>a vrow_assn TY \<times>\<^sub>a vrow_assn TY \<times>\<^sub>a grid_config_assn TY \<times>\<^sub>a snat_assn' TY"
 
-definition wpsum :: "'l::len2 itself \<Rightarrow> vparams \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> (nat, ecost) nrest" where
-  "wpsum TY cfg Ps np = (case cfg of (_,_,_,mass,_,_,_,_,_) \<Rightarrow> wsum TY mass Ps np)"
-
-sepref_register "wpsum TYPE('l::len2)"
-sepref_def wpsum_impl is "uncurry2 (PR_CONST (wpsum TYPE('l::len2)))"
-  :: "(vparams_assn TYPE('l))\<^sup>k *\<^sub>a (wgs_nat TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
-    \<rightarrow>\<^sub>a snat_assn' TYPE('l)"
-  unfolding PR_CONST_def wpsum_def by sepref_solver
-
 definition wlocal_split :: "'l::len2 itself \<Rightarrow> local_cfg_words \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> wrws
     \<Rightarrow> (wsized_node \<times> wrws,ecost) nrest" where
   "wlocal_split TY cfg Ps np mem =
@@ -30,7 +21,7 @@ definition wlocal_split :: "'l::len2 itself \<Rightarrow> local_cfg_words \<Righ
        u \<leftarrow> wmark TY Ps np True ua;
        w \<leftarrow> wmark TY Ps np True wa;
        chosen \<leftarrow> wvcollect TY params f g N T Ps np u w X;
-       result \<leftarrow> wvend TY D widths0 params f g heavy d Ps np T pa qa bk chosen;
+       result \<leftarrow> wvend TY D widths0 params f g heavy d Ps np pa qa bk chosen;
        wvclear TY Ps np result })"
 
 sepref_register "wlocal_split TYPE('l::len2)"
@@ -44,7 +35,7 @@ lemma split_price:
   fixes n T al :: nat
   assumes "n \<le> T" "0<T"
   shows "2*n+1+(3*n+1+(3*n+1+((44*(n+1)+(8000+10)*al)+
-    ((1+((110*(n+1)+30*al+7800*(T+1))+1))+(3*n+1+(3*n+1+0)))))) \<le>
+    ((1+((128*(n+1)+30*al+7800*(T+1))+1))+(3*n+1+(3*n+1+0)))))) \<le>
     16000*(al+T)"
   using assms by (simp only: distrib_left distrib_right mult.assoc; linarith)
 
@@ -70,11 +61,11 @@ proof -
   note u = mask_mark[OF f(2) Ps(2) masks(1)]
   note w = mask_mark[OF f(2) Ps(2) masks(2)]
   have v: "set Ps \<subseteq> P" using Ps(2) by simp
-  have ep: "t+cap_allowance P Ps P P < max_snat LENGTH('l)"
+  have ep: "t+cap_allowance P Ps P < max_snat LENGTH('l)"
     using epoch[unfolded ps_canonical[OF Ps]] by arith
   note collect = wvcollect_spec[OF P v f(3) u(1,2) w(1,2) z(7) ep]
   note chosen = spec_weaken[OF collect costmult_mono_right[OF Kpiece_parts(3)]]
-  note finish = wvend_spec[OF P inv Ps z(3,4,6) epoch]
+  note finish = wvend_spec[OF P Ps z(3,4,6) epoch]
   note price = split_price[OF f(1) pos, where al="single_al P", unfolded ps_canonical[OF Ps]]
   show ?thesis unfolding wlocal_split_def prod.case W z(5) wpsum_def ps_canonical[OF Ps]
     apply (rule spec_moreK[OF _ price])
