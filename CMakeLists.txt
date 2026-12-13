@@ -120,6 +120,19 @@ if(BUILD_TESTING)
             target_compile_definitions(benchmark_practical PRIVATE MIKAN_DUONG=1)
         endif()
 
+        # Optional SEA 2025 solver on the fully reachable paper inputs.
+        set(MIKAN_CASSIS_DIR "" CACHE PATH "Checkout of PaoloLRinaldi/negative_weight_SSSP (optional)")
+        if(MIKAN_CASSIS_DIR)
+            set(cassis_src "${MIKAN_CASSIS_DIR}/src")
+            add_library(mikan_cassis STATIC EXCLUDE_FROM_ALL tests/cassis_benchmark.cpp
+                "${cassis_src}/algorithms.cpp" "${cassis_src}/bcf.cpp" "${cassis_src}/config.cpp"
+                "${cassis_src}/gor.cpp" "${cassis_src}/graph.cpp")
+            target_include_directories(mikan_cassis PRIVATE include "${cassis_src}")
+            target_compile_features(mikan_cassis PRIVATE cxx_std_20)
+            target_link_libraries(benchmark_practical PRIVATE mikan_cassis)
+            target_compile_definitions(benchmark_practical PRIVATE MIKAN_CASSIS=1)
+        endif()
+
         add_executable(benchmark_staged_queue EXCLUDE_FROM_ALL tests/benchmark_staged_queue.cpp)
         target_include_directories(benchmark_staged_queue PRIVATE src)
         target_compile_features(benchmark_staged_queue PRIVATE cxx_std_17)

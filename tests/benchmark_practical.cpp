@@ -8,8 +8,10 @@
 // misses the deadline skips the larger sizes of that family. All answers on
 // an instance are compared. Output is CSV on stdout.
 //
-//   benchmark_practical [--quick] [--limit SECONDS] [--only FAMILY] [--solvers A,B]
+//   benchmark_practical [--quick] [--paper] [--limit SECONDS] [--only FAMILY] [--solvers A,B]
 #include "mikan/mikan.hpp"
+#include "benchmark_inputs.hpp"
+#include "../src/solver_internal.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -26,6 +28,9 @@
 #ifdef MIKAN_DUONG
 #include "negsssp.hpp"
 #endif
+#ifdef MIKAN_CASSIS
+mikan::SolverResult cassis_paper_instance(const mikan::DirectedGraph&, mikan::Vertex);
+#endif
 
 namespace {
 using mikan::Vertex;
@@ -40,6 +45,7 @@ struct Answer {
   enum Kind { distances, negative_cycle, timeout, unsupported } kind = distances;
   std::vector<Weight> distance; // far for an unreachable vertex
   std::uint64_t arc_scans = 0;  // baselines only
+  mikan::SolverStats stats{};
 };
 
 struct Instance {
@@ -307,17 +313,25 @@ template <class F> Solver library(const char* name, F solve) {
             const auto graph = in.graph; // a cold adjacency index for every run
             mikan::SolverResult result;
             time = seconds([&] { result = solve(graph, in.source); });
-            return from_labels(result.sssp);
+            auto answer = from_labels(result.sssp);
+            answer.stats = result.stats;
+            return answer;
           }};
 }
 
-std::vector<Solver> solvers() {
-  std::vector<Solver> all{
+std::vector<Solver> common_solvers() {
+  return {
       baseline("bellman-ford", bellman_ford),
       baseline("spfa", spfa),
       baseline("bfct", [](const mikan::DirectedGraph& g, Vertex s, Clock::time_point end) { return bfct(g, s, end); }),
       baseline("goldberg-radzik", goldberg_radzik),
-      library("verified", [](const mikan::DirectedGraph& g, Vertex s) { return mikan::shortest_paths(g, s); }),
+      library("verified", mikan::shortest_paths),
+  };
+}
+
+std::vector<Solver> solvers() {
+  auto all = common_solvers();
+  all.insert(all.end(), {
       library("mikan-cpp",
               [](const mikan::DirectedGraph& g, Vertex s) { return mikan::reference::shortest_paths(g, s); }),
       // BFCT with a budget of 2 m bits(n) arc scans proposes an order of the
@@ -352,7 +366,7 @@ std::vector<Solver> solvers() {
          });
          return from_labels(result.sssp);
        }},
-  };
+  });
 #ifdef MIKAN_DUONG
   // A direct implementation of arXiv:2609.05590. It rejects large weights.
   all.push_back({"duong", [](const Instance& in, Clock::time_point, double& time) {
@@ -603,27 +617,91 @@ void self_test(const std::vector<Solver>& all) {
   }
 }
 
+std::vector<Solver> paper_solvers() {
+  auto all = common_solvers();
+  const auto add_split = [&](const char* name, mikan::detail::Split split) {
+    all.push_back(library(name, [split](const mikan::DirectedGraph& g, Vertex s) {
+      return mikan::detail::scaling_only(g, s, split);
+    }));
+  };
+  add_split("aligned", mikan::detail::Split::aligned);
+  add_split("exact", mikan::detail::Split::exact);
+  add_split("local", mikan::detail::Split::local);
+  all.push_back(library("aligned-public", mikan::reference::aligned_shortest_paths));
+#ifdef MIKAN_CASSIS
+  all.push_back(library("cassis", cassis_paper_instance));
+#endif
+  return all;
+}
+
+// Trial zero warms each solver. Rotate the first solver on later trials.
+// Each call gets an edge list with no precomputed adjacency index. Compare
+// to the checked-in generated solver after stopping the clock.
+void paper_benchmark(const std::vector<Solver>& all, const std::string& only, double limit, int trials) {
+  std::printf("family,n,m,solver,trial,status,seconds,scales,calls,depth,divisions,retries,"
+              "heavy,tolerated,wide,skipped,middle,inner_rounds,middle_rounds,outer_rounds,saved_bits\n");
+  const auto timeout = std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(limit));
+  bool found = false;
+  for (const std::string family : {"dag", "spoked", "priced", "cycle", "large", "lattice", "lattice-odd"}) {
+    if (!only.empty() && only != family) continue;
+    found = true;
+    const Instance in{family, paper_inputs::sample_graph(family)};
+    const auto expected = from_labels(mikan::shortest_paths(mikan::DirectedGraph(in.graph), 0).sssp);
+    std::vector<bool> timed_out(all.size());
+    for (int trial = 0; trial <= trials; ++trial) {
+      for (std::size_t i = 0; i < all.size(); ++i) {
+        const auto j = (i + trial) % all.size();
+        if (timed_out[j]) continue;
+        double time;
+        const auto answer = all[j].run(in, Clock::now() + timeout, time);
+        timed_out[j] = answer.kind == Answer::timeout;
+        if (!timed_out[j] && !same(expected, answer))
+          throw std::runtime_error("different answers on " + family + " from " + all[j].name);
+        const char* status = timed_out[j] ? "timeout" :
+                             answer.kind == Answer::distances ? "distances" : "negative-cycle";
+        const auto& s = answer.stats;
+        std::printf("%s,%zu,%zu,%s,%d,%s,%.9f", family.c_str(), in.graph.vertex_count(),
+                    in.graph.edge_count(), all[j].name, trial, status, time);
+        for (auto value : {s.integer_scales, s.recursion_calls, s.max_recursion_depth, s.batch_divisions,
+                           s.batch_retries, s.batch_heavy, s.batch_tolerated, s.batch_wide_cuts,
+                           s.batch_skipped, s.batch_middle_merges, s.band_inner_rounds,
+                           s.batch_middle_rounds, s.band_outer_rounds})
+          std::printf(",%llu", static_cast<unsigned long long>(value));
+        std::printf(",%u\n", s.saved_scale_bits);
+        std::fflush(stdout);
+      }
+    }
+  }
+  if (!found) throw std::invalid_argument("unknown paper input " + only);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
   try {
     double limit = 30;
-    bool quick = false;
+    bool quick = false, paper = false;
     std::string only, chosen;
     for (int i = 1; i < argc; ++i) {
       const std::string arg = argv[i];
       if (arg == "--quick") quick = true;
+      else if (arg == "--paper") paper = true;
       else if (arg == "--limit" && i + 1 < argc) limit = std::atof(argv[++i]);
       else if (arg == "--only" && i + 1 < argc) only = argv[++i];
       else if (arg == "--solvers" && i + 1 < argc) chosen = "," + std::string(argv[++i]) + ",";
-      else throw std::runtime_error("usage: benchmark_practical [--quick] [--limit SECONDS] [--only FAMILY] [--solvers A,B]");
+      else throw std::runtime_error("usage: benchmark_practical [--quick] [--paper] [--limit SECONDS] [--only FAMILY] [--solvers A,B]");
     }
-    auto all = solvers();
-    self_test(all);
+    auto all = paper ? paper_solvers() : solvers();
+    if (!paper) self_test(all);
     if (!chosen.empty())
       all.erase(std::remove_if(all.begin(), all.end(),
                                [&](const Solver& s) { return chosen.find("," + std::string(s.name) + ",") == std::string::npos; }),
                 all.end());
+    if (all.empty()) throw std::invalid_argument("no matching solvers");
+    if (paper) {
+      paper_benchmark(all, only, limit, quick ? 1 : 5);
+      return 0;
+    }
     std::printf("family,n,m,solver,status,seconds,runs,arc_scans\n");
     const std::vector<std::size_t> sizes = quick ? std::vector<std::size_t>{1 << 10, 1 << 12}
                                                  : std::vector<std::size_t>{1 << 14, 1 << 16, 1 << 18};
