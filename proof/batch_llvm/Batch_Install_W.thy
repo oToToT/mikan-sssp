@@ -93,14 +93,14 @@ lemma seed_put:
 context seed_rows
 begin
 
-lemma wseed_install_result:
+lemma wseed_install_overwrite:
   assumes j: "j \<le> length vs" "j \<le> N"
     and fit: "length to + N < max_snat LENGTH('l::len2)" "N+1 < max_snat LENGTH('l)"
-  shows "wseed_install TYPE('l) vs j N st' to' mass'
+  shows "wseed_install TYPE('l) vs j N st' to' (mass @ [old,Suc N])
     \<le> SPECT (emb (\<lambda>x. x = (st @ [length to+j,length to+N], to @ seed_patch vs j extra, mass @ [Suc j,Suc N]))
               (lift_acost ((j+7) *m Kseed_install)))"
 proof -
-  have idx: "N < length st'" "N+1 < length st'" "N < length mass'" by (simp_all add: csr(1) len(1))
+  have idx: "N < length st'" "N+1 < length st'" "N < length (mass @ [old,Suc N])" by (simp_all add: csr(1) len(1))
   have hi: "length to+j < max_snat LENGTH('l)" "j+1 < max_snat LENGTH('l)" using j fit by arith+
   have spare: "j \<le> length extra" by (simp only: len(2) j(2))
   note off = nth_K[OF idx(1) seed_install_parts(1), unfolded old_offset[OF order_refl] csr(3)]
@@ -117,6 +117,8 @@ proof -
     apply (rule spec_retK)
     by (simp add: list_update_append csr(1) len(1))
 qed
+
+lemmas wseed_install_result = wseed_install_overwrite[where old="Suc count"]
 
 lemmas wseed_install_llvm =
   llvm_costed_refinement[OF wseed_install_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wseed_install_result]
