@@ -85,7 +85,6 @@ session Mikan_Word_Ops in ram_llvm = Mikan_RAM +
   "
   options [browser_info = false]
   theories
-    Exec_W
     Finish_W
     Shape_W
 
