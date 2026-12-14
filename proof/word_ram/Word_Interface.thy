@@ -1,6 +1,6 @@
 section \<open>Edge lists and answers in word-addressed memory\<close>
 theory Word_Interface
-  imports "Mikan_RAM_Program.Machine_Code" "Mikan_Execution.Read_Witness"
+  imports Machine_Code "Mikan_LLVM_Run.Read_Witness"
 begin
 hide_const (open) Correctness.cost
 

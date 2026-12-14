@@ -2,7 +2,7 @@
 
 This is an optional native build of the current aligned solver. It
 exports the 1024-bit instance of
-[`wcycle_entry_impl`](../proof/cycle_entry/Cycle_Entry.thy). The CMake
+[`wcycle_entry_impl`](../proof/cycle/Cycle_Entry.thy). The CMake
 library continues to use its checked-in baseline.
 
 Run these commands at the repository root. The proof setup needs Git
@@ -11,7 +11,7 @@ with support for opaque LLVM pointers and C integers of 128 bits.
 
 ```sh
 proof/setup.sh
-proof/build.sh Mikan_Witness_ABI
+proof/build.sh Mikan_LLVM_Run
 native/export.sh
 native/link_cli.sh
 python3 native/check_cli.py tools/mikan-llvm/mikan_witness --random 1024
@@ -57,10 +57,10 @@ have strictly smaller mean.
 
 ## Scope
 
-The Isabelle theorem [`input64_llvm`](../proof/witness_abi/Witness_ABI.thy)
+The Isabelle theorem [`input64_llvm`](../proof/llvm_run/Witness_ABI.thy)
 is about the timed shallow LLVM semantics. Its program takes the array
 length as a represented argument. The corollary
-[`input64_execution`](../proof/execution/Witness_Run.thy) starts the same
+[`input64_execution`](../proof/llvm_run/Witness_Run.thy) starts the same
 program with the encoded input in one block, or a null pointer and empty
 memory for an empty list, and bounds the charges of that execution.
 The [RAM execution theorem](../proof/word_ram/Machine_Run.thy) concerns
@@ -78,7 +78,7 @@ form an acyclic graph, so they could be inlined. Only explicit calls are
 charged as calls in the proof.
 
 A native allocation must pass a truncate-and-extend comparison before
-the 64-bit allocator sees its count. The [allocation lemmas](../proof/witness_abi/Mikan_Alloc_Width.thy)
+the 64-bit allocator sees its count. The [allocation lemmas](../proof/llvm_run/Mikan_Alloc_Width.thy)
 prove the arithmetic and four extra instruction charges of this guard
 when the count fits. The C runtime also checks the byte count. The export
 transformations, compiler, linking, host memory and stack limits, allocator

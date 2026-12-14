@@ -1,6 +1,6 @@
 section \<open>Flat words for array elements and handles\<close>
 theory Word_Cells
-  imports "Mikan_Array_Memory.Read_Block"
+  imports "Mikan_Word_Ops.Read_Block"
 begin
 
 text \<open>Words and products of words are the value types of the target

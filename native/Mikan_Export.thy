@@ -1,5 +1,5 @@
 theory Mikan_Export
-  imports "Mikan_Witness_ABI.Witness_ABI"
+  imports "Mikan_LLVM_Run.Witness_ABI"
 begin
 
 declare cycle_abi_def[llvm_code] wregion_impl_def[llvm_inline]

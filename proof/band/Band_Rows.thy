@@ -1,6 +1,6 @@
 section \<open>The band correction oracle on word rows\<close>
 theory Band_Rows
-  imports Band_Budget "Mikan_Adaptive.Staged_SSSP"
+  imports Band_Budget "Mikan_Scaling_Model.Staged_SSSP"
 begin
 
 text \<open>

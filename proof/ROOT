@@ -1,556 +1,106 @@
 chapter Mikan
 
 session Mikan_Spec in spec = HOL +
-  description "Shortest paths and reachable negative cycles."
+  description "The shortest-path contract."
   theories SSSP_Spec
 
 session Mikan_Math in math = Mikan_Spec +
-  description "Input compaction, graph algorithms, bounded trials and merge correctness."
+  description "Potentials, balls, heaps, Dijkstra and recursion costs as mathematics."
   sessions "HOL-Library"
-  theories Input_Graph Ball_Budget Potential_Model
+  theories Ball_Budget Input_Graph Potential_Model
 
-session Mikan_Residue in residue = Mikan_Math +
-  description "Scaling on unbounded integers and the final heap pass."
-  theories Adaptive_Heap
+session Mikan_Scaling_Model in scaling_model = Mikan_Math +
+  description "Scaling on unbounded integers, budgeted searches and compaction of public inputs."
+  theories Budgeted_Trials Reconstruction_Potential Staged_Public
 
-session Mikan_Staged in staged = Mikan_Residue +
-  description "Budgeted searches, padded covers and the reconstruction potential."
-  theories Reconstruction_Potential Budgeted_Trials
-
-session Mikan_Adaptive in adaptive = Mikan_Staged +
-  description "Signed rows, label recovery and compaction for public inputs."
-  theories Staged_Public
-
-session Mikan_Band in band = Mikan_Adaptive +
-  description "Fallback recursion, correctness and the charge for a band subtree."
+session Mikan_Band in band = Mikan_Scaling_Model +
+  description "Band recursion, cut plans, recursive execution and merge charges."
   sessions "List-Index"
-  theories Band_Bill
+  theories Deep_Local_Cuts Deep_Recursion Nested_Accounting
 
-session Mikan_Deep in deep = Mikan_Band +
-  description "Cut plans, flat divisions, recursive execution and merge charges."
-  theories Deep_Recursion Deep_Local_Cuts Nested_Accounting
+session Mikan_Grid_Model in grid_model = Mikan_Band +
+  description "The two-grid solver in HOL: correctness, charges and integer budgets."
+  theories Aligned_Queue Region_Clock
 
-session Mikan_Batch in batch = Mikan_Deep +
-  description "Seeded balls, removal traces and the charge for a cut."
-  theories Batch_Merges Nested_Decision
-
-session Mikan_Batch_Grids in batch_grids = Mikan_Batch +
-  description "Two widths, local and seeded searches, discarded attempts and merge bounds."
-  theories Grid_Work
-
-session Mikan_Batch_Signed in batch_signed = Mikan_Batch_Grids +
-  description "Correctness on signed edge lists."
-  theories Grid_Public
-
-session Mikan_Batch_Total in batch_total = Mikan_Batch_Signed +
-  description "All correction charges in the original input parameters."
-  theories Grid_Input
-
-session Mikan_Region_Clock in region_clock = Mikan_Batch_Total +
-  description "Integer budgets for recursive calls in both grid regimes."
-  theories Region_Clock
-
-session Mikan_RAM in ram = Isabelle_LLVM_Time +
-  description "Counted operations for searches, readers, collection and heavy cuts."
-  sessions Mikan_Band
+session Mikan_Counted in counted = Mikan_Band +
+  description "Counted programs for searches, readers and heavy cuts."
   theories Heavy_RAM
 
-session Mikan_Word_Ops in ram_llvm = Mikan_RAM +
-  description "Timed LLVM refinement of the counted operations."
-  theories Trial_W
+session Mikan_Word_Ops in word_ops = Isabelle_LLVM_Time +
+  description "Word operations, loops and arrays in Isabelle-LLVM with Time."
+  sessions Mikan_Counted
+  theories Read_Block Trial_W
 
-session Mikan_Batch_Gridwords in batch_gridwords = Mikan_Word_Ops +
-  description "Computing the two grids, the graph threshold and the region test."
-  sessions Mikan_Batch_Grids
-  theories Nested_Grids_W
+session Mikan_Reader in reader = Mikan_Word_Ops +
+  description "Grid widths and timed readers of capped layers."
+  sessions Mikan_Grid_Model
+  theories Batch_Rows_W Nested_Grids_W Nested_Rank_W
 
-session Mikan_Batch_Veb in batch_veb = Mikan_Batch_Grids +
-  description "A van Emde Boas set and a bounded multiset priority queue."
-  theories Veb_Queue Aligned_Queue
+session Mikan_Ball_Search in ball_search = Mikan_Reader +
+  description "The aligned queue and timed ball searches, trials and collection."
+  theories Aligned_Init_W Nested_Live_W Veb_Collection_Loop
 
-session Mikan_Batch_LLVM in batch_llvm = Mikan_Batch_Gridwords +
-  description "Rows for a temporary source, trace filtering and the two-direction test."
-  theories Batch_Rows_W Batch_Slices_W
+session Mikan_Merge in merge = Mikan_Word_Ops +
+  description "The merge and the transfer of labels, counted and in LLVM."
+  theories Transfer_Cost
 
-session Mikan_Batch_Gridreader in batch_gridreader = Mikan_Batch_LLVM +
-  description "Reading a block from either grid up to a search cutoff."
-  theories Capped_Reader_W
+session Mikan_Layers in layers = Mikan_Merge +
+  description "Merging a chain of layers."
+  theories Layer_Bill
 
-session Mikan_Nested_Reader in nested_reader = Mikan_Batch_Gridreader +
-  description "A two-width decision from a partial trace of a seeded search."
-  theories Nested_Rank_W
+session Mikan_Local in local = Mikan_Ball_Search +
+  description "Local divisions and heavy endings."
+  sessions Mikan_Merge
+  theories Local_Call_W
 
-session Mikan_Batch_Vops in batch_vops = Mikan_Batch_Gridreader +
-  description "Timed LLVM insertion and deletion of an integer key."
-  sessions Mikan_Batch_Veb
-  theories Veb_Operations_W
+session Mikan_Division in division = Mikan_Local +
+  description "Clipping, splicing and walking a division."
+  theories Build_Division_W
 
-session Mikan_Batch_Vqsetup in batch_vqsetup = Mikan_Batch_Vops +
-  description "Address bounds, allocation, initialization and release of the queue."
-  theories Veb_Setup_W
+session Mikan_Batch in batch = Mikan_Division +
+  description "Batched restarts: targets, peels, removal and the driver."
+  theories Assemble_W
 
-session Mikan_Batch_Vball in batch_vball = Mikan_Batch_Vqsetup +
-  description "Budgeted ball searches, including the cost of resetting the queue."
-  theories Veb_Budget_W
+session Mikan_Call in call = Mikan_Batch +
+  description "One recursive call: schedule, budget and the regional solver."
+  sessions Mikan_Layers
+  theories Region_Solver
 
-session Mikan_Batch_Vseed in batch_vseed = Mikan_Batch_Vball +
-  description "Reusing search memory, installing seeds and retaining both traces."
-  sessions Mikan_Nested_Reader
-  theories Veb_Rows_W
+session Mikan_Correction in correction = Mikan_Call +
+  description "One correction with its work arrays."
+  theories Correction_Time
 
-session Mikan_Aligned_Init in aligned_init = Mikan_Batch_Vseed +
-  description "Linear initialization and release of reusable aligned search workspaces."
-  theories Aligned_Init_W
+session Mikan_Scaling in scaling = Mikan_Correction +
+  description "The scaling loop, the final heap pass and decoding."
+  theories Compact_Solver_W
 
-session Mikan_Batch_Vside in batch_vside = Mikan_Batch_Vseed +
-  description "From two local searches to a capped trial."
-  theories Veb_Pair_W
+session Mikan_Input in input = Mikan_Scaling +
+  description "Validation, reachability and compaction of the input."
+  theories Front_Volume_W Public_Input
 
-session Mikan_Batch_Vtrial in batch_vtrial = Mikan_Batch_Vside +
-  description "Budget doubling for a single centre."
-  theories Local_Cost_W
+session Mikan_Cycle in cycle = Mikan_Input +
+  description "The public solver and a minimum-mean cycle witness."
+  theories Cycle_Words
 
-session Mikan_Batch_Vcollect in batch_vcollect = Mikan_Batch_Vtrial +
-  description "Processing the ordered centres with a local trial."
-  theories Veb_Collection_Loop
+session Mikan_LLVM_Run in llvm_run = Mikan_Cycle +
+  description "Running the timed LLVM program on a concrete edge list."
+  theories Mikan_Alloc_Width Read_Witness
 
-session Mikan_Batch_Vdouble in batch_vdouble = Mikan_Batch_Vseed +
-  description "Doubling the budget of a seeded search."
-  theories Veb_Recover_W
+session Mikan_RAM_State in ram_state = Mikan_Word_Ops +
+  description "One array of words: cells, blocks and the step meter."
+  theories Meter_Arrays
 
-session Mikan_Batch_Vview in batch_vview = Mikan_Batch_Vdouble +
-  description "Filtering the retained records of a multi-source search."
-  theories Nested_Live_W
-
-session Mikan_Batch_Gridheavy in batch_gridheavy = Mikan_Local_Layout +
-  description "Constructing a heavy node from two full searches on either grid."
-  theories Thin_Records_W
+session Mikan_Word_RAM in word_ram = Mikan_LLVM_Run +
+  description "The word-RAM program, its run and its step count."
+  sessions Mikan_RAM_State
+  theories Packed_Solver
 
 session Mikan_Graph_Library in graph_library = Mikan_Spec +
   description "The contract agrees with the Isabelle Graph Library and its Bellman-Ford algorithm."
   sessions Graph_Algorithms_Dev
   theories Library_Agreement
 
-session Mikan_Merge_RAM in merge_ram = Mikan_Word_Ops +
-  description "Bucket closure, batched restrictions and the regional trial on word-sized data."
-  theories Exec_Mag
-
-session Mikan_Merge_LLVM in merge_llvm = Mikan_Merge_RAM +
-  description "Timed bucket closure, regional trial, label transfer and merge."
-  theories Merge_W
-
-session Mikan_Transfer_LLVM in transfer_llvm = Mikan_Merge_LLVM +
-  description "Timed transfers of labels to overlapping pieces and regional trials."
-  theories Transfer_Cost
-
-session Mikan_Local_Layout in local_layout = Mikan_Batch_Vcollect +
-  description "Stable selection and assembly of the local cuts."
-  theories Local_Output_W
-
-session Mikan_Local_Basis in local_basis = Mikan_Batch_Gridheavy +
-  description "Stable distribution of side cuts and auxiliary arrays."
-  sessions Mikan_Merge_LLVM
-  theories Side_RAM
-
-session Mikan_Local_Plan in local_plan = Mikan_Local_Basis +
-  description "Constructing a local plan, including both endings."
-  theories Local_Heavy_W Local_Side_W
-
-session Mikan_Local_Arrays in local_arrays = Mikan_Local_Plan +
-  description "Common storage, sorted cut lists and two-ended packing."
-  theories Deep_Scatter_W
-
-session Mikan_Chain_Pack in chain_pack = Mikan_Local_Arrays +
-  description "Moving mixed local cuts to their final positions."
-  theories Chain_Pack_W
-
-session Mikan_Local_Ends in local_ends = Mikan_Chain_Pack +
-  description "Size and source annotations of the local split."
-  sessions Mikan_Batch_Grids
-  theories Local_Center_W Local_Light_W
-
-session Mikan_Local_Call in local_call = Mikan_Local_Ends +
-  description "A costed layout of a single capped division step."
-  theories Local_Call_W
-
-session Mikan_Clip in clip = Mikan_Local_Call +
-  description "Copying the rows that belong to an inherited exact set."
-  theories Expand_W
-
-session Mikan_Divide in divide = Mikan_Clip +
-  description "Recursive depth-first traversal of padded and exact rows."
-  theories Walk_W
-
-session Mikan_Walk in walk = Mikan_Divide +
-  description "Correctness and total time for the recursive local division."
-  sessions Mikan_Batch_Grids
-  theories Walk_Bill
-
-session Mikan_Frontier in frontier = Mikan_Walk +
-  description "Exact buffer size, leaf numbering and complete word-level division."
-  sessions Mikan_Batch_Grids
-  theories Build_Division_W
-
-session Mikan_Targets in targets = Mikan_Frontier +
-  description "Exact majority tests and compact target selection from a division."
-  theories Examine_W
-
-session Mikan_Peel_View in peel_view = Mikan_Targets +
-  description "Materializing both peel boundaries or both heavy traces after a search."
-  sessions Mikan_Batch_Vview
-  theories Batch_Visit_W
-
-session Mikan_Removal in removal = Mikan_Peel_View +
-  description "Charging a sequence of target visits to the volume removed."
-  theories Batch_Node_W
-
-session Mikan_Transition in transition = Mikan_Removal +
-  description "Acceptance, restarting and the final heavy node."
-  theories Batch_Transition_W
-
-session Mikan_Driver in driver = Mikan_Transition +
-  description "The loop over all remainders, with the recursive division in the loop body."
-  theories Driver_Rate
-
-session Mikan_Wide_Order in wide_order = Mikan_Driver +
-  description "Ordering the saved wide cuts for both levels of the merge."
-  theories Split_Buffer_W
-
-session Mikan_Wide_Build in wide_build = Mikan_Wide_Order +
-  description "Constructing and charging the two wide layouts."
-  theories Assemble_W
-
-session Mikan_Layer_Ops in layer_ops = Mikan_Transfer_LLVM +
-  description "Computing the active band, target intersections and source indices."
-  theories Prepare_Layer_W Route_Layer_W
-
-session Mikan_Layer_Join in layer_join = Mikan_Layer_Ops +
-  description "A merge with explicit charges that preserves its sources."
-  theories Keep_Join_W Pop_Source_W
-
-session Mikan_Layer_Step in layer_step = Mikan_Layer_Join +
-  description "Descending to the bottom band and returning through its enclosing layers."
-  theories Descend_W
-
-session Mikan_Layer_Chain in layer_chain = Mikan_Layer_Step +
-  description "Two and three merges on a shared table of child potentials."
-  theories Close_Levels_W
-
-session Mikan_Layer_Model in layer_model = Mikan_Layer_Chain +
-  description "The timed merge sequence realizes the mathematical chain of peels."
-  sessions Mikan_Deep
-  theories Layer_Bill
-
-session Mikan_Region_Base in region_base = Mikan_Wide_Build +
-  description "Joint environment for recursive execution on signed graphs."
-  sessions Mikan_Layer_Model Mikan_Batch_Total
-  theories Region_Base
-
-session Mikan_Child_Loop in child_loop = Mikan_Region_Base +
-  description "Calling the solver on a vector of children and preparing exact rows."
-  theories Node_Table
-
-session Mikan_Node_Schedule in node_schedule = Mikan_Child_Loop +
-  description "Successful and failed child tables and the two possible schedules."
-  theories Resolve_W
-
-session Mikan_Run_Node in run_node = Mikan_Node_Schedule +
-  description "A merge node with recursive callbacks and linear memory ownership."
-  theories Node_Credit
-
-session Mikan_Node_Dispatch in node_dispatch = Mikan_Run_Node +
-  description "Reusing the inner result at the unique residual child of the wide node."
-  theories Dispatch_W
-
-session Mikan_Schedule_Cost in schedule_cost = Mikan_Node_Dispatch +
-  description "Charging the concrete schedules to the correction tree."
-  theories Schedule_Cost
-
-session Mikan_Solve_Shape in solve_shape = Mikan_Schedule_Cost +
-  description "Executing a small split or a residual followed by the three wide merges."
-  theories Solve_Shape_W
-
-session Mikan_Split_Node in split_node = Mikan_Solve_Shape +
-  description "Producing the two possible recursive shapes in shared scratch memory."
-  theories Split_Node_W
-
-session Mikan_Drive_Node in drive_node = Mikan_Split_Node +
-  description "Running and releasing a complete sequence of divisions."
-  theories Drive_Node_W
-
-session Mikan_Call_Parameters in call_parameters = Mikan_Drive_Node +
-  description "Machine parameters for one recursive region."
-  theories Call_Parameters_W
-
-session Mikan_Prepare_Call in prepare_call = Mikan_Call_Parameters +
-  description "Building a shape and returning the graph arrays to the recursive call."
-  theories Prepare_Call_W
-
-session Mikan_Call_Time in call_time = Mikan_Prepare_Call +
-  description "Restoring scratch memory and pricing the recursive schedules."
-  theories Call_Time
-
-session Mikan_Node_Action in node_action = Mikan_Call_Time +
-  description "Choosing, building and executing the recursive node."
-  theories Node_Action_W
-
-session Mikan_Node_Budget in node_budget = Mikan_Node_Action +
-  description "One recursive node with the children prepaid by the correction tree."
-  theories Node_Budget
-
-session Mikan_Region_Words in region_words = Mikan_Node_Budget +
-  description "A polynomial bound on every word in the regional solver."
-  sessions Mikan_Region_Clock
-  theories Region_Words
-
-session Mikan_Region_Step in region_step = Mikan_Region_Words +
-  description "Payment for a recursive step from its subtree."
-  theories Region_Step
-
-session Mikan_Region_Program in region_program = Mikan_Region_Step +
-  description "Running a signed trial and choosing the recursive correction."
-  theories Region_Program_W
-
-session Mikan_Region_Rec in region_rec = Mikan_Region_Program +
-  description "Closing the recursive call in the LLVM and cost semantics."
-  theories Region_Rec_W
-
-session Mikan_Region_Solver in region_solver = Mikan_Region_Rec +
-  description "Correctness and time of the recursive solver with shared working memory."
-  theories Region_Solver
-
-session Mikan_Scratch_Alloc in scratch_alloc = Mikan_Region_Solver +
-  description "Allocation and disposal of scratch storage for one correction."
-  sessions Mikan_Aligned_Init
-  theories Scratch_Alloc_W
-
-session Mikan_Scratch_Time in scratch_time = Mikan_Scratch_Alloc +
-  description "Linear allocation and disposal of all three workspaces."
-  theories Scratch_Time
-
-session Mikan_Level_Table in level_table = Mikan_Scratch_Time +
-  description "Computing the table of bit lengths and the grid size."
-  theories Level_Table_W
-
-session Mikan_Pad_Rows in pad_rows = Mikan_Level_Table +
-  description "Padded copies of the compact rows."
-  theories Pad_Rows_W
-
-session Mikan_Correction_Size in correction_size = Mikan_Pad_Rows +
-  description "Computing all storage lengths from the compact graph."
-  theories Correction_Size_W
-
-session Mikan_Correction_Rows in correction_rows = Mikan_Correction_Size +
-  description "Constructing the graph views for the local, seeded and signed searches."
-  theories Correction_Rows_W
-
-session Mikan_Correction in correction = Mikan_Correction_Rows +
-  description "Allocating, running and releasing a complete correction."
-  theories Correction_W
-
-session Mikan_Correction_Time in correction_time = Mikan_Correction +
-  description "A time bound for a correction beginning with packed arrays."
-  theories Correction_Time
-
-session Mikan_Final_Heap in finish_heap = Mikan_Correction_Time +
-  description "The binary heap for the final shortest-path pass at arbitrary word width."
-  theories Final_Heap_W
-
-session Mikan_Final_Dijkstra in final_dijkstra = Mikan_Final_Heap +
-  description "A timed final heap pass on nonnegative reduced costs."
-  theories Final_Dijkstra_W
-
-session Mikan_Scaling_Edges in scaling_edges = Mikan_Final_Dijkstra +
-  description "Word arithmetic for capped edge costs and the price update."
-  theories Scaling_Edges_W
-
-session Mikan_Scaling_Rows in scaling_rows = Mikan_Scaling_Edges +
-  description "Price bounds and word sizes for scaling on compact rows."
-  theories Scaling_Rows
-
-session Mikan_Scale_Step in scale_step = Mikan_Scaling_Rows +
-  description "One round of signed scaling with its cost and memory ownership."
-  theories Scale_Step_W
-
-session Mikan_Final_Decode in final_decode = Mikan_Scale_Step +
-  description "Scaling input weights and decoding final distances on signed words."
-  theories Final_Decode_W
-
-session Mikan_Final_Conditions in final_conditions = Mikan_Final_Decode +
-  description "Word bounds for the last nonnegative pass and residue decoding."
-  theories Final_Conditions
-
-session Mikan_Compact_Solver in compact_solver = Mikan_Final_Conditions +
-  description "The complete signed solver on compact arrays."
-  theories Compact_Solver_W
-
-session Mikan_Front_RAM in front_ram = Mikan_Compact_Solver +
-  description "Counted input validation, search, compaction and residue scanning."
-  theories Front_RAM
-
-session Mikan_Front_Arrays in front_arrays = Mikan_Front_RAM +
-  description "Growable stacks and adjacency arrays for the public input."
-  theories Front_Arrays_W
-
-session Mikan_Front_Edges in front_edges = Mikan_Front_Arrays +
-  description "Keeping one minimum weight per ordered pair in linear time."
-  theories Front_Edges_W
-
-session Mikan_Front_DFS in front_dfs = Mikan_Front_Edges +
-  description "A mark array and a stack for search in input order."
-  theories Front_DFS_W
-
-session Mikan_Front_Prepare in front_prepare = Mikan_Front_DFS +
-  description "The reachable component in discovery order."
-  theories Front_Prepare_W
-
-session Mikan_Front_Restore in front_restore = Mikan_Front_Prepare +
-  description "Returning distance labels to their original indices."
-  theories Front_Restore_W
-
-session Mikan_Front_Rows in front_rows = Mikan_Front_Restore +
-  description "Building forward and reverse rows and permuting the arc costs."
-  theories Front_Rows_W
-
-session Mikan_Front_Pack in front_pack = Mikan_Front_Rows +
-  description "Stable adjacency rows with original edge indices."
-  theories Front_Pack_W
-
-session Mikan_Front_Arcs in front_arcs = Mikan_Front_Pack +
-  description "Writing certificate records in row order."
-  theories Front_Arcs_W
-
-session Mikan_Front_Trim in front_trim = Mikan_Front_Arcs +
-  description "Signed and unsigned arithmetic for the adaptive shift."
-  theories Front_Trim_W
-
-session Mikan_Front_Cert in front_cert = Mikan_Front_Trim +
-  description "A single pass over the edge list to find a valid bit shift."
-  theories Front_Cert_W
-
-session Mikan_Front_Volume in front_volume = Mikan_Front_Cert +
-  description "Input weight, row degrees and total volume."
-  theories Front_Volume_W
-
-session Mikan_Public_Input in public_input = Mikan_Front_RAM +
-  description "A single polynomial word bound for all input arrays and price updates."
-  theories Public_Input
-
-session Mikan_Public_Algorithm in public_algorithm = Mikan_Front_Volume +
-  description "The full edge-list program with separate buffers for all live arrays."
-  theories Public_Algorithm_W
-
-session Mikan_Public_Core in public_core = Mikan_Public_Algorithm +
-  description "Time for all steps on the reachable component."
-  sessions Mikan_Public_Input
-  theories Public_Core
-
-session Mikan_Public_Entry in public_entry = Mikan_Public_Core +
-  description "Timed refinement of the complete public search."
-  theories Public_Entry
-
-session Mikan_Public_Rate in public_rate = Mikan_Public_Entry +
-  description "The logarithmic time bound in the original input parameters."
-  theories Public_Rate
-
-session Mikan_Public_Words in public_words = Mikan_Public_Rate +
-  description "Polynomial arithmetic and address bounds on the word RAM."
-  theories Public_Words
-
-session Mikan_Cycle_Walks in cycle_walks = Mikan_Public_Words +
-  description "A negative simple cycle from a failed test on reduced costs."
-  theories Cycle_Walks
-
-session Mikan_Cycle_Threshold in cycle_threshold = Mikan_Cycle_Walks +
-  description "At most two correction attempts per bit suffice to find a near-critical price."
-  theories Cycle_Threshold
-
-session Mikan_Cycle_Price in cycle_price = Mikan_Cycle_Threshold +
-  description "Word lengths for prices and near-critical costs."
-  theories Cycle_Price
-
-session Mikan_Cycle_Probe in cycle_probe = Mikan_Cycle_Price +
-  description "Timed row transformations for testing a smaller threshold."
-  theories Cycle_Probe_W
-
-session Mikan_Cycle_Attempt in cycle_attempt = Mikan_Cycle_Probe +
-  description "One correction attempt with a variable distance threshold."
-  theories Cycle_Attempt_W
-
-session Mikan_Cycle_Loop in cycle_loop = Mikan_Cycle_Attempt +
-  description "Two correction attempts per bit in a timed LLVM loop."
-  theories Cycle_Loop_W
-
-session Mikan_Cycle_Search in cycle_search = Mikan_Cycle_Loop +
-  description "Iterative search for a back edge in the critical rows."
-  theories Cycle_Search
-
-session Mikan_Cycle_Step in cycle_step = Mikan_Cycle_Search +
-  description "Timed search steps on a dynamic stack and two scratch arrays."
-  theories Cycle_Step_W
-
-session Mikan_Cycle_Find in cycle_find = Mikan_Cycle_Step +
-  description "Linear time for an array of cycle edge indices."
-  theories Cycle_Find_W
-
-session Mikan_Cycle_Rows in cycle_rows = Mikan_Cycle_Find +
-  description "A minimum-mean negative cycle on packed rows."
-  theories Cycle_Lift
-
-session Mikan_Cycle_Output in cycle_output = Mikan_Cycle_Rows +
-  description "Returning a sized array of original arcs."
-  theories Cycle_Output_W
-
-session Mikan_Cycle_Entry in cycle_entry = Mikan_Cycle_Output +
-  description "A public SSSP function with a sized cycle witness."
-  theories Cycle_Entry
-
-session Mikan_Cycle_Rate in cycle_rate = Mikan_Cycle_Entry +
-  description "Recovering a certificate within the SSSP time bound."
-  theories Cycle_Words
-
-session Mikan_Witness_ABI in witness_abi = Mikan_Cycle_Rate +
-  description "A 1024-bit entry point for all 64-bit inputs with explicit credit constants."
-  theories Witness_ABI Mikan_Alloc_Width
-
-session Mikan_Array_Memory in array_memory = Mikan_Word_Ops +
-  description "Preparing an array, reading its final block and recovering its credits."
-  theories Read_Block
-
-session Mikan_Execution in execution = Mikan_Witness_ABI +
-  description "Running the timed word program on a concrete edge list."
-  sessions Mikan_Array_Memory
-  theories Read_Witness
-
-session Mikan_RAM_State in ram_state = Mikan_Array_Memory +
-  description "Flat words for array elements and handles."
-  theories RAM_Arithmetic RAM_Arrays
-
-session Mikan_RAM_Program in ram_program = Mikan_Cycle_Entry +
-  description "A word-addressed implementation of the timed LLVM solver."
-  sessions Mikan_RAM_State
-  theories Machine_Code
-
-session Mikan_Word_RAM in word_ram = Mikan_RAM_Program +
-  description "Edge lists and answers in word-addressed memory."
-  sessions Mikan_Execution
-  theories Machine_Run
-
-session Mikan_RAM_Meter in ram_meter = Mikan_RAM_State +
-  description "Accounting for pure evaluation and control on the word RAM."
-  theories Meter_Arrays
-
-session Mikan_Meter_Program in meter_program = Mikan_RAM_Program +
-  description "Charging the complete word program for evaluation and memory operations."
-  sessions Mikan_RAM_Meter
-  theories Metered_Code
-
-session Mikan_RAM_Time in meter_run = Mikan_Meter_Program +
-  description "Step bounds for the word program including evaluation."
-  sessions Mikan_Word_RAM
-  theories Packed_Solver
-
-session Mikan_Main in main = Mikan_RAM_Time +
+session Mikan_Main in main = Mikan_Word_RAM +
   description "The word-RAM and LLVM theorems, stated against the contract and the Graph Library."
   sessions Mikan_Graph_Library
   theories Mikan_Theorems

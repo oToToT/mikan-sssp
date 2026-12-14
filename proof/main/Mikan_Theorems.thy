@@ -1,6 +1,6 @@
 section \<open>The two theorems of the project\<close>
 theory Mikan_Theorems
-  imports "Mikan_RAM_Time.Packed_Solver" "Mikan_Graph_Library.Library_Agreement"
+  imports "Mikan_Word_RAM.Packed_Solver" "Mikan_Graph_Library.Library_Agreement"
 begin
 
 text \<open>Everything else in the project serves the two theorems at the end of this theory.
@@ -55,8 +55,10 @@ proof -
 qed
 
 text \<open>The word RAM. The input is n, the number of edges and the source in registers and
-  the edge triples in the first cells of an otherwise arbitrary memory. U counts loading
-  the input, evaluation, control, memory operations and writing the output.\<close>
+  the edge triples in the first cells of an otherwise arbitrary memory. The registers a
+  and k return the tag and the length of the cycle. The output occupies at most 3n
+  words. U counts loading the input, evaluation, control, memory operations and writing
+  the output.\<close>
 
 theorem mikan_word_ram:
   fixes u :: "'w::len2 flat_store"
@@ -67,7 +69,7 @@ theorem mikan_word_ram:
     "witness_contract n A s (packed_answer v n a k)"
     "library_contract n A s (packed_answer v n a k)"
     "ram_edges v (input_handle (length A)) (length A) = A"
-    "U < max_snat LENGTH('w)"
+    "unat k \<le> n" "3*n < max_snat LENGTH('w)" "U < max_snat LENGTH('w)"
     "real U \<le> 2^18 * (2 + real n + real (length A)
                   + 2^95 * 823294 * public_growth n (length A) (weight_bound A))"
   by (rule packed_word_ram[OF w r src]) (rule that, assumption+, erule witness_library, assumption+)

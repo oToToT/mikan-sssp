@@ -1,6 +1,6 @@
 section \<open>Executing band merges with concrete labels\<close>
 theory Band_Execution
-  imports Band_Levels "Mikan_Adaptive.Region_Trial" "List-Index.List_Index"
+  imports Band_Levels "Mikan_Scaling_Model.Region_Trial" "List-Index.List_Index"
 begin
 
 text \<open>
