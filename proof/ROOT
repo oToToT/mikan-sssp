@@ -542,4 +542,4 @@ session Mikan_RAM_Program in ram_program = Mikan_Cycle_Entry +
 session Mikan_Word_RAM in word_ram = Mikan_RAM_Program +
   description "Edge lists and answers in word-addressed memory."
   sessions Mikan_Execution Mikan_Active_Rate
-  theories Machine_Run
+  theories Machine_Charges
