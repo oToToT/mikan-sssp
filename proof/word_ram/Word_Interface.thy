@@ -203,6 +203,56 @@ proof -
        wpub_observe_def split: if_splits\<close>)
 qed
 
+type_synonym 'w reply_data = "1 word list \<times> 'w word list \<times> 'w word_edge list"
+
+definition reply_arrays :: "'w::len2 flat_store \<Rightarrow> nat \<Rightarrow> 'w ram_reply \<Rightarrow> 'w reply_data" where
+  "reply_arrays t n r = (case r of ((a,bs,ds),k,zs) \<Rightarrow>
+     (if unat a=3 then read_slots t bs n else [],
+      if unat a=3 then read_slots t ds n else [], read_slots t zs (unat k)))"
+
+lemma arrays_from_blocks:
+  fixes x :: "'w::len2 word_reply" and t :: "'w flat_store"
+  assumes mem: "materializes h t" and rep: "readable_reply h x" and rel: "reply_rel x r"
+    and c: "witness_contract n A s (read_witness h x)"
+  shows "reply_arrays t n r = (case x of ((a,bs,ds),k,zs) \<Rightarrow>
+     (if unat a=3 then read_block h bs else [],
+      if unat a=3 then read_block h ds else [], read_block h zs))"
+proof -
+  obtain a bs ds k p where x: "x=((a,bs,ds),k,p)"
+    by (cases x; rename_tac b c d; case_tac b; auto)
+  have r: "r=((a,word_handle bs,word_handle ds),k,word_handle p)"
+    using rel by (auto simp: x handle_rel_def rel_prod_conv)
+  have readable: "readable_block h bs" "readable_block h ds" "readable_block h p"
+    using rep by (simp_all add: x readable_reply_def)
+  note spec = c[unfolded x read_witness_def prod.case]
+  have len: "length (read_block h p) = unat k"
+    using cycle_count[OF spec] by (simp add: read_edges_def)
+  note edges = read_slots_match[OF mem readable(3) codec_edge, unfolded len]
+  show ?thesis
+  proof (cases "unat a=3")
+    case True
+    then have n: "length (read_block h bs) = n" "length (read_block h ds) = n"
+      using spec by (auto simp: witness_contract_def public_contract_def wpub_layout_def)
+    note marks = read_slots_match[OF mem readable(1) flag_codec, unfolded n(1)]
+    note dists = read_slots_match[OF mem readable(2) scalar_codec[OF order_refl], unfolded n(2)]
+    show ?thesis by (simp only: r x reply_arrays_def prod.case if_P[OF True] marks dists edges)
+  next
+    case False
+    show ?thesis by (simp only: r x reply_arrays_def prod.case if_not_P[OF False] edges)
+  qed
+qed
+
+definition decode_arrays ::
+    "'w::len2 word \<Rightarrow> 'w word \<Rightarrow> 'w reply_data \<Rightarrow> wpub_result \<times> nat \<times> arc list" where
+  "decode_arrays a k arrays = (case arrays of (bs,ds,zs) \<Rightarrow>
+     ((unat a, map to_bool bs, map sint ds), unat k,
+             map (\<lambda>(u,v,z). (unat u,unat v,sint z)) zs))"
+
+lemma ram_answer_arrays:
+  "ram_answer t n ((a,bs,ds),k,p) =
+    decode_arrays a k (reply_arrays t n ((a,bs,ds),k,p))"
+  by (simp add: ram_answer_def decode_arrays_def reply_arrays_def ram_edges_def split: if_splits)
+
 lemma read_ram_result:
   fixes t :: "'w::len2 flat_store" and r :: "'w word_reply"
   assumes mem: "materializes h t" and rep: "readable_reply h r" and rel: "reply_rel r u"
@@ -213,27 +263,17 @@ proof -
     by (cases r; rename_tac b c d; case_tac b; auto)
   have u: "u=((a,word_handle bs,word_handle ds),k,word_handle p)"
     using rel by (auto simp: r handle_rel_def rel_prod_conv)
-  have arrays: "readable_block h bs" "readable_block h ds" "readable_block h p"
-    using rep by (simp_all add: r readable_reply_def)
   note spec = c[unfolded r read_witness_def prod.case]
-  have len: "length (read_block h p) = unat k"
-    using cycle_count[OF spec] by (simp add: read_edges_def)
-  have edges: "ram_edges t (word_handle p) (unat k) = read_edges h p"
-    using read_slots_match[OF mem arrays(3) codec_edge]
-    by (simp only: len ram_edges_def read_edges_def)
+  note arrays = arrays_from_blocks[OF mem rep rel c, unfolded r u prod.case]
   show ?thesis
   proof (cases "unat a = 3")
     case True
-    then have n: "length (read_block h bs) = n" "length (read_block h ds) = n"
-      using spec by (auto simp: witness_contract_def public_contract_def wpub_layout_def)
-    note marks = read_slots_match[OF mem arrays(1) flag_codec, unfolded n(1)]
-    note dists = read_slots_match[OF mem arrays(2) scalar_codec[OF order_refl], unfolded n(2)]
     show ?thesis using spec
-      by (simp only: ram_answer_def u prod.case if_P[OF True] marks dists edges)
+      by (simp only: u ram_answer_arrays arrays if_P[OF True] decode_arrays_def prod.case read_edges_def)
   next
     case False
     show ?thesis using suppress_unused[OF spec False]
-      by (simp only: ram_answer_def u prod.case if_not_P[OF False] edges)
+      by (simp only: u ram_answer_arrays arrays if_not_P[OF False] decode_arrays_def prod.case list.map read_edges_def)
   qed
 qed
 
