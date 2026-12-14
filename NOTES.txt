@@ -33,6 +33,73 @@ O(log(2 + N^3 W/g)) levels for recovery. Both extensions would
 require changes to the word operations and the proofs. They leave
 the worst case g = 1 unchanged.
 
+An arbitrary cycle gcd and a common rounding offset (14 December)
+
+The dyadic cap above can also be avoided for odd factors. Better,
+it suffices to compare cycles inside light strongly connected
+components. This is a proposed variant, separate from the timed code.
+
+Work after reachability and compaction. Temporarily omit every edge
+of weight above N W. It cannot belong to a simple negative cycle.
+Keep only the edges internal to the SCCs of the remaining graph
+during scaling. In each SCC choose a root and let f be the path sums
+in an outward tree. Take g to be the gcd over all these internal
+edges of the absolute discrepancies w + f(u) - f(v). This is exactly
+the gcd of the light cycle weights. One direction telescopes. For
+the other, append the same return path from v to the root to both
+root-v walks defining a discrepancy. If g = 0, f is feasible on
+internal edges and scaling is unnecessary.
+
+Tree sums and discrepancies have magnitude O(N^2 W). Starting with
+the first nonzero discrepancy, reduce each new one modulo the current
+gcd, then apply Euclid. A change d -> d' costs O(1 + log(d/d'))
+because two remainder steps at least halve the argument until the
+last nonzero value. Total time is O(m + log(2 + N^2 W/g)), independent
+of the largest positive input weight. This is why the initial filter
+matters. We have unit-cost division.
+
+For g > 0 put P = 2N+1. Use the rational prefixes above. Ordinary
+scaling takes O(log(2 + N W/g)) levels. On success it gives prices p
+with p(v)-p(u) <= floor(P w/g) + 2. To get an exact feasible price
+on the internal edges, write z = (w + f(u) - f(v))/g and put
+
+  q(v) = p(v) + floor(-P f(v)/g).
+
+Then q(v) - q(u) <= P z + 2, since P z is integral. Choose one
+offset t modulo P avoiding -q(u)-1 and -q(u)-2 for every u. A mark
+array does this in linear time because 2N < P. Set
+
+  y(v) = f(v) + g floor((q(v)+t)/P).
+
+At u the remainder is at most P-3. Thus the floor can increase by
+at most z across the edge, which is precisely y(v)-y(u) <= w.
+
+Restore the light edges between components. Find true shortest
+distances from a virtual zero source by processing SCCs in
+topological order. In each use Dijkstra with weights w+y(u)-y(v)
+and seeds equal to incoming labels minus y. Undo the prices before
+propagating to the next SCC. Negative initial keys are harmless.
+These distances lie in [-(N-1) W, 0] and therefore price the omitted
+heavy edges too. Run one final Dijkstra from s on all original
+compact edges. These passes cost O((N+m') log(2+N)).
+
+When scaling fails, run the minimum-mean pass on just the internal
+edges with B = (3N+1) N^2 + 1 and the rational prefixes. The
+interval argument above applies, since every negative simple cycle survived
+and each has weight divisible by g. This costs O(log(2 + N^3 W/g))
+levels. Thus even two paths to the same vertex differing by one via
+a one-way join need not destroy the saving. The worst case still
+has g = 1.
+
+Small check. All 8^4 two-vertex graphs with each weight absent or
+one of -3, -2, 0, 1, 5, 8, 100, and 10,000 random graphs with up
+to seven vertices. Treat every vertex as reachable. Use Bellman-Ford
+for probes, sometimes failing when costs cease to be restricted.
+The sign, feasibility on all internal edges, light distances from
+the virtual source and the means of all simple cycles passing the
+critical-edge test agreed with separate checks. This tests the
+reduction only.
+
 A different deterministic choice for a wide cut
 
 Let G and g be the outer and inner widths, with 2g dividing G.
