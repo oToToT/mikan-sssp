@@ -109,10 +109,18 @@ under `tools/home`. The defaults are `MIKAN_ISABELLE_JOBS=2` and
 [replay.py](replay.py) checks every project theory from source without
 reading the incremental project heaps. It keeps the original session
 qualifiers and imports, and caches a parent with just the external
-libraries. The default for this run is eight threads. Set
+libraries. It requires proof checking (`quick_and_dirty` and
+`skip_proofs` are both false) and disables editor position reports
+with `pide_reports = false`. The default is eight threads. Set
 `MIKAN_ISABELLE_THREADS` to change it. The script writes its session
 description under `tools/mikan-replay`. A fresh checkout can use either
 build command immediately after setup.
+
+As one timing point, on the 10-core Apple M5 with 16 GB, replay of
+the 332 project theories at `80244f6edf33` with these options took
+539.65 seconds wall time including startup. This used cached external
+libraries. Dependency setup, a first build of those libraries and
+serialization of incremental project heaps are separate costs.
 
 ## Correctness and charges
 

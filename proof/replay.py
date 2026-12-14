@@ -47,6 +47,9 @@ def session_text():
         "  sessions Graph_Algorithms_Dev\n"
         '  theories "Graph_Algorithms_Dev.Bellman_Ford"\n\n'
         "session Mikan_Replay = Mikan_Replay_Libraries +\n"
+        # The fresh checker has no editor. Skip only position markup and
+        # require proofs even if the user has different editor preferences.
+        "  options [pide_reports = false, quick_and_dirty = false, skip_proofs = false]\n"
         "  sessions\n    " + "\n    ".join(sessions.values()) + "\n"
         "  theories\n    " + "\n    ".join(theories) + "\n"
     )
