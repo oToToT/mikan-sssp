@@ -126,8 +126,8 @@ session Mikan_Batch_Gridheavy in batch_gridheavy = Mikan_Local_Layout +
   description "Constructing a heavy node from two full searches on either grid."
   theories Thin_Records_W
 
-session Mikan_Graph_Library in graph_library = Mikan_Batch_Signed +
-  description "Returned answers agree with the Isabelle Graph Library and its Bellman-Ford algorithm."
+session Mikan_Graph_Library in graph_library = Mikan_Spec +
+  description "The contract agrees with the Isabelle Graph Library and its Bellman-Ford algorithm."
   sessions Graph_Algorithms_Dev
   theories Library_Agreement
 
@@ -549,3 +549,8 @@ session Mikan_RAM_Time in meter_run = Mikan_Meter_Program +
   description "Step bounds for the word program including evaluation."
   sessions Mikan_Word_RAM
   theories Packed_Solver
+
+session Mikan_Main in main = Mikan_RAM_Time +
+  description "The word-RAM and LLVM theorems, stated against the contract and the Graph Library."
+  sessions Mikan_Graph_Library
+  theories Mikan_Theorems

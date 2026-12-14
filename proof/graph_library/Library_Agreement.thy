@@ -32,6 +32,8 @@ text \<open>
 
   \<open>graph_answer_iff\<close> extends this comparison to complete answers, including
   the source and vertices outside the library's graph.
+  \<open>library_cycleI\<close> turns a negative closed walk of arcs into a closed vertex list of
+  negative weight in the library.
 \<close>
 
 subsection \<open>The library's view of the input\<close>
@@ -560,8 +562,64 @@ next
   show ?thesis by (cases r) (simp_all add: correct_shortest_paths_def graph_answer_def False nc label)
 qed
 
+subsection \<open>A reported cycle in the library's terms\<close>
+
+text \<open>A negative closed walk from a reachable vertex is given as a list of arcs. Its
+  vertices form a closed list of negative library weight, all of them library vertices.
+  The library weighs a pair by its cheapest arc, so the vertex list weighs no more than
+  the arcs. Such a walk also forces an arc out of the source, which is all the library
+  needs to have a graph.\<close>
+
+definition (in source_graph) closed_in_library :: "nat list \<Rightarrow> bool" where
+  "closed_in_library C \<longleftrightarrow> lib.weight C < 0 \<and> hd C = last C \<and> set C \<subseteq> set V"
+
+lemma (in source_graph) cycle_closed_in_library:
+  assumes reach: "SSSP_Spec.reachable es s v" and walk: "is_arc_walk es v zs v"
+    and neg: "walk_weight zs < 0"
+  shows "closed_in_library (walk_verts v zs)"
+proof -
+  have "lib.weight (walk_verts v zs) \<le> ereal (of_int (walk_weight zs))"
+    by (rule walk_verts_weight[OF walk reach])
+  also have "\<dots> < 0" using neg by (simp add: zero_ereal_def)
+  finally have light: "lib.weight (walk_verts v zs) < 0" .
+  have closed: "hd (walk_verts v zs) = last (walk_verts v zs)"
+    using last_walk_verts[OF walk] by simp
+  have "zs \<noteq> []" using neg by auto
+  then have inside: "set (walk_verts v zs) \<subseteq> set V" by (rule walk_verts_in_V[OF walk reach])
+  show ?thesis unfolding closed_in_library_def using light closed inside by blast
+qed
+
+lemma cycle_source_arc:
+  assumes reach: "SSSP_Spec.reachable es s v" and walk: "is_arc_walk es v zs v"
+    and neg: "walk_weight zs < 0"
+  shows "\<exists>b w. (s, b, w) \<in> set es"
+proof -
+  obtain p where p: "is_arc_walk es s p v"
+    using reach unfolding SSSP_Spec.reachable_def by blast
+  have whole: "is_arc_walk es s (p @ zs) v" using p walk by (auto simp: walk_append)
+  have "zs \<noteq> []" using neg by auto
+  then obtain e q where split: "p @ zs = e # q" by (cases "p @ zs") auto
+  obtain a b w where e: "e = (a, b, w)" by (cases e)
+  show ?thesis using whole unfolding split e by auto
+qed
+
+definition library_cycle :: "arc list \<Rightarrow> nat \<Rightarrow> arc list \<Rightarrow> bool" where
+  "library_cycle es s zs \<longleftrightarrow> (\<exists>b w. (s, b, w) \<in> set es) \<and>
+     (\<exists>v. source_graph.closed_in_library es s (walk_verts v zs))"
+
+theorem library_cycleI:
+  assumes reach: "SSSP_Spec.reachable es s v" and walk: "is_arc_walk es v zs v"
+    and neg: "walk_weight zs < 0"
+  shows "library_cycle es s zs"
+proof -
+  have arc: "\<exists>b w. (s, b, w) \<in> set es" by (rule cycle_source_arc[OF reach walk neg])
+  interpret G: source_graph es s by unfold_locales (rule arc)
+  show ?thesis unfolding library_cycle_def
+    using arc G.cycle_closed_in_library[OF reach walk neg] by blast
+qed
+
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms source_graph.contract_matches_library graph_answer_iff})
+  if null (Thm_Deps.all_oracles @{thms source_graph.contract_matches_library graph_answer_iff library_cycleI})
   then () else error "Unexpected oracle in the Graph Library comparison"
 \<close>
 
