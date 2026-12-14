@@ -4,8 +4,8 @@ theory Machine_Charges
 begin
 
 lemma machine_charges:
-  assumes w: "witness_width b n A s \<le> LENGTH('w::len2)" and pos: "1\<le>b"
-    and run: "machine_run TYPE('w) n A s = SUCC r T t"
+  assumes w: "witness_width b n A s \<le> LENGTH('w::len2)" and pos: "row_stride \<le> b"
+    and run: "machine_run TYPE('w) n A s f = SUCC r T t"
   shows "T \<le> charges (witness_credits n A s)"
 proof -
   obtain u x c h where src: "witness_run TYPE('w) n A s = SUCC u c h"
@@ -16,13 +16,13 @@ proof -
     by (rule le_less_trans[OF _ witness_fits(3)[OF w]])
        (unfold witness_space_def, intro mult_le_mono2 add_left_mono le(2))
   show ?thesis
-    apply (rule machine_simulation[OF w pos src(1) le(1) space])
+    apply (rule machine_simulation[OF w pos src(1) le(1) space, where f=f])
     using le(2) run by simp
 qed
 
 theorem machine_compact_time:
-  assumes w: "witness_width b n A s \<le> LENGTH('w::len2)" and pos: "1\<le>b"
-    and run: "machine_run TYPE('w) n A s = SUCC r T t" and valid: "valid_unbounded_input n A s"
+  assumes w: "witness_width b n A s \<le> LENGTH('w::len2)" and pos: "row_stride \<le> b"
+    and run: "machine_run TYPE('w) n A s f = SUCC r T t" and valid: "valid_unbounded_input n A s"
   obtains ns ord h where "unbounded_compaction n A s ns"
     "dfs_data.dfs A s = Some ([],rev ns,ord)" "h = unbounded_compaction.active_saved A ns"
     "real T \<le> (2^95 * 823294) * active_growth n (length A) (length ns)
@@ -41,8 +41,8 @@ proof -
 qed
 
 lemma machine_rejection_time:
-  assumes w: "witness_width b n A s \<le> LENGTH('w::len2)" and pos: "1\<le>b"
-    and run: "machine_run TYPE('w) n A s = SUCC r T t" and invalid: "\<not>valid_unbounded_input n A s"
+  assumes w: "witness_width b n A s \<le> LENGTH('w::len2)" and pos: "row_stride \<le> b"
+    and run: "machine_run TYPE('w) n A s f = SUCC r T t" and invalid: "\<not>valid_unbounded_input n A s"
   shows "T \<le> (33*n + 40*length A + 33)*823294"
   by (rule machine_charges[OF w pos run, unfolded invalid_witness_credits[OF invalid] cycle_total])
 

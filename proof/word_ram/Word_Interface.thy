@@ -16,16 +16,25 @@ definition input_store :: "'w::len2 itself \<Rightarrow> arc list \<Rightarrow> 
     starts = (\<lambda>_. 0), slots = (\<lambda>i. if unat i < length A then
       write_fields ((word_edges A::'w word_edge list) ! unat i) else [])\<rparr>"
 
-definition read_slots ::
-  "'w::len2 word_store \<Rightarrow> 'w handle_words \<Rightarrow> nat \<Rightarrow> 'a::ram_fields list" where
-  "read_slots t p n =
-     map (\<lambda>i. read_fields (slots t (ram_address t p (of_nat i)))) [0..<n]"
+text \<open>The input is laid down in the first rows of arbitrary memory.
+  Initializing the optional first block entry costs at most one write.\<close>
 
-definition ram_edges :: "'w::len2 word_store \<Rightarrow> 'w handle_words \<Rightarrow> nat \<Rightarrow> arc list" where
+definition flat_input :: "'w::len2 itself \<Rightarrow> arc list \<Rightarrow> ('w word \<Rightarrow> 'w word) \<Rightarrow> 'w flat_store" where
+  "flat_input TYPE('w) A f = \<lparr>
+    num_blocks = (if A=[] then 0 else 1), high_water = of_nat (length A),
+    ram_cells = write_rows 0 (length A)
+      (\<lambda>i. write_fields ((word_edges A::'w word_edge list)!i)) (f(cell_addr 1 0 := 0))\<rparr>"
+
+definition read_slots ::
+  "'w::len2 flat_store \<Rightarrow> 'w handle_words \<Rightarrow> nat \<Rightarrow> 'a::ram_fields list" where
+  "read_slots t p n =
+     map (\<lambda>i. field_load t (ram_address t p (of_nat i))) [0..<n]"
+
+definition ram_edges :: "'w::len2 flat_store \<Rightarrow> 'w handle_words \<Rightarrow> nat \<Rightarrow> arc list" where
   "ram_edges t p k = map (\<lambda>(u,v,w). (unat u,unat v,sint w))
                          (read_slots t p k :: 'w word_edge list)"
 
-definition ram_answer :: "'w::len2 word_store \<Rightarrow> nat \<Rightarrow> 'w ram_reply \<Rightarrow> wpub_result \<times> nat \<times> arc list" where
+definition ram_answer :: "'w::len2 flat_store \<Rightarrow> nat \<Rightarrow> 'w ram_reply \<Rightarrow> wpub_result \<times> nat \<times> arc list" where
   "ram_answer t n r =
     (case r of ((tag,bs,ds),k,zs) \<Rightarrow>
      ((unat tag, if unat tag=3 then
@@ -90,9 +99,52 @@ next
   qed
 qed
 
+lemma input_layout:
+  assumes fit: "rows_fit TYPE('w::len2) (length A)"
+  shows "layout (input_store TYPE('w) A) (flat_input TYPE('w) A f)"
+proof -
+  let ?s = "input_store TYPE('w) A"
+  let ?m = "flat_input TYPE('w) A f"
+  let ?v = "\<lambda>i. write_fields ((word_edges A::'w word_edge list)!i)::'w word list"
+  let ?f = "f(cell_addr 1 0 := 0)"
+  have top: "unat (frontier ?s) = length A"
+    by (simp add: input_store_def small_word[OF rows_index[OF fit]])
+  have sizes: "length (?v i) \<le> bank_count" for i by (simp add: edge_fields(2) bank_count_def)
+  have room: "unat (0::'w word) + length A \<le> length A" by simp
+  show ?thesis unfolding layout_def
+  proof (intro conjI allI impI)
+    show "allocated ?s = num_blocks ?m" "frontier ?s = high_water ?m"
+      by (simp_all add: input_store_def flat_input_def)
+    fix a :: "'w word" assume lo: "0 < unat a" and hi: "unat a \<le> unat (allocated ?s)"
+    have pos: "A\<noteq>[]" using lo hi by (auto simp: input_store_def split: if_splits)
+    have eq: "a=1" using lo hi pos by (simp add: word_unat_eq_iff input_store_def)
+    have bound: "unat (1::'w word) \<le> length A" using pos by simp
+    have keep: "write_rows (0::'w word) (length A) ?v ?f (cell_addr 1 0) = ?f (cell_addr 1 0)"
+      by (rule write_rows_keep[where xs="?v", OF fit room sizes bound zero_le disjI1[OF refl]])
+    show "ram_cells ?m (cell_addr a 0) = starts ?s a"
+      by (simp add: eq flat_input_def keep input_store_def)
+  next
+    fix a j assume hi: "unat a < unat (frontier ?s)" and j: "j < length (slots ?s a)"
+    have idx: "unat a < length A" using hi by (simp only: top)
+    have row: "slots ?s a = ?v (unat a)" by (simp add: input_store_def idx)
+    have offset: "unat a = unat (0::'w word) + unat a" by simp
+    have hit: "write_rows 0 (length A) ?v ?f (cell_addr a (Suc j)) = ?v (unat a) ! j"
+      by (rule write_rows_data[where xs="?v", OF fit room sizes idx offset j[unfolded row]])
+    show "ram_cells ?m (cell_addr a (Suc j)) = slots ?s a ! j"
+      by (simp add: flat_input_def hit row)
+  qed
+qed
+
+lemma input_state:
+  assumes fit: "rows_fit TYPE('w::len2) (length A)"
+  shows "materializes (array_memory (word_edges A::'w word_edge list)) (flat_input TYPE('w) A f)"
+  unfolding materializes_def stores_def
+  by (rule exI[where x="input_store TYPE('w) A"])
+     (simp only: input_table[OF rows_index[OF fit]] input_banks input_layout[OF fit] simp_thms)
+
 lemma read_slots_match:
-  fixes p :: "'a::{llvm_rep,ram_fields} ptr" and t :: "'w::len2 word_store"
-  assumes mem: "stores h t" and rep: "stored_block h p ys"
+  fixes p :: "'a::{llvm_rep,ram_fields} ptr" and t :: "'w::len2 flat_store"
+  assumes mem: "materializes h t" and rep: "stored_block h p ys"
     and codec: "word_codec TYPE('w) ((=)::'a \<Rightarrow> _)"
   shows "read_slots t (word_handle p) (length ys) = ys"
 proof (cases "ys=[]")
@@ -101,23 +153,26 @@ next
   case False
   obtain k where p: "p = PTR (block_root k)" and live: "in_heap (heap_blocks h) k (initial_values ys)"
     using rep False by (auto simp: stored_block_def in_heap_def)
-  have tab: "word_table (heap_blocks h) t" using mem unfolding stores_def by blast
-  have nth: "read_fields (slots t (ram_address t (word_handle p) (of_nat i))) = ys!i"
+  obtain s where tab: "word_table (heap_blocks h) s" and L: "layout s t"
+    using mem unfolding materializes_def stores_def by blast
+  have nth: "field_load t (ram_address t (word_handle p) (of_nat i)) = ys!i"
     if i: "i<length ys" for i
   proof -
-    have ptr: "ram_address t (word_handle p) (of_nat i) = slot_index t k i"
-      by (simp add: p ram_address_def slot_index_def start_index_def of_nat_add)
-    have eq: "slots t (ram_address t (word_handle p) (of_nat i)) = value_words (ys!i)"
-      using table_slot[OF tab live, of i] i by (simp add: ptr value_words_def nth_map)
-    show ?thesis using codec unfolding eq word_codec_def Let_def by metis
+    have ptr: "ram_address t (word_handle p) (of_nat i) = slot_index s k i"
+      by (simp add: p ram_address_def slot_index_def start_index_def of_nat_add
+            layout_start[OF L tab live, simplified of_nat_Suc])
+    have len: "i < length (initial_values ys)" using i by simp
+    have hit: "llvm_val.the_val (to_val (ys!i)) = initial_values ys ! i"
+      by (simp add: nth_map i)
+    show ?thesis unfolding ptr by (rule sym, rule field_load_at[OF L tab live len hit codec])
   qed
   show ?thesis
     by (rule nth_equalityI) (auto simp: read_slots_def nth_map nth)
 qed
 
 lemma preserved_edges:
-  fixes t :: "'w::len2 word_store"
-  assumes mem: "stores h t"
+  fixes t :: "'w::len2 flat_store"
+  assumes mem: "materializes h t"
     and rep: "stored_block h (array_base (word_edges A)) (word_edges A::'w word_edge list)"
     and fit: "mag A < max_snat LENGTH('w)"
   shows "ram_edges t (input_handle (length A)) (length A) = A"
@@ -149,8 +204,8 @@ proof -
 qed
 
 lemma read_ram_result:
-  fixes t :: "'w::len2 word_store" and r :: "'w word_reply"
-  assumes mem: "stores h t" and rep: "readable_reply h r" and rel: "reply_rel r u"
+  fixes t :: "'w::len2 flat_store" and r :: "'w word_reply"
+  assumes mem: "materializes h t" and rep: "readable_reply h r" and rel: "reply_rel r u"
     and c: "witness_contract n A s (read_witness h r)"
   shows "witness_contract n A s (ram_answer t n u)"
 proof -

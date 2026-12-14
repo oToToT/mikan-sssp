@@ -4,7 +4,7 @@ structure Word_Machine =
 struct
   val entry = @{term "wcycle_entry_impl :: 'w::len2 word \<Rightarrow> _"}
   val handles = @{typ "'w::len2 handle_words"}
-  val store = @{typ "'w::len2 word_store"}
+  val store = @{typ "'w::len2 flat_store"}
   val width = @{typ "'w::len2"}
   fun prog U = Type (@{type_name M}, [U, @{typ unit}, @{typ nat}, store, @{typ unit}])
 

@@ -1,34 +1,34 @@
 section \<open>Transfer from the timed LLVM semantics to word-addressed memory\<close>
 theory RAM_Refinement
-  imports Word_Store
+  imports Single_Memory
 begin
 
-type_synonym ('w,'v) ram_prog = "('v,unit,nat,'w word_store,unit) M"
+type_synonym ('w,'v) ram_prog = "('v,unit,nat,'w flat_store,unit) M"
 
 abbreviation charges :: "cost \<Rightarrow> nat" where
   "charges c \<equiv> Sum_any (the_acost c)"
 
-definition room_for :: "'w::len2 word_store \<Rightarrow> cost \<Rightarrow> bool" where
-  "room_for s c \<longleftrightarrow> unat (frontier s) + charges c < max_snat LENGTH('w)"
+definition room_for :: "'w::len2 flat_store \<Rightarrow> cost \<Rightarrow> bool" where
+  "room_for s c \<longleftrightarrow> rows_fit TYPE('w) (unat (high_water s) + charges c)"
 
 definition ram_rel ::
   "('a \<Rightarrow> 'b \<Rightarrow> bool) \<Rightarrow> 'a llM \<Rightarrow> ('w::len2,'b) ram_prog \<Rightarrow> bool" where
   "ram_rel R p q \<longleftrightarrow> (\<forall>h x c h' s.
-    run p h = SUCC x c h' \<longrightarrow> wfR2 c \<longrightarrow> stores h s \<longrightarrow> room_for s c \<longrightarrow>
+    run p h = SUCC x c h' \<longrightarrow> wfR2 c \<longrightarrow> materializes h s \<longrightarrow> room_for s c \<longrightarrow>
     (\<exists>y s'. run q s = SUCC y (charges c) s' \<and>
-       R x y \<and> stores h' s' \<and> unat (frontier s') \<le> unat (frontier s) + charges c))"
+       R x y \<and> materializes h' s' \<and> unat (high_water s') \<le> unat (high_water s) + charges c))"
 
 lemma ram_relI:
-  assumes sim: "\<And>h x c h' s. run p h = SUCC x c h' \<Longrightarrow> wfR2 c \<Longrightarrow> stores h s \<Longrightarrow> room_for s c \<Longrightarrow>
+  assumes sim: "\<And>h x c h' s. run p h = SUCC x c h' \<Longrightarrow> wfR2 c \<Longrightarrow> materializes h s \<Longrightarrow> room_for s c \<Longrightarrow>
          \<exists>y s'. run q s = SUCC y (charges c) s' \<and>
-           R x y \<and> stores h' s' \<and> unat (frontier s') \<le> unat (frontier s) + charges c"
+           R x y \<and> materializes h' s' \<and> unat (high_water s') \<le> unat (high_water s) + charges c"
   shows "ram_rel R p q"
   using assms unfolding ram_rel_def by blast
 
 lemma ram_run:
-  assumes "ram_rel R p q" "run p h = SUCC x c h'" "wfR2 c" "stores h s" "room_for s c"
-  obtains y s' where "run q s = SUCC y (charges c) s'" "R x y" "stores h' s'"
-    "unat (frontier s') \<le> unat (frontier s) + charges c"
+  assumes "ram_rel R p q" "run p h = SUCC x c h'" "wfR2 c" "materializes h s" "room_for s c"
+  obtains y s' where "run q s = SUCC y (charges c) s'" "R x y" "materializes h' s'"
+    "unat (high_water s') \<le> unat (high_water s) + charges c"
   using assms unfolding ram_rel_def by blast
 
 lemma charges_zero [simp]: "charges 0 = 0"
@@ -58,25 +58,27 @@ lemma ram_bind_direct:
   assumes p: "ram_rel R p q" and f: "rel_fun R (ram_rel S) f g"
   shows "ram_rel S (Monad.bind p f) (Monad.bind q g)"
 proof (rule ram_relI)
-  fix h x c h' and s :: "'w word_store"
+  fix h x c h' and s :: "'w flat_store"
   assume start: "run (Monad.bind p f) h = SUCC x c h'"
-    and wf: "wfR2 c" and s: "stores h s" and room: "room_for s c"
+    and wf: "wfR2 c" and s: "materializes h s" and room: "room_for s c"
   obtain u a j b where A: "run p h = SUCC u a j" and B: "run (f u) j = SUCC x b h'"
     and c: "c=a+b" by (rule bind_succE[OF start])
   note parts = wf_parts[OF wf[unfolded c]]
   have sum: "charges c = charges a + charges b"
     by (simp only: c sum_credits_add[OF parts])
-  have left: "room_for s a" using room unfolding room_for_def sum by arith
-  obtain v t where t: "run q s = SUCC v (charges a) t" "R u v" "stores j t"
-    "unat (frontier t) \<le> unat (frontier s) + charges a"
+  have left: "room_for s a" unfolding room_for_def
+    by (rule rows_fit_mono[OF room[unfolded room_for_def]]) (simp add: sum)
+  obtain v t where t: "run q s = SUCC v (charges a) t" "R u v" "materializes j t"
+    "unat (high_water t) \<le> unat (high_water s) + charges a"
     by (rule ram_run[OF p A parts(1) s left])
-  have right: "room_for t b" using room t(4) unfolding room_for_def sum by arith
-  obtain y s' where out: "run (g v) t = SUCC y (charges b) s'" "S x y" "stores h' s'"
-    "unat (frontier s') \<le> unat (frontier t) + charges b"
+  have right: "room_for t b" unfolding room_for_def
+    by (rule rows_fit_mono[OF room[unfolded room_for_def]]) (use t(4) sum in arith)
+  obtain y s' where out: "run (g v) t = SUCC y (charges b) s'" "S x y" "materializes h' s'"
+    "unat (high_water s') \<le> unat (high_water t) + charges b"
     by (rule ram_run[OF rel_funD[OF f t(2)] B parts(2) t(3) right])
-  have top: "unat (frontier s') \<le> unat (frontier s) + charges c" using out(4) t(4) sum by arith
-  show "\<exists>y s'. run (Monad.bind q g) s = SUCC y (charges c) s' \<and> S x y \<and> stores h' s' \<and>
-           unat (frontier s') \<le> unat (frontier s) + charges c"
+  have top: "unat (high_water s') \<le> unat (high_water s) + charges c" using out(4) t(4) sum by arith
+  show "\<exists>y s'. run (Monad.bind q g) s = SUCC y (charges c) s' \<and> S x y \<and> materializes h' s' \<and>
+           unat (high_water s') \<le> unat (high_water s) + charges c"
     by (rule exI[where x=y], rule exI[where x=s']) (simp add: run_bind t out top sum[symmetric])
 qed
 
@@ -129,9 +131,9 @@ lemma ram_rec_plain:
   shows "rel_fun R (ram_rel S) (REC F) (REC G)"
 proof -
   let ?P = "\<lambda>x h (r::('b,unit,cost,llvm_memory,err) mres). \<forall>y. R x y \<longrightarrow> (\<forall>u c h' s.
-    r = SUCC u c h' \<longrightarrow> wfR2 c \<longrightarrow> stores h s \<longrightarrow> room_for s c \<longrightarrow>
+    r = SUCC u c h' \<longrightarrow> wfR2 c \<longrightarrow> materializes h s \<longrightarrow> room_for s c \<longrightarrow>
     (\<exists>v s'. run (REC G y) s = SUCC v (charges c) s' \<and> S u v \<and>
-      stores h' s' \<and> unat (frontier s') \<le> unat (frontier s) + charges c))"
+      materializes h' s' \<and> unat (high_water s') \<le> unat (high_water s) + charges c))"
   have all: "?P x h (run (REC F x) h)" for x h
   proof (rule REC_partial_rule[OF reflexive f, where PQ="?P"])
     show "?P a t NTERM" for a t by simp
