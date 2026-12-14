@@ -14,7 +14,17 @@ weight and the input addresses.
 
 ## Public theorems
 
-For a statement starting from just $n$, the edge list and the source, see
+The [RAM theorem](word_ram/Machine_Run.thy) `word_machine_execution` starts
+with $n$, a list of edge triples, the source and arbitrary memory.
+It proves a successful run in a single array of words, the decoded
+answer, input preservation, the charge bound and the address limit.
+The block table and array contents occupy distinct cells even if all
+freed space is left unused. With a layout constant $b\ge257$, use the
+same sufficient width as for LLVM. The instance for 64-bit inputs is
+`input64_machine`. The [compact and rejection bounds](word_ram/Machine_Charges.thy)
+apply to the charges of that very run.
+
+For the LLVM statement starting with $n$, the edge list and the source, see
 [`witness_execution`](execution/Witness_Run.thy). With sufficient word
 width, the LLVM evaluator returns `SUCC r c h`. The final memory $h$
 represents the answer in $r$ and preserves the input. The vector $c$
@@ -46,9 +56,9 @@ the array and returns a status with the distance and witness arrays.
 * `witness_fits` and `witness_width_log` bound the numerical ranges
   and a cumulative address allowance. On valid inputs with absolute
   weights at most $Y$, $C+9\log_2(n+m+Y+8)$ bits rounded up suffice for
-  a fixed layout. Section 9 of the paper explains how to realize the
-  charged operations with contiguous arrays, an explicit stack and
-  standard word arithmetic including integer division.
+  a fixed layout. Section 9 of the paper accounts for the constant
+  factors for moving words, control flow and an explicit stack.
+  The instruction set includes multiplication and integer division.
 
 There is also a [sharper bound](active_rate/Active_Rate.thy) for both
 programs on valid inputs. Keep the linear term $1+n+m$. In the remaining
@@ -79,8 +89,8 @@ allocation fits in physical memory.
 For detection alone see [`word_ram_llvm`](public_words/Public_Words.thy)
 and [`public_instruction_bound`](public_rate/Public_Rate.thy).
 These results use the cost semantics of Isabelle-LLVM with Time. The
-translation to a physical memory layout, code export, compilation and the
-C++ solver are outside the proof. The top theories use
+constant-factor interpretation of charges, code export, native compilation
+and the C++ solver are outside the proof. The top theories use
 `Thm_Deps.all_oracles` to reject proofs depending on oracles.
 
 ## Build
@@ -94,6 +104,7 @@ proof/build.sh                     # all proofs in ROOT
 proof/build.sh Mikan_Cycle_Rate    # full timed program with witness
 proof/build.sh Mikan_Witness_ABI   # concrete 1024-bit instance
 proof/build.sh Mikan_Execution     # start with one block of edge triples or an empty heap
+proof/build.sh Mikan_Word_RAM      # include the word-addressed implementation and its cost
 proof/build.sh Mikan_Public_Words  # full timed program with detection
 proof/build.sh Mikan_Grid_Trace    # HOL correctness and recorded charges
 proof/build.sh Mikan_Active_Rate   # compact size and maximal residue saving
@@ -156,6 +167,33 @@ serialization of incremental project heaps are separate costs.
   and the charged tree from one recursive evaluator. Its
   `traced_correction_bound` keeps repeated requests with multiplicity
   and charges each first small region for its entire subtree.
+
+## From LLVM to one array of words
+
+The [translator](ram_program/Word_Machine.ML) visits the typed definitions
+reachable from `wcycle_entry_impl` and builds a second program,
+`machine_solver`. It constructs a kernel proof with each definition.
+[Machine_Code](ram_program/Machine_Code.thy) states the resulting relation.
+The program has two allocation registers and a word-to-word memory.
+
+* [Word_Cells](ram_state/Word_Cells.thy) encodes products and pointers.
+  [Word_Store](ram_state/Word_Store.thy) maintains disjoint intervals
+  for the live blocks in the proof.
+* [Single_Memory](ram_state/Single_Memory.thy) assigns block start $i$
+  to address $257i$ and element $i$ to the following 256 cells. It proves
+  address injectivity, reads and individual writes, including the
+  initialization loop.
+* [RAM_Refinement](ram_state/RAM_Refinement.thy) transfers successful
+  evaluations through sequencing, recursion, conditionals and loops.
+  The target time is the sum of the source vector. The target charges
+  [arithmetic](ram_state/RAM_Arithmetic.thy) directly.
+  [LLVM_Array_Steps](ram_state/LLVM_Array_Steps.thy) derives the
+  effects of array operations on LLVM memory.
+  [RAM_Arrays](ram_state/RAM_Arrays.thy) implements them on word addresses.
+* [Read_Witness](execution/Read_Witness.thy) recovers the input and
+  result from LLVM blocks. [Word_Interface](word_ram/Word_Interface.thy)
+  proves the corresponding statements for the RAM, including the empty
+  input and the empty witness.
 
 ## Word operations and Isabelle-LLVM with Time
 

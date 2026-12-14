@@ -63,7 +63,9 @@ length as a represented argument. The corollary
 [`input64_execution`](../proof/execution/Witness_Run.thy) starts the same
 program with the encoded input in one block, or a null pointer and empty
 memory for an empty list, and bounds the charges of that execution.
-The wrapper checks the exported signature
+The [RAM execution theorem](../proof/word_ram/Machine_Run.thy) concerns
+a separate translation that uses word indices in one memory. The native
+build exports the LLVM program. The wrapper checks its signature
 before linking, preserves signed weights, prints full-width distances
 and releases the three result arrays.
 

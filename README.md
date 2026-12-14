@@ -73,14 +73,22 @@ also bounds the word width and cumulative address allowance. The
 [execution theorem](proof/execution/Witness_Run.thy) starts with the
 edge triples in a concrete LLVM memory and bounds the actual charges of
 the successful run.
-A [finer bound](proof/active_rate/Active_Rate.thy) uses only the compact
-graph in the logarithmic term and accounts for saved scaling rounds on
-distance answers. [Graph Library agreement](proof/graph_library/Grid_Library.thy)
+
+Isabelle also checks a [translation](proof/ram_program/Machine_Code.thy)
+to a program with a single array of machine words. Its
+[RAM execution theorem](proof/word_ram/Machine_Run.thy) gives the answer,
+preserves the input and bounds the charges and addresses even when the
+unused memory starts with arbitrary contents. A
+[finer bound on the same run](proof/word_ram/Machine_Charges.thy) uses
+only the compact graph in the logarithmic term and accounts for saved
+scaling rounds on distance answers.
+[Graph Library agreement](proof/graph_library/Grid_Library.thy)
 compares the underlying SSSP answers with Bellman–Ford.
 
-Section 9 of the paper explains the word-RAM layout and the limits of
-the formal result. Code export, compilation and the handwritten C++
-library are outside the checked proof.
+Section 9 of the paper accounts for the constant number of elementary
+word-RAM operations per charge, including stack management. Code export,
+native compilation and the handwritten C++ library are outside the
+checked proof.
 
 Run `proof/setup.sh` once, then `proof/build.sh` for incremental builds
 or `proof/replay.py` to check every project theory from source with
