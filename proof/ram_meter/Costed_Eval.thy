@@ -72,7 +72,9 @@ text \<open>The time of forming an action and that of executing it are
   line work before the first charge or after the last one. The index n
   permits induction on the depth of recursive calls.\<close>
 
-definition step_rate :: nat where "step_rate = 1000000000"
+text \<open>The translation below checks this constant against each
+  loop and recursive body and the residual cost of the entry point.\<close>
+definition step_rate :: nat where "step_rate = 262144"
 
 definition meter_rel :: "nat \<Rightarrow> nat \<Rightarrow> ('w::len2,'a) ram_prog \<Rightarrow> ('w,'a) ram_prog \<Rightarrow> bool" where
   "meter_rel n d p q \<longleftrightarrow> (\<forall>s x t s'. run p s = SUCC x t s' \<longrightarrow> t<n \<longrightarrow>

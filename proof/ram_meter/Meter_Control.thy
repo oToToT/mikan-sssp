@@ -82,12 +82,21 @@ text \<open>The quantity below is an unsigned word, one half of the
 
 type_synonym ('w,'a,'b) callback = "'a \<Rightarrow> ('w,'b) ram_prog measured"
 
+text \<open>An action can be constructed in a branch that is never
+  taken. Delay the recursive descent until that action is run.\<close>
+
+definition suspend_ram :: "(unit \<Rightarrow> ('w::len2,'a) ram_prog) \<Rightarrow> ('w,'a) ram_prog" where
+  "suspend_ram f = M.M (\<lambda>s. run (f ()) s)"
+
+lemma suspend_ram_eq: "suspend_ram f = f ()"
+  unfolding suspend_ram_def by (cases "f ()") simp
+
 primrec descend ::
   "nat \<Rightarrow> (('w::len2,'a,'b) callback \<Rightarrow> ('w,'a,'b) callback measured) \<Rightarrow>
      'a \<Rightarrow> ('w,'b) ram_prog" where
   "descend 0 F x = Monad.fail ()"
 | "descend (Suc n) F x = debit 4 (invoke (apply_cost
-    (F (\<lambda>a. atom_cost (debit 1 (descend n F a)))) (atom_cost x)))"
+    (F (\<lambda>a. atom_cost (suspend_ram (\<lambda>_. debit 1 (descend n F a))))) (atom_cost x)))"
 
 abbreviation rec_extra :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat" where
   "rec_extra i j a \<equiv> 4 + ((1+i+1+j)+a)"
@@ -112,6 +121,7 @@ next
   show ?case
     apply (subst ram_rec_eq[OF mono])
     apply (subst descend.simps)
+    apply (simp only: suspend_ram_eq)
     apply (rule debit_sim, rule invoke_sim)
     apply (rule apply_rule[where x=x and R="(=)"])
     apply (rule rel_funD[OF body[OF Suc.prems]])
@@ -121,7 +131,7 @@ qed
 
 definition rec_cost ::
     "(('w::len2,'a,'b) callback \<Rightarrow> ('w,'a,'b) callback measured) \<Rightarrow> ('w,'a,'b) callback" where
-  "rec_cost F x = atom_cost (descend (max_snat LENGTH('w)) F x)"
+  "rec_cost F x = atom_cost (suspend_ram (\<lambda>_. descend (max_snat LENGTH('w)) F x))"
 
 definition close_rec where
   "close_rec G = charge_eval (1+fst G) (atom_cost (rec_cost (snd G)))"
@@ -143,7 +153,7 @@ proof -
     using body[OF that] unfolding eval_rel_def by blast
   have step: "rel_fun (=) (eval_rel 1 (meter_rel n (rec_extra i j a)))
        (ram_rec F) (rec_cost (snd G))"
-    unfolding rec_cost_def
+    unfolding rec_cost_def suspend_ram_eq
     by (intro rel_funI atom_rule, hypsubst,
         rule meter_mono[OF meter_rec[OF mono R budget order_refl] limit order_refl])
   show ?thesis using step cost by (simp add: close_rec_def charge_eval_def atom_cost_def eval_rel_def)
