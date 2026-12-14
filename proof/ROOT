@@ -529,3 +529,7 @@ session Mikan_Execution in execution = Mikan_Witness_ABI +
   description "Running the timed word program on a concrete edge list."
   sessions Mikan_Array_Memory
   theories Read_Witness
+
+session Mikan_RAM_State in ram_state = Mikan_Array_Memory +
+  description "Flat words for array elements and handles."
+  theories Word_Cells
