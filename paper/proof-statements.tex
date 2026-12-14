@@ -405,6 +405,208 @@ theorem witness_execution:
 lemmas input64_execution = witness_execution[OF input64_width]
 \end{verbatim}
 }
+\par\medskip\noindent{\small\path{proof/execution/Read_Witness.thy}}\par\nobreak
+{\scriptsize
+\begin{verbatim}
+definition read_witness :: "llvm_memory => 'l::len2 word_reply => wpub_result * nat * arc list"
+      where
+  "read_witness h r =
+    (case r of ((t,bs,ds),k,zs) =>
+      ((unat t, map to_bool (read_block h bs), map sint (read_block h ds)), unat k, read_edges h
+      zs))"
+
+theorem witness_reply:
+  assumes w: "witness_width b n A s <= LENGTH('l::len2)"
+  obtains r c h where
+    "witness_run TYPE('l) n A s = SUCC r c h"
+    "readable_reply h r"
+    "witness_contract n A s (read_witness h r)"
+    "stored_block h (array_base (word_edges A)) (word_edges A::'l word_edge list)"
+    "wfR2 c"
+    "real (Sum_any (the_acost c)) <= 2^95 * 823294 * public_growth n (length A) (weight_bound A)"
+    "b * (ram_size n A s + Sum_any (the_acost c)) < max_snat LENGTH('l)"
+\end{verbatim}
+}
+\par\medskip\noindent{\small\path{proof/ram_state/Word_Store.thy}}\par\nobreak
+{\scriptsize
+\begin{verbatim}
+definition bank_count :: nat where "bank_count = 256"
+\end{verbatim}
+}
+\par\medskip\noindent{\small\path{proof/ram_state/Single_Memory.thy}}\par\nobreak
+{\scriptsize
+\begin{verbatim}
+definition row_stride :: nat where "row_stride = Suc bank_count"
+
+definition cell_addr :: "'w::len word => nat => 'w word" where
+  "cell_addr a j = of_nat row_stride * a + of_nat j"
+
+definition rows_fit :: "'w::len2 itself => nat => bool" where
+  "rows_fit TYPE('w) n <-> row_stride * Suc n < max_snat LENGTH('w)"
+
+lemma cell_exact:
+  fixes a :: "'w::len2 word"
+  assumes fit: "rows_fit TYPE('w) n" and a: "unat a <= n" and j: "j <= bank_count"
+  shows "unat (cell_addr a j) = row_stride * unat a + j"
+
+lemma cell_unique:
+  fixes a b :: "'w::len2 word"
+  assumes fit: "rows_fit TYPE('w) n" and a: "unat a <= n" and i: "i <= bank_count"
+    and b: "unat b <= n" and j: "j <= bank_count"
+  shows "cell_addr a i = cell_addr b j <-> a=b & i=j"
+
+definition read_row :: "'w::len word flat_banks => 'w word => nat => 'w word list" where
+  "read_row m a n = map (%i. ram_cells m (cell_addr a (Suc i))) [0..<n]"
+
+definition flat_put :: "'w::len flat_store => 'w word => 'w word list => 'w flat_store" where
+  "flat_put m a xs = m(|ram_cells := write_row a xs (ram_cells m)|)"
+
+definition flat_extend :: "'w::len flat_store => 'w word => 'w word list => 'w flat_store" where
+  "flat_extend m n xs = m(|
+    num_blocks := num_blocks m + 1,
+    high_water := high_water m + n,
+    ram_cells := write_rows (high_water m) (unat n) (%_. xs)
+       ((ram_cells m)(cell_addr (num_blocks m+1) 0 := high_water m))|)"
+\end{verbatim}
+}
+\par\medskip\noindent{\small\path{proof/ram_state/RAM_Refinement.thy}}\par\nobreak
+{\scriptsize
+\begin{verbatim}
+abbreviation charges :: "cost => nat" where
+  "charges c == Sum_any (the_acost c)"
+
+definition room_for :: "'w::len2 flat_store => cost => bool" where
+  "room_for s c <-> rows_fit TYPE('w) (unat (high_water s) + charges c)"
+
+definition ram_rel ::
+  "('a => 'b => bool) => 'a llM => ('w::len2,'b) ram_prog => bool" where
+  "ram_rel R p q <-> (ALL h x c h' s.
+    run p h = SUCC x c h' --> wfR2 c --> materializes h s --> room_for s c -->
+    (EX y s'. run q s = SUCC y (charges c) s' &
+       R x y & materializes h' s' & unat (high_water s') <= unat (high_water s) + charges c))"
+\end{verbatim}
+}
+\par\medskip\noindent{\small\path{proof/ram_state/RAM_Arrays.thy}}\par\nobreak
+{\scriptsize
+\begin{verbatim}
+definition ram_address :: "'w::len flat_store => 'w handle_words => 'w word => 'w word" where
+  "ram_address m p j = ram_cells m (cell_addr (fst p) 0) + (snd p + j)"
+
+definition field_load :: "'w::len flat_store => 'w word => 'v::ram_fields" where
+  "field_load m a = read_fields (read_row m a (field_count TYPE('v)))"
+
+definition ram_nth :: "'w::len2 handle_words => 'w word => ('w,'v::ram_fields) ram_prog" where
+  "ram_nth p j = M.M (%s. SUCC (field_load s (ram_address s p j)) 2 s)"
+
+definition ram_upd :: "'w::len2 handle_words => 'w word => 'v::ram_fields => ('w,'w handle_words)
+      ram_prog" where
+  "ram_upd p j v = M.M (%s. SUCC p 2 (flat_put s (ram_address s p j) (write_fields v)))"
+
+definition ram_new :: "'v::ram_fields itself => 'w::len2 word => ('w,'w handle_words) ram_prog"
+      where
+  "ram_new TYPE('v) n = M.M (%s.
+    if n=0 then SUCC (0,0) 2 s
+    else SUCC (num_blocks s + 1, 0) (2 + unat n)
+             (flat_extend s n (replicate (field_count TYPE('v)) 0)))"
+
+definition ram_release :: "'w::len2 handle_words => ('w,unit) ram_prog" where
+  "ram_release p = M.M (%s. SUCC () (if fst p=0 then 2 else 3) s)"
+\end{verbatim}
+}
+\par\medskip\noindent{\small\path{proof/ram_program/Machine_Code.thy}}\par\nobreak
+{\scriptsize
+\begin{verbatim}
+abbreviation reply_rel where
+  "reply_rel == rel_prod (rel_prod (=) (rel_prod handle_rel handle_rel))
+                   (rel_prod (=) handle_rel)"
+
+theorem machine_refines:
+  fixes n :: "'w::len2 word"
+  shows "ram_rel reply_rel (wcycle_entry_impl n m s p) (machine_solver n m s (word_handle p))"
+\end{verbatim}
+}
+\par\medskip\noindent{\small\path{proof/word_ram/Word_Interface.thy}}\par\nobreak
+{\scriptsize
+\begin{verbatim}
+definition input_handle :: "nat => 'w::len2 handle_words" where
+  "input_handle m = (if m=0 then (0,0) else (1,0))"
+
+definition flat_input :: "'w::len2 itself => arc list => ('w word => 'w word) => 'w flat_store"
+      where
+  "flat_input TYPE('w) A f = (|
+    num_blocks = (if A=[] then 0 else 1), high_water = of_nat (length A),
+    ram_cells = write_rows 0 (length A)
+      (%i. write_fields ((word_edges A::'w word_edge list)!i)) (f(cell_addr 1 0 := 0))|)"
+
+definition read_slots ::
+  "'w::len2 flat_store => 'w handle_words => nat => 'a::ram_fields list" where
+  "read_slots t p n =
+     map (%i. field_load t (ram_address t p (of_nat i))) [0..<n]"
+
+definition ram_edges :: "'w::len2 flat_store => 'w handle_words => nat => arc list" where
+  "ram_edges t p k = map (%(u,v,w). (unat u,unat v,sint w))
+                         (read_slots t p k :: 'w word_edge list)"
+
+definition ram_answer :: "'w::len2 flat_store => nat => 'w ram_reply => wpub_result * nat * arc
+      list" where
+  "ram_answer t n r =
+    (case r of ((tag,bs,ds),k,zs) =>
+     ((unat tag, if unat tag=3 then
+         (map to_bool (read_slots t bs n::1 word list), map sint (read_slots t ds n::'w word list))
+      else ([],[])),
+           unat k, ram_edges t zs (unat k)))"
+\end{verbatim}
+}
+\par\medskip\noindent{\small\path{proof/word_ram/Machine_Run.thy}}\par\nobreak
+{\scriptsize
+\begin{verbatim}
+definition machine_run where
+  "machine_run TYPE('w::len2) n A s f =
+     run (machine_solver (of_nat n::'w word) (of_nat (length A)) (of_nat s)
+        (input_handle (length A))) (flat_input TYPE('w) A f)"
+
+theorem word_machine_execution:
+  assumes w: "witness_width b n A s <= LENGTH('w::len2)" and pos: "row_stride <= b"
+  obtains r T t where
+    "machine_run TYPE('w) n A s f = SUCC r T t"
+    "witness_contract n A s (ram_answer t n r)"
+    "ram_edges t (input_handle (length A)) (length A) = A"
+    "real T <= 2^95 * 823294 * public_growth n (length A) (weight_bound A)"
+    "b * (ram_size n A s + T) < max_snat LENGTH('w)"
+    "unat (high_water t) <= length A + T" "unat (num_blocks t) <= unat (high_water t)"
+    "rows_fit TYPE('w) (unat (high_water t))"
+
+corollary input64_machine:
+  assumes input: "input64 n A s"
+  obtains r T t where
+    "machine_run TYPE(1024) n A s f = SUCC r T t"
+    "witness_contract n A s (ram_answer t n r)"
+    "ram_edges t (input_handle (length A)) (length A) = A"
+    "real T <= 2^95 * 823294 * public_growth n (length A) (weight_bound A)"
+    "2^64 * (ram_size n A s + T) < max_snat LENGTH(1024)"
+    "unat (high_water t) <= length A + T" "unat (num_blocks t) <= unat (high_water t)"
+    "rows_fit TYPE(1024) (unat (high_water t))"
+\end{verbatim}
+}
+\par\medskip\noindent{\small\path{proof/word_ram/Machine_Charges.thy}}\par\nobreak
+{\scriptsize
+\begin{verbatim}
+theorem machine_compact_time:
+  assumes w: "witness_width b n A s <= LENGTH('w::len2)" and pos: "row_stride <= b"
+    and run: "machine_run TYPE('w) n A s f = SUCC r T t" and valid: "valid_unbounded_input n A s"
+  obtains ns ord h where "unbounded_compaction n A s ns"
+    "dfs_data.dfs A s = Some ([],rev ns,ord)" "h = unbounded_compaction.active_saved A ns"
+    "real T <= (2^95 * 823294) * active_growth n (length A) (length ns)
+        (length (weighted_records A ns)) (weight_bound (weighted_records A ns))
+        (if reachable_negative_cycle A s then 0 else h)"
+
+lemma machine_rejection_time:
+  assumes w: "witness_width b n A s <= LENGTH('w::len2)" and pos: "row_stride <= b"
+    and run: "machine_run TYPE('w) n A s f = SUCC r T t" and invalid: "~valid_unbounded_input n A
+      s"
+  shows "T <= (33*n + 40*length A + 33)*823294"
+\end{verbatim}
+}
 \par\medskip\noindent{\small\path{proof/ram_llvm/NREST_Loops.thy}}\par\nobreak
 {\scriptsize
 \begin{verbatim}

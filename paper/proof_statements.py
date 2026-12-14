@@ -50,6 +50,22 @@ EXCERPTS = [
         "word_edges", "run_assn", "witness_run", "witness_storage",
         "witness_succeeds", "witness_execution", "input64_execution",
     ]),
+    ("execution/Read_Witness", ["read_witness", "witness_reply"]),
+    ("ram_state/Word_Store", ["bank_count"]),
+    ("ram_state/Single_Memory", [
+        "row_stride", "cell_addr", "rows_fit", "cell_exact", "cell_unique", "read_row",
+        "flat_put", "flat_extend",
+    ]),
+    ("ram_state/RAM_Refinement", ["charges", "room_for", "ram_rel"]),
+    ("ram_state/RAM_Arrays", [
+        "ram_address", "field_load", "ram_nth", "ram_upd", "ram_new", "ram_release",
+    ]),
+    ("ram_program/Machine_Code", ["reply_rel", "machine_refines"]),
+    ("word_ram/Word_Interface", [
+        "input_handle", "flat_input", "read_slots", "ram_edges", "ram_answer",
+    ]),
+    ("word_ram/Machine_Run", ["machine_run", "word_machine_execution", "input64_machine"]),
+    ("word_ram/Machine_Charges", ["machine_compact_time", "machine_rejection_time"]),
     ("ram_llvm/NREST_Loops", ["llvm_costed_refinement"]),
 ]
 
@@ -60,6 +76,7 @@ SYMBOLS = {
     "exists": "EX ", "and": "&", "or": "|", "not": "~", "in": ":",
     "le": "<=", "ge": ">=", "noteq": "~=", "equiv": "==", "bar": "|",
     "up": "^", "circ": "o", "alpha": "alpha", "^sub": "_",
+    "lparr": "(|", "rparr": "|)",
 }
 
 

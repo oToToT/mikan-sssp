@@ -180,7 +180,8 @@ We formalize the edge-list algorithm in Isabelle/HOL and refine it
 to Isabelle-LLVM with time. The proof covers input validation, the
 recursive solver, the final distance computation and the return of
 distances or a minimum-mean negative cycle. It bounds the instruction cost
-and the word width in terms of the original input.
+and the word width in terms of the original input. It also checks a
+translation to a RAM program using one array of words.
 \end{abstract}
 
 \begin{figure}[!ht]
@@ -416,9 +417,10 @@ figure of the paper.}
 \label{sec:intro-formal}
 
 The proof in Isabelle/HOL~\cite{NipkowPW02} starts with a 77-line
-specification of shortest paths and ends with a program in the
-semantics of Isabelle-LLVM with Time~\cite{HaslbeckL22}. Here is the
-statement in mathematical notation. Let $\ell(x)=\max(1,\log_2 x)$ and
+specification of shortest paths. It verifies a program in
+Isabelle-LLVM with Time~\cite{HaslbeckL22} and a translation of the
+program to a RAM with one array of words. Here is the statement in
+mathematical notation. Let $\ell(x)=\max(1,\log_2 x)$ and
 let $A$ be the list of input edges. Set
 \[
   R(n,m,W)=1+n+m+\min(m,n^2)
@@ -436,12 +438,14 @@ at most $2^{95}K R(n,m,W)$ for a fixed finite $K$. For a fixed memory
 layout, $C+9\log_2(n+m+W_{\max}+8)$ bits suffice, rounded up, with
 $C$ independent of the graph.
 
-The output guarantees follow from \isa{witness\_ram\_llvm} and
-\isa{reachable\_cycle\_report}. The bounds follow from
-\isa{witness\_instruction\_bound} and \isa{witness\_width\_log}.
-\Cref{app:spec} prints the declarations from the theories.
-\Cref{sec:verification} explains the cost semantics, the connection to the word RAM and the scope of the
-checks. The C++ implementation is a separate test of the algorithm.
+The theorems \isa{witness\_ram\_llvm} and
+\isa{reachable\_cycle\_report} describe the LLVM output.
+For the bounds on its charges and word width see
+\isa{witness\_instruction\_bound} and \isa{witness\_width\_log}. The theorem
+\isa{word\_machine\_execution} gives the result and the same bound
+on charges for the RAM program. \Cref{app:spec} prints the
+declarations from the theories. \Cref{sec:verification} explains
+the units of cost and the scope of the checks. The C++ implementation is a separate test of the algorithm.
 
 \subsection{How this result was obtained}
 \label{sec:obtained}
@@ -4758,7 +4762,7 @@ adding $O(m)$ edges after an $O(n+m)$ scan.
 \section{A machine-checked proof}
 \label{sec:verification}
 
-We describe the development at commit \texttt{80244f6edf33} of the
+We describe the development at commit \texttt{a82e19b5dbc4} of the
 repository. \Cref{app:spec} prints the specification and the principal
 statements directly from the Isabelle theories. We distinguish a
 \emph{credit} of recursive progress (\cref{lem:pricing}) from an
@@ -4780,8 +4784,9 @@ questions, and it is easy to blur them.
   charges?
 \end{enumerate}
 Isabelle checks all three for the implementation in its LLVM
-semantics. The last check includes the construction of a minimum-mean
-witness in \cref{thm:cycle}. There is also a smaller public entry point
+semantics. It also checks the transfer of the answer and charges to
+an implementation with word addresses (\cref{sec:gap}). Both checks
+include the minimum-mean witness of \cref{thm:cycle}. There is also a smaller public entry point
 for callers who only require detection. \Cref{fig:stack} shows how
 the results fit together.
 
@@ -4801,6 +4806,10 @@ the results fit together.
 \node[st,fill=Mikan!16] (cert) at (0,-4.8) {\textbf{Timed program with cycle output}\\\isa{witness\_ram\_llvm}};
 \node[sd,fill=Mikan!16] (bound) at (7.2,-4.8) {\textbf{Time and word width}\\
   \isa{witness\_instruction\_bound}, \isa{witness\_fits}};
+\node[st,fill=Mikan!16] (ram) at (3.6,-6.4)
+  {\textbf{Execution in one array of words}\\\isa{word\_machine\_execution}};
+\draw[->] (cert)--(ram);
+\draw[->] (bound)--(ram);
 \draw[->] (spec)--(fun);
 \draw[->] (fun)--(entry);
 \draw[->] (entry)--(cert);
@@ -4811,8 +4820,8 @@ the results fit together.
 \draw[-] (cert)--(bound);
 \end{tikzpicture}
 \caption{The correctness argument on the left and the budget argument
-on the right meet in the timed program. The bottom results refer to
-the same vector of instruction credits.}
+on the right meet in the timed program. The RAM program incurs the
+sum of the LLVM instruction charges.}
 \label{fig:stack}
 \end{figure}
 
@@ -5011,7 +5020,7 @@ Full solver, minimum-mean cycle & \isa{witness\_ram\_llvm} &
 \bottomrule
 \end{tabular}
 \caption{Upper bounds in the timed semantics at commit
-\texttt{80244f6edf33}. In order the vectors are
+\texttt{a82e19b5dbc4}. In order the vectors are
 \isa{Kveb}, the ball vector summed by \isa{aligned\_search\_total},
 \isa{Kdriver} applied to \isa{Kbuild\_division}, \isa{Kregion},
 \isa{Kcorrection}, \isa{Kentry}, \isa{Kfind} and \isa{Kcycle\_code}.
@@ -5107,7 +5116,10 @@ $B+D$, so it immediately gives $C\le B+D$. But the postcondition
 contains the same input array with the same $D$. Thus $C+D\le B+D$
 and $C\le B$ componentwise (\isa{preserved\_run}). In particular
 \isa{witness\_execution} bounds $u(C)$ by the last row of
-\cref{tab:timed}.
+\cref{tab:timed}. To read the answer back, the lemma
+\isa{read\_storage} identifies the blocks of the final memory from
+the separation assertions. The theorem \isa{witness\_reply} then
+applies the contract to the values read at the returned pointers.
 
 \subsection{Words, addresses and the cost model}
 \label{sec:gap}
@@ -5156,32 +5168,78 @@ the encoded list. This gives room for the numerical ranges and the stated
 abstract address allowance. A physical machine with 64-bit
 addresses may still run out of memory.
 
-\paragraph{Realizing these costs on a word RAM.}
-This last argument is on paper. Use the instruction set specified after
-\cref{thm:intro}. Each scalar, pointer
-and index occupies a word. Every product type, array element and
-activation record in this fixed program has a fixed number of words,
-independent of $w$. Lay out an array contiguously, allocating it by
-advancing a free pointer and initializing its elements. Each access
-then uses a constant number of arithmetic and memory operations.
-Ignore frees, so even the cumulative space for all arrays suffices.
-Each allocation has positive length and pays per element. The definitions in \path{LLVM_Shallow.thy} charge for calls and
-branches. Unfolding a loop in \path{LLVM_Shallow_RS.thy} charges a
-call and a branch at each test. Between these
-operations the amount of straight-line code for moving values, packing
-fixed products and returning from a call is bounded by a program
-constant. A chain of returns can be paid at the corresponding calls.
-The same accounting pays for an explicit stack, even with one new
-frame per call.
+\paragraph{A program with word addresses.}
+LLVM pointers name blocks, and a block may contain products of
+integers and pointers. A RAM address names one word. To pass from one
+model to the other, \path{proof/ram_program/Word_Machine.ML} traverses
+the definitions reachable from \isa{wcycle\_entry\_impl}. In
+dependency order it defines a second program and proves a relation
+between the two at every step. A helper used at two types can give
+rise to two definitions. The translation uses theorems for word
+arithmetic, array operations, sequencing, branches, calls and loops.
+For a recursive definition it proves that the body is monotone in its
+recursive argument and uses induction on terminating evaluations.
+The resulting theorem \isa{machine\_refines} relates the two entry
+points. No property of shortest paths is used in this translation.
 
-Thus for a sufficiently large constant $d_0$ the initial representation
-and all storage ever requested occupy at most $d_0(U+T)$ addresses.
-The time is $O(1+n+m+T)$, since the input itself uses $O(1+n+m)$
-words. The $Y+s$ in $U$ only increase the address bound. There is no
-initialization of that many words. The argument uses no real arithmetic,
-unit-time operation on a set, or unbounded pointer. Together with the
-last row of \cref{tab:timed} this proves the claimed RAM bound for the
-verified algorithm.
+The RAM program has two allocation registers and one memory mapping
+words to words. A nonnull pointer is a pair consisting of a positive
+block number and an offset. The null pointer is $(0,0)$. Reserve
+address $257i$ for the start of block $i$, and addresses
+$257i+1,\ldots,257i+256$ for the fields of element number $i$ in
+the order of allocation. The block and element numbers at a given
+row are unrelated. For example, to fetch field $j$ of element $k$
+at the pointer $(i,d)$, first read $a$ at address $257i$ and then
+read address $257(a+d+k)+j$. The translation checks the required
+field counts against $256$ at allocations and updates.
+
+The proof keeps a table relating live blocks to disjoint intervals of
+elements. The allocator keeps only the block starts and two counters.
+An allocation of positive length appends a block, writes
+its start and initializes one row per element. Freeing the block
+removes it from the proof's table and makes no change to memory.
+In particular, the time bound pays for all initialized rows even
+without reuse. The lemmas \isa{cell\_exact} and \isa{cell\_unique}
+prove that row addresses fit and distinct fields stay distinct.
+The lemmas \isa{layout\_put} and \isa{layout\_extend} prove the
+effect of the individual writes on the represented store.
+
+Take $d_0\ge257$. Start with arbitrary memory $f$ and lay down the
+input triples in the first $m$ rows (\isa{flat\_input}). The theorem
+\isa{word\_machine\_execution} gives a successful run, the answer
+decoded from the final words, preservation of the input and a bound
+on the actual charge $t=u(C)\le T$. The final element counter $q$
+is at most $m+t$ and the block counter at most $q$. The address
+inequality used throughout the run is
+\[
+        257(q+1)\le d_0(U+t)<2^{w-1}.
+\]
+The result specializes to the $1024$-bit program
+(\isa{input64\_machine}). The sharper bound using the reachable
+subgraph and saved bits applies to this same run
+(\isa{machine\_compact\_time}).
+
+\paragraph{From charges to unit operations.}
+One charge need not mean one elementary instruction. For instance,
+an array read costs two charges whatever its element type. The two
+address computations and the transfers of at most $256$ fields
+cost a constant number of the operations specified after
+\cref{thm:intro}. Initialization takes constant time per charged row.
+The lists used to encode and decode a single product have statically
+bounded lengths. Input preparation takes $O(1+m)$ operations, and
+reading the output takes $O(1+n)$.
+
+It remains to account for control and moving intermediate results.
+Calls and branches are charged. Unfolding \isa{ram\_while} gives
+a charged call and branch at each test. The remaining helpers, once
+the recursive calls and loops are cut at these instructions, form a
+fixed acyclic program. Thus the straight-line work per visited part,
+including moving fixed products, is bounded by a program constant.
+Charge each return to its call. Each activation needs a fixed number
+of words, so even $t+1$ stack frames fit in the other half of the
+address space for a sufficiently large constant $d_0$. This gives
+$O(1+n+m+t)$ time in the standard word-RAM model. Neither $Y$ nor
+$s$ requires an initialization pass of length $U$.
 
 \subsection{What formalization changed}
 \label{sec:changed}
@@ -5265,8 +5323,10 @@ Total cost (\cref{thm:main}) &
 \isa{traced\_correction\_bound}, \isa{pay\_recursion}, \isa{public\_instruction\_bound}, \isa{width\_log}\\
 Minimum mean (\cref{thm:cycle}) &
 \isa{threshold\_step}, \isa{critical\_cycle}, \isa{critical\_minimum\_mean}, \isa{minimum\_original\_mean}, \isa{reachable\_cycle\_report}\\
-Full result (\cref{thm:intro}) &
+Timed result (\cref{thm:intro}) &
 \isa{witness\_ram\_llvm}, \isa{witness\_instruction\_bound}, \isa{witness\_fits}, \isa{witness\_width\_log}\\
+Execution (\cref{sec:gap}) &
+\isa{witness\_reply}, \isa{machine\_refines}, \isa{word\_machine\_execution}, \isa{machine\_compact\_time}\\
 \bottomrule
 \end{tabular}
 \caption{Where to start reading the theories under \texttt{proof/}.
@@ -5292,17 +5352,20 @@ of non-constant size and uses of lists that would prevent in-place
 updates. They serve as diagnostics. The refinement theorems do not
 assume their conclusions.
 
-The word-RAM layout argument in \cref{sec:gap}, printing the program
-as LLVM text, compiling it, the C++ implementation and the command-line
-adapters are outside the checked proof.
+Isabelle checks the single-array layout and the charge bound.
+The constant-factor accounting for control, the stack and word
+transfers in \cref{sec:gap} is on paper. Printing LLVM text, native
+compilation, the C++ implementation and the command-line adapters
+are outside the checked proof.
 
 \paragraph{Reproduction.}
-The development at the commit above contains 128 sessions with
-332 theories and $95\,558$ lines of theory source, excluding libraries.
+The development at the commit above contains 131 sessions with
+345 theories and $97\,765$ lines of theory source, excluding libraries.
+The RAM translation takes another 255 lines of Isabelle/ML.
 Run \path{proof/setup.sh} to obtain the pinned dependencies and
 \path{proof/build.sh} to build all sessions. An incremental build reuses
-the session heaps. The target \texttt{Mikan\_Execution} checks the concrete
-run and its dependencies. The command \path{proof/replay.py} reads every
+the session heaps. The target \texttt{Mikan\_Word\_RAM} checks both
+concrete runs and their dependencies. The command \path{proof/replay.py} reads every
 project theory from source in one session above a heap of external
 libraries. It uses the same theory names and imports.
 
@@ -5336,7 +5399,8 @@ inputs. \Cref{app:experiments} has the details.
 \item[The formal solver] has two complete timed entry points
   (\cref{tab:timed}). Both use the aligned split. The second supplies
   a minimum-mean witness (\cref{thm:cycle}). They are defined in the
-  semantics of Isabelle-LLVM. For a separate execution test use
+  semantics of Isabelle-LLVM. The second also has the checked RAM
+  translation of \cref{sec:gap}. For a native test of the LLVM program use
   \path{native/export.sh} and \path{native/link_cli.sh} after the
   proof build. The adapter for the $1024$-bit instance prints the
   full distance or a list of original arc triples. The tests in
@@ -5684,8 +5748,8 @@ Bringmann, Cassis and Fischer~\cite{BringmannCF23} ask whether
 $\log(nW)$ can be replaced by $\log W$.
 
 \paragraph{Formal proofs.}
-The time theorem bounds instruction charges for the
-Isabelle-LLVM program. Certifying the remaining steps through a
+The time theorems bound charges for the LLVM and RAM programs.
+Certifying the remaining steps through a
 particular optimizing compiler and allocation policy would extend the
 guarantee to a particular executable. A separate question is how much
 the sufficient word width in \cref{sec:verification} can be reduced.
@@ -5722,7 +5786,6 @@ establish priority.
 \renewcommand*{\bibfont}{\small\linespread{.94}\selectfont}
 \setlength{\bibitemsep}{1pt plus .3pt minus .4pt}
 
-\clearpage
 \printbibliography[heading=bibintoc]
 
 \clearpage
@@ -6175,8 +6238,8 @@ others. It does not matter who or what wrote a proof that the kernel
 accepts.
 
 \emph{What only the paper proves should be read as a manuscript that
-has not been refereed.} For \cref{thm:main} this is the step from the
-timed LLVM semantics to a word RAM (\cref{sec:gap}). For
+has not been refereed.} For \cref{thm:main} this is the constant-factor
+accounting for the charged RAM operations (\cref{sec:gap}). For
 \cref{thm:simple} it is in addition the simple grid and its cost
 (\cref{lem:smallgrid,lem:simplecall}). During the work, new arguments
 were given to a fresh instance of a model with the instruction to find
@@ -6652,6 +6715,12 @@ and \texttt{*\_a} pairs two representation assertions. The result
 \texttt{SUCC r c h} of \texttt{run} means termination with return
 value $r$, instruction vector $c$ and final memory $h$. The variable
 \texttt{x} is the mathematical answer represented by $r$ in $h$.
+In \isa{machine\_run}, \texttt{SUCC r T t} has a scalar charge
+\texttt{T} and a final store \texttt{t}. The store consists of
+\texttt{num\_blocks}, \texttt{high\_water} and the function
+\texttt{ram\_cells} from words to words. The brackets
+\texttt{(|} and \texttt{|)} delimit records and record updates.
+The parameter \texttt{b} in the width hypothesis denotes $d_0$.
 
 \input{proof-statements.tex}
 
