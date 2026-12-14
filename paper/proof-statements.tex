@@ -152,6 +152,14 @@ definition wpub_observe :: "wpub_result => shortest_path_result option" where
      else Some (Distances (map (wpub_project ds) [0..<length (fst ds)])))"
 \end{verbatim}
 }
+\par\medskip\noindent{\small\path{proof/front_restore/Front_Restore_W.thy}}\par\nobreak
+{\scriptsize
+\begin{verbatim}
+definition wpub_layout :: "nat => wpub_result => bool" where
+  "wpub_layout n z <-> fst z : {0,1,3} &
+     (fst z = 3 --> length (fst (snd z)) = n & length (snd (snd z)) = n)"
+\end{verbatim}
+}
 \par\medskip\noindent{\small\path{proof/public_words/Public_Words.thy}}\par\nobreak
 {\scriptsize
 \begin{verbatim}
@@ -159,10 +167,22 @@ definition ram_size where
   "ram_size n A s = n + length A + mag A + s + 8"
 
 definition public_contract where
-  "public_contract n A s z <->
+  "public_contract n A s z <-> wpub_layout n z &
      (if valid_unbounded_input n A s then
         EX r. wpub_observe z = Some r & correct_unbounded_shortest_paths n A s r
       else wpub_observe z = None)"
+
+lemma public_tags:
+  assumes result: "public_contract n A s (tag,marks,labels)"
+  shows "(tag=0) <-> ~ valid_unbounded_input n A s"
+    "(tag=1) <-> valid_unbounded_input n A s & reachable_negative_cycle A s"
+    "(tag=3) <-> valid_unbounded_input n A s & ~ reachable_negative_cycle A s"
+    "tag=3 ==> length marks = n & length labels = n"
+
+lemma public_distances:
+  assumes result: "public_contract n A s (3,marks,labels)" and v: "v<n"
+  shows "marks ! v <-> reachable A s v"
+    "marks ! v ==> is_shortest_distance A s v (labels ! v)"
 \end{verbatim}
 }
 \par\medskip\noindent{\small\path{proof/cycle_rows/Cycle_Lift.thy}}\par\nobreak

@@ -2136,8 +2136,9 @@ the recursive calls, must be at most $\alpha L$ per unit of credit of
 its children, which by \cref{cor:tree} gives $O(\alpha VL^2)$ time per
 correction. We call $\alpha L$ the \emph{cost per credit}, as in
 \eqref{eq:currency}. With one merge of a padded cover per call, as in
-Duong's algorithm, the cost per credit is of order $L$. The next three
-sections bring it down to $O(\sqrt L)$.
+Duong's algorithm, the cost per credit is of order $L$. Our split
+and the separate accounting for small subtrees bring the average
+down to $O(\sqrt{L/b})$, where $b=\Theta(\lg L)$.
 
 \section{One cut}
 \label{sec:onecut}
@@ -5065,6 +5066,13 @@ and restoration of vertex names. The bound
 $m'\le\min(m,n^2)$ and $V\le3m'+1$ to express it in the original
 parameters. The case $m=0$ is separate and takes $O(1+n)$.
 For detection alone the result is \isa{word\_ram\_llvm}.
+
+What can the caller read? The statements \isa{public\_tags} and
+\isa{public\_distances} hold for both interfaces. The tag is $0$
+exactly on invalid input, $1$ on valid input with a reachable
+negative cycle and $3$ on all remaining inputs. In the last case
+both arrays have length $n$. The mark at $v$ is set exactly when $v$
+is reachable, and then the signed label at $v$ is its distance.
 
 When the result tag indicates a negative cycle, \isa{wcycle\_entry}
 rebuilds the compact rows and runs \cref{thm:cycle}. The theorem
