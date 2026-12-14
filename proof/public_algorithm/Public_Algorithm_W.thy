@@ -1,6 +1,6 @@
 section \<open>The full edge-list program with separate buffers for all live arrays\<close>
 theory Public_Algorithm_W
-  imports "Mikan_Front_Volume.Front_Volume_W"
+  imports "Mikan_Compact_Solver.Compact_Solver_W" "Mikan_Front_Volume.Front_Volume_W"
 begin
 hide_const (open) Correctness.cost
 

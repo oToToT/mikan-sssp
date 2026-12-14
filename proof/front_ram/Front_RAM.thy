@@ -1,6 +1,6 @@
 section \<open>Counted input validation, search, compaction and residue scanning\<close>
 theory Front_RAM
-  imports "Mikan_Compact_Solver.Compact_Solver_W"
+  imports "Mikan_RAM.Heavy_RAM" "Mikan_Batch_Total.Grid_Input"
 begin
 hide_const (open) Correctness.cost
 

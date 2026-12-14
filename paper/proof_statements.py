@@ -22,7 +22,7 @@ EXCERPTS = [
     ("adaptive/Staged_Public", ["weight_bound"]),
     ("batch_total/Grid_Input", ["grid_log", "grid_order"]),
     ("public_rate/Public_Rate", ["public_growth"]),
-    ("final_decode/Final_Decode_W", ["wpub_project", "wpub_observe"]),
+    ("final_decode/Public_Output", ["wpub_project", "wpub_observe"]),
     ("front_restore/Front_Restore_W", ["wpub_layout"]),
     ("public_words/Public_Words", [
         "ram_size", "entry_units", "public_contract", "public_tags", "public_distances",

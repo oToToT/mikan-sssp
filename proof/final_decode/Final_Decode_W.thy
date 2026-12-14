@@ -1,24 +1,8 @@
 section \<open>Scaling input weights and decoding final distances on signed words\<close>
 theory Final_Decode_W
-  imports "Mikan_Scale_Step.Scale_Step_W"
+  imports "Mikan_Scale_Step.Scale_Step_W" Public_Output
 begin
 hide_const (open) Correctness.cost
-
-text \<open>Flag and label arrays are separate. Tag zero represents rejected
-  input, one a negative cycle, two the reserved overflow status, and three distances.\<close>
-
-type_synonym wpub_dists = "bool list \<times> int list"
-type_synonym wpub_result = "nat \<times> wpub_dists"
-abbreviation "wpub_dists_assn TY \<equiv> array_assn bool1_assn \<times>\<^sub>a mlab_assn TY"
-abbreviation "wpub_result_assn TY \<equiv> snat_assn' TY \<times>\<^sub>a wpub_dists_assn TY"
-
-definition wpub_project :: "wpub_dists \<Rightarrow> nat \<Rightarrow> int option" where
-  "wpub_project D i = (if fst D ! i then Some (snd D ! i) else None)"
-
-definition wpub_observe :: "wpub_result \<Rightarrow> shortest_path_result option" where
-  "wpub_observe z = (case z of (tag,ds) \<Rightarrow>
-     if tag = 0 then None else if tag = 1 then Some Negative_Cycle else if tag = 2 then Some Overflow
-     else Some (Distances (map (wpub_project ds) [0..<length (fst ds)])))"
 
 type_synonym wfinish_decode_in = "int list \<times> int list \<times> int list"
 type_synonym wfinish_decode_par = "nat \<times> nat \<times> int \<times> int \<times> int"

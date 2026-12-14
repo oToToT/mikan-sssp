@@ -1,6 +1,7 @@
 section \<open>Growable stacks and adjacency arrays for the public input\<close>
 theory Front_Arrays_W
-  imports "Mikan_Front_RAM.Front_RAM"
+  imports "Mikan_Front_RAM.Front_RAM" "Mikan_Transfer_LLVM.Transfer_Cost"
+    "Mikan_Batch_Gridwords.Grid_Gate_W"
 begin
 hide_const (open) Correctness.cost
 

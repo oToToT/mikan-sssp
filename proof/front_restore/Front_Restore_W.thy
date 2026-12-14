@@ -1,6 +1,6 @@
 section \<open>Returning distance labels to their original indices\<close>
 theory Front_Restore_W
-  imports "Mikan_Front_Prepare.Front_Prepare_W"
+  imports "Mikan_Front_Prepare.Front_Prepare_W" "Mikan_Final_Decode.Public_Output"
 begin
 hide_const (open) Correctness.cost
 

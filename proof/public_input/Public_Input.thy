@@ -1,6 +1,6 @@
 section \<open>A single polynomial word bound for all input arrays and price updates\<close>
 theory Public_Input
-  imports "Mikan_Front_RAM.Front_RAM"
+  imports "Mikan_Front_RAM.Front_RAM" "Mikan_Scaling_Rows.Scaling_Rows"
 begin
 hide_const (open) Correctness.cost
 
