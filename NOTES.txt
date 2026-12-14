@@ -316,6 +316,93 @@ O(beta (m + n log log n) log n log log n) per scale. Probing with
 their ball sizes (radius about Delta lg L / L) still meets the
 staircase above: about sqrt(L / lg L) probes, no better than Mikan.
 
+Pooling peel charges on an expander (14 December, sketch)
+
+Take a bounded-degree regular vertex expander of mass mu and hop
+diameter D = Theta(L), with both directions and uniform positive
+cost Delta / D (take Delta a multiple of D). The call invariant
+holds. Balls of radius Delta/4 are light if the corresponding
+hop balls have mass at most mu/4. Check this separately, e.g. by
+the degree bound when (d-1)^(D/4) = o(mu).
+
+In the original graph the outer h-hop band of a core of mass y has
+mass at least min(mu/2, (1+eps)^h y) - y by vertex expansion. If
+s = lg(mu/y) >= 2 then the two disjoint children release at most
+y (s+2) bits, including the remainder's share. So charging every
+band copy R rounds gives a local ratio of at least
+
+  R (min(2^(s-1), (1+eps)^h) - 1) / (s+2).
+
+For example, if s = Theta(L), h = Theta(L/R) and the budget is
+O(log L) per released bit, this forces R = Omega(L/log log L).
+Indeed x = L/R would otherwise make exp(Omega(x))/x too large.
+Large cores escape this particular calculation. With at most K cuts
+of mass at least mu/(4K) and one linear-size band per cut, an
+O(RK) charge per unit of node mass suffices even with no peel test.
+A full one-hop skin already costs eps y for y <= mu/2, exceeding
+the skin allowance when delta/(24L) < eps.
+
+This local calculation cannot simply be summed. The residual graph
+after earlier cuts need not expand, and the merge limits bound the
+budgeted rounds, while on positive costs the first round suffices.
+For a global obstruction to paying for bands by pooling charges, use
+the closed walks below. For a running-time obstruction we would also
+need negative edges that make shortest walks oscillate.
+
+Covers beyond cut trees (14 December, sketches, small cases checked
+with z3 and random graphs)
+
+A plan is a sequence of merges ending on A. Every piece lies in
+a child or in an earlier merge's domain. This includes shared bands
+and sparse covers. Fix v and write rho(v) for the minimum c+ length
+of a closed walk through v contained in no one child, or infinity.
+
+Loop lemma. If v has c copies in an ordered cover of crossing cost
+t and a closed walk W through v has c c+(W) < t, then W lies in
+one piece. Repeating W c times gives a descent visiting v at c+1
+lap boundaries. Two consecutive visits have the same color, so the
+whole lap between them has that color. Apply this to the first
+merge whose domain contains a minimizing W. No piece contains W.
+Thus c rho(v) >= t. Charging ceil(2 Delta / t) rounds on its copies
+of v pays at least 2 Delta vol(v) / rho(v). Summing over v gives a
+lower bound on the merge budgets of any plan using this certificate.
+In the expander, if the children form a partition into parts of mass
+at most mu/2, an eps fraction up to degree constants is incident to
+crossing edges. Each endpoint has rho <= 2 Delta/D. Hence the budget
+is Omega(L mu) for that partition. For overlapping children this
+step needs edges whose endpoints share no child. If a division
+paying this budget gains only tau bits per unit and discarding
+other divisions still costs tau per credit, balancing L/tau
+against tau gives sqrt(L). Neither premise follows from the loop
+lemma alone.
+
+For a partition with symmetric c+, levels of rho essentially match
+the lower bound. To grow {rho < r} to {rho < 4r}, use the old domain
+and the children restricted to rho >= r/2 inside the new domain.
+A walk of length < r/8 touching rho < r/2 stays in rho < r by
+walking to the low vertex and back. Otherwise it cannot cross a
+child boundary since going across an edge and back would certify
+rho < r/4. Thus two copies suffice. Start with r = 1, where the
+old domain is empty. Use crossing cost max(1, r/8), taking all of A
+as the last domain at r of order Delta. Under restricted costs
+symmetric c+ implies every edge is positive by the two-edge cycle
+test. In particular the small r case is trivial. The geometric
+sum charges O(sum_v vol(v) (1 + Delta / rho(v))) rounds by mass.
+
+The harder case is one-way motion. A shared band can fail when
+a later core touches an earlier one. A topological order suffices
+for acyclic short edges, with singleton pieces if necessary. In
+general we would like a feedback set in the quotient of the children
+by short edges, weighted by the mass whose shortest walks use each
+arc. Again this needs the tree that the merge computes.
+
+Two things could give polylog L per credit, both open. One is to
+find children deterministically with sum_v vol(v) Delta / rho(v)
+<= polylog(L) Psi. For one ball, the distance histogram gives a
+bound using the distance to the boundary. Many balls in sequence
+need size-sensitive charging. The other is a one-way order whose
+ascents stay within polylog of that budget.
+
 Skipping an input prefix when asking for a minimum-mean witness
 
 Ordinary scaling already computes the threshold state h = 2 up to
