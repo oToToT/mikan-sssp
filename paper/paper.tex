@@ -183,10 +183,42 @@ distances or a minimum-mean negative cycle. It bounds the instruction cost
 and the word width in terms of the original input.
 \end{abstract}
 
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[x=1.0cm,y=0.62cm]
+\foreach \i in {0,1,...,8}{
+  \draw[black!20] (\i,0.3)--(\i,-5.5);
+  \node[font=\footnotesize,below] at (\i,-5.5) {\i};
+}
+\node[font=\small] at (4,-6.6) {power of $\log n$ in the running time, for $m\ge n\log\log n$};
+\foreach \y/\w/\c/\l/\e in {
+  0/8/black!30/{Bernstein, Nanongkai, Wulff-Nilsen 2022}/{$8$},
+  -1/2/black!30/{Bringmann, Cassis, Fischer 2023}/{$2$},
+  -2/1/black!30/{Li, Mowry, Rao 2026}/{$1$, times $\log\log n$},
+  -3/3/LinkBlue!45/{Li 2026}/{$3$},
+  -4/2/LinkBlue!45/{Duong 2026}/{$2$},
+  -5/1.5/Mikan/{\textbf{Mikan}}/{$\tfrac32$, divided by $\sqrt{\log\log n}$}}{
+  \fill[\c] (0,\y+0.32) rectangle (\w,\y-0.32);
+  \draw (0,\y+0.32) rectangle (\w,\y-0.32);
+  \node[font=\footnotesize,anchor=east] at (-0.1,\y) {\l};
+  \node[font=\footnotesize,anchor=west] at (\w+0.08,\y) {\e};
+}
+\draw[decorate,decoration={brace,amplitude=4pt}] (8.75,0.3)--(8.75,-2.3);
+\node[font=\footnotesize,anchor=west] at (8.9,-1.0) {randomized};
+\draw[decorate,decoration={brace,amplitude=4pt}] (8.75,-2.7)--(8.75,-5.3);
+\node[font=\footnotesize,anchor=west] at (8.9,-4.0) {deterministic};
+\end{tikzpicture}
+\caption{Selected bounds from \cref{tab:algorithms}. The bars show the
+exponent of $\log n$ after removing the factor for the weights,
+$\log(nW)$ or $\log W$. The labels give the remaining factors.}
+\label{fig:exponents}
+\end{figure}
+
+\clearpage
 \begingroup
 \small
 \setlength{\parskip}{0pt}
-\setlength{\baselineskip}{10.3pt}
+\setlength{\baselineskip}{12pt}
 \tableofcontents
 \endgroup
 \clearpage
@@ -265,46 +297,14 @@ that a weaker kind of cover gives $m\log^5n\,\log(nW)$.}
 \label{tab:algorithms}
 \end{table}
 
-\begin{figure}[!ht]
-\centering
-\begin{tikzpicture}[x=1.0cm,y=0.62cm]
-\foreach \i in {0,1,...,8}{
-  \draw[black!20] (\i,0.3)--(\i,-5.5);
-  \node[font=\footnotesize,below] at (\i,-5.5) {\i};
-}
-\node[font=\small] at (4,-6.6) {power of $\log n$ in the running time, for $m\ge n\log\log n$};
-\foreach \y/\w/\c/\l/\e in {
-  0/8/black!30/{Bernstein, Nanongkai, Wulff-Nilsen 2022}/{$8$},
-  -1/2/black!30/{Bringmann, Cassis, Fischer 2023}/{$2$},
-  -2/1/black!30/{Li, Mowry, Rao 2026}/{$1$, times $\log\log n$},
-  -3/3/LinkBlue!45/{Li 2026}/{$3$},
-  -4/2/LinkBlue!45/{Duong 2026}/{$2$},
-  -5/1.5/Mikan/{\textbf{Mikan}}/{$\tfrac32$, divided by $\sqrt{\log\log n}$}}{
-  \fill[\c] (0,\y+0.32) rectangle (\w,\y-0.32);
-  \draw (0,\y+0.32) rectangle (\w,\y-0.32);
-  \node[font=\footnotesize,anchor=east] at (-0.1,\y) {\l};
-  \node[font=\footnotesize,anchor=west] at (\w+0.08,\y) {\e};
-}
-\draw[decorate,decoration={brace,amplitude=4pt}] (8.75,-0.7)--(8.75,-2.3);
-\node[font=\footnotesize,anchor=west] at (8.9,-1.5) {randomized};
-\draw[decorate,decoration={brace,amplitude=4pt}] (8.75,-2.7)--(8.75,-5.3);
-\node[font=\footnotesize,anchor=west] at (8.9,-4.0) {deterministic};
-\end{tikzpicture}
-\caption{The logarithmic factors of \cref{tab:algorithms}, not counting
-the last factor, $\log(nW)$ or $\log W$, which comes from handling the
-weights bit by bit. Shorter is better.}
-\label{fig:exponents}
-\end{figure}
-
 For $m\ge n\log\log n$, \cref{thm:intro} saves a factor of
 $\sqrt{\log n\,\log\log n}$ over Duong's bound and leaves a gap of
 $\sqrt{\log n}/(\log\log n)^{3/2}$ to Li, Mowry and Rao. For
 $m=\Theta(n)$ the saving over Duong is
 $\sqrt{\log n}\,(\log\log n)^{3/2}$. These comparisons concern upper
-bounds. On ordinary inputs simple variants of Bellman--Ford are much
-faster than any of these algorithms, including ours
-(\cref{sec:implementation}), and the contribution of this paper is to
-the worst case.
+bounds. In the experiments of \cref{sec:implementation}, simple
+variants of Bellman--Ford are much faster than our implementation on
+some inputs.
 
 \subsection{Our techniques}
 \label{sec:techniques}
@@ -436,11 +436,11 @@ at most $2^{95}K R(n,m,W)$ for a fixed finite $K$. For a fixed memory
 layout, $C+9\log_2(n+m+W_{\max}+8)$ bits suffice, rounded up, with
 $C$ independent of the graph.
 
-These are the conclusions of \isa{witness\_ram\_llvm},
-\isa{reachable\_cycle\_report}, \isa{witness\_instruction\_bound}
-and \isa{witness\_width\_log}, with the definitions printed from
-the theories in \cref{app:spec}. \Cref{sec:verification} explains the
-cost semantics, the connection to the word RAM and the scope of the
+The output guarantees follow from \isa{witness\_ram\_llvm} and
+\isa{reachable\_cycle\_report}. The bounds follow from
+\isa{witness\_instruction\_bound} and \isa{witness\_width\_log}.
+\Cref{app:spec} prints the declarations from the theories.
+\Cref{sec:verification} explains the cost semantics, the connection to the word RAM and the scope of the
 checks. The C++ implementation is a separate test of the algorithm.
 
 \subsection{How this result was obtained}
@@ -2421,7 +2421,7 @@ of $\gamma'$ shells}.
 
 \begin{figure}[!ht]
 \centering
-\begin{tikzpicture}[x=0.73cm,y=1cm]
+\begin{tikzpicture}[x=0.715cm,y=1cm]
 \fill[black!10] (4,0) rectangle (12,0.36);
 \node[font=\small] at (5.5,0.18) {middle half};
 \draw[->] (-1.2,0)--(17.3,0) node[right,font=\small] {radius};
@@ -5246,7 +5246,7 @@ Full result (\cref{thm:intro}) &
 \isa{witness\_ram\_llvm}, \isa{witness\_instruction\_bound}, \isa{witness\_fits}, \isa{witness\_width\_log}\\
 \bottomrule
 \end{tabular}
-\caption{Where to start reading the theories under \path{proof/}.
+\caption{Where to start reading the theories under \texttt{proof/}.
 The names can be searched without a locale prefix.}
 \label{tab:proofmap}
 \end{table}
@@ -5699,7 +5699,7 @@ establish priority.
 \setlength{\bibitemsep}{1pt plus .3pt minus .4pt}
 
 \clearpage
-\printbibliography
+\printbibliography[heading=bibintoc]
 
 \clearpage
 \appendix
@@ -5786,7 +5786,7 @@ scale. The time axis is broken between July and December.}
   -3.4/{6--7 Dec}/LinkBlue/{The specification is checked against the Isabelle Graph Library. A staged variant after Duong and the residue test are added. A search for a better bound finds none, and leaves a heuristic barrier and a list of rejected ideas.},
   -4.85/{8--9 Dec}/Mikan/{\textbf{The peel.} A chain of merges on bands of growing width is tried on examples. The cover lemma for trees of cuts with peels is proved in Isabelle. Two merges and the block test follow, and the stages are dropped: $\log^2n/\log\log n$ per scale.},
   -6.3/{10--11 Dec}/LinkBlue/{That bound is mechanized on a unit-cost RAM and refined to LLVM. The algorithm is named Mikan and the paper is rewritten around it.},
-  -7.4/{12 Dec}/Mikan/{\textbf{Many levels, one pair of merges.} The division with a common peel width: $(\log n/\log\log n)^2$ per scale. Paper proof, prototype and tests.},
+  -7.4/{12 Dec}/Mikan/{\textbf{Many levels, one pair of merges.} A common peel width yields $(\log n/\log\log n)^2$ per scale. Paper proof, prototype and tests.},
   -8.5/{13 Dec, morning}/Mikan/{\textbf{Batching.} Large middle pieces are tolerated or removed together: $\log^{15/8}n/\sqrt{\log\log n}$. Correctness and charges proved in Isabelle.},
   -9.6/{13 Dec, midday}/Mikan/{\textbf{Growth cap, separate grids, integer queue}: $\log^{3/2}n\,\log\log n$. Correctness and charges proved in Isabelle.},
   -10.7/{13 Dec, afternoon}/Mikan/{\textbf{The second peel}: $\log^{3/2}n\sqrt{\log\log n}$. Paper proof and tests.},
@@ -6628,6 +6628,7 @@ the listings to the synthesized implementation and its time bound.
 
 \section{Details of the experiments}
 \label[appendix]{app:experiments}
+\small
 
 \begin{table}[!ht]
 \centering\small
@@ -6663,17 +6664,13 @@ We used their settings for the augmented graph comparison,
 and the default seeds. The BCF code computes a potential on every
 component. The source reaches all vertices of all seven inputs.
 
-The harness builds each graph once. It runs each solver once for
-warmup and five more times in rotating order. The timer starts with
-the edge list, including constructing the adjacency index when
-needed, and ends when the dense answer is available. Inputs are
-copied outside the timer to give each library call a fresh index.
-The BCF timer includes converting the edge list to the library's
-representation. We compare every completed answer with the generated
-baseline after timing. For negative answers we compare the decision.
-Only the four Bellman--Ford variants have a two-second cutoff per
-call. Five warmups timed out and those pairs were skipped. The other
-65 pairs completed all five trials.
+The harness builds each graph once, warms up each solver once, then
+times five trials in rotating order. We copy inputs before timing.
+The timer includes indexing the edge list or converting it for BCF and
+stops when the dense answer is ready. We check distances or the cycle
+decision against the generated baseline after timing. Only the four
+Bellman--Ford variants have a two-second cutoff. Five warmups timed
+out. The other 65 pairs completed all five trials.
 
 After checking out the BCF repository under \path{tools/sea2025},
 run the following commands.
@@ -6712,15 +6709,14 @@ rounds. Without preliminary distance checks the aligned solver took
 finished in about 1.2\,ms.
 
 \paragraph{Earlier measurements.}
-Earlier versions of this paper reported further comparisons, taken on
-earlier versions of the solvers: the effect of the input-order
-shortcut (a factor of 28 to 58 on an acyclic input whose edges are
-grouped by tail in topological order, and none on the other inputs),
-a radix queue against a binary heap in the ball search (a factor of
-about 1.6 in isolation and three to five percent in a whole solve), and
-the cost of letting the generated code check an answer proposed by the
-C++ solver. The numbers are in \path{docs/performance.md} in the
-repository. We have not repeated them for the current solver.
+The repository records three comparisons on earlier versions of the
+solvers in \path{docs/performance.md}. The input-order shortcut sped up
+an acyclic input grouped by tail in topological order by a factor of 28
+to 58 and had no effect on the other inputs. Using a radix queue in the
+ball search in place of a binary heap gained a factor of about 1.6 in
+isolation and three to five percent in a whole solve. The third
+comparison measured the cost of using generated code to check a C++
+answer. We have not repeated these comparisons for the current solver.
 
 \end{document}
 
