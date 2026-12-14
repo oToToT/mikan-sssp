@@ -141,10 +141,10 @@ theorem witness_ram:
 proof (unfold witness_credits_def, rule spec_postK[OF witness_bound[OF witness_fits(1,2)[OF width]]])
   fix r assume result: "witness_result n A s r"
   obtain z out where r: "r=(z,out)" by (cases r)
-  have eq: "wpub_observe z = grid_public n A s" and c: "cycle_result n A s out"
+  have eq: "wpub_observe z = grid_public n A s" and c: "cycle_result n A s out" and lay: "wpub_layout n z"
     using result by (simp_all add: witness_result_def r)
   have ok: "public_contract n A s z"
-    unfolding public_contract_def eq using grid_public_correct[of n A s]
+    unfolding public_contract_def eq using lay grid_public_correct[of n A s]
     by (cases "grid_public n A s") auto
   show "witness_contract n A s r" using c by (simp add: r witness_contract_def ok eq cycle_result_def)
 qed

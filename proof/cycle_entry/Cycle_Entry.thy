@@ -145,7 +145,8 @@ proof -
 qed
 
 definition witness_result where
-  "witness_result n A s r \<longleftrightarrow> (case r of (z,out) \<Rightarrow> wpub_observe z=grid_public n A s \<and> cycle_result n A s out)"
+  "witness_result n A s r \<longleftrightarrow> (case r of (z,out) \<Rightarrow> wpub_observe z=grid_public n A s \<and>
+     wpub_layout n z \<and> cycle_result n A s out)"
 
 theorem witness_bound:
   assumes fit: "public_max n (length A) (mag A) < max_snat LENGTH('l::len2)"
@@ -157,7 +158,7 @@ proof -
   show ?thesis unfolding wcycle_entry_def witness_time_def
     apply (rule spec_bindK[OF P])
     apply (simp only: split_paired_all prod.case)
-    apply (rule spec_bindK[OF dispatch_bound[OF fit wide], where b=0, unfolded add_0_right], assumption)
+    apply (rule spec_bindK[OF dispatch_bound[OF fit wide], where b=0, unfolded add_0_right], erule conjunct1)
     by (rule spec_retK, simp add: witness_result_def)
 qed
 

@@ -166,7 +166,7 @@ proof -
 qed
 
 definition public_contract where
-  "public_contract n A s z \<longleftrightarrow>
+  "public_contract n A s z \<longleftrightarrow> wpub_layout n z \<and>
      (if valid_unbounded_input n A s then
         \<exists>r. wpub_observe z = Some r \<and> correct_unbounded_shortest_paths n A s r
       else wpub_observe z = None)"
@@ -176,9 +176,10 @@ theorem word_ram_bound:
   shows "wpub_entry TYPE('l) n (length A) s A \<le>
     SPECT (emb (public_contract n A s) (lift_acost (entry_credits n A s)))"
 proof (unfold entry_credits_def, rule spec_postK[OF entry_bound[OF ram_fits(1)[OF width]]])
-  fix z assume eq: "wpub_observe z = grid_public n A s"
+  fix z assume z: "wpub_observe z = grid_public n A s \<and> wpub_layout n z"
+  note eq = conjunct1[OF z]
   show "public_contract n A s z"
-    unfolding public_contract_def eq using grid_public_correct[of n A s]
+    unfolding public_contract_def eq using conjunct2[OF z] grid_public_correct[of n A s]
     by (cases "grid_public n A s") auto
 qed
 
@@ -189,5 +190,42 @@ ML_val \<open>
   if null (Thm_Deps.all_oracles @{thms word_ram_llvm width_log ram_fits public_instruction_bound}) then ()
   else error "Oracle in the final word-RAM bounds"
 \<close>
+
+lemma public_tags:
+  assumes result: "public_contract n A s (tag,marks,labels)"
+  shows "(tag=0) \<longleftrightarrow> \<not> valid_unbounded_input n A s"
+    "(tag=1) \<longleftrightarrow> valid_unbounded_input n A s \<and> reachable_negative_cycle A s"
+    "(tag=3) \<longleftrightarrow> valid_unbounded_input n A s \<and> \<not> reachable_negative_cycle A s"
+    "tag=3 \<Longrightarrow> length marks = n \<and> length labels = n"
+proof -
+  have t: "tag=0 \<or> tag=1 \<or> tag=3" and
+    L: "tag=3 \<Longrightarrow> length marks = n \<and> length labels = n"
+    using result unfolding public_contract_def wpub_layout_def by auto
+  show "(tag=0) \<longleftrightarrow> \<not> valid_unbounded_input n A s"
+    "(tag=1) \<longleftrightarrow> valid_unbounded_input n A s \<and> reachable_negative_cycle A s"
+    "(tag=3) \<longleftrightarrow> valid_unbounded_input n A s \<and> \<not> reachable_negative_cycle A s"
+    using result t by (auto simp: public_contract_def wpub_observe_def correct_shortest_paths_def
+        split: if_splits)
+  show "tag=3 \<Longrightarrow> length marks = n \<and> length labels = n" by (rule L)
+qed
+
+lemma public_distances:
+  assumes result: "public_contract n A s (3,marks,labels)" and v: "v<n"
+  shows "marks ! v \<longleftrightarrow> reachable A s v"
+    "marks ! v \<Longrightarrow> is_shortest_distance A s v (labels ! v)"
+proof -
+  have V: "valid_unbounded_input n A s" and len: "length marks = n"
+    using public_tags[OF result] by auto
+  have c: "correct_distance_label (\<lambda>_. True) A s v (wpub_project (marks,labels) v)"
+    using result v by (simp add: public_contract_def V wpub_observe_def
+        correct_shortest_paths_def len nth_map)
+  show "marks ! v \<longleftrightarrow> reachable A s v"
+    "marks ! v \<Longrightarrow> is_shortest_distance A s v (labels ! v)"
+    using c by (cases "marks ! v"; auto simp: wpub_project_def correct_distance_label_def
+      is_shortest_distance_def reachable_def)+
+qed
+
+ML_val \<open>if null (Thm_Deps.all_oracles @{thms public_tags public_distances})
+  then () else error "Oracle in the output representation"\<close>
 
 end

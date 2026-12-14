@@ -65,19 +65,19 @@ lemma entry_room:
 lemma entry_reject:
   assumes "\<not> valid_unbounded_input n A s"
   shows "wpub_rejected TYPE('l::len2) \<le> SPECT
-    (emb (\<lambda>z. wpub_observe z = grid_public n A s) (lift_acost (2 *m Kentry)))"
+    (emb (\<lambda>z. wpub_observe z = grid_public n A s \<and> wpub_layout n z) (lift_acost (2 *m Kentry)))"
   unfolding wpub_rejected_def
   apply (rule spec_moreK)
    apply (rule spec_bindK[OF spec_weaken[OF array_new_spec entry_new]], hypsubst)
    apply (rule spec_bindK[OF spec_weaken[OF wmsetup_labels_spec entry_new]], hypsubst)
-   apply (rule spec_retK[where n=0], simp add: wpub_observe_def grid_public_def solve_reachable_def assms)
+   apply (rule spec_retK[where n=0], simp add: wpub_observe_def wpub_layout_def grid_public_def solve_reachable_def assms)
   by simp
 
 theorem entry_valid:
   assumes fit: "public_max n (length A) (mag A) < max_snat LENGTH('l::len2)"
     and V: "valid_unbounded_input n A s"
   shows "wpub_entry_valid TYPE('l) n (length A) s A \<le>
-    SPECT (emb (\<lambda>z. wpub_observe z = grid_public n A s)
+    SPECT (emb (\<lambda>z. wpub_observe z = grid_public n A s \<and> wpub_layout n z)
       (lift_acost ((33*n + 37*length A + 27 + search_cost n A s) *m Kentry)))"
 proof -
   obtain ns mk adj where H: "tval (tpub_prepare n A s) = (ns,mk,adj)"
@@ -107,12 +107,12 @@ proof -
   note D = spec_weaken[OF wdown_free_spec[OF H(7)[symmetric] room(3)] costmult_mono_right[OF entry_parts(5)]]
   note C = spec_weaken[OF G.core_bound costmult_mono_right[OF entry_parts(1)]]
   have R: "wpub_restore TYPE('l) n mk ?cid z \<le> SPECT
-      (emb (\<lambda>x. wpub_observe x = grid_public n A s) (lift_acost ((3*n+1) *m Kentry)))"
+      (emb (\<lambda>x. wpub_observe x = grid_public n A s \<and> wpub_layout n x) (lift_acost ((3*n+1) *m Kentry)))"
     if yes: "\<exists>r. grid_core_answer G.C G.rN G.edgeweight = Some r \<and> wpub_finish_rel G.rN z r" for z
   proof -
     obtain r where r: "grid_core_answer G.C G.rN G.edgeweight = Some r" "wpub_finish_rel G.rN z r"
       using yes by blast
-    have obs: "wpub_observe z = Some r" "fst z \<in> {1,2,3}"
+    have obs: "wpub_observe z = Some r" "fst z \<in> {1,3}"
       "fst z=3 \<Longrightarrow> length (fst (snd z)) = length ns"
       "fst z=3 \<Longrightarrow> length (snd (snd z)) = length ns"
       using r(2) unfolding wpub_finish_rel_def by auto
@@ -122,7 +122,7 @@ proof -
     have eq: "grid_public n A s = Some (rrestore n mk ?cid r)"
       by (simp only: grid_public_def solve_reachable_def V if_True dfs option.case prod.case Let_def
           rev_rev_ident r(1) option.map restore)
-    have run: "simr (\<lambda>x y. wpub_observe x = y) (5 *m Kpub_rest)
+    have run: "simr (\<lambda>x y. wpub_observe x = y \<and> wpub_layout n x) (5 *m Kpub_rest)
         (trestore n mk ?cid r) (wpub_restore TYPE('l) n mk ?cid z)"
       by (rule wpub_restore_call_simr[OF obs(1,2) room(3,4) H(5) H(3)],
         erule H(4), erule H(6), erule obs(3), erule obs(4))
@@ -141,7 +141,7 @@ qed
 theorem entry_bound:
   assumes fit: "public_max n (length A) (mag A) < max_snat LENGTH('l::len2)"
   shows "wpub_entry TYPE('l) n (length A) s A \<le>
-    SPECT (emb (\<lambda>z. wpub_observe z = grid_public n A s) (lift_acost (public_time n A s *m Kentry)))"
+    SPECT (emb (\<lambda>z. wpub_observe z = grid_public n A s \<and> wpub_layout n z) (lift_acost (public_time n A s *m Kentry)))"
 proof -
   note P = simr_mono[OF wpub_input_simr[OF refl entry_room(2)[OF fit]] entry_parts(2),
     unfolded simr_def tinput_eq tick_simps]

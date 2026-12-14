@@ -252,16 +252,23 @@ qed
 lemma wpub_drop_dists_ret: "wpub_drop_dists TY x = RETURNT ()"
   by (cases x) (simp add: wpub_drop_dists_def mop_free_def nres_bind_left_identity)
 
+text \<open>Keep the array lengths in the public postcondition. The observer
+  alone does not specify the size of the signed-label array.\<close>
+
+definition wpub_layout :: "nat \<Rightarrow> wpub_result \<Rightarrow> bool" where
+  "wpub_layout n z \<longleftrightarrow> fst z \<in> {0,1,3} \<and>
+     (fst z = 3 \<longrightarrow> length (fst (snd z)) = n \<and> length (snd (snd z)) = n)"
+
 theorem wpub_restore_simr:
-  assumes z: "wpub_observe z = Some r" "fst z \<in> {1,2,3}"
+  assumes z: "wpub_observe z = Some r" "fst z \<in> {1,3}"
     and n: "n < max_snat LENGTH('l::len2)" "3 < max_snat LENGTH('l)" "length mk = n" "length cid = n"
     and J: "\<And>v. fst z = 3 \<Longrightarrow> v < n \<Longrightarrow> mk ! v \<Longrightarrow> cid ! v < length (fst (snd z))"
       "\<And>v. fst z = 3 \<Longrightarrow> v < n \<Longrightarrow> mk ! v \<Longrightarrow> cid ! v < length (snd (snd z))"
-  shows "simr (\<lambda>x y. wpub_observe x = y) (5 *m Kpub_rest)
+  shows "simr (\<lambda>x y. wpub_observe x = y \<and> wpub_layout n x) (5 *m Kpub_rest)
     (trestore n mk cid r) (wpub_restore TYPE('l) n mk cid z)"
 proof -
   obtain tag src where Z: "z = (tag,src)" by (cases z)
-  let ?P = "\<lambda>x. wpub_observe x = Some (rrestore n mk cid r)"
+  let ?P = "\<lambda>x. wpub_observe x = Some (rrestore n mk cid r) \<and> wpub_layout n x"
   let ?C = Kpub_rest
   let ?N = "11*n+3"
   let ?yes = "doN {
@@ -285,13 +292,15 @@ proof -
       apply (rule spec_bindK[OF D])
       apply (rule spec_retK[where n=0])
       unfolding R t
-      by (rule wpub_restore_dist_observe[OF _ J(1)[OF fz, unfolded Z snd_conv]]) assumption
+      apply (rule conjI)
+       apply (rule wpub_restore_dist_observe[OF _ J(1)[OF fz, unfolded Z snd_conv]], assumption)
+      by (simp_all add: wpub_layout_def wpub_rest_inv_def)
     then show "?yes \<le> SPECT (emb ?P (lift_acost (?N *m ?C)))" by simp
   next
     assume t: "tag \<noteq> 3"
-    have tags: "tag=1 \<or> tag=2" using z(2) unfolding Z fst_conv using t by auto
-    have "?P (tag,src)" using z(1) tags unfolding Z wpub_observe_def prod.case
-      by (auto simp: rrestore_def)
+    have tags: "tag=1" using z(2) unfolding Z fst_conv using t by auto
+    have "?P (tag,src)" using z(1) unfolding Z tags wpub_observe_def prod.case
+      by (auto simp: rrestore_def wpub_layout_def)
     then show "?no \<le> SPECT (emb ?P (lift_acost (?N *m ?C)))"
       unfolding mop_free_def nres_bind_left_identity by (rule spec_retK)
   qed
@@ -339,13 +348,13 @@ proof -
 qed
 
 lemma wpub_restore_call_simr:
-  assumes z: "wpub_observe z = Some r" "fst z \<in> {1,2,3}"
+  assumes z: "wpub_observe z = Some r" "fst z \<in> {1,3}"
     and n: "n < max_snat LENGTH('l::len2)" "3 < max_snat LENGTH('l)" "length mk = n"
     and D: "distinct ns" and R: "\<And>v. v \<in> set ns \<Longrightarrow> v < n"
     and M: "\<And>v. v < n \<Longrightarrow> mk ! v \<longleftrightarrow> v \<in> set ns"
     and L: "fst z=3 \<Longrightarrow> length (fst (snd z)) = length ns"
       "fst z=3 \<Longrightarrow> length (snd (snd z)) = length ns"
-  shows "simr (\<lambda>x y. wpub_observe x = y) (5 *m Kpub_rest)
+  shows "simr (\<lambda>x y. wpub_observe x = y \<and> wpub_layout n x) (5 *m Kpub_rest)
     (trestore n mk (tval (tcid n ns)) r) (wpub_restore TYPE('l) n mk (tval (tcid n ns)) z)"
 proof (rule wpub_restore_simr[OF z n tpub_cid_len])
   fix v
