@@ -403,6 +403,42 @@ bound using the distance to the boundary. Many balls in sequence
 need size-sensitive charging. The other is a one-way order whose
 ascents stay within polylog of that budget.
 
+An upper bound for directed crossings by a different walk statistic
+
+For a partition into priced children let beta(v) be the minimum,
+over the same closed walks as rho(v), of the largest c+ of an edge
+of the walk. Set beta(v) = infinity if there is no such walk.
+Restricted costs imply beta >= 1. There is a deterministic merge
+plan costing
+
+  O(sum_v vol(v) (1 + Delta / beta(v))).
+
+Start with all of A and t the largest power of two <= Delta. In
+the current domain compute the strongly connected components of
+the edges with c+ < t. Order these components so every such edge
+goes to a weakly smaller index. A component contained in one child
+inherits its prices. Recurse on each other component at t/2, then
+merge the components as pieces with crossing cost t. Every walk
+of c+ length < t follows only these edges. At t = 1 the components
+are singletons since every nonempty closed walk has positive cost.
+
+A vertex recurses from threshold t only if beta(v) < t. Indeed
+there is a return trip inside its component to a different child.
+So it pays one geometric sum of ceil(2 Delta / t) rounds down to
+t >= beta(v)/2, or only the root if beta is large. The component
+searches and ordering fit the same bill by scanning the incident
+rows of just the current domain. This also works with overlapping
+children if we first assign each vertex to one child and use beta
+for that assignment.
+
+Compare with the loop lemma. If a cheapest bottleneck walk can be
+taken with at most k edges, rho <= k beta and this loses at most a
+factor k on the nonconstant term. On a directed cycle of length
+Delta with unit weights and singleton children, beta = 1 and
+rho = Delta. Listing the cycle twice in reverse order, by contrast,
+lets every walk shorter than Delta descend. The gap is to interpolate
+between this use of two copies and the component order.
+
 Skipping an input prefix when asking for a minimum-mean witness
 
 Ordinary scaling already computes the threshold state h = 2 up to
