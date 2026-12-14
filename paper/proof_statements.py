@@ -24,7 +24,9 @@ EXCERPTS = [
     ("public_rate/Public_Rate", ["public_growth"]),
     ("final_decode/Final_Decode_W", ["wpub_project", "wpub_observe"]),
     ("front_restore/Front_Restore_W", ["wpub_layout"]),
-    ("public_words/Public_Words", ["ram_size", "public_contract", "public_tags", "public_distances"]),
+    ("public_words/Public_Words", [
+        "ram_size", "entry_units", "public_contract", "public_tags", "public_distances",
+    ]),
     ("cycle_rows/Cycle_Lift", ["cycle_witness"]),
     ("cycle_output/Cycle_Mean", ["minimum_cycle_mean"]),
     ("cycle_output/Cycle_Output_W", ["reported_cycle"]),
@@ -32,6 +34,10 @@ EXCERPTS = [
     ("cycle_rate/Cycle_Words", [
         "witness_space", "witness_width", "witness_fits", "witness_width_log",
         "witness_contract", "witness_ram", "witness_ram_llvm", "reachable_cycle_report",
+    ]),
+    ("witness_abi/Witness_ABI", [
+        "entry_total", "cycle_total", "input64", "input64_width_bound", "input64_width",
+        "cycle_abi", "cycle_abi_apply", "input64_llvm",
     ]),
     ("ram_llvm/NREST_Loops", ["llvm_costed_refinement"]),
 ]

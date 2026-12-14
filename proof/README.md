@@ -41,6 +41,21 @@ the array and returns a status with the distance and witness arrays.
   charged operations with contiguous arrays, an explicit stack and
   standard word arithmetic including integer division.
 
+The [array results](public_words/Public_Words.thy) `public_tags` and
+`public_distances` give the representation of both outputs. A tag of
+0 means invalid input, 1 reports a reachable negative cycle and 3 gives
+two arrays of length $n$. A mark is set exactly on reachable vertices.
+Only labels at marked vertices are distances.
+
+[Witness_ABI](witness_abi/Witness_ABI.thy) checks the two credit totals
+of 275796 and 823294. With a layout allowance of $2^{64}$, the width
+formula gives at most 889 bits for unsigned 64-bit counts, endpoints and
+source with signed 64-bit weights. The theorem `input64_llvm` instantiates
+the triple at 1024 bits for this entire input range. The
+[allocation lemmas](witness_abi/Mikan_Alloc_Width.thy) cover a checked
+round trip through a 64-bit count. This gives no guarantee that an
+allocation fits in physical memory.
+
 For detection alone see [`word_ram_llvm`](public_words/Public_Words.thy)
 and [`public_instruction_bound`](public_rate/Public_Rate.thy).
 These results use the cost semantics of Isabelle-LLVM with Time. The
@@ -57,6 +72,7 @@ replay also needs Python 3.8 or newer.
 proof/setup.sh                     # pinned Isabelle2026, AFP, Graph Library and LLVM with Time
 proof/build.sh                     # all proofs in ROOT
 proof/build.sh Mikan_Cycle_Rate    # full timed program with witness
+proof/build.sh Mikan_Witness_ABI   # concrete 1024-bit instance
 proof/build.sh Mikan_Public_Words  # full timed program with detection
 proof/build.sh Mikan_Grid_Trace    # HOL correctness and recorded charges
 proof/replay.py                    # fresh check of all project theories

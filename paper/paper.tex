@@ -4758,7 +4758,7 @@ adding $O(m)$ edges after an $O(n+m)$ scan.
 \section{A machine-checked proof}
 \label{sec:verification}
 
-We describe the development at commit \texttt{749a6d5d6fed} of the
+We describe the development at commit \texttt{ef1c777e4024} of the
 repository. \Cref{app:spec} prints the specification and the principal
 statements directly from the Isabelle theories. We distinguish a
 \emph{credit} of recursive progress (\cref{lem:pricing}) from an
@@ -5011,7 +5011,7 @@ Full solver, minimum-mean cycle & \isa{witness\_ram\_llvm} &
 \bottomrule
 \end{tabular}
 \caption{Upper bounds in the timed semantics at commit
-\texttt{749a6d5d6fed}. In order the vectors are
+\texttt{ef1c777e4024}. In order the vectors are
 \isa{Kveb}, the ball vector summed by \isa{aligned\_search\_total},
 \isa{Kdriver} applied to \isa{Kbuild\_division}, \isa{Kregion},
 \isa{Kcorrection}, \isa{Kentry}, \isa{Kfind} and \isa{Kcycle\_code}.
@@ -5120,6 +5120,18 @@ input $s<n$ and $Y\le\max(n,W_{\max})$. In particular the theorem
 \]
 The constants here allow simple polynomial inequalities. They are
 quite conservative even for the detection program alone.
+
+\paragraph{A fixed instance.}
+The lemmas \isa{entry\_total} and \isa{cycle\_total} evaluate
+$u(K_{\rm ent})=275\,796$ and $K=823\,294$ in Isabelle.
+Take $n,m,s$ and the endpoints to be unsigned 64-bit integers and the
+weights to be signed 64-bit integers. Then $\bits(U)\le67$.
+For $d_0=2^{64}$ the last term of $w_*$ is at most $84$, so
+$w_*\le202+9\cdot67+84=889$ (\isa{input64\_width\_bound}).
+The theorem \isa{input64\_llvm} instantiates the triple at $1024$
+bits. This gives room for the numerical ranges and the stated
+abstract address allowance. A physical machine with 64-bit
+addresses may still run out of memory.
 
 \paragraph{Realizing these costs on a word RAM.}
 This last argument is on paper. Use the instruction set specified after
@@ -5262,8 +5274,8 @@ as LLVM text, compiling it, the C++ implementation and the command-line
 adapters are outside the checked proof.
 
 \paragraph{Reproduction.}
-The development at the commit above contains 124 sessions with
-325 theories and $94\,390$ lines of theory source, excluding libraries.
+The development at the commit above contains 125 sessions with
+327 theories and $94\,672$ lines of theory source, excluding libraries.
 Run \path{proof/setup.sh} to obtain the pinned dependencies and
 \path{proof/build.sh} to build all sessions. An incremental build reuses
 the session heaps. The command \path{proof/replay.py} reads every

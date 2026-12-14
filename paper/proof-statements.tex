@@ -166,6 +166,8 @@ definition wpub_layout :: "nat => wpub_result => bool" where
 definition ram_size where
   "ram_size n A s = n + length A + mag A + s + 8"
 
+abbreviation "entry_units == Sum_any (the_acost Kentry)"
+
 definition public_contract where
   "public_contract n A s z <-> wpub_layout n z &
      (if valid_unbounded_input n A s then
@@ -263,6 +265,34 @@ lemma reachable_cycle_report:
     "reachable_negative_cycle A s ==> k=length zs & cycle_witness A s zs & minimum_cycle_mean A s
       zs"
     "~reachable_negative_cycle A s ==> k=0 & zs=[]"
+\end{verbatim}
+}
+\par\medskip\noindent{\small\path{proof/witness_abi/Witness_ABI.thy}}\par\nobreak
+{\scriptsize
+\begin{verbatim}
+lemma entry_total: "entry_units = 275796"
+
+lemma cycle_total: "cycle_units = 823294"
+
+definition input64 :: "nat => arc list => nat => bool" where
+  "input64 n A s <-> n < 2^64 & length A < 2^64 & s < 2^64 &
+    (ALL (u,v,z):set A. u < 2^64 & v < 2^64 & -(2^63) <= z & z < 2^63)"
+
+lemma input64_width_bound:
+  assumes size: "input64 n A s"
+  shows "witness_width (2^64) n A s <= 889"
+
+lemma input64_width:
+  "input64 n A s ==> witness_width (2^64) n A s <= LENGTH(1024)"
+
+definition cycle_abi where
+  "cycle_abi p = (case p of (n,m,s,es) => wcycle_entry_impl n m s es)"
+
+lemma cycle_abi_apply:
+  "cycle_abi (n,m,s,es) = wcycle_entry_impl n m s es"
+
+lemmas input64_llvm = witness_ram_llvm[OF input64_width,
+  unfolded uncurry_def prod.case, folded cycle_abi_apply]
 \end{verbatim}
 }
 \par\medskip\noindent{\small\path{proof/ram_llvm/NREST_Loops.thy}}\par\nobreak
