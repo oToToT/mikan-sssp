@@ -95,23 +95,26 @@ abbreviation rec_extra :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow>
 lemma meter_rec:
   fixes F :: "('a \<Rightarrow> ('w::len2,'b) ram_prog) \<Rightarrow> 'a \<Rightarrow> ('w,'b) ram_prog"
   assumes mono: "\<And>x. M.mono_body (\<lambda>r. F (\<lambda>a. ram_call (r a)) x)"
-    and body: "\<And>n. rel_fun (rel_fun (=) (eval_rel 1 (meter_rel n 0)))
-       (eval_rel i (rel_fun (=) (eval_rel j (meter_rel n a)))) F G"
+    and body: "\<And>k. k \<le> max_snat LENGTH('w) \<Longrightarrow> rel_fun (rel_fun (=) (eval_rel 1 (meter_rel k 0)))
+       (eval_rel i (rel_fun (=) (eval_rel j (meter_rel k a)))) F G"
     and budget: "1 + rec_extra i j a \<le> step_rate"
+    and limit: "n \<le> max_snat LENGTH('w)"
   shows "meter_rel n (rec_extra i j a) (ram_rec F x) (descend n G x)"
+  using limit
 proof (induction n arbitrary: x)
   case 0 show ?case by (simp add: meter_rel_def)
 next
   case (Suc n)
+  have pred: "n \<le> max_snat LENGTH('w)" using Suc.prems by simp
   have cb: "rel_fun (=) (eval_rel 1 (meter_rel (Suc n) 0))
      (\<lambda>a. ram_call (ram_rec F a)) (\<lambda>a. atom_cost (debit 1 (descend n G a)))"
-    by (intro rel_funI atom_rule, hypsubst, rule meter_call[OF Suc.IH budget])
+    by (intro rel_funI atom_rule, hypsubst, rule meter_call[OF Suc.IH[OF pred] budget])
   show ?case
     apply (subst ram_rec_eq[OF mono])
     apply (subst descend.simps)
     apply (rule debit_sim, rule invoke_sim)
     apply (rule apply_rule[where x=x and R="(=)"])
-    apply (rule rel_funD[OF body[of "Suc n"]])
+    apply (rule rel_funD[OF body[OF Suc.prems]])
     apply (rule cb)
     by (rule const_rule)
 qed
@@ -126,20 +129,23 @@ definition close_rec where
 lemma rec_rule:
   fixes F :: "('a \<Rightarrow> ('w::len2,'b) ram_prog) \<Rightarrow> 'a \<Rightarrow> ('w,'b) ram_prog"
   assumes mono: "\<And>x. M.mono_body (\<lambda>r. F (\<lambda>a. ram_call (r a)) x)"
-    and body: "\<And>n. eval_rel l (rel_fun (rel_fun (=) (eval_rel 1 (meter_rel n 0)))
-       (eval_rel i (rel_fun (=) (eval_rel j (meter_rel n a))))) F G"
+    and body: "\<And>k. k \<le> max_snat LENGTH('w) \<Longrightarrow> eval_rel l (rel_fun (rel_fun (=) (eval_rel 1 (meter_rel k 0)))
+       (eval_rel i (rel_fun (=) (eval_rel j (meter_rel k a))))) F G"
     and budget: "1 + rec_extra i j a \<le> step_rate"
+    and limit: "n \<le> max_snat LENGTH('w)"
   shows "eval_rel (1+l+1) (rel_fun (=) (eval_rel 1
-      (meter_rel (max_snat LENGTH('w)) (rec_extra i j a))))
+      (meter_rel n (rec_extra i j a))))
     (ram_rec F) (close_rec G)"
 proof -
-  have cost: "fst G \<le> l" using body[of 0] unfolding eval_rel_def by blast
+  have cost: "fst G \<le> l" using body[OF order_refl] unfolding eval_rel_def by blast
   have R: "rel_fun (rel_fun (=) (eval_rel 1 (meter_rel n 0)))
-       (eval_rel i (rel_fun (=) (eval_rel j (meter_rel n a)))) F (snd G)" for n
-    using body[of n] unfolding eval_rel_def by blast
-  have step: "rel_fun (=) (eval_rel 1 (meter_rel (max_snat LENGTH('w)) (rec_extra i j a)))
+       (eval_rel i (rel_fun (=) (eval_rel j (meter_rel n a)))) F (snd G)" if "n \<le> max_snat LENGTH('w)" for n
+    using body[OF that] unfolding eval_rel_def by blast
+  have step: "rel_fun (=) (eval_rel 1 (meter_rel n (rec_extra i j a)))
        (ram_rec F) (rec_cost (snd G))"
-    unfolding rec_cost_def by (intro rel_funI atom_rule, hypsubst, rule meter_rec[OF mono R budget])
+    unfolding rec_cost_def
+    by (intro rel_funI atom_rule, hypsubst,
+        rule meter_mono[OF meter_rec[OF mono R budget order_refl] limit order_refl])
   show ?thesis using step cost by (simp add: close_rec_def charge_eval_def atom_cost_def eval_rel_def)
 qed
 
