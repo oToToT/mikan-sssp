@@ -546,4 +546,4 @@ session Mikan_Word_RAM in word_ram = Mikan_RAM_Program +
 
 session Mikan_RAM_Meter in ram_meter = Mikan_RAM_State +
   description "Accounting for pure evaluation and control on the word RAM."
-  theories Meter_Control
+  theories Meter_Arrays
