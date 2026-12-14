@@ -104,15 +104,6 @@ definition marked :: "bool list \<Rightarrow> nat set" where "marked ua = {v. v 
 
 lemma mass_pos: "x < N \<Longrightarrow> 1 \<le> mass ! x" using degree[of x True] by simp
 
-lemma card_le_vol: "P \<subseteq> {..<N} \<Longrightarrow> card P \<le> G.vol P"
-proof -
-  assume PN: "P \<subseteq> {..<N}"
-  have f: "finite P" using PN finite_subset by blast
-  have "card P = (\<Sum>x\<in>P. 1::nat)" by simp
-  also have "\<dots> \<le> (\<Sum>x\<in>P. mass ! x)" by (rule sum_mono) (use PN mass_pos in auto)
-  finally show ?thesis by (simp add: G.vol_def)
-qed
-
 definition bconst :: "nat \<Rightarrow> bool" where
   "bconst B \<longleftrightarrow> Suc RK.K \<le> B \<and> 2^w \<le> B \<and> N \<le> B \<and> (\<forall>out. length (to out) \<le> B) \<and> 2*D + mag cst \<le> B \<and>
      4*B.bG*Suc B.bN \<le> B \<and> D * (4*B.bG*Suc B.bN) + B.lw \<le> B \<and> 4 * (Tm + 1) * (Tm + 1) \<le> B \<and>
@@ -189,23 +180,8 @@ fun rcut :: "rtrial \<Rightarrow> nat set \<times> nat set \<times> nat set" whe
   "rcut RTHeavy = ({}, {}, {})"
 | "rcut (RTCut out ps a b c1 c2) = (rslice ps a, rslice ps b, rslice ps c2 - rslice ps c1)"
 
-lemma rtabs_cut: "rtabs (RTCut out ps a b c1 c2) = Band_Cut out (fst (rcut (RTCut out ps a b c1 c2)))
-    (fst (snd (rcut (RTCut out ps a b c1 c2)))) (snd (snd (rcut (RTCut out ps a b c1 c2))))"
-  by (simp add: rtabs_def)
-
 context band_ram
 begin
-
-definition rcabs :: "bool list \<Rightarrow> bool list \<Rightarrow> rcover \<Rightarrow> nat band_cover" where
-  "rcabs ua wa x = (case x of RCenter s \<Rightarrow> Band_Center s
-     | RSide sd xs \<Rightarrow> Band_Side sd (map rcut xs) (marked (if sd then ua else wa)))"
-
-lemma rcabs_join: "rcabs ua wa (rjoin out x y) = join_cut out (rcut x) (rcabs ua wa y)"
-  by (cases y) (simp_all add: rcabs_def)
-
-lemma rcabs_join_opt:
-  "map_option (rcabs ua wa) (map_option (rjoin out x) y) = map_option (join_cut out (rcut x)) (map_option (rcabs ua wa) y)"
-  by (cases y) (simp_all add: rcabs_join)
 
 lemma marked_upd: "length ua = N \<Longrightarrow> marked (ua[x := False]) = marked ua - {x}"
 proof -
@@ -214,8 +190,6 @@ proof -
     by (case_tac "x < N") (auto simp: nth_list_update list_update_beyond)
   then show ?thesis unfolding marked_def by blast
 qed
-
-lemma marked_fin: "finite (marked ua)" by (simp add: marked_def)
 
 text \<open>Unmark the vertices of the first \<open>a\<close> records and take their mass off the volume.\<close>
 
@@ -271,16 +245,6 @@ next
     qed
   qed
 qed
-
-text \<open>What the later stages need from the result: the kept cuts come from good searches and
-  their records, two per unit, fit in the allowance; a heavy center lies in both regions and
-  the allowance covers twice the volume, which pays for the heavy node.\<close>
-
-definition collect_more :: "nat set \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat set \<Rightarrow> nat set \<Rightarrow> rcover option \<Rightarrow> bool" where
-  "collect_more P al nc U W y \<longleftrightarrow>
-     (\<forall>sd zs. y = Some (RSide sd zs) \<longrightarrow> (\<forall>z \<in> set zs. rgood P z) \<and> 2 * sum_list (map rsize zs) \<le> al \<and>
-        length zs \<le> nc) \<and>
-     (\<forall>s'. y = Some (RCenter s') \<longrightarrow> s' \<in> U \<inter> W \<and> 2 * G.vol P \<le> al)"
 
 end
 

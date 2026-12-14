@@ -75,11 +75,6 @@ text \<open>The two integer divisions agree with arithmetic right shifts in
   the dyadic implementation. The representative may have either sign.\<close>
 definition decode where "decode s v D = r v-r s + g * (((D+p v-p s) div a - (r v-r s)) div g)"
 
-lemma decode_remainder:
-  "decode s v D = (D+p v-p s) div a -
-    (((D+p v-p s) div a - (r v-r s)) mod g)"
-  unfolding decode_def by (simp only: minus_mod_eq_mult_div[symmetric]; simp)
-
 context assumes feasible: "\<And>u v z. (u,v,z)\<in>set rs \<Longrightarrow> 0\<le>z"
 begin
 

@@ -69,8 +69,7 @@ proof -
 qed
 
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms mikan_alloc_roundtrip mikan_alloc_narrow_exact
-      mikan_alloc_roundtrip_exact mikan_alloc_checked_cost})
+  if null (Thm_Deps.all_oracles @{thms mikan_alloc_roundtrip mikan_alloc_narrow_exact mikan_alloc_roundtrip_exact mikan_alloc_checked_cost})
   then writeln "The checked allocation-size round trip and narrowing are oracle-free"
   else error "Unexpected oracle dependency in allocation-size narrowing"
 \<close>

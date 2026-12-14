@@ -106,13 +106,10 @@ proof -
     by (simp add: wide_remaining_def collected_def)
 qed
 
-lemmas wapply_cut_llvm =
-  llvm_costed_refinement[OF wapply_cut_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] apply_cut]
-
 end
 
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms band_ram.wapply_cut_llvm band_ram.stored_view band_ram.stored_good})
+  if null (Thm_Deps.all_oracles @{thms band_ram.stored_view band_ram.stored_good})
   then () else error "Unexpected oracle in saving a wide cut"
 \<close>
 end

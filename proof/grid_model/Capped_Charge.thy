@@ -125,7 +125,6 @@ qed
 
 end
 
-
 context thin_grid
 begin
 

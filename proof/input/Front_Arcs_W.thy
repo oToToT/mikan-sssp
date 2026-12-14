@@ -307,12 +307,7 @@ proof -
     by (rule spec_moreK[OF wpub_arcs_spec[OF S len fit]]) presburger
 qed
 
-lemmas wpub_arcs_llvm =
-  llvm_costed_refinement[OF wpub_arcs_impl.refine[to_hnr, unfolded APP_def PR_CONST_def]
-    wpub_arcs_simr[unfolded simr_def]]
-
 lemmas [public_word_checks] =
-  tarcs_csr_exact wpub_arcs_impl.refine
-  wpub_arcs_spec wpub_arcs_simr wpub_arcs_llvm
+  tarcs_csr_exact wpub_arcs_impl.refine wpub_arcs_spec wpub_arcs_simr
 
 end

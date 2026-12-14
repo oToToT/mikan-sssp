@@ -64,8 +64,6 @@ qed
 lemma fstate_length0: "fstate f xs s (length xs) = tval (tfold0 f xs s)"
   by (simp add: fstate_def tfold0_val)
 
-lemma upt_shift_nth: "i \<le> j \<Longrightarrow> k < j - i \<Longrightarrow> [i..<j] ! k = i + k" by simp
-
 lemma wfor_tfold0:
   fixes f :: "nat \<Rightarrow> 's::mag \<Rightarrow> 's tick" and q :: "nat \<Rightarrow> 't \<Rightarrow> ('t, ecost) nrest"
   fixes R :: "nat \<Rightarrow> 't \<Rightarrow> 's \<Rightarrow> bool"
@@ -135,78 +133,5 @@ proof -
   qed
   show ?thesis using L' by (rule order_trans) (simp add: le_fun_def emb'_def Ij)
 qed
-
-definition wrguard :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> int list \<Rightarrow> bool list
-    \<Rightarrow> int \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> int list \<Rightarrow> nat list \<Rightarrow> (bool \<times> int \<times> nat, ecost) nrest" where
-  "wrguard T to eid cst ua cap t a e lab seen = doN {
-     u \<leftarrow> mop_array_nth to e;
-     i \<leftarrow> mop_array_nth eid e;
-     ci \<leftarrow> mop_array_nth cst i;
-     pos \<leftarrow> SPECc2 ''icmp_slt'' (<) 0 ci;
-     l \<leftarrow> MIf pos (RETURN ci) (RETURN 0);
-     ai \<leftarrow> wint a;
-     ASSERT (ai + l \<in> sints LENGTH('l));
-     nk \<leftarrow> SPECc2 ''add'' (+) ai l;
-     okv \<leftarrow> mop_array_nth ua u;
-     le \<leftarrow> SPECc2 ''icmp_sle'' (\<le>) nk cap;
-     su \<leftarrow> mop_array_nth seen u;
-     old \<leftarrow> SPECc2 ''icmp_eq'' (=) su t;
-     lu \<leftarrow> mop_array_nth lab u;
-     better \<leftarrow> SPECc2 ''icmp_slt'' (<) nk lu;
-     nold \<leftarrow> SPECc1 ''add'' Not old;
-     upd \<leftarrow> SPECc2 ''or'' (\<or>) nold better;
-     g1 \<leftarrow> SPECc2 ''and'' (\<and>) le upd;
-     g \<leftarrow> SPECc2 ''and'' (\<and>) okv g1;
-     RETURN (g, nk, u) }"
-
-sepref_register "wrguard TYPE('l::len2)"
-
-sepref_def wrguard_impl is "uncurry9 (PR_CONST (wrguard TYPE('l::len2)))"
-  :: "(array_assn (snat_assn' TYPE('l)))\<^sup>k *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>k
-      *\<^sub>a (array_assn (sint_assn' TYPE('l)))\<^sup>k *\<^sub>a (array_assn bool1_assn)\<^sup>k
-      *\<^sub>a (sint_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
-      *\<^sub>a (array_assn (sint_assn' TYPE('l)))\<^sup>k *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>k
-      \<rightarrow>\<^sub>a bool1_assn \<times>\<^sub>a sint_assn' TYPE('l) \<times>\<^sub>a snat_assn' TYPE('l)"
-  unfolding PR_CONST_def wrguard_def
-  apply (annot_sint_const "TYPE('l)")
-  by sepref
-
-definition rg_cost :: "(char list, nat) acost" where
-  "rg_cost = cost ''load'' 6 + cost ''ofs_ptr'' 6 + cost ''icmp_slt'' 2 + cost ''if'' 1 + cost ''add'' 2
-     + cost ''icmp_sle'' 1 + cost ''icmp_eq'' 1 + cost ''or'' 1 + cost ''and'' 2"
-
-context bsearch
-begin
-
-lemma wrguard_spec:
-  assumes e: "e < length to" and ua: "length ua = N" "\<forall>u<N. ok u \<longleftrightarrow> ua ! u"
-    and lens: "length lab = N" "length seen = N" and nk: "int a + blen e \<in> sints LENGTH('l::len2)"
-  shows "wrguard TYPE('l) to eid cst ua cap t a e lab seen \<le> SPECT (emb (\<lambda>(g, nk, u). u = to ! e \<and> nk = int a + blen e
-      \<and> g = (ok (to ! e) \<and> int a + blen e \<le> cap \<and> (seen ! (to ! e) \<noteq> t \<or> int a + blen e < lab ! (to ! e))))
-      (lift_acost rg_cost))"
-proof -
-  have u: "to ! e < N" "e < length eid" "eid ! e < length cst" using heads[OF e] csr(4) e by simp_all
-  show ?thesis
-    unfolding wrguard_def mop_array_nth_def mop_list_get_def SPECc2_def SPECc1_def wint_def
-    apply (rule gwp_specifies_I)
-    apply (refine_vcg \<open>-\<close>)
-    subgoal
-      apply (rule emb_leI)
-      subgoal using ua u by (simp add: blen_def)
-      unfolding rg_cost_def lift_acost_propagate lift_acost_cost
-      apply sc_solve by (simp add: one_enat_def numeral_eq_enat)
-    subgoal using u lens by simp
-    subgoal using u lens by simp
-    subgoal using u ua by simp
-    subgoal using nk by (simp add: blen_def)
-    subgoal
-      apply (rule emb_leI)
-      subgoal using ua u by (simp add: blen_def)
-      unfolding rg_cost_def lift_acost_propagate lift_acost_cost
-      apply sc_solve by (simp add: one_enat_def numeral_eq_enat)
-    using e u ua lens nk by (simp_all add: blen_def)
-qed
-
-end
 
 end

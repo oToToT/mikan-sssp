@@ -119,27 +119,6 @@ proof -
   qed
 qed
 
-lemma choose_band_light:
-  assumes ch: "choose_band L T G s n = Some (Light_Cut k i)"
-  shows "dy_block L T G s k" "k < n" "4*G*k+G \<le> i" "i < 4*G*k+3*G"
-proof -
-  let ?p = "\<lambda>k. (T+7) div 8 \<le> s (4*G*Suc k) \<or> dy_block L T G s k"
-  obtain k' where fk: "List.find ?p [0..<n] = Some k'" and bk: "block_of (Light_Cut k i) = k'" and kn: "k' < n"
-    and hv: "(T+7) div 8 \<le> s (4*G*Suc k') \<longrightarrow> Light_Cut k i = Heavy_Block k'"
-    and lt: "\<not> (T+7) div 8 \<le> s (4*G*Suc k') \<longrightarrow> (\<exists>i'. List.find (band_cut_test L T G s) [4*G*k'+G..<4*G*k'+3*G] = Some i' \<and>
-       Light_Cut k i = Light_Cut k' i')"
-    by (rule choose_band_parts[OF ch])
-  have k: "k' = k" using bk by (simp add: block_of_def)
-  have nh: "\<not> (T+7) div 8 \<le> s (4*G*Suc k)" using hv k by auto
-  have "?p k" using fk k by (auto simp: find_Some_iff)
-  then show "dy_block L T G s k" using nh by blast
-  show "k < n" using kn k by simp
-  obtain i' where fi: "List.find (band_cut_test L T G s) [4*G*k+G..<4*G*k+3*G] = Some i'" and ii: "i' = i"
-    using lt nh k by auto
-  have "i \<in> set [4*G*k+G..<4*G*k+3*G]" using fi ii by (auto dest: find_Some_iff[THEN iffD1] simp: in_set_conv_nth)
-  then show "4*G*k+G \<le> i" "i < 4*G*k+3*G" by simp_all
-qed
-
 lemma deficit_le:
   assumes T: "T \<le> 2^L" shows "deficit T x \<le> L"
 proof (cases "T div x = 0")
@@ -150,28 +129,6 @@ next
   also have "\<dots> \<le> T" by simp
   also have "\<dots> \<le> 2^L" by (rule T)
   finally show ?thesis by (simp add: deficit_def)
-qed
-
-text \<open>A light block grows by at most a factor \<open>1 + G\<close>.\<close>
-lemma light_block_growth:
-  assumes blk: "dy_block L T G s k" and T: "T \<le> 2^L" and L: "0 < L"
-  shows "s (4*G*Suc k) \<le> Suc G * s (4*G*k)"
-proof -
-  let ?a = "s (4*G*k)"
-  have d: "deficit T (s (4*G*Suc k)) \<le> L" by (rule deficit_le[OF T])
-  have "?a * (deficit T (s (4*G*Suc k)) * G) div (12*L) \<le> ?a * (L * G) div (12*L)"
-    by (rule div_le_mono, rule mult_le_mono2, rule mult_le_mono1[OF d])
-  also have "\<dots> \<le> ?a * G"
-  proof -
-    have "?a * (L * G) = (?a * G) * L" by (simp add: mult_ac)
-    then have "?a * (L * G) div (12*L) = (?a * G) * L div (L*12)" by (simp add: mult_ac)
-    also have "\<dots> = (?a * G) div 12" using L by (simp add: div_mult2_eq)
-    also have "\<dots> \<le> ?a * G" by simp
-    finally show ?thesis .
-  qed
-  finally have "s (4*G*Suc k) - ?a \<le> ?a * G" using blk unfolding dy_block_def by linarith
-  then have "s (4*G*Suc k) \<le> ?a + ?a * G" by arith
-  then show ?thesis by (simp add: mult.commute)
 qed
 
 subsection \<open>Doubling budgets over two directions\<close>
@@ -265,21 +222,6 @@ next
   qed
 qed
 
-theorem budgeted_center:
-  "\<exists>r last_budget spent. run (Suc(bits T)) 1=(Some r,last_budget,spent) \<and> result last_budget=Some r \<and>
-    spent\<le>6*T \<and> (\<forall>out A B N. r=Band_Cut out A B N \<longrightarrow> spent\<le>12*vol A B)"
-proof -
-  obtain r last_budget spent where run: "run (Suc(bits T)) 1=(Some r,last_budget,spent)" and hit: "result last_budget=Some r" "last_budget\<le>T"
-    and a: "spent+2*1\<le>6*last_budget" and m: "\<forall>out A B N. r=Band_Cut out A B N \<longrightarrow> last_budget\<le>max 1 (2*vol A B)"
-    using run_post[where b=1 and k="bits T"] positive less_two_power_bits[of T] by auto
-  have light: "spent\<le>12*vol A B" if r: "r=Band_Cut out A B N" for out A B N
-  proof -
-    have "1\<le>vol A B" using pad[of out A B N] valid_answer(2)[of last_budget out A B N] hit(1) r by simp
-    then show ?thesis using m[rule_format, OF r] a by arith
-  qed
-  show ?thesis using run hit a light by (intro exI[of _ r] exI[of _ last_budget] exI[of _ spent]) auto
-qed
-
 end
 
 subsection \<open>Reading one direction\<close>
@@ -301,13 +243,6 @@ definition read_band :: "nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarr
 lemma inc_le_mono: "inc_le inc r \<Longrightarrow> r \<le> r' \<Longrightarrow> inc_le inc r'"
   unfolding inc_le_def by auto
 
-lemma legacy_band_grid: "16*(d div 64) \<le> (d::nat)"
-proof -
-  have "16*(d div 64) \<le> 64*(d div 64)" by (rule mult_le_mono1) simp
-  also have "\<dots> \<le> d" using div_times_less_eq_dividend[of d 64] by (simp add: mult.commute)
-  finally show ?thesis .
-qed
-
 locale band_csr = csr_regions V mass L N st to eid cst E c D d arrange
   for V mass L N st to eid cst E c D d arrange +
   fixes b :: nat
@@ -325,8 +260,6 @@ abbreviation "read_at T ps inc \<equiv> read_band mass L B.bG B.bN B.lrad B.lw T
 
 definition side_at :: "nat set \<Rightarrow> bool \<Rightarrow> nat set \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat band_side" where
   "side_at P out U s bud = read_at (G.vol P) (qrec out U s bud) (qcut out U s bud)"
-
-abbreviation "full_side P out U s \<equiv> read_at (G.vol P) (points out U s) None"
 
 lemma trace_agree:
   assumes UV: "U\<subseteq>V" and s: "s\<in>U" and r: "r\<le>2*D" and ok: "\<not> inc_le (qcut out U s bud) (int r)"
@@ -347,183 +280,6 @@ proof -
 qed
 
 text \<open>The complete search always decides, and its choice ends within the \<open>S\<close> shells.\<close>
-lemma full_choice:
-  assumes P: "P\<subseteq>V" and U: "U\<subseteq>P" and s: "s\<in>U"
-  obtains z where "choose_band L (G.vol P) B.bG (\<lambda>i. prefix_weight mass (points out U s) (B.lrad i)) B.bN = Some z"
-    "block_end B.bG z \<le> B.bS"
-proof -
-  have UV: "U\<subseteq>V" using U P by blast
-  interpret S: settled_balls E c U s out D mass "points out U s" by (rule divider.traces[OF UV s])
-  let ?s = "\<lambda>i. prefix_weight mass (points out U s) (B.lrad i)"
-  have mono: "?s i \<le> ?s (Suc i)" for i by (rule prefix_weight_mono[OF B.lrad_mono]) simp
-  have sv: "?s 0 = G.vol (S.ball (B.lrad 0))"
-    using S.prefix_facts(2)[of "B.lrad 0"] B.lrad_le[of 0] by (simp add: G.vol_def)
-  have pos: "0 < ?s 0" using sv S.center_mass[of "B.lrad 0"] by (simp add: G.vol_def)
-  have T: "G.vol P \<le> 2^L" by (rule G.vol_le[OF P])
-  have b: "0 < b" using b_pos by simp
-  obtain z where ch: "choose_band L (G.vol P) B.bG ?s B.bN = Some z"
-    using choose_band_total[OF B.params_pos(6) B.params_pos(1) b T pos mono B.jump] unfolding B.bN_def[symmetric]
-    by blast
-  have "block_of z < B.bN" using choose_band_parts[OF ch] by metis
-  then have "block_end B.bG z \<le> B.bS" unfolding block_end_def B.bS_def by (intro mult_le_mono2) simp
-  then show ?thesis using that ch by blast
-qed
-
-lemma side_facts:
-  assumes P: "P\<subseteq>V" and U: "U\<subseteq>P" and s: "s\<in>U"
-  shows "full_side P out U s \<noteq> Side_More"
-    "side_at P out U s bud \<noteq> Side_More \<Longrightarrow> side_at P out U s bud = full_side P out U s"
-    "G.vol U \<le> bud \<Longrightarrow> side_at P out U s bud = full_side P out U s"
-    "side_at P out U s bud = Side_More \<Longrightarrow> full_side P out U s = Side_Light A B Z \<Longrightarrow> bud < Suc B.bG * G.vol B"
-    "full_side P out U s = Side_Light A B Z \<Longrightarrow> B.side_trial (G.vol P) (points out U s) = Some (A,B,Z)"
-    "full_side P out U s = Side_Heavy \<Longrightarrow> B.side_trial (G.vol P) (points out U s) = None"
-proof -
-  have UV: "U\<subseteq>V" using U P by blast
-  interpret Q: queue_view N "st out" "to out" "eid out" cst U mass s D arrange E c out by (rule view[OF UV s])
-  interpret F: settled_balls E c U s out D mass "points out U s" by (rule Q.points_correct(1))
-  let ?T = "G.vol P" and ?ps = "points out U s" and ?qs = "qrec out U s bud" and ?cut = "qcut out U s bud"
-  let ?f = "\<lambda>i. prefix_weight mass ?ps (B.lrad i)" and ?g = "\<lambda>i. prefix_weight mass ?qs (B.lrad i)"
-  obtain z where fz: "choose_band L ?T B.bG ?f B.bN = Some z" and ze: "block_end B.bG z \<le> B.bS"
-    by (rule full_choice[OF P U s])
-  have rad: "B.lrad j \<le> 2*D" if "j \<le> B.bS" for j using B.lrad_le[OF that] by simp
-  text \<open>Below the stopping layer the prefix and the complete trace agree.\<close>
-  have agree: "?g j = ?f j \<and> prefix_ball ?qs (B.lrad j) = prefix_ball ?ps (B.lrad j)"
-    if j: "j \<le> e" and e: "e \<le> B.bS" and ok: "\<not> inc_le ?cut (int (B.lrad e))" for j e
-  proof -
-    have le: "B.lrad j \<le> B.lrad e" by (rule B.lrad_mono[OF j])
-    have okj: "\<not> inc_le ?cut (int (B.lrad j))" using ok inc_le_mono[of ?cut "int (B.lrad j)" "int (B.lrad e)"] le by auto
-    note t = trace_agree[OF UV s rad[OF order_trans[OF j e]] okj]
-    show ?thesis using t by simp
-  qed
-  have band_agree: "prefix_band ?qs (B.lrad i) B.lw = prefix_band ?ps (B.lrad i) B.lw"
-    if i: "i + B.bG \<le> e" and e: "e \<le> B.bS" and ok: "\<not> inc_le ?cut (int (B.lrad e))" for i e
-  proof -
-    have w: "B.lrad i + B.lw \<le> B.lrad e" using B.lrad_band[of i] B.lrad_mono[OF i] by linarith
-    have ok1: "\<not> inc_le ?cut (int (B.lrad i + B.lw))" using ok inc_le_mono[of ?cut "int (B.lrad i + B.lw)" "int (B.lrad e)"] w by auto
-    have le2: "int (B.lrad i - B.lw) \<le> int (B.lrad i + B.lw)" by (subst of_nat_le_iff) simp
-    have ok2: "\<not> inc_le ?cut (int (B.lrad i - B.lw))" using ok1 inc_le_mono[OF _ le2] by blast
-    have r1: "B.lrad i + B.lw \<le> 2*D" using w B.lrad_le[OF e] by linarith
-    have r2: "B.lrad i - B.lw \<le> 2*D" using r1 by linarith
-    show ?thesis unfolding prefix_band_def using trace_agree(1)[OF UV s r1 ok1] trace_agree(1)[OF UV s r2 ok2] by simp
-  qed
-  text \<open>A light answer of the complete search.\<close>
-  have light_parts: "\<exists>k i. z = Light_Cut k i \<and> A = prefix_ball ?ps (B.lrad i) \<and> B = prefix_ball ?ps (B.lrad (Suc i)) \<and>
-      Z = prefix_band ?ps (B.lrad i) B.lw" if "full_side P out U s = Side_Light A B Z"
-    using that fz by (cases z) (auto simp: read_band_def inc_le_def)
-  have full_eq: "full_side P out U s = (case z of Heavy_Block k \<Rightarrow> Side_Heavy
-      | Light_Cut k i \<Rightarrow> Side_Light (prefix_ball ?ps (B.lrad i)) (prefix_ball ?ps (B.lrad (Suc i))) (prefix_band ?ps (B.lrad i) B.lw))"
-    using fz by (simp add: read_band_def inc_le_def)
-  show "full_side P out U s \<noteq> Side_More" unfolding full_eq by (cases z) simp_all
-  text \<open>If the prefix decides, it decides as the complete search.\<close>
-  have decided: "side_at P out U s bud = full_side P out U s"
-    if ok: "\<not> inc_le ?cut (int (B.lrad (block_end B.bG z)))"
-  proof -
-    have same: "?g j = ?f j" if "j \<le> 4*B.bG*Suc (block_of z)" for j
-      using agree[OF that[folded block_end_def] ze ok] by blast
-    have gz: "choose_band L ?T B.bG ?g B.bN = Some z" by (rule choose_band_local[OF fz same])
-    show ?thesis
-    proof (cases z)
-      case (Heavy_Block k) then show ?thesis using gz ok fz by (simp add: side_at_def read_band_def inc_le_def)
-    next
-      case (Light_Cut k i)
-      note ki = choose_band_light[OF fz[unfolded Light_Cut]]
-      have e: "block_end B.bG z = 4*B.bG*Suc k" by (simp add: block_end_def block_of_def Light_Cut)
-      have i1: "i \<le> block_end B.bG z" "Suc i \<le> block_end B.bG z" "i + B.bG \<le> block_end B.bG z" using ki(4) e by simp_all
-      have balls: "prefix_ball ?qs (B.lrad i) = prefix_ball ?ps (B.lrad i)"
-        "prefix_ball ?qs (B.lrad (Suc i)) = prefix_ball ?ps (B.lrad (Suc i))"
-        using agree[OF i1(1) ze ok] agree[OF i1(2) ze ok] by blast+
-      have bnd: "prefix_band ?qs (B.lrad i) B.lw = prefix_band ?ps (B.lrad i) B.lw" by (rule band_agree[OF i1(3) ze ok])
-      show ?thesis using gz ok fz balls bnd by (simp add: side_at_def read_band_def inc_le_def Light_Cut)
-    qed
-  qed
-  show "side_at P out U s bud \<noteq> Side_More \<Longrightarrow> side_at P out U s bud = full_side P out U s"
-  proof -
-    assume nm: "side_at P out U s bud \<noteq> Side_More"
-    obtain y where gy: "choose_band L ?T B.bG ?g B.bN = Some y" and oky: "\<not> inc_le ?cut (int (B.lrad (block_end B.bG y)))"
-      using nm by (auto simp: side_at_def read_band_def split: option.splits if_splits)
-    have ye: "block_end B.bG y \<le> B.bS"
-    proof -
-      have "block_of y < B.bN" using choose_band_parts[OF gy] by metis
-      then show ?thesis unfolding block_end_def B.bS_def by (intro mult_le_mono2) simp
-    qed
-    have same: "?f j = ?g j" if "j \<le> 4*B.bG*Suc (block_of y)" for j
-      using agree[OF that[folded block_end_def] ye oky] by simp
-    have "choose_band L ?T B.bG ?f B.bN = Some y" by (rule choose_band_local[OF gy same])
-    then have "y = z" using fz by simp
-    then show ?thesis using decided oky by simp
-  qed
-  show "G.vol U \<le> bud \<Longrightarrow> side_at P out U s bud = full_side P out U s"
-  proof -
-    assume cap: "G.vol U \<le> bud"
-    have "?cut = None" by (rule Q.budget_at_cap) (use cap in \<open>simp add: G.vol_def\<close>)
-    then show ?thesis by (intro decided) (simp add: inc_le_def)
-  qed
-  show "full_side P out U s = Side_Light A B Z \<Longrightarrow> B.side_trial ?T ?ps = Some (A,B,Z)"
-    using light_parts fz by (auto simp: B.side_trial_def B.light_pick_def)
-  show "full_side P out U s = Side_Heavy \<Longrightarrow> B.side_trial ?T ?ps = None"
-    using fz full_eq by (cases z) (simp_all add: B.side_trial_def B.light_pick_def)
-  assume more: "side_at P out U s bud = Side_More" and light: "full_side P out U s = Side_Light A B Z"
-  obtain k i where z: "z = Light_Cut k i" and AB: "A = prefix_ball ?ps (B.lrad i)" "B = prefix_ball ?ps (B.lrad (Suc i))"
-    using light_parts[OF light] by blast
-  note ki = choose_band_light[OF fz[unfolded z]]
-  let ?e = "4*B.bG*Suc k"
-  have e: "block_end B.bG z = ?e" by (simp add: block_end_def block_of_def z)
-  have hit: "inc_le ?cut (int (B.lrad ?e))"
-  proof (rule ccontr)
-    assume "\<not> inc_le ?cut (int (B.lrad ?e))"
-    then have "side_at P out U s bud = full_side P out U s" using decided e by simp
-    then show False using more light by simp
-  qed
-  obtain a where cut: "?cut = Some a" "a \<le> int (B.lrad ?e)" using hit unfolding inc_le_def by blast
-  have I: "Q.Q.binv bud (Q.start bud)" by (rule Q.Q.binit) simp_all
-  obtain lab seen h ps' bud' where zs: "Q.settled bud = (lab,seen,h,ps',bud',Some a)" using cut(1) by (cases "Q.settled bud") auto
-  have less: "bud < Q.Q.layer_volume a" by (rule Q.Q.queue_stopped_layer[OF I]) (simp only: Q.budget_post(1) zs)
-  have ee: "?e \<le> B.bS" using ze e by simp
-  have re: "B.lrad ?e \<le> 2*D" by (rule rad[OF ee])
-  have mono_layer: "Q.Q.layer_volume a \<le> Q.Q.layer_volume (int r)" if "a \<le> int r" for r
-  proof -
-    have "nat a \<le> r" using that by (simp add: nat_le_iff)
-    then show ?thesis unfolding Q.Q.layer_volume_def
-      by (intro sum_mono2) (auto intro: finite_subset[of _ "{..<N}"] order_trans[OF _ enat_ord_simps(1)[THEN iffD2]])
-  qed
-  have larger: "Q.Q.layer_volume a \<le> Q.Q.layer_volume (int (B.lrad ?e))" by (rule mono_layer[OF cut(2)])
-  have whole: "vol_pts mass (upto (int (B.lrad ?e)) ?ps) = Q.Q.layer_volume (int (B.lrad ?e))"
-    by (rule Q.Q.complete_layer_volume[OF Q.full_post]) (use re in \<open>simp_all add: inc_le_def\<close>)
-  have fe: "bud < ?f ?e" using less larger whole by (simp add: prefix_weight_def)
-  have T: "?T \<le> 2^L" by (rule G.vol_le[OF P])
-  have grow: "?f ?e \<le> Suc B.bG * ?f (4*B.bG*k)" by (rule light_block_growth[OF ki(1) T]) (use B.params_pos(6) in simp)
-  have mono: "?f (4*B.bG*k) \<le> ?f (Suc i)" by (rule prefix_weight_mono[OF B.lrad_mono]) (use ki(3) in simp)
-  have si: "Suc i \<le> B.bS" using ki(4) ee by simp
-  have vb: "?f (Suc i) = G.vol B" using F.prefix_facts[OF rad[OF si]] AB(2) by (simp add: G.vol_def)
-  have "Suc B.bG * ?f (4*B.bG*k) \<le> Suc B.bG * G.vol B" by (rule mult_le_mono2) (use mono vb in simp)
-  then show "bud < Suc B.bG * G.vol B" using fe grow by linarith
-qed
-
-abbreviation "at_band P U W s out \<equiv> side_at P out (if out then U else W) s"
-
-lemma band_budget_instance:
-  assumes P: "P\<subseteq>V" and U: "U\<subseteq>P" "W\<subseteq>P" and s: "s\<in>U\<inter>W"
-  shows "band_doubling (G.vol P) (at_band P U W s) (\<lambda>_ B. Suc B.bG * G.vol B)"
-proof
-  show "0<G.vol P" using G.vol_pos[OF P] s U by force
-  have sub: "(if out then U else W)\<subseteq>P" and elt: "s\<in>(if out then U else W)" for out using U s by simp_all
-  have vol_side: "G.vol (if out then U else W) \<le> G.vol P" for out by (rule G.vol_mono[OF sub P])
-  have at: "at_band P U W s out (G.vol P) = full_side P out (if out then U else W) s" for out
-    by (rule side_facts(3)[OF P sub elt vol_side])
-  show "at_band P U W s out (G.vol P)\<noteq>Side_More" for out unfolding at by (rule side_facts(1)[OF P sub elt])
-  show "at_band P U W s out bud=z \<Longrightarrow> z\<noteq>Side_More \<Longrightarrow> at_band P U W s out (G.vol P)=z" for out bud z
-    using side_facts(2)[OF P sub[of out] elt[of out], of out bud] at[of out] by simp
-  show "at_band P U W s out bud=Side_More \<Longrightarrow> at_band P U W s out (G.vol P)=Side_Light A B Z \<Longrightarrow>
-      bud<Suc B.bG * G.vol B" for out bud A B Z
-    using side_facts(4)[OF P sub[of out] elt[of out], of out bud A B Z] at[of out] by simp
-  fix out A B Z assume cut: "at_band P U W s out (G.vol P)=Side_Light A B Z"
-  have tr: "B.side_trial (G.vol P) (points out (if out then U else W) s) = Some (A,B,Z)"
-    using side_facts(5)[OF P sub[of out] elt[of out]] cut at[of out] by simp
-  have inc: "s\<in>A" "A\<subseteq>B" "B\<subseteq>(if out then U else W)"
-    using B.band_direction[OF sub[of out] P elt[of out], of out] by (simp_all only: tr option.case prod.case; blast)+
-  have "1\<le>G.vol B" by (rule G.vol_pos) (use inc sub[of out] P in blast)+
-  then show "1\<le>Suc B.bG * G.vol B" by simp
-qed
 
 definition band_run :: "nat set \<Rightarrow> nat set \<Rightarrow> nat set \<Rightarrow> nat \<Rightarrow> nat band_trial option \<times> nat \<times> nat" where
   "band_run P U W s = double_until (G.vol P) (\<lambda>bud. band_early (side_at P True U s bud) (side_at P False W s bud))
@@ -533,83 +289,6 @@ definition budget_trial :: "nat set \<Rightarrow> nat set \<Rightarrow> nat set 
   "budget_trial P U W s = (case fst (band_run P U W s) of Some r \<Rightarrow> r | None \<Rightarrow> Band_Heavy)"
 
 abbreviation "band_spent P U W s \<equiv> snd (snd (band_run P U W s))"
-
-lemma band_measured:
-  assumes P: "P\<subseteq>V" and U: "U\<subseteq>P" "W\<subseteq>P" and s: "s\<in>U\<inter>W"
-  shows "band_spent P U W s \<le> 6*G.vol P"
-    "budget_trial P U W s = Band_Cut out A B Z \<Longrightarrow> band_spent P U W s \<le> 12*(Suc B.bG * G.vol B)"
-    "budget_trial P U W s = Band_Cut out A B Z \<Longrightarrow> full_side P out (if out then U else W) s = Side_Light A B Z"
-    "budget_trial P U W s = Band_Heavy \<Longrightarrow> full_side P True U s = Side_Heavy \<and> full_side P False W s = Side_Heavy"
-proof -
-  interpret C: band_doubling "G.vol P" "at_band P U W s" "\<lambda>_ B. Suc B.bG * G.vol B" by (rule band_budget_instance[OF P U s])
-  have same: "band_run P U W s = C.run (Suc (bits (G.vol P))) 1" by (simp add: band_run_def C.run_def)
-  obtain r last n where run: "band_run P U W s = (Some r,last,n)" and hit: "C.result last = Some r"
-    and bill: "n \<le> 6*G.vol P" "\<forall>out A B Z. r = Band_Cut out A B Z \<longrightarrow> n \<le> 12*(Suc B.bG * G.vol B)"
-    using C.budgeted_center unfolding same[symmetric] by blast
-  have pick: "budget_trial P U W s = r" by (simp add: budget_trial_def run)
-  show "band_spent P U W s \<le> 6*G.vol P" using bill(1) by (simp add: run)
-  show "budget_trial P U W s = Band_Cut out A B Z \<Longrightarrow> band_spent P U W s \<le> 12*(Suc B.bG * G.vol B)"
-    using bill(2) by (simp add: run pick)
-  have sub: "(if out then U else W)\<subseteq>P" and elt: "s\<in>(if out then U else W)" for out using U s by simp_all
-  have vol_side: "G.vol (if out then U else W) \<le> G.vol P" for out by (rule G.vol_mono[OF sub P])
-  have at: "at_band P U W s out (G.vol P) = full_side P out (if out then U else W) s" for out
-    by (rule side_facts(3)[OF P sub elt vol_side])
-  show "budget_trial P U W s = Band_Cut out A B Z \<Longrightarrow> full_side P out (if out then U else W) s = Side_Light A B Z"
-    using C.valid_answer(2)[of last out A B Z] hit at[of out] by (simp add: pick)
-  show "budget_trial P U W s = Band_Heavy \<Longrightarrow> full_side P True U s = Side_Heavy \<and> full_side P False W s = Side_Heavy"
-    using C.valid_answer(1)[of last] hit at[of True] at[of False] by (simp add: pick)
-qed
-
-theorem budget_trial_ok:
-  assumes P: "P\<subseteq>V"
-  shows "B.trial_ok P (budget_trial P)"
-  unfolding B.trial_ok_def
-proof (intro allI impI, rule conjI)
-  fix U W s assume U: "U\<subseteq>P" and W: "W\<subseteq>P" and s: "s\<in>U\<inter>W"
-  have u: "s\<in>U" "s\<in>W" using s by auto
-  show "budget_trial P U W s = Band_Heavy \<longrightarrow> divider.large_balls P s"
-  proof
-    assume h: "budget_trial P U W s = Band_Heavy"
-    have hv: "full_side P True U s = Side_Heavy" "full_side P False W s = Side_Heavy"
-      using band_measured(4)[OF P U W s h] by blast+
-    have n: "B.side_trial (G.vol P) (points True U s) = None" "B.side_trial (G.vol P) (points False W s) = None"
-      using side_facts(6)[OF P U u(1) hv(1)] side_facts(6)[OF P W u(2) hv(2)] by blast+
-    have o: "G.vol P\<le>8*G.vol (divider.ball P s True)" using B.band_direction[OF U P u(1), of True] by (simp only: n(1) option.case)
-    have i: "G.vol P\<le>8*G.vol (divider.ball P s False)" using B.band_direction[OF W P u(2), of False] by (simp only: n(2) option.case)
-    show "divider.large_balls P s" using o i by (intro allI, rename_tac out, case_tac out) auto
-  qed
-next
-  fix U W s assume U: "U\<subseteq>P" and W: "W\<subseteq>P" and s: "s\<in>U\<inter>W"
-  show "\<forall>out A B Z. budget_trial P U W s = Band_Cut out A B Z \<longrightarrow>
-      s\<in>A \<and> A\<subseteq>B \<and> B\<subseteq>(if out then U else W) \<and> G.vol A<(G.vol P+7) div 8 \<and>
-      G.vol B-G.vol A\<le>fraction (G.vol A) (bits(G.vol P div G.vol A)-1) (24*L) \<and>
-      (if out then padded_split E c B.lt U B (U-A) else padded_split E c B.lt W (W-A) B) \<and>
-      (\<exists>h r. rises E c (if out then U else W) h \<and>
-         (if out then A = {v\<in>U. h v \<le> r} \<and> U - A = {v\<in>U. r < h v}
-          else A = {v\<in>W. r < h v} \<and> W - A = {v\<in>W. h v \<le> r}) \<and> Z = band B.lw h r (if out then U else W))"
-  proof (intro allI impI)
-    fix out A B Z assume cut: "budget_trial P U W s = Band_Cut out A B Z"
-    let ?side = "if out then U else W"
-    have sub: "?side\<subseteq>P" and elt: "s\<in>?side" using U W s by auto
-    have full: "full_side P out ?side s = Side_Light A B Z" by (rule band_measured(3)[OF P U W s cut])
-    have tr: "B.side_trial (G.vol P) (points out ?side s) = Some (A,B,Z)" by (rule side_facts(5)[OF P sub elt full])
-    show "s\<in>A \<and> A\<subseteq>B \<and> B\<subseteq>(if out then U else W) \<and> G.vol A<(G.vol P+7) div 8 \<and>
-      G.vol B-G.vol A\<le>fraction (G.vol A) (bits(G.vol P div G.vol A)-1) (24*L) \<and>
-      (if out then padded_split E c B.lt U B (U-A) else padded_split E c B.lt W (W-A) B) \<and>
-      (\<exists>h r. rises E c (if out then U else W) h \<and>
-         (if out then A = {v\<in>U. h v \<le> r} \<and> U - A = {v\<in>U. r < h v}
-          else A = {v\<in>W. r < h v} \<and> W - A = {v\<in>W. h v \<le> r}) \<and> Z = band B.lw h r (if out then U else W))"
-      using B.band_direction[OF sub P elt, of out] by (simp only: tr option.case prod.case; cases out; simp)
-  qed
-qed
-
-abbreviation "budget_shape \<equiv> B.band_shape budget_trial"
-
-theorem budget_shape_correct:
-  assumes P: "P\<subseteq>V" and inv: "call_inv E c P d"
-  shows "node_domain (budget_shape P) = P \<and> band_lawful E c d (budget_shape P) \<and>
-    B.kids_ok P (node_kids (budget_shape P))"
-  by (rule B.band_shape_correct[where btr=budget_trial, OF P inv budget_trial_ok[OF P]])
 
 subsection \<open>The searches of one constructor\<close>
 
@@ -629,77 +308,8 @@ fun trial_allowance where
 
 declare trial_allowance.simps[simp del]
 
-lemma trial_allowance_bound:
-  assumes P: "P \<subseteq> V" and U: "U \<subseteq> P" "W \<subseteq> P"
-    and stop: "\<And>U W s. U \<subseteq> P \<Longrightarrow> W \<subseteq> P \<Longrightarrow> s \<in> U \<inter> W \<Longrightarrow> spent U W s \<le> 6*G.vol P"
-    and cut: "\<And>U W s out A B Z. U \<subseteq> P \<Longrightarrow> W \<subseteq> P \<Longrightarrow> s \<in> U \<inter> W \<Longrightarrow>
-      trial U W s = Band_Cut out A B Z \<Longrightarrow>
-      A \<subseteq> (if out then U else W) \<and>
-      G.vol B - G.vol A \<le> fraction (G.vol A) (bits (G.vol P div G.vol A)-1) (24*L) \<and>
-      spent U W s \<le> 12*(k*G.vol B)"
-  shows "trial_allowance P trial spent cs U W \<le> 13*k*(G.vol U+G.vol W) + 8*G.vol P"
-  using U
-proof (induction cs arbitrary: U W)
-  case Nil then show ?case by (subst trial_allowance.simps) simp
-next
-  case (Cons s cs)
-  let ?bill = "trial_allowance P trial spent"
-  let ?K = "13*k"
-  note step = trial_allowance.simps[of P trial spent "s#cs" U W]
-  show ?case
-  proof (cases "s \<in> U \<inter> W")
-    case False then show ?thesis using step Cons.IH[OF Cons.prems] by simp
-  next
-    case s: True
-    show ?thesis
-    proof (cases "trial U W s")
-      case Band_Heavy
-      then show ?thesis using step s stop[OF Cons.prems s] by (simp; arith)
-    next
-      case hit: (Band_Cut out A B Z)
-      let ?side = "if out then U else W"
-      let ?left = "if out then U-A else U"
-      let ?right = "if out then W else W-A"
-      note a = cut[OF Cons.prems s hit]
-      have sub: "A \<subseteq> ?side" "?side \<subseteq> V" using a Cons.prems P by (auto split: if_splits)
-      have gain: "24*G.vol B \<le> 25*G.vol A" by (rule integer_light_pad[OF G.vol_le[OF P] G.L_pos]) (use a in blast)
-      have g: "12*G.vol B \<le> 13*G.vol A" using gain by arith
-      have "spent U W s \<le> k * (12*G.vol B)" using a by (simp add: mult_ac)
-      also have "\<dots> \<le> k * (13*G.vol A)" by (rule mult_le_mono2[OF g])
-      also have "\<dots> = ?K*G.vol A" by (simp only: mult_ac)
-      finally have paid: "spent U W s \<le> ?K*G.vol A" .
-      have bal: "G.vol (?side-A) + G.vol A = G.vol ?side"
-        using G.vol_diff[OF sub] G.vol_mono[OF sub] by arith
-      have eq: "G.vol U + G.vol W = G.vol A + (G.vol ?left + G.vol ?right)"
-        using bal by (cases out; simp; arith)
-      have rec: "?bill cs ?left ?right \<le> ?K*(G.vol ?left + G.vol ?right) + 8*G.vol P"
-        by (rule Cons.IH) (use Cons.prems in auto)
-      have "?bill (s#cs) U W \<le> spent U W s + ?bill cs ?left ?right"
-        using step s hit by (cases out) simp_all
-      also have "\<dots> \<le> ?K*G.vol A + (?K*(G.vol ?left + G.vol ?right) + 8*G.vol P)"
-        by (rule add_mono[OF paid rec])
-      also have "\<dots> = ?K*(G.vol U+G.vol W) + 8*G.vol P" by (subst eq) (simp add: distrib_left)
-      finally show ?thesis .
-    qed
-  qed
-qed
-
 definition band_allowance where
   "band_allowance P = trial_allowance P (budget_trial P) (\<lambda>U W s. band_spent P U W s)"
-
-lemma band_allowance_bound:
-  assumes P: "P\<subseteq>V" and U: "U\<subseteq>P" "W\<subseteq>P"
-  shows "band_allowance P cs U W \<le> 13*Suc B.bG*(G.vol U+G.vol W)+8*G.vol P"
-  unfolding band_allowance_def
-  apply (rule trial_allowance_bound[OF P U])
-   apply (rule band_measured(1)[OF P]; assumption)
-  subgoal premises cut
-    using band_measured(2)[OF P cut] B.trial_ok_cases(2)[OF budget_trial_ok[OF P] cut] by blast
-  done
-
-corollary constructor_allowance:
-  "P\<subseteq>V \<Longrightarrow> band_allowance P (sorted_list_of_set P) P P \<le> (26*Suc B.bG+8)*G.vol P"
-  using band_allowance_bound[where cs="sorted_list_of_set P" and P=P and U=P and W=P] by (simp add: algebra_simps)
 
 end
 

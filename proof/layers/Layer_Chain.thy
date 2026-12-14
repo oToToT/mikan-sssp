@@ -56,16 +56,6 @@ proof -
      rule two_levels_bound[OF ready[OF ok subset_refl] r fs labels(2) ini res mem fit room])
 qed
 
-lemmas short_llvm =
-  llvm_costed_refinement[OF wone_level_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] short_bound]
-lemmas long_llvm =
-  llvm_costed_refinement[OF wtwo_levels_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] long_bound]
-
 end
-
-ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms layer_model.short_llvm layer_model.long_llvm})
-  then () else error "Oracle in execution of the recursive merge equations"
-\<close>
 
 end

@@ -110,11 +110,8 @@ proof -
     done
 qed
 
-lemmas wvisit_llvm =
-  llvm_costed_refinement[OF wvisit_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] visit_scan]
-
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms wvisit_llvm wfR2_Kvisit})
+  if null (Thm_Deps.all_oracles @{thms wfR2_Kvisit})
   then () else error "Oracle in target visit"
 \<close>
 

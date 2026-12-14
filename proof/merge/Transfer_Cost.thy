@@ -26,13 +26,4 @@ proof -
     using R(1-3) by (simp only: R(1,2); blast)
 qed
 
-lemmas wmany_bound_llvm = llvm_costed_refinement[
-   OF wmany_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wmany_bound]
-
-ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms wmany_bound_llvm merge_graph.wmmerge_bound_llvm
-    signed_rows.wgs_trial_bound_llvm signed_rows.wex_combine_llvm})
-  then () else error "Unexpected oracle in a timed reconstruction operation"
-\<close>
-
 end

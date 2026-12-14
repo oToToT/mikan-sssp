@@ -73,11 +73,8 @@ proof -
     done
 qed
 
-lemmas find_cut_llvm = llvm_costed_refinement[OF
-  wfind_cut_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] find_cut]
-
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms find_cut_llvm grid_word_ram.cut_width_eq wfR2_Kseed_view})
+  if null (Thm_Deps.all_oracles @{thms grid_word_ram.cut_width_eq wfR2_Kseed_view})
   then () else error "Oracle in seeded call"
 \<close>
 

@@ -45,12 +45,6 @@ proof -
   then show ?thesis by (intro bits_le_of_less) (simp add: power_add)
 qed
 
-lemma band_bits_ge: "bits (bits v - 1) \<le> 8 * band_bits v"
-proof -
-  have "bits (bits v - 1) - 1 < 8 * band_bits v" unfolding band_bits_def by (rule lt_mult_suc_div) simp
-  then show ?thesis by arith
-qed
-
 lemma band_levels_le: "band_levels v \<le> 256 * Suc (bits v)"
 proof -
   let ?x = "bits v - 1"
@@ -134,7 +128,6 @@ abbreviation "rto \<equiv> row_heads rN C"
 abbreviation "rid \<equiv> row_ids rN C"
 abbreviation "rraw \<equiv> map ((!) (weights C)) (rid True)"
 abbreviation "rW \<equiv> weight_bound C"
-abbreviation "rkw \<equiv> bits rN"
 abbreviation "rvol \<equiv> sum_list (word_rows.masses rN rst)"
 abbreviation "rH \<equiv> Suc (bits rN)"
 abbreviation "rT \<equiv> snd (row_certificate rH rH (arcs rN (rst True) (rto True) rraw))"
@@ -142,13 +135,6 @@ abbreviation "rT \<equiv> snd (row_certificate rH rH (arcs rN (rst True) (rto Tr
 interpretation S: staged_sssp rN rst rto rid "tails C" "targets C" rW rraw edgeweight rT by (rule compact_rows(1))
 
 lemma rvol: "rvol = S.volume" by (rule S.mass_sum)
-
-lemma n_le_vol: "rN \<le> rvol"
-proof -
-  have "rN = sum (\<lambda>_. 1::nat) S.V" by simp
-  also have "\<dots> \<le> S.volume" by (rule sum_mono) (simp add: S.masses_def)
-  finally show ?thesis using rvol by simp
-qed
 
 lemma len_to: "length (rto out) \<le> length C"
   using length_concat_rows[of rN "if out then tails C else targets C"] by (cases out) (simp_all add: row_heads_def row_ids_def)
@@ -246,16 +232,6 @@ context word_rows
 begin
 
 abbreviation "region_mass \<equiv> sum ((!) masses)"
-
-lemma deep_region_mass:
-  assumes dis: "distinct vs" and sub: "set vs \<subseteq> V"
-  shows "sum_list (map ((!) masses) vs) \<le> volume" "length vs \<le> N"
-proof -
-  show "sum_list (map ((!) masses) vs) \<le> volume"
-    unfolding sum_list_distinct_conv_sum_set[OF dis]
-    by (rule sum_mono2[OF _ sub]) simp_all
-  show "length vs \<le> N" using card_mono[OF _ sub] distinct_card[OF dis] by simp
-qed
 
 end
 

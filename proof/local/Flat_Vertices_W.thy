@@ -75,7 +75,4 @@ proof -
     using W by simp
 qed
 
-lemmas wvs_flat_take_llvm = llvm_costed_refinement[
-  OF wvs_flat_take_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wvs_flat_take_spec]
-
 end

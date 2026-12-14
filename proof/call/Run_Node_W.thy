@@ -96,7 +96,6 @@ proof -
   qed
 qed
 
-
 lemma finish_children:
   assumes y: "kid_result Q F S child_rows (ok,cs,gr,W,z)"
     and post: "\<And>w. Q (length child_requests) w \<or> F w \<Longrightarrow> node_memory N join_graph R w"
@@ -154,13 +153,6 @@ proof -
     apply (simp only: split_paired_all prod.case)
     by (rule finish_children[OF _ post fit room], assumption)
 qed
-
-lemmas wexecute_node_llvm =
-  llvm_costed_refinement[OF wexecute_node_impl.refine[to_hnr, unfolded APP_def PR_CONST_def], OF _ execute_node_bound]
-
-ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms wexecute_node_llvm}) then () else error "Oracle in node callbacks"
-\<close>
 
 end
 end

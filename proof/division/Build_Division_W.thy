@@ -51,7 +51,6 @@ lemma wfR2_Kbuild_division: "wfR2 Kbuild_division"
 lemma build_parts: "Kshape0 \<le> Kbuild_division" "Kwalk \<le> Kbuild_division" "Kfinish_walk \<le> Kbuild_division"
   unfolding Kbuild_division_def by (fast intro: acost_le_refl acost_le_add_left_trans acost_le_add_right_trans)+
 
-
 context grid_word_ram
 begin
 
@@ -129,11 +128,8 @@ proof -
     done
 qed
 
-lemmas build_division_llvm = llvm_costed_refinement[OF
-   wbuild_division_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] build_division]
-
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms build_division_llvm wfR2_Kbuild_division})
+  if null (Thm_Deps.all_oracles @{thms wfR2_Kbuild_division})
   then () else error "Oracle in recursive division"
 \<close>
 

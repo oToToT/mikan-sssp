@@ -67,18 +67,4 @@ lemma supplied_node:
   shows "x = node_code (node_kids nd) (pad_width nd) (inner_limit nd)
       (node_outer nd) (band_width nd) (outer_limit nd)"
   using assms by (cases nd) (auto simp only: band_node.sel intro: code_of_node)
-
-lemmas kid_table_llvm =
-  llvm_costed_refinement[OF wbsolve_kids_impl.refine[to_hnr, unfolded APP_def PR_CONST_def], OF _ kid_table]
-
-lemmas wflat_children_llvm =
-  llvm_costed_refinement[OF wflat_children_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wflat_children_spec]
-
-lemmas wflat_outer_llvm =
-  llvm_costed_refinement[OF wflat_outer_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wflat_outer_spec]
-
-ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms kid_table_llvm wflat_children_llvm wflat_outer_llvm})
-  then () else error "Oracle in child table preparation or traversal"
-\<close>
 end

@@ -247,25 +247,6 @@ proof -
     using first cap_residual_price[OF X inv R, where depth_bits=depth_bits] upper by linarith
 qed
 
-theorem cap_residual_expanded_work:
-  assumes X: "X \<subseteq> V" and inv: "call_inv E c X d" and R: "R \<subseteq> X"
-  shows "real (expanded_work G.vol (cap_tree X depth_bits R))
-    \<le> real (8*depth_bits) * (143/128) * real (G.vol R)"
-proof -
-  interpret C: residual_division X G.vol depth_bits "cap_skin" E c
-    "directed_balls.compact_at (walk_radius E c X) D" "cap_children"
-    by (rule cap_residual_contract[OF X inv])
-  let ?tree = "cap_tree X depth_bits R"
-  note mass = cap_residual_mass[where depth_bits=depth_bits, OF X inv R]
-  have work: "expanded_work G.vol ?tree \<le> (8*depth_bits)*frontier_mass G.vol ?tree"
-    using C.residual_work[OF R, of "8*depth_bits" None] by blast
-  have "real (expanded_work G.vol ?tree) \<le> real (8*depth_bits)*real (frontier_mass G.vol ?tree)"
-    using of_nat_mono[OF work, where 'a=real] by (simp only: of_nat_mult)
-  also have "\<dots> \<le> real (8*depth_bits)*((143/128)*real (G.vol R))"
-    by (rule mult_left_mono[OF mass]) simp
-  finally show ?thesis by (simp only: mult.assoc)
-qed
-
 theorem cap_tree_allowance:
   assumes X: "X \<subseteq> V" and inv: "call_inv E c X d" and R: "R \<subseteq> X"
   shows "real (expanded_work (\<lambda>A. search_time A) (cap_tree X depth_bits R))

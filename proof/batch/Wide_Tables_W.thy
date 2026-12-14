@@ -34,7 +34,6 @@ sepref_def wwide_limits_impl is "uncurry6 (PR_CONST (wwide_limits TYPE('l::len2)
   apply (annot_snat_const "TYPE('l)")
   by sepref_solver
 
-
 context nested_word_ram
 begin
 
@@ -102,7 +101,6 @@ proof -
 qed
 
 end
-
 
 context nested_word_ram
 begin

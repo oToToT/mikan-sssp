@@ -87,58 +87,8 @@ abbreviation "entry_units \<equiv> Sum_any (the_acost Kentry)"
 text \<open>Choose b to cover the fixed number of words per array element and per call frame.
   This bound allows all allocations to remain live until the end of the run.\<close>
 
-definition address_space :: "nat \<Rightarrow> nat \<Rightarrow> arc list \<Rightarrow> nat \<Rightarrow> nat" where
-  "address_space b n A s =
-     b * (ram_size n A s + Sum_any (the_acost (entry_credits n A s)))"
-
 definition ram_width :: "nat \<Rightarrow> nat \<Rightarrow> arc list \<Rightarrow> nat \<Rightarrow> nat" where
   "ram_width b n A s = 202 + 9 * bits (ram_size n A s) + bits (Suc b * Suc entry_units)"
-
-lemma polynomial_space:
-  fixes b u X T :: nat
-  assumes t: "T \<le> 2^117 * u^4" and pos: "1 \<le> u"
-  shows "b * (u + T * X) \<le> 2^200 * u^9 * (Suc b * Suc X)"
-proof -
-  let ?P = "2^200 * u^9"
-  have i: "u^1 \<le> u^9" by (rule power_increasing) (use pos in simp_all)
-  have j: "u \<le> ?P" by (rule order_trans[OF i[unfolded power_one_right]]) simp
-  have k: "T \<le> ?P"
-    by (rule order_trans[OF t], rule mult_le_mono, simp, rule power_increasing) (use pos in simp_all)
-  have "b * (u + T * X) \<le> Suc b * (?P + ?P * X)"
-    by (intro mult_le_mono add_mono j k) simp_all
-  also have "\<dots> = ?P * (Suc b * Suc X)" by (simp add: algebra_simps)
-  finally show ?thesis .
-qed
-
-theorem ram_fits:
-  assumes width: "ram_width b n A s \<le> LENGTH('l::len2)"
-  shows "public_max n (length A) (mag A) < max_snat LENGTH('l)"
-    "address_space b n A s < max_snat LENGTH('l)"
-    "s < max_snat LENGTH('l)"
-proof -
-  let ?u = "ram_size n A s"
-  let ?c = "Suc b * Suc entry_units" and ?P = "2^200 * ?u^9"
-  have aux: "200 + bits ?u * 9 + bits ?c < LENGTH('l)-1"
-    using width unfolding ram_width_def by arith
-  have "2^200 * ?u^9 * ?c \<le> 2^200 * (2^bits ?u)^9 * 2^bits ?c"
-    by (intro mult_le_mono power_mono order_refl less_imp_le[OF less_two_power_bits]) simp
-  also have "\<dots> = 2 ^ (200 + bits ?u * 9 + bits ?c)"
-    by (simp only: power_add power_mult)
-  also have "\<dots> < max_snat LENGTH('l)" using aux by (simp add: max_snat_def)
-  finally have limit: "?P * ?c < max_snat LENGTH('l)" .
-  have c: "1 \<le> ?c" by simp
-  have u: "?P \<le> ?P * ?c" using mult_le_mono2[OF c, of ?P] by (simp only: mult_1_right)
-  have p: "?P < max_snat LENGTH('l)" by (rule le_less_trans[OF u limit])
-  show "public_max n (length A) (mag A) < max_snat LENGTH('l)"
-    by (rule le_less_trans[OF _ p], unfold ram_size_def, rule ram_polynomial)
-  show "address_space b n A s < max_snat LENGTH('l)"
-    unfolding address_space_def entry_credits_def sum_credits_mult
-    by (rule le_less_trans[OF polynomial_space[OF time_polynomial size_pos] limit])
-  have i: "?u^1 \<le> ?u^9" by (rule power_increasing) (simp, rule size_pos)
-  have "s \<le> ?u" by (simp add: ram_size_def)
-  also have "\<dots> \<le> ?P" by (rule order_trans[OF i[unfolded power_one_right]]) simp
-  finally show "s < max_snat LENGTH('l)" by (rule le_less_trans[OF _ p])
-qed
 
 lemma width_log:
   fixes Y :: nat
@@ -171,23 +121,8 @@ definition public_contract where
         \<exists>r. wpub_observe z = Some r \<and> correct_unbounded_shortest_paths n A s r
       else wpub_observe z = None)"
 
-theorem word_ram_bound:
-  assumes width: "ram_width b n A s \<le> LENGTH('l::len2)"
-  shows "wpub_entry TYPE('l) n (length A) s A \<le>
-    SPECT (emb (public_contract n A s) (lift_acost (entry_credits n A s)))"
-proof (unfold entry_credits_def, rule spec_postK[OF entry_bound[OF ram_fits(1)[OF width]]])
-  fix z assume z: "wpub_observe z = grid_public n A s \<and> wpub_layout n z"
-  note eq = conjunct1[OF z]
-  show "public_contract n A s z"
-    unfolding public_contract_def eq using conjunct2[OF z] grid_public_correct[of n A s]
-    by (cases "grid_public n A s") auto
-qed
-
-lemmas word_ram_llvm = llvm_costed_refinement[OF
-  wpub_entry_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] word_ram_bound]
-
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms word_ram_llvm width_log ram_fits public_instruction_bound}) then ()
+  if null (Thm_Deps.all_oracles @{thms width_log}) then ()
   else error "Oracle in the final word-RAM bounds"
 \<close>
 

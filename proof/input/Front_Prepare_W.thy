@@ -164,26 +164,8 @@ proof -
     by (rule price)
 qed
 
-lemmas wpub_prepare_llvm =
-  llvm_costed_refinement[OF wpub_prepare_impl.refine[to_hnr, unfolded APP_def PR_CONST_def]
-    wpub_prepare_simr[unfolded simr_def]]
-
-lemma tpub_prepare_bind:
-  fixes f :: "nat list \<Rightarrow> bool list \<Rightarrow> (nat \<times> int) list list \<Rightarrow> 'a tick"
-    and n src :: nat and A :: "arc list"
-  defines "q \<equiv> (do {
-      a \<leftarrow> tbucket fst (\<lambda>(_,v,_). v) n A;
-      b \<leftarrow> tbucket fst (\<lambda>(_,v,z). (v,z)) n A;
-      d \<leftarrow> tdfs a n src;
-      ns \<leftarrow> trev 2 (fst (snd (fst d))) [];
-      f ns (snd d) b })"
-  shows "tval (tbind (tpub_prepare n A src) (\<lambda>(ns,mk,adjw). f ns mk adjw)) = tval q"
-    "ttime (tbind (tpub_prepare n A src) (\<lambda>(ns,mk,adjw). f ns mk adjw)) = ttime q"
-  unfolding tpub_prepare_def tpub_buckets_def q_def
-  by (simp_all only: tick_simps prod.case fst_conv snd_conv add_0_right add.assoc)
-
 lemmas [public_word_checks] =
-  wpub_adj_dispose_spec wfR2_Kpub_prep wpub_prepare_simr wpub_prepare_llvm tpub_prepare_bind
+  wpub_adj_dispose_spec wfR2_Kpub_prep wpub_prepare_simr
 
 section \<open>Properties of the reachable public prefix\<close>
 
@@ -341,10 +323,6 @@ proof -
   show ?thesis using S unfolding simr_def tpub_condense_def by (simp only: tick_simps fst_conv snd_conv add_0)
 qed
 
-lemmas wpub_condense_llvm =
-  llvm_costed_refinement[OF wpub_condense_impl.refine[to_hnr, unfolded APP_def PR_CONST_def]
-    wpub_condense_simr[unfolded simr_def]]
-
 lemma wpub_condense_ready:
   assumes V: "valid_unbounded_input n A src" and P: "tval (tpub_prepare n A src) = (ns,mk,adj)"
     and W: "2 * (length A + 2 * n) + 1 < max_snat LENGTH('l::len2)"
@@ -375,20 +353,8 @@ proof -
   show ?thesis by (rule wpub_condense_simr[OF _ D(4) _ k fit]) (blast intro: D(3), blast intro: D(6))
 qed
 
-lemmas wpub_condense_ready_llvm =
-  llvm_costed_refinement[OF wpub_condense_impl.refine[to_hnr, unfolded APP_def PR_CONST_def]
-    wpub_condense_ready[unfolded simr_def]]
-
 lemmas [public_word_checks] =
-  wpub_condense_simr wpub_condense_llvm
-  wpub_condense_ready wpub_condense_ready_llvm wfR2_Kpub_condense
-
-lemma tpub_condense_bind:
-  fixes F :: "nat list \<Rightarrow> wpc_state \<Rightarrow> 'a::mag tick" and n :: nat and ns :: "nat list" and adj :: "(nat \<times> int) list list"
-  defines "x \<equiv> do { p \<leftarrow> tpub_condense n ns adj; F (fst p) (snd p) }"
-    and "y \<equiv> do { cid \<leftarrow> tcid n ns; st \<leftarrow> tcompact n ns cid adj; F cid st }"
-  shows "tval x = tval y" "ttime x = ttime y"
-  unfolding x_def y_def tpub_condense_def by (simp_all add: tick_simps add.assoc)
+  wpub_condense_simr wpub_condense_ready wfR2_Kpub_condense
 
 lemma tpub_condense_core_ready:
   assumes C: "unbounded_compaction n A src ns"
@@ -413,6 +379,6 @@ proof -
 qed
 
 lemmas [public_word_checks] =
-  tpub_condense_bind tpub_condense_core_ready
+  tpub_condense_core_ready
 
 end

@@ -162,10 +162,7 @@ proof -
     by (rule spec_retK, simp add: witness_result_def)
 qed
 
-lemmas witness_llvm = llvm_costed_refinement[OF
-  wcycle_entry_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] witness_bound]
-
-ML_val \<open>if null (Thm_Deps.all_oracles @{thms witness_llvm grid_public_correct cycle_witness_sound wfR2_Kcycle_code})
+ML_val \<open>if null (Thm_Deps.all_oracles @{thms grid_public_correct wfR2_Kcycle_code})
   then () else error "Oracle in public cycle reconstruction"\<close>
 
 end

@@ -5,7 +5,6 @@ begin
 hide_const (open) Correctness.cost
 
 type_synonym probe_params = "int \<times> nat \<times> int \<times> int"
-abbreviation "probe_params_assn l \<equiv> sint_assn' l \<times>\<^sub>a snat_assn' l \<times>\<^sub>a sint_assn' l \<times>\<^sub>a sint_assn' l"
 
 definition wprobe_edge ::
   "'l::len2 itself \<Rightarrow> wscale_inputs \<Rightarrow> probe_params \<Rightarrow> nat \<Rightarrow> (int,ecost) nrest" where
@@ -29,12 +28,6 @@ definition wprobe_edge ::
     MIf small (RETURN x) (RETURN cap) })"
 
 sepref_register "wprobe_edge TYPE('l::len2)"
-
-sepref_def wprobe_edge_impl is "uncurry2 (PR_CONST (wprobe_edge TYPE('l::len2)))"
-  :: "(wscale_inputs_assn TYPE('l))\<^sup>k *\<^sub>a (probe_params_assn TYPE('l))\<^sup>k
-     *\<^sub>a (snat_assn' TYPE('l))\<^sup>k \<rightarrow>\<^sub>a sint_assn' TYPE('l)"
-  unfolding PR_CONST_def wprobe_edge_def
-  by sepref
 
 definition probe_value ::
   "wscale_inputs \<Rightarrow> probe_params \<Rightarrow> nat \<Rightarrow> int" where
@@ -114,13 +107,6 @@ definition wprobe_sum :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> int li
     SPECc2 ''add'' (+) x y })"
 
 sepref_register "wprobe_costs TYPE('l::len2)" "wprobe_double TYPE('l::len2)" "wprobe_sum TYPE('l::len2)"
-
-sepref_def wprobe_costs_impl is "uncurry2 (PR_CONST (wprobe_costs TYPE('l::len2)))"
-  :: "(wscale_inputs_assn TYPE('l))\<^sup>k *\<^sub>a (probe_params_assn TYPE('l))\<^sup>k
-     *\<^sub>a (wbcw TYPE('l))\<^sup>k \<rightarrow>\<^sub>a mlab_assn TYPE('l)"
-  unfolding PR_CONST_def wprobe_costs_def nmap_def wfor_def
-  apply (annot_snat_const "TYPE('l)")
-  apply (annot_sint_const "TYPE('l)") by sepref_solver
 
 sepref_def wprobe_double_impl is "uncurry (PR_CONST (wprobe_double TYPE('l::len2)))"
   :: "(wbcw TYPE('l))\<^sup>k *\<^sub>a (mlab_assn TYPE('l))\<^sup>k \<rightarrow>\<^sub>a mlab_assn TYPE('l)"

@@ -72,37 +72,6 @@ next
   show "\<And>k h. mset ((\<lambda>_ h. h) k h)=mset h" "\<And>k h. heap_ok h \<Longrightarrow> heap_ok ((\<lambda>_ h. h) k h)" by simp_all
 qed
 
-text \<open>One call of the band recursion. Its divider uses the ball radius \<open>D = d/64\<close>.
-  Every child is either a padded side piece with at most \<open>7/8\<close> of the volume, or the
-  compact middle piece with half the diameter bound, so the pair \<open>(vol, d)\<close> decreases.\<close>
-lemma band_layout:
-  assumes X: "X\<subseteq>V" "X\<noteq>{}" and inv: "call_inv edges c X d" and d: "2\<le>d" "d\<le>4*card X"
-  shows "node_domain (band_shape_at c X d)=X \<and> band_lawful edges c d (band_shape_at c X d) \<and>
-    (\<forall>(B,e)\<in>set(node_kids(band_shape_at c X d)). call_inv edges c B e \<and> B\<subseteq>X \<and> 1\<le>e \<and>
-      sum ((!) masses) B+e < sum ((!) masses) X+d)"
-proof -
-  have "card X\<le>N" using card_mono[OF _ X(1)] by simp
-  then have dn: "d\<le>4*N" using d(2) by linarith
-  interpret Cr: csr_regions V masses bandL N st to eid "costs c" edges c "d div 64" d "\<lambda>_ h. h"
-    by (rule band_search_context[OF d(1) dn])
-  interpret Bb: band_csr V masses bandL N st to eid "costs c" edges c "d div 64" d "\<lambda>_ h. h" bandb
-    by (rule band_csr.intro[OF band_search_context[OF d(1) dn]], rule band_csr_axioms.intro)
-      (simp_all add: legacy_band_grid band_levels_def band_bits_def)
-  have shape: "band_shape_at c X d = Bb.budget_shape X" by (simp add: band_shape_at_def)
-  note sc = Bb.budget_shape_correct[OF X(1) inv]
-  have pos: "1\<le>Cr.G.vol X" by (rule Cr.G.vol_pos[OF X])
-  have each: "call_inv edges c B e \<and> B\<subseteq>X \<and> 1\<le>e \<and> sum ((!) masses) B+e < sum ((!) masses) X+d"
-    if m: "(B,e)\<in>set(node_kids(Bb.budget_shape X))" for B e
-  proof -
-    have k: "B\<subseteq>X" "1\<le>e" "e\<le>d" "8*Cr.G.vol B\<le>7*Cr.G.vol X \<or> 2*e\<le>d" "call_inv edges c B e"
-      using sc m by blast+
-    have le: "Cr.G.vol B\<le>Cr.G.vol X" by (rule Cr.G.vol_mono[OF k(1) X(1)])
-    have "Cr.G.vol B+e<Cr.G.vol X+d" using k(3,4) le pos d(1) by linarith
-    then show ?thesis using k by (simp add: Cr.G.vol_def)
-  qed
-  show ?thesis unfolding shape using sc each by blast
-qed
-
 end
 
 end

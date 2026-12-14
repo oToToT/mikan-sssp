@@ -70,20 +70,4 @@ proof -
   show ?thesis using total[OF fcs] rest split[OF f] by linarith
 qed
 
-text \<open>D counts the bands with multiplicity. X counts the extra padded
-  copies. These are the only terms paid at the higher round rate.\<close>
-
-lemma two_merge_charge:
-  fixes D X G M U I C K :: real
-  assumes nn: "0 \<le> D" "0 \<le> G" and G: "1 \<le> G"
-    and band: "G*D \<le> K*C" and extra: "G*X \<le> K*C" and parent: "M \<le> 8*C"
-    and region: "U \<le> D" and inner: "I \<le> U+X"
-  shows "G*(U+I) + 2*M+D \<le> (16+4*K)*C"
-proof -
-  have "G*(U+I) \<le> G*(2*D+X)"
-    by (rule mult_left_mono) (use region inner nn in linarith)+
-  moreover have "1*D \<le> G*D" by (rule mult_right_mono[OF G nn(1)])
-  ultimately show ?thesis using band extra parent by (simp only: algebra_simps; linarith)
-qed
-
 end

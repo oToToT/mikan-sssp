@@ -46,7 +46,4 @@ proof -
     by (rule spec_postK[OF specc2_K[OF setup_parts(3)]], simp)
 qed
 
-lemmas wtolerate_llvm =
-  llvm_costed_refinement[OF wtolerate_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] tolerate_bound]
-
 end

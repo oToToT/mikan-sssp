@@ -154,9 +154,6 @@ proof -
     using rows_exact(2) by arith
 qed
 
-lemmas core_llvm = llvm_costed_refinement[OF
-  wpub_core_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] core_bound]
-
 end
 
 end

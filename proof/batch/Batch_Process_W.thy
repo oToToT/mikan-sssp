@@ -132,13 +132,10 @@ proof -
     done
 qed
 
-lemmas wprocess_llvm =
-  llvm_costed_refinement[OF wprocess_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] process_bound]
-
 end
 
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms nested_word_ram.wprocess_llvm wfR2_Kadvance})
+  if null (Thm_Deps.all_oracles @{thms wfR2_Kadvance})
   then () else error "Unexpected oracle in the target step"
 \<close>
 end

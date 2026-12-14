@@ -25,16 +25,6 @@ lemma wbout_tag_zero [simp]: "wbout_tag a = 0 \<longleftrightarrow> a = None"
 lemma wbout_tag_some [simp]: "wbout_tag (Some j) = Suc j"
   by (simp add: wbout_tag_def)
 
-lemma wbout_tag_fit:
-  assumes B: "n < U" and I: "\<And>j. tag = Some j \<Longrightarrow> j < n"
-  shows "wbout_tag tag < U"
-proof (cases tag)
-  case None then show ?thesis using B by (simp add: wbout_tag_def; linarith)
-next
-  case (Some j)
-  then show ?thesis using I[OF Some] B by simp
-qed
-
 definition wbout_of :: "nat option \<times> nat list \<Rightarrow> wbout_entry" where
   "wbout_of z = (wbout_tag (fst z), length (snd z), snd z)"
 

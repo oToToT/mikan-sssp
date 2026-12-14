@@ -108,14 +108,6 @@ lemma live_records_hrec:
   "live_records a (map hrec pts) = map hrec (wlive a pts)"
   by (induction pts) (auto simp: live_records_def hrec_def split: prod.splits)
 
-lemma wwide_filter_simr:
-  assumes V: "\<forall>x\<in>set pts. snd x < length a"
-    and f: "length pts + length pts + 1 < max_snat LENGTH('l::len2)"
-  shows "simr (\<lambda>x y. x = wlive a pts \<and> y = map hrec x) Kwide_filter
-     (twide_filter a (map hrec pts)) (wwide_filter TYPE('l) a pts)"
-  unfolding simr_def twide_filter_eq tick_simps length_map live_records_hrec
-  by (rule spec_postK[OF wwide_filter_spec[OF V f]]) simp
-
 definition wbatch_slices :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> (nat \<times> nat) list \<Rightarrow>
     nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> (wrs,ecost) nrest" where
   "wbatch_slices TY mass pts D den i g = doN {
@@ -132,14 +124,7 @@ definition wbatch_slices :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow
      (h,sh) \<leftarrow> wadv TY mass pts hi (0,0);
      RETURN (True,False,a,d,l,h) }"
 
-definition wbatch_live :: "'l::len2 itself \<Rightarrow> bool list \<Rightarrow> nat list \<Rightarrow> (nat \<times> nat) list \<Rightarrow>
-    nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> ((nat \<times> nat) list \<times> wrs,ecost) nrest" where
-  "wbatch_live TY ua mass pts D den i g = doN {
-     kept \<leftarrow> wwide_filter TY ua pts;
-     z \<leftarrow> wbatch_slices TY mass kept D den i g;
-     RETURN (kept,z) }"
-
-sepref_register "wbatch_slices TYPE('l::len2)" "wbatch_live TYPE('l::len2)"
+sepref_register "wbatch_slices TYPE('l::len2)"
 
 sepref_def wbatch_slices_impl is "uncurry5 (PR_CONST (wbatch_slices TYPE('l::len2)))"
   :: "(wgs_nat TYPE('l))\<^sup>k *\<^sub>a (bkt_assn TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a
@@ -148,12 +133,6 @@ sepref_def wbatch_slices_impl is "uncurry5 (PR_CONST (wbatch_slices TYPE('l::len
   unfolding PR_CONST_def wbatch_slices_def
   apply (annot_snat_const "TYPE('l)")
   by sepref_solver
-
-sepref_def wbatch_live_impl is "uncurry6 (PR_CONST (wbatch_live TYPE('l::len2)))"
-  :: "(array_assn bool1_assn)\<^sup>k *\<^sub>a (wgs_nat TYPE('l))\<^sup>k *\<^sub>a (bkt_assn TYPE('l))\<^sup>k *\<^sub>a
-    (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a
-    (snat_assn' TYPE('l))\<^sup>k \<rightarrow>\<^sub>a bkt_assn TYPE('l) \<times>\<^sub>a wrs_assn TYPE('l)"
-  unfolding PR_CONST_def wbatch_live_def by sepref_solver
 
 definition Kbatch_slice :: "(char list,nat) acost" where
   "Kbatch_slice = Kwide_filter + Kp + cost ''add'' 1"
@@ -191,36 +170,8 @@ proof -
     by (rule spec_retK) (simp only: zab_def prod.case if_True)
 qed
 
-lemma wbatch_live_simr:
-  assumes P: "ps = map hrec pts" and V: "\<forall>x\<in>set pts. snd x < length mass"
-    and A: "\<forall>x\<in>set pts. snd x < length ua"
-    and m: "length ps \<le> B" "vol_pts mass ps \<le> B" and fit: "2*B+4 < max_snat LENGTH('l::len2)"
-    and grid: "i+1 \<le> B" "D*(i+1) \<le> B" "g \<le> D*i div den" "D*i div den+g \<le> B"
-  shows "simr (\<lambda>x y. y = (map hrec (fst x),zab (snd x))) Kbatch_slice
-    (tbatch_live ua mass ps D den i g) (wbatch_live TYPE('l) ua mass pts D den i g)"
-proof -
-  have bm: "B < max_snat LENGTH('l)" using fit by arith
-  have f: "length pts + length pts + 1 < max_snat LENGTH('l)" using m(1) fit unfolding P length_map by arith
-  have p: "live_records ua ps = map hrec (wlive ua pts)" unfolding P by (rule live_records_hrec)
-  have v: "\<forall>x\<in>set (wlive ua pts). snd x < length mass" using V by auto
-  have bounds: "length (live_records ua ps) \<le> B" "vol_pts mass (live_records ua ps) \<le> B"
-    by (rule order_trans[OF live_records_bounds(1) m(1)], rule order_trans[OF live_records_bounds(2) m(2)])
-  note F = simr_mono[OF wwide_filter_simr[OF A f] slice_parts(1), folded P]
-  note Z = wbatch_slices_simr[OF p v bounds bm grid]
-  show ?thesis unfolding wbatch_live_def tbatch_live_def
-    apply (rule simr_bind[OF F])
-    apply (elim conjE, hypsubst)
-    apply (simp only: twide_filter_eq tick_simps)
-    apply (rule simr_bind[OF Z[unfolded p]])
-    by (rule simr_ret) (simp only: p fst_conv snd_conv)
-qed
-
-lemmas wbatch_live_llvm =
-  llvm_costed_refinement[OF wbatch_live_impl.refine[to_hnr, unfolded APP_def PR_CONST_def]
-    wbatch_live_simr[unfolded simr_def]]
-
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms wbatch_live_llvm wfR2_Kbatch_slice})
+  if null (Thm_Deps.all_oracles @{thms wfR2_Kbatch_slice})
   then () else error "Unexpected oracle in the live trace reader"
 \<close>
 

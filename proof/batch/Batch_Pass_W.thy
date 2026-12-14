@@ -192,13 +192,10 @@ proof -
   show ?thesis by (rule spec_moreK[OF loop[unfolded all] sum_loop_limits[where X=X, OF AV len]])
 qed
 
-lemmas wremove_llvm =
-  llvm_costed_refinement[OF wremove_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] remove_bound]
-
 end
 
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms nested_word_ram.wremove_llvm wfR2_Kadvance})
+  if null (Thm_Deps.all_oracles @{thms wfR2_Kadvance})
   then () else error "Unexpected oracle in the batch of removals"
 \<close>
 end

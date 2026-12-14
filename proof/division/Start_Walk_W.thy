@@ -86,7 +86,6 @@ proof -
     by arith
 qed
 
-
 lemma root_buffer:
   assumes dom: "set xs \<subseteq> {..<N}" "distinct xs" and data: "length mass = N"
     and fit: "length xs < max_snat LENGTH('l)" "8 < max_snat LENGTH('l)" "traversal_size (set xs) < max_snat LENGTH('l)"

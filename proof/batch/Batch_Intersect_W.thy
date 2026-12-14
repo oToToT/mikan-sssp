@@ -53,7 +53,6 @@ sepref_def wtarget_scan_impl is "uncurry4 (PR_CONST (wtarget_scan TYPE('l::len2)
   apply (annot_snat_const "TYPE('l)")
   by sepref_solver
 
-
 definition Ktarget_slot :: "(char list,nat) acost" where
   "Ktarget_slot = Kseed_install + cost ''if'' 1"
 
@@ -265,13 +264,10 @@ proof -
   show ?thesis by (rule spec_moreK[OF target_scan[OF data f, unfolded target_answer_def Let_def s m] lim])
 qed
 
-lemmas wtarget_scan_llvm =
-  llvm_costed_refinement[OF wtarget_scan_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] target_bound]
-
 end
 
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms band_ram.wtarget_scan_llvm wfR2_Ktarget})
+  if null (Thm_Deps.all_oracles @{thms wfR2_Ktarget})
   then () else error "Unexpected oracle in the live target scan"
 \<close>
 

@@ -90,9 +90,6 @@ proof -
   qed
 qed
 
-lemmas woutcome_llvm =
-  llvm_costed_refinement[OF woutcome_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] outcome_bound]
-
 end
 
 end

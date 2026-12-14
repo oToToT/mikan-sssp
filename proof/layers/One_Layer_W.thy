@@ -79,8 +79,5 @@ proof -
     done
 qed
 
-lemmas wone_level_llvm =
-  llvm_costed_refinement[OF wone_level_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] one_level_bound]
-
 end
 end

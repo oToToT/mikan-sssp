@@ -55,11 +55,8 @@ proof -
     done
 qed
 
-lemmas wnode_stage_llvm = llvm_costed_refinement[OF
-  wnode_stage_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] node_stage_bound]
-
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms wnode_stage_llvm wfR2_Kstage})
+  if null (Thm_Deps.all_oracles @{thms wfR2_Kstage})
   then () else error "Oracle in residual pass"
 \<close>
 

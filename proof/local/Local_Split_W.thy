@@ -158,6 +158,4 @@ proof -
     by (simp add: sum_list_triv; arith)
 qed
 
-lemmas wsplit_local_llvm = wsplit_local_impl.refine
-
 end

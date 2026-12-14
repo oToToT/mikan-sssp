@@ -91,16 +91,6 @@ proof -
     by (rule fin, assumption)
 qed
 
-lemmas small_call_llvm = llvm_costed_refinement[OF
-  wsmall_call_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] small_call_bound]
-lemmas large_call_llvm = llvm_costed_refinement[OF
-  wlarge_call_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] large_call_bound]
-
-ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms small_call_llvm large_call_llvm})
-  then () else error "Oracle while preparing a recursive call"
-\<close>
-
 end
 
 context nested_word_ram

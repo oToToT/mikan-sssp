@@ -53,9 +53,6 @@ proof -
     using np n by arith
 qed
 
-lemmas wsurvivors_llvm =
-  llvm_costed_refinement[OF wsurvivors_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] survivors_bound]
-
 end
 
 end

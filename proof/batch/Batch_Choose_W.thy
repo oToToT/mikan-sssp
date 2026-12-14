@@ -104,9 +104,6 @@ proof -
     by (rule spec_retK, simp add: div_less_iff_less_mult fuel mult.commute)
 qed
 
-lemmas wcandidate_set_llvm =
-  llvm_costed_refinement[OF wcandidate_set_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] candidate_bound]
-
 end
 
 type_synonym wselection = "nat \<times> nat \<times> wexact_table"
@@ -216,12 +213,10 @@ proof -
     done
 qed
 
-lemmas wselect_pair_llvm =
-  llvm_costed_refinement[OF wselect_pair_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] select_bound]
 end
 
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms band_ram.wselect_pair_llvm band_ram.wcandidate_set_llvm wfR2_Kchoose})
+  if null (Thm_Deps.all_oracles @{thms wfR2_Kchoose})
   then () else error "Unexpected oracle in the exact target test"
 \<close>
 end

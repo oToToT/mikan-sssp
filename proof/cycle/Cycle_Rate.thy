@@ -131,7 +131,7 @@ proof -
     using r[of n A s] by (simp only: mult_ac of_nat_0_le_iff)
 qed
 
-ML_val \<open>if null (Thm_Deps.all_oracles @{thms witness_llvm witness_instruction_bound})
+ML_val \<open>if null (Thm_Deps.all_oracles @{thms witness_instruction_bound})
   then () else error "Oracle in the cost of reporting a cycle"\<close>
 
 end

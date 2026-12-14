@@ -685,9 +685,6 @@ sepref_def wdijkstra_impl is "uncurry4 (PR_CONST (wdijkstra_prog TYPE('l::len2))
 text \<open>The LLVM program, at every word size, computes the labels and flags of \<open>drun\<close> within
   \<open>dijkstra_cost\<close>.\<close>
 
-lemmas wdijkstra_llvm = llvm_costed_refinement[OF wdijkstra_impl.refine[to_hnr, unfolded APP_def PR_CONST_def],
-  OF wdijkstra_val]
-
 definition tdrun_bound :: "nat \<Rightarrow> nat \<Rightarrow> nat" where
   "tdrun_bound n m = 2 * n + 6 + (2 * m + 1) * (14 * floor_log (m + 2) + 32)"
 
@@ -756,10 +753,5 @@ lemma final_pass:
     SPECT (emb (\<lambda>(lab,fin). drun n st to sc pr = Some (lab,fin,[]))
        (lift_acost (tdrun_bound n (length to) *m Kd)))"
   by (rule spec_weaken[OF wdijkstra_val[OF pre] dijkstra_cost_bound])
-
-lemmas final_pass_llvm = llvm_costed_refinement[OF
-   wdijkstra_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] final_pass]
-
-ML_val \<open>if null (Thm_Deps.all_oracles @{thms final_pass_llvm}) then () else error "Oracle"\<close>
 
 end

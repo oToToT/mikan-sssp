@@ -53,22 +53,5 @@ proof -
     unfolding nbk_def low_def floor_def total_shift_def len_orig by linarith
 qed
 
-theorem closure_bucket_work:
-  assumes ls: "length ls = n" "\<And>u. u<n \<Longrightarrow> floor \<le> ls!u \<and> ls!u \<le> 0"
-  defines "keys \<equiv> key0_of ls" and "start \<equiv> (key0_of ls,dial.buckets0 K (key0_of ls) low nbk,0)"
-  obtains k where "dial.drun K down keys low nbk = Some ((dial.dstep down low ^^ k) start)"
-    "\<forall>j<k. snd (snd ((dial.dstep down low ^^ j) start)) < nbk"
-    "nbk \<le> snd (snd ((dial.dstep down low ^^ k) start))"
-    "dial.pass_work down low nbk k start \<le> 1 + 2*n + 5*K + 2*(\<Sum>j\<leftarrow>[0..<m]. \<Sum>v\<leftarrow>cvs j. deg st v)"
-proof -
-  interpret D: dial K down keys low nbk using dial_ok[OF ls] by (simp add: keys_def key0_of_def)
-  obtain k where run: "D.drun = Some ((D.dstep ^^ k) start)"
-    and before: "\<forall>j<k. snd (snd ((D.dstep ^^ j) start)) < nbk"
-    and stop: "nbk \<le> snd (snd ((D.dstep ^^ k) start))"
-    and cost: "D.pass_work k start \<le> nbk + K + 2*sum_list (map length down)"
-    using D.drun_work unfolding start_def keys_def by blast
-  show thesis by (rule that[OF run before stop]) (use cost bucket_count copy_arc_count in linarith)
-qed
-
 end
 end

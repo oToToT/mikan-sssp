@@ -136,11 +136,6 @@ sepref_def wix_reset_impl is "uncurry2 (PR_CONST (wix_reset TYPE('l::len2)))"
   apply (annot_snat_const "TYPE('l)")
   by sepref
 
-lemmas tix_region_llvm = llvm_costed_refinement[OF wix_region_impl.refine[to_hnr, unfolded APP_def PR_CONST_def],
-  OF wix_region_sim[unfolded simr_def]]
-lemmas tix_reset_llvm = llvm_costed_refinement[OF wix_reset_impl.refine[to_hnr, unfolded APP_def PR_CONST_def],
-  OF wix_reset_sim[unfolded simr_def]]
-
 subsection \<open>Compacting the owned child records\<close>
 
 type_synonym wkid_count = "nat \<times> nat \<times> cp_children"
@@ -480,21 +475,6 @@ lemma wkids_simr:
   unfolding simr_def tkids_eq tick_simps n[symmetric]
   by (rule wkids_spec[OF n fit])
 
-
-context merge_ctx
-begin
-
-lemma wkidcopies_eq_K: "wkidcopies children = K"
-proof -
-  have E: "K = sum_list (map (\<lambda>j. (length \<circ> fst) (children ! j)) [0..<length children])"
-    unfolding K_def orig_def cvs_def m_def by (simp add: length_concat comp_def)
-  have T: "map (\<lambda>j. (length \<circ> fst) (children ! j)) [0..<length children] = map (length \<circ> fst) children"
-    by (rule nth_equalityI) simp_all
-  show ?thesis using E unfolding T by (rule sym)
-qed
-
-end
-
 subsection \<open>The merge context inside the execution pass\<close>
 
 context signed_rows
@@ -518,18 +498,6 @@ proof -
     apply (rule csr | rule heads | rule edge | rule incident | rule lower | rule vs | rule I | assumption)+
     by (use inside in \<open>auto simp: merge_ctx.n_def merge_ctx.m_def merge_ctx.cvs_def merge_ctx.cys_def valid_region_def\<close>)
 qed
-
-lemma rcombine_nonempty_ticks:
-  fixes vs ks b mb ix ix1 chs r
-  assumes ne: "vs \<noteq> []"
-  defines "ix1 \<equiv> potential_ops.region vs ix"
-    and "chs \<equiv> filter (\<lambda>z. fst z \<noteq> []) ks"
-    and "r \<equiv> merge_graph.rmerge st to eid cst vs ix1 chs b mb"
-  shows "tval (rcombine vs ks b mb ix) =
-    (fst (tval r), snd (tval r), fold (\<lambda>v a. a[v := 0]) vs ix1)"
-    "ttime (rcombine vs ks b mb ix) =
-      1 + (2 * length vs + 1) + (length ks + 1) + ttime r + (2 * length vs + 1)"
-  using ne unfolding r_def chs_def ix1_def by (simp_all add: rcombine_def)
 
 lemma rcombine_merge_width:
   assumes vs: "distinct vs" "set vs \<subseteq> {..<N}" and ix: "length ix = N"
@@ -558,33 +526,8 @@ type_synonym wex_combined = "cp_children \<times> bool list \<times> nat list \<
 abbreviation "wex_combined_assn TY \<equiv> cpcs_assn TY \<times>\<^sub>a array_assn bool1_assn
   \<times>\<^sub>a mnat_assn TY \<times>\<^sub>a bool1_assn \<times>\<^sub>a mlab_assn TY"
 
-definition wex_combine :: "'l::len2 itself \<Rightarrow> wmp_csr \<Rightarrow> nat list \<Rightarrow>
-    nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> cp_children \<Rightarrow> bool list \<Rightarrow> nat list
-    \<Rightarrow> (wex_combined, ecost) nrest" where
-  "wex_combine TY gr vs n nchildren b cs mb ix = doN {
-     emp \<leftarrow> SPECc2 ''icmp_eq'' (=) n 0;
-     MIf emp
-       (doN { l \<leftarrow> wmsetup_labels TY 0; RETURN (cs,mb,ix,True,l) })
-       (doN {
-          ix \<leftarrow> wix_region TY vs n ix;
-          (nc,K,cs) \<leftarrow> wkids TY nchildren cs;
-          (cs,mb,ok,l) \<leftarrow> wmmerge TY gr vs ix n nc K b cs mb;
-          ix \<leftarrow> wix_reset TY vs n ix;
-          RETURN (cs,mb,ix,ok,l) }) }"
-
 definition wex_combined_result :: "wex_combined \<Rightarrow> mresult \<times> bool list \<times> nat list" where
   "wex_combined_result r = (case r of (cs,mb,ix,ok,l) \<Rightarrow> (mround_result (ok,l),mb,ix))"
-
-sepref_register "wex_combine TYPE('l::len2)"
-
-sepref_def wex_combine_impl is "uncurry7 (PR_CONST (wex_combine TYPE('l::len2)))"
-  :: "(wmp_csr_assn TYPE('l::len2))\<^sup>k *\<^sub>a (mnat_assn TYPE('l))\<^sup>k
-      *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
-      *\<^sub>a (cpcs_assn TYPE('l))\<^sup>d *\<^sub>a (array_assn bool1_assn)\<^sup>d *\<^sub>a (mnat_assn TYPE('l))\<^sup>d
-      \<rightarrow>\<^sub>a wex_combined_assn TYPE('l)"
-  unfolding PR_CONST_def wex_combine_def
-  apply (annot_snat_const "TYPE('l)")
-  by sepref
 
 definition Kex_combine :: "(char list, nat) acost" where
   "Kex_combine = Kmerge_word + (Kix + (Kkids_total + (cost ''icmp_eq'' 1 + (cost ''if'' 1 + cost'_narray_new 0))))"
@@ -594,138 +537,6 @@ lemma Kex_combine_parts:
   "cost ''icmp_eq'' 1 \<le> Kex_combine" "cost ''if'' 1 \<le> Kex_combine" "cost'_narray_new 0 \<le> Kex_combine"
   unfolding Kex_combine_def
   by (fast intro: acost_le_refl acost_le_add_left_trans acost_le_add_right_trans)+
-
-context signed_rows
-begin
-
-theorem wex_combine_simr:
-  assumes vs: "distinct vs" "set vs \<subseteq> {..<N}"
-    and kids: "\<forall>z\<in>set ks. valid_region E c (set (fst z)) (fst z) (snd z) \<and> set (fst z) \<subseteq> set vs"
-    and blank: "length mb = N" "\<forall>u<N. \<not> mb ! u" "length ix = N"
-    and width: "N < max_snat LENGTH('l::len2)" "length to \<le> B" "2 * B + 1 < max_snat LENGTH('l)"
-    and sized: "vs \<noteq> [] \<Longrightarrow> mag cst + 5 * N + 16 * ttime (rcombine vs ks b mb ix) + 4 \<le> B"
-  shows "simr (\<lambda>r s. wex_combined_result r = s \<and>
-      fst r = cp_children_of (if vs = [] then ks else tval (tkids ks))) (3 *m Kex_combine)
-    (rcombine vs ks b mb ix)
-    (wex_combine TYPE('l) (st,to,eid,cst) vs (length vs) (length ks) b (cp_children_of ks) mb ix)"
-proof (rule simrI)
-  let ?n = "length vs"
-  let ?nc = "length ks"
-  let ?empty = "vs = []"
-  let ?r = "rcombine vs ks b mb ix"
-  let ?C = Kex_combine
-  let ?P = "\<lambda>x. wex_combined_result x = tval ?r \<and>
-          fst x = cp_children_of (if ?empty then ks else tval (tkids ks))"
-  let ?e = "doN { l \<leftarrow> wmsetup_labels TYPE('l) 0; RETURN (cp_children_of ks,mb,ix,True,l) }"
-  let ?u = "doN {
-          a \<leftarrow> wix_region TYPE('l) vs ?n ix;
-          (nc,K,cs) \<leftarrow> wkids TYPE('l) ?nc (cp_children_of ks);
-          (cs,mb1,ok,l) \<leftarrow> wmmerge TYPE('l) (st,to,eid,cst) vs a ?n nc K b cs mb;
-          a \<leftarrow> wix_reset TYPE('l) vs ?n a;
-          RETURN (cs,mb1,a,ok,l) }"
-  let ?cnt = "if ?empty then 1 else ttime ?r - 1"
-  have E: "?e \<le> SPECT (emb ?P (lift_acost (?cnt *m ?C)))" if emp: ?empty
-  proof -
-    have A: "wmsetup_labels TYPE('l) 0 \<le> SPECT (emb (\<lambda>x. x = []) (lift_acost (1 *m ?C)))"
-      using spec_oneK[OF wmsetup_labels_spec[where n=0] Kex_combine_parts(6)] by simp
-    have H: "?e \<le> SPECT (emb ?P (lift_acost ((1 + 0) *m ?C)))"
-      apply (rule spec_bindK[OF A], hypsubst, rule spec_retK[where n=0])
-      using emp by (simp add: wex_combined_result_def rcombine_flat mround_result_def)
-    show ?thesis using H emp by simp
-  qed
-  have U: "?u \<le> SPECT (emb ?P (lift_acost (?cnt *m ?C)))" if ne: "\<not> ?empty"
-  proof -
-    let ?ks = "wkeepkids ks"
-    let ?i1 = "potential_ops.region vs ix"
-    let ?i2 = "fold (\<lambda>v a. a[v := 0]) vs ?i1"
-    interpret M: merge_graph N st to eid cst vs ?i1 ?ks b E c
-      by (rule rcombine_merge_graph[OF vs blank(3) kids])
-    let ?mr = "M.rmerge mb"
-    let ?t = "ttime (tix_region vs ix) + (ttime (tkids ks) + (ttime ?mr + (ttime (tix_reset vs ?i1) + 0)))"
-    have wt: "M.mconst B" by (rule rcombine_merge_width[OF vs blank(3) kids ne sized[OF ne]])
-    have N: "M.n = ?n" by (rule M.n_def)
-    have M: "M.m = length ?ks" by (rule M.m_def)
-    have K: "M.K = wkidcopies ?ks" by (rule M.K_sum)
-    have f0: "?n < max_snat LENGTH('l)"
-      by (rule le_less_trans[OF len_le_N[OF vs] width(1)])
-    have f1: "?nc < max_snat LENGTH('l)"
-    proof -
-      have "?nc \<le> ttime ?r" using ne unfolding rcombine_def by simp
-      then show ?thesis using sized[OF ne] width(3) by linarith
-    qed
-    have f2: "wkidcopies ks < max_snat LENGTH('l)"
-      using wt width(3) unfolding M.mconst_def K wkidcopies_compact by linarith
-    have i: "length ?i1 = N" using potential_ops.region_props[OF vs, of ix] blank(3) by auto
-    have V: "\<forall>x\<in>set vs. x < length ix" "\<forall>x\<in>set vs. x < length ?i1"
-      using vs(2) blank(3) i by auto
-    have IX: "wix_region TYPE('l) vs ?n ix \<le>
-      SPECT (emb (\<lambda>x. x = ?i1) (lift_acost (ttime (tix_region vs ix) *m ?C)))"
-      using simr_mono[OF wix_region_sim[OF refl f0 V(1)] Kex_combine_parts(2)]
-      unfolding simr_def by (simp only: tix_region_eq tick_simps)
-    have FS: "wkids TYPE('l) ?nc (cp_children_of ks) \<le>
-      SPECT (emb (\<lambda>x. x = (M.m,M.K,cp_children_of ?ks)) (lift_acost (ttime (tkids ks) *m ?C)))"
-      using simr_mono[OF wkids_simr[OF refl f1 f2] Kex_combine_parts(3)]
-      unfolding simr_def M K by (simp only: tkids_eq tick_simps)
-    have MK: "wmmerge TYPE('l) (st,to,eid,cst) vs ?i1 ?n M.m M.K b (cp_children_of ?ks) mb \<le>
-      SPECT (emb (\<lambda>x. fst x = cp_children_of ?ks \<and> fst (snd x) = snd (tval ?mr) \<and> wmo_result x = fst (tval ?mr))
-        (lift_acost (ttime ?mr *m ?C)))"
-      using simr_mono[OF M.wmmerge_simr[OF blank(1,2) width(1,2) wt width(3)] Kex_combine_parts(1)]
-      unfolding simr_def N .
-    have IX2: "wix_reset TYPE('l) vs ?n ?i1 \<le>
-      SPECT (emb (\<lambda>x. x = ?i2) (lift_acost (ttime (tix_reset vs ?i1) *m ?C)))"
-      using simr_mono[OF wix_reset_sim[OF refl f0 V(2)] Kex_combine_parts(2)]
-      unfolding simr_def by (simp only: tix_reset_eq tick_simps)
-    have O: "tval ?r = (fst (tval ?mr), snd (tval ?mr), ?i2)"
-      using ne by (simp add: rcombine_def)
-    have L: "?cnt = ?t"
-      using ne by (simp add: rcombine_def tix_reset_eq tix_region_eq tkids_eq add_ac)
-    have cont: "(case x of (cs,mb1,ok,l) \<Rightarrow> doN {
-          a \<leftarrow> wix_reset TYPE('l) vs ?n ?i1;
-          RETURN (cs,mb1,a,ok,l) }) \<le>
-       SPECT (emb ?P (lift_acost ((ttime (tix_reset vs ?i1) + 0) *m ?C)))"
-      if R: "fst x = cp_children_of ?ks \<and> fst (snd x) = snd (tval ?mr) \<and> wmo_result x = fst (tval ?mr)" for x
-    proof -
-      obtain cs a ok lab where X: "x = (cs,a,ok,lab)" by (cases x) auto
-      show ?thesis unfolding X prod.case
-        apply (rule spec_bindK[OF IX2], hypsubst)
-        apply (rule spec_retK[where n=0])
-        using ne R unfolding X O wex_combined_result_def wmo_result_def
-        by (simp add: tkids_eq)
-    qed
-    have "?u \<le> SPECT (emb ?P (lift_acost (?t *m ?C)))"
-      apply (rule spec_bindK[OF IX], hypsubst)
-      apply (rule spec_bindK[OF FS], hypsubst, simp only: prod.case)
-      by (rule spec_bindK[OF MK cont])
-    then show ?thesis unfolding L .
-  qed
-  have I: "MIf ?empty ?e ?u \<le> SPECT (emb ?P (lift_acost ((?cnt + 1) *m ?C)))"
-    by (rule mif_K[OF E U Kex_combine_parts(5)])
-  show "wex_combine TYPE('l) (st,to,eid,cst) vs ?n ?nc b (cp_children_of ks) mb ix \<le>
-      SPECT (emb ?P (lift_acost ((1 + (?cnt + 1)) *m ?C)))"
-    unfolding wex_combine_def
-    apply (rule spec_bindK[OF specc2_K[OF Kex_combine_parts(4)]], hypsubst)
-    using I by simp
-  show "(1 + (?cnt + 1)) *m ?C \<le> ttime ?r *m (3 *m ?C)"
-    unfolding costmult_assoc
-  proof (rule costmult_mono_left)
-    show "1 + (?cnt + 1) \<le> ttime ?r * 3"
-    proof (cases ?empty)
-      case True
-      then show ?thesis by (simp add: rcombine_flat)
-    next
-      case False
-      have T: "1 \<le> ttime ?r" using False by (simp add: rcombine_flat)
-      have "1 + (ttime ?r - 1 + 1) \<le> ttime ?r * 3" using T by presburger
-      then show ?thesis using False by simp
-    qed
-  qed
-qed
-
-lemmas wex_combine_llvm =
-  llvm_costed_refinement[OF wex_combine_impl.refine[to_hnr, unfolded APP_def PR_CONST_def],
-    OF wex_combine_simr[unfolded simr_def]]
-
-end
 
 subsection \<open>A Gauss--Seidel relaxation on word arrays\<close>
 
@@ -909,11 +720,8 @@ proof -
     by simp
 qed
 
-lemmas wgs_step_llvm = llvm_costed_refinement[OF wgs_step_impl.refine[to_hnr, unfolded APP_def PR_CONST_def],
-  OF wgs_step_spec]
-
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms wgs_step_llvm gsm_cons_wgs_step}) then ()
+  if null (Thm_Deps.all_oracles @{thms gsm_cons_wgs_step}) then ()
   else error "The Gauss--Seidel edge step depends on an oracle"
 \<close>
 
@@ -1130,9 +938,6 @@ proof (rule simrI)
   show "(1 + (?L + 6 * n + 1)) *m ?C \<le> ttime (tgs_edges st vs 0 n) *m (3 *m ?C)"
     unfolding time costmult_assoc by (rule costmult_mono_left) simp
 qed
-
-lemmas wgs_edges_llvm = llvm_costed_refinement[OF wgs_edges_impl.refine[to_hnr, unfolded APP_def PR_CONST_def],
-  OF wgs_edges_simr[unfolded simr_def]]
 
 end
 
@@ -1382,9 +1187,6 @@ proof -
     by (rule spec_postK[OF C]) auto
 qed
 
-lemmas wgs_pass_llvm = llvm_costed_refinement[OF wgs_pass_impl.refine[to_hnr, unfolded APP_def PR_CONST_def],
-  OF wgs_pass_simr[unfolded simr_def]]
-
 subsection \<open>Fitting the packed edge list of a region\<close>
 
 lemma wgs_gs_edges_layout:
@@ -1433,11 +1235,8 @@ lemma wgs_pass_region_simr:
   by (rule wgs_pass_simr[OF ne _ range widths])
     (simp only: L, rule wgs_gs_edges_layout[OF st to eid vs mb ix], assumption)
 
-lemmas wgs_pass_region_llvm = llvm_costed_refinement[OF wgs_pass_impl.refine[to_hnr, unfolded APP_def PR_CONST_def],
-  OF wgs_pass_region_simr[unfolded simr_def]]
-
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms wgs_pass_simr wgs_pass_llvm wgs_pass_region_simr wgs_pass_region_llvm}) then ()
+  if null (Thm_Deps.all_oracles @{thms wgs_pass_simr wgs_pass_region_simr}) then ()
   else error "The Gauss--Seidel pass depends on an oracle"
 \<close>
 
@@ -1740,9 +1539,6 @@ proof -
   qed
 qed
 
-lemmas wgs_run_region_llvm =
-  llvm_costed_refinement[OF wgs_run_impl.refine[to_hnr, unfolded APP_def PR_CONST_def], OF wgs_run_region_spec]
-
 subsection \<open>The trial's setup and cleanup\<close>
 
 type_synonym wgs_trial_out = "wgs_round_out \<times> bool list \<times> nat list"
@@ -1958,9 +1754,6 @@ proof -
   show ?thesis by (rule wgs_trial_from_run[OF vs mb(1) ix W(1,2,3) n R])
 qed
 
-lemmas wgs_trial_llvm = llvm_costed_refinement[OF wgs_trial_impl.refine[to_hnr, unfolded APP_def PR_CONST_def],
-  OF wgs_trial_simr[unfolded simr_def]]
-
 theorem wgs_trial_bound:
   assumes vs: "distinct vs" "set vs \<subseteq> {..<N}"
     and W: "N < max_snat LENGTH('l::len2)" "2 * length to + 1 < max_snat LENGTH('l)"
@@ -1981,13 +1774,10 @@ proof -
   show ?thesis by (rule spec_weaken[OF S[unfolded V] costmult_mono_left[OF T]])
 qed
 
-lemmas wgs_trial_bound_llvm = llvm_costed_refinement[OF wgs_trial_impl.refine[to_hnr, unfolded APP_def PR_CONST_def],
-  OF wgs_trial_bound]
-
 end
 
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms signed_rows.wgs_trial_simr signed_rows.wgs_trial_llvm signed_rows.wgs_trial_bound_llvm}) then ()
+  if null (Thm_Deps.all_oracles @{thms signed_rows.wgs_trial_simr}) then ()
   else error "The outer Gauss--Seidel trial depends on an oracle"
 \<close>
 
@@ -2138,19 +1928,6 @@ next
   then show "map Some (wgr_prefix (map fst tg) ns (length tg)) ! s = map (Some \<circ> rev) (groups ns tg) ! s"
     by (simp add: s groups_nth[OF S])
 qed
-
-lemma wgr_group_bounds:
-  assumes S: "\<forall>j<length tg. fst (tg ! j) < ns" and s: "s < ns"
-  shows "distinct (groups ns tg ! s)" "set (groups ns tg ! s) \<subseteq> {..<length tg}"
-    "length (groups ns tg ! s) \<le> length tg"
-  unfolding groups_nth(2)[OF S s]
-  using length_filter_le[of "\<lambda>j. fst (tg ! j) = s" "[0..<length tg]"] by auto
-
-lemma wgr_group_width:
-  assumes S: "\<forall>j<length tg. fst (tg ! j) < ns" and s: "s < ns"
-    and cap: "2 * length tg + 1 < max_snat LENGTH('l::len2)"
-  shows "length (groups ns tg ! s) + length (groups ns tg ! s) + 1 < max_snat LENGTH('l)"
-  using wgr_group_bounds(3)[OF S s] cap by linarith
 
 lemma wgr_simr:
   assumes ns: "ns < max_snat LENGTH('l::len2)"
@@ -2616,27 +2393,6 @@ proof -
     by (rule spec_moreK[OF A wmark_price])
 qed
 
-lemma wmark_clear_registered:
-  assumes V: "\<forall>j\<in>set js. distinct (snd (tg ! j)) \<and> set (snd (tg ! j)) \<subseteq> {..<N}"
-  shows "unreg_tg tg js (reg_tg tg js (replicate N [])) = replicate N []"
-proof -
-  let ?r = "reg_tg tg js (replicate N [])"
-  have R: "length ?r = N \<and> (\<forall>v<N.
-      ?r ! v = rev (filter (\<lambda>j. v \<in> set (snd (tg ! j))) js))"
-    using V reg_tg_nth[of js tg "replicate N []"] by simp
-  have U: "\<forall>j\<in>set js. set (snd (tg ! j)) \<subseteq> {..<length ?r}" using R V by simp
-  note E = unreg_tg_nth[OF U]
-  show ?thesis
-  proof (rule nth_equalityI)
-    show "length (unreg_tg tg js ?r) = length (replicate N ([]::nat list))" using E R by simp
-  next
-    fix i assume i0: "i < length (unreg_tg tg js ?r)"
-    have i: "i < N" using i0 E R by simp
-    show "unreg_tg tg js ?r ! i = replicate N [] ! i"
-      using E R i by (auto simp: filter_empty_conv)
-  qed
-qed
-
 subsection \<open>Distributing the sorted labels of a source\<close>
 
 type_synonym wpush_table = "(nat \<times> int) list option list"
@@ -2909,9 +2665,6 @@ proof -
     by (rule spec_moreK[OF L]) (use price[of ps] in \<open>simp only: sums mult.commute\<close>)
 qed
 
-lemmas wpush_all_llvm = llvm_costed_refinement[OF wpush_all_impl.refine[to_hnr, unfolded APP_def PR_CONST_def],
-  OF wpush_all_simr[unfolded simr_def]]
-
 subsection \<open>Distribution snapshots and the widths of their buckets\<close>
 
 definition dist_restriction :: "(nat \<times> int) list \<Rightarrow> (nat \<times> nat list) \<Rightarrow> (nat \<times> int) list" where
@@ -2937,9 +2690,6 @@ lemma dist_snapshot_len [simp]: "length (dist_snapshot Ts tg s) = length tg"
 lemma dist_in_source_len [simp]: "length (dist_in_source Ts tg s ps) = length tg"
   by (simp add: dist_in_source_def)
 
-lemma dist_in_source_empty [simp]: "dist_in_source Ts tg s [] = dist_snapshot Ts tg s"
-  unfolding dist_in_source_def dist_snapshot_def dist_restriction_def by simp
-
 lemma dist_in_source_done [simp]: "dist_in_source Ts tg s (Ts ! s) = dist_snapshot Ts tg (Suc s)"
   unfolding dist_in_source_def dist_snapshot_def
   by (intro map_cong) (auto simp: less_Suc_eq)
@@ -2951,10 +2701,6 @@ lemma dist_restriction_len:
 lemma dist_restriction_distinct:
   "distinct (map fst ps) \<Longrightarrow> distinct (map fst (dist_restriction ps t))"
   by (simp add: dist_restriction_def distinct_map_filter rev_map[symmetric])
-
-lemma dist_restriction_set:
-  "set (map fst (dist_restriction ps t)) = set (map fst ps) \<inter> set (snd t)"
-  unfolding dist_restriction_def by auto
 
 lemma dist_len_N:
   assumes "distinct xs" "set xs \<subseteq> {..<N}"
@@ -3110,20 +2856,6 @@ lemma dist_next:
   shows "push_src (dist_marks N Ts tg s) (Ts ! s) (dist_snapshot Ts tg s) = dist_snapshot Ts tg (Suc s)"
   using dist_push_snapshot[OF s order_refl] by simp
 
-lemma dist_snapshot_fold:
-  assumes k: "k \<le> length Ts"
-  shows "fold (\<lambda>s (bk, mb). let mb1 = reg_tg tg (groups (length Ts) tg ! s) mb in
-         (push_src mb1 (Ts ! s) bk, unreg_tg tg (groups (length Ts) tg ! s) mb1)) [0..<k]
-         (replicate (length tg) [], replicate N []) = (dist_snapshot Ts tg k, replicate N [])"
-  using k
-proof (induction k)
-  case 0 then show ?case by simp
-next
-  case (Suc k)
-  have k: "k < length Ts" using Suc.prems by simp
-  show ?case using Suc.IH[OF less_imp_le[OF k]] dist_next[OF k] dist_clear[OF k] by (simp add: Let_def)
-qed
-
 lemma dist_tail:
   assumes sn: "s \<le> n" and n: "n \<le> length Ts"
   shows "tval (tdist Ts tg (groups (length Ts) tg) s n (dist_snapshot Ts tg s) (replicate N [])) =
@@ -3250,39 +2982,6 @@ proof -
     by (rule le_less_trans[OF add_le_mono1[OF mult_le_mono2[OF L]] N])
 qed
 
-lemma dist_source_mono:
-  assumes i: "i \<le> k" and j: "j < length tg"
-  shows "\<exists>l. dist_in_source Ts tg s (take k (Ts ! s)) ! j =
-       l @ dist_in_source Ts tg s (take i (Ts ! s)) ! j"
-proof -
-  let ?T = "Ts ! s"
-  have E: "take k ?T = take i ?T @ drop i (take k ?T)"
-  proof -
-    have "take i (take k ?T) = take i ?T" by (simp add: min.absorb1 i)
-    then show ?thesis using append_take_drop_id[of i "take k ?T"] by simp
-  qed
-  show ?thesis
-  proof (cases "fst (tg ! j) = s")
-    case False
-    then show ?thesis unfolding dist_source_nth[OF j] by (intro exI[where x="[]"]) simp
-  next
-    case True
-    let ?F = "dist_restriction (drop i (take k ?T)) (tg ! j)"
-    have A: "\<not> fst (tg ! j) < s" using True by simp
-    have "dist_restriction (take k ?T) (tg ! j) = dist_restriction (take i ?T @ drop i (take k ?T)) (tg ! j)"
-      by (rule arg_cong[OF E])
-    also have "\<dots> = ?F @ dist_restriction (take i ?T) (tg ! j)" by (simp add: dist_restriction_def)
-    finally have F: "dist_restriction (take k ?T) (tg ! j) = ?F @ dist_restriction (take i ?T) (tg ! j)" .
-    show ?thesis by (intro exI[where x="?F"]) (simp only: dist_source_nth[OF j] A True less_irrefl if_True if_False simp_thms F)
-  qed
-qed
-
-lemma dist_source_length_mono:
-  "i \<le> k \<Longrightarrow> j < length tg \<Longrightarrow>
-     length (dist_in_source Ts tg s (take i (Ts ! s)) ! j) \<le>
-     length (dist_in_source Ts tg s (take k (Ts ! s)) ! j)"
-  using dist_source_mono[of i k j s] by auto
-
 end
 
 lemma dist_srt_source:
@@ -3321,33 +3020,6 @@ proof (rule dist_fit.intro)
     show "distinct (map fst (map srt srcs ! s)) \<and> (\<forall>p\<in>set (map srt srcs ! s). fst p < N)"
       using s dist_srt_source(1,4)[OF S] by auto
   qed
-qed
-
-lemma dist_final_from_rmany:
-  assumes srcs: "\<forall>z\<in>set srcs. src_ok N z"
-    and tg: "\<forall>t\<in>set tg. fst t < length srcs \<and> distinct (snd t) \<and> set (snd t) \<subseteq> set (fst (srcs ! fst t))"
-    and j: "j < length tg"
-  defines "out \<equiv> dist_snapshot (map srt srcs) tg (length srcs) ! j"
-  shows "length out = length (snd (tg ! j))" "distinct (map fst out)"
-    "set (map fst out) = set (snd (tg ! j))" "sorted (map snd (rev out))"
-proof -
-  interpret D: dist_fit N "map srt srcs" tg by (rule dist_fit_rmany[OF srcs tg])
-  let ?t = "tg ! j"
-  let ?s = "fst ?t"
-  let ?z = "srcs ! ?s"
-  have s: "?s < length srcs" using D.dist_target(1)[OF j] by simp
-  have tz: "set (snd ?t) \<subseteq> set (fst ?z)" using tg nth_mem[OF j] by blast
-  have z: "src_ok N ?z" using srcs s by simp
-  have out: "out = dist_restriction (srt ?z) ?t"
-    unfolding out_def D.dist_snapshot_nth[OF j] using s by simp
-  show S: "set (map fst out) = set (snd ?t)"
-    unfolding out dist_restriction_set dist_srt_source(2)[OF z] using tz by auto
-  show F: "distinct (map fst out)"
-    unfolding out by (rule dist_restriction_distinct[OF dist_srt_source(1)[OF z]])
-  show "length out = length (snd ?t)"
-    using distinct_card[OF F] distinct_card[OF D.dist_target(2)[OF j]] S by simp
-  show "sorted (map snd (rev out))"
-    unfolding out dist_restriction_def rev_rev_ident by (rule sorted_filter[OF dist_srt_source(3)[OF z]])
 qed
 
 subsection \<open>Distributing source labels to all restriction targets\<close>
@@ -3622,9 +3294,6 @@ proof -
     using cost ns by simp
 qed
 
-lemmas wdist_all_llvm = llvm_costed_refinement[OF wdist_all_impl.refine[to_hnr, unfolded APP_def PR_CONST_def],
-  OF wdist_all_simr[unfolded simr_def]]
-
 end
 
 subsection \<open>Bucket sorting the labelled vertices of a child\<close>
@@ -3634,18 +3303,6 @@ type_synonym wsrt_buckets = "wsrt_pairs option list"
 
 abbreviation "wsrt_pair_assn TY \<equiv> snat_assn' TY \<times>\<^sub>a sint_assn' TY"
 abbreviation "wsrt_buckets_assn TY \<equiv> eoarray_assn (darc_assn TY)"
-
-lemma wsrt_init_rel[sepref_gen_algo_rules]:
-  "GEN_ALGO (0::nat, 0::int)
-    (is_init (pure ((snat_rel :: ('l::len2 word \<times> nat) set) \<times>\<^sub>r
-         (sint_rel :: ('l word \<times> int) set))))"
-  using is_init_pure_prod[OF is_init_snat[where 'a='l] is_init_sint[where 'a='l]] by simp
-
-lemma wsrt_init_inv[sepref_gen_algo_rules]:
-  "GEN_ALGO (0::nat, 0::int)
-    (is_init (invalid_assn (pure ((snat_rel :: ('l::len2 word \<times> nat) set) \<times>\<^sub>r
-         (sint_rel :: ('l word \<times> int) set)))))"
-  by (rule is_init_invalid_pure[OF wsrt_init_rel])
 
 lemmas [sepref_fr_rules] = dpush_hfref[OF is_init_darc] dempty_hfref[OF is_init_darc]
 
@@ -3823,7 +3480,6 @@ lemma wsrt_bpush_spec:
   unfolding blk_bp_def
   by (simp add: lift_acost_propagate lift_acost_cost add_ac cost_same_curr_add cost_same_curr_left_add)
 
-
 definition Ksrt0 :: "(char list, nat) acost" where
   "Ksrt0 = (blk_on + for_it_cost) + (for_exit_cost + (cost'_narray_new 1 + (cost'_narray_new 0 +
      (blk_bp + (mop_array_nth_cost + (dpush_acost + (cost ''add'' 1 + (cost ''sub'' 1 + (cost ''mul'' 1 + for_it_cost)))))))))"
@@ -3884,7 +3540,6 @@ proof -
      apply (rule spec_retK[where n=0])
     by simp_all
 qed
-
 
 definition wsrt_cons :: "int \<Rightarrow> nat \<times> int \<Rightarrow> wsrt_pairs list \<Rightarrow> wsrt_pairs list" where
   "wsrt_cons sh x b = b[nat (snd x + sh) := x # b ! nat (snd x + sh)]"
@@ -3965,7 +3620,6 @@ proof -
   show ?thesis using W len by (simp add: sum_list_triv mult.commute)
 qed
 
-
 lemma wsrt_dnth_K:
   "i < length ls \<Longrightarrow> mop_dnth ls i \<le> SPECT (emb (\<lambda>r. r = ls ! i) (lift_acost (1 *m Ksrt0)))"
   by (rule spec_oneK[OF _ Ksrt0_parts(6)]) (simp add: mop_dnth_def)
@@ -4018,7 +3672,6 @@ proof -
   show ?thesis unfolding wsrt_row_def mop_dlen_bind
     using W by (simp add: sum_list_triv mult.commute)
 qed
-
 
 lemma wsrt_drain_at:
   assumes i: "i < length b" "b ! i = Some row"
@@ -4093,7 +3746,6 @@ proof -
   show ?thesis by (rule spec_weaken[OF WE costmult_mono_left]) (use len(2) in linarith)
 qed
 
-
 definition Ksrt :: "(char list, nat) acost" where "Ksrt = 3 *m Ksrt0"
 
 lemma wfR2_Ksrt: "wfR2 Ksrt"
@@ -4143,15 +3795,6 @@ proof -
     unfolding Ksrt_def costmult_assoc tsrt_eq tick_simps
     by (rule spec_weaken[OF W costmult_mono_left[OF t]])
 qed
-
-lemma wsrt_simr:
-  "length (snd child) = length (fst child) \<Longrightarrow>
-   \<forall>y\<in>set (snd child). - int (2*length (fst child)) \<le> y \<and> y \<le> 0 \<Longrightarrow>
-   2 < max_snat LENGTH('l::len2) \<Longrightarrow> 2*length (fst child)+1 < max_snat LENGTH('l) \<Longrightarrow>
-   simr (=) Ksrt (tsrt child) (wsrt TYPE('l) (cp_child_of child))"
-  unfolding simr_def by (rule wsrt_spec)
-
-lemmas wsrt_llvm = llvm_costed_refinement[OF wsrt_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wsrt_spec]
 
 subsection \<open>Bucket sorting an owned table of children\<close>
 
@@ -4241,7 +3884,6 @@ definition Ksrt_all :: "(char list, nat) acost" where "Ksrt_all = 2 *m Ksrt_all0
 lemma wfR2_Ksrt_all: "wfR2 Ksrt_all"
   unfolding Ksrt_all_def by (rule wfR2_costmult[OF wfR2_Ksrt_all0])
 
-
 lemma wsrt_all_spec:
   assumes len: "m = length xs" "m < max_snat LENGTH('l::len2)"
     and tiny: "2 < max_snat LENGTH('l)"
@@ -4311,8 +3953,6 @@ lemma wsrt_all_simr:
   shows "simr (\<lambda>r y. r = (cp_children_of xs, map Some y)) Ksrt_all (tsrt_all xs)
              (wsrt_all TYPE('l) m (cp_children_of xs))"
   unfolding simr_def by (rule wsrt_all_spec[OF assms])
-
-lemmas wsrt_all_llvm = llvm_costed_refinement[OF wsrt_all_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wsrt_all_spec]
 
 lemma wsrt_srcs_simr:
   assumes m: "m = length srcs" "m < max_snat LENGTH('l::len2)"
@@ -4490,7 +4130,6 @@ proof -
     by (simp only: tick_simps tfoldl_parts P ZE wsq_put_rev[OF d wsq_rev_values_len])
 qed
 
-
 definition Ksq0 :: "(char list, nat) acost" where
   "Ksq0 = mop_array_nth_cost + (mop_array_upd_cost + (cost ''sub'' 1 +
    (cost ''icmp_sle'' 1 + (cost ''icmp_eq'' 1 + (cost ''if'' 1 + (for_it_cost + for_exit_cost))))))"
@@ -4558,7 +4197,6 @@ proof -
     unfolding wsq_rev_values_def rev_nth[OF ri] squeeze_length length_rev length_map
     using squeeze_range[OF sorted j] WI by linarith
 qed
-
 
 definition wsq_prefix :: "(nat \<times> int) list \<Rightarrow> int list \<Rightarrow> nat \<Rightarrow> int list" where
   "wsq_prefix b sq i = fold wsq_put (take i (zip b (wsq_rev_values b))) sq"
@@ -4646,7 +4284,6 @@ proof -
     by (simp add: wsq_prefix_full)
 qed
 
-
 definition Ksq :: "(char list, nat) acost" where "Ksq = 5 *m Ksq0"
 
 lemma wfR2_Ksq: "wfR2 Ksq"
@@ -4719,19 +4356,9 @@ proof -
     by (rule spec_weaken[OF wsq_scatter_raw[OF vertex sort bounds width] costmult_mono_left[OF A]])
 qed
 
-lemma wsq_scatter_simr:
-  assumes "distinct (map fst b)" "\<forall>x\<in>set b. fst x < length sq"
-    "sorted (map snd (rev b))" "\<forall>x\<in>set b. - int B \<le> snd x \<and> snd x \<le> 0"
-    "B < max_snat LENGTH('l::len2)" "2 < max_snat LENGTH('l)" "2 * length b + 1 < max_snat LENGTH('l)"
-  shows "simr (=) Ksq (tsq_scatter b sq) (wsq_scatter TYPE('l) b sq)"
-  unfolding simr_def by (rule wsq_scatter_spec[OF assms])
-
 lemma tsq_scatter_sq_one:
   "tval (tsq_scatter b sq) = snd (sq_one sq (rev b) vs)"
   by (simp add: tsq_scatter_def tsq_squeeze_eq tsq_write_fold tfoldl_parts sq_one_def Let_def)
-
-lemmas wsq_scatter_llvm =
-  llvm_costed_refinement[OF wsq_scatter_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wsq_scatter_spec]
 
 definition wsq_look_at :: "nat list \<Rightarrow> int list \<Rightarrow> nat \<Rightarrow> (int, ecost) nrest" where
   "wsq_look_at vs sq i = doN { v \<leftarrow> mop_array_nth vs i; mop_array_nth sq v }"
@@ -4804,13 +4431,6 @@ proof -
   show ?thesis unfolding tlook_eq tick_simps Ksq_look_def costmult_assoc
     by (rule spec_weaken[OF S' costmult_mono_left[OF T]])
 qed
-
-lemma wsq_look_simr:
-  "n = length vs \<Longrightarrow> n < max_snat LENGTH('l::len2) \<Longrightarrow> \<forall>v\<in>set vs. v < length sq
-    \<Longrightarrow> simr (=) Ksq_look (tlook sq vs) (wsq_look TYPE('l) vs sq n)"
-  unfolding simr_def by (rule wsq_look_spec)
-
-lemmas wsq_look_llvm = llvm_costed_refinement[OF wsq_look_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wsq_look_spec]
 
 subsection \<open>Squeezing the targets in order\<close>
 
@@ -4950,7 +4570,6 @@ proof -
     by (rule spec_retK[where n=0]) (simp only: cp_child_of_def prod.case fst_conv snd_conv)
 qed
 
-
 lemma wsqa_sq_all_sizes:
   "length (fst (sq_all sq xs)) = length xs" "length (snd (sq_all sq xs)) = length sq"
 proof -
@@ -4998,7 +4617,6 @@ definition Ksqa :: "(char list, nat) acost" where "Ksqa = 3 *m Ksqa0"
 
 lemma wfR2_Ksqa: "wfR2 Ksqa"
   unfolding Ksqa_def by (rule wfR2_costmult[OF wfR2_Ksqa0])
-
 
 lemma wsqa_all_spec:
   assumes len: "m = length tg" "m = length bks" "m < max_snat LENGTH('l::len2)"
@@ -5118,9 +4736,6 @@ lemma wsqa_all_simr:
   shows "simr (\<lambda>r y. r = (cp_children_of (fst y), snd y)) Ksqa (tsq_all sq bks tg)
      (wsqa_all TYPE('l) m (wtarget_rows tg) (map (Some \<circ> rev) bks) sq)"
   unfolding simr_def by (rule wsqa_all_spec[OF assms])
-
-lemmas wsqa_all_llvm =
-  llvm_costed_refinement[OF wsqa_all_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wsqa_all_spec]
 
 lemma wsqa_rmany_inputs_simr:
   assumes lens: "m = length tg" "length bks = length tg" "length sq = N"
@@ -5292,8 +4907,5 @@ proof -
     apply (rule spec_bindK[OF Q], hypsubst, simp only: prod.case)
     by (rule spec_retK[where n=0]) (simp only: val fst_conv snd_conv)
 qed
-
-lemmas wmany_llvm = llvm_costed_refinement[OF wmany_impl.refine[to_hnr, unfolded APP_def PR_CONST_def],
-  OF wmany_simr[unfolded simr_def]]
 
 end

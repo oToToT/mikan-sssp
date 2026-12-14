@@ -108,7 +108,5 @@ proof -
     by (rule spec_retK) (simp only: base_done_def prod.case simp_thms)
 qed
 
-lemmas wbase_llvm = llvm_costed_refinement[OF wbase_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] base_bound]
-
 end
 end

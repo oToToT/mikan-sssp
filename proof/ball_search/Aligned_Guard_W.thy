@@ -175,9 +175,6 @@ proof -
     by simp
 qed
 
-lemmas waqguard_llvm =
-  llvm_costed_refinement[OF waqguard_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] waqguard_spec]
-
 end
 
 end

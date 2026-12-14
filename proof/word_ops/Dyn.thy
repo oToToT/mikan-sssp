@@ -642,31 +642,12 @@ proof -
   show ?thesis using A B unfolding GEN_ALGO_def is_init_def by (auto simp: is_pure_conv)
 qed
 
-lemma is_init_pure_prod[sepref_gen_algo_rules]:
-  "GEN_ALGO a (is_init (pure R)) \<Longrightarrow> GEN_ALGO b (is_init (pure S)) \<Longrightarrow> GEN_ALGO (a, b) (is_init (pure (R \<times>\<^sub>r S)))"
-  using is_init_prod[of a "pure R" b "pure S"] by simp
-
-lemma is_init_invalid_pure[sepref_gen_algo_rules]:
-  "GEN_ALGO z (is_init (pure R)) \<Longrightarrow> GEN_ALGO z (is_init (invalid_assn (pure R)))"
-proof -
-  have "invalid_assn (pure R) = pure R" by (rule ext, rule ext, rule invalid_pure_recover)
-  then show "GEN_ALGO z (is_init (pure R)) \<Longrightarrow> GEN_ALGO z (is_init (invalid_assn (pure R)))" by simp
-qed
-
 text \<open>Sepref resolves an initial-value condition in one step, so the element types in use get
   their own rules: pairs of words, also as a relation and after their assertion was invalidated.\<close>
 
 lemma is_init_snat2[sepref_gen_algo_rules]:
   "GEN_ALGO (0::nat, 0::nat) (is_init (snat_assn' TYPE('l::len2) \<times>\<^sub>a snat_assn' TYPE('l)))"
   using is_init_prod[OF is_init_snat is_init_snat] by simp
-
-lemma is_init_snat2_rel[sepref_gen_algo_rules]:
-  "GEN_ALGO (0::nat, 0::nat) (is_init (pure ((snat_rel :: ('l::len2 word \<times> nat) set) \<times>\<^sub>r (snat_rel :: ('l word \<times> nat) set))))"
-  using is_init_pure_prod[OF is_init_snat[where 'a='l] is_init_snat[where 'a='l]] by simp
-
-lemma is_init_snat2_inv[sepref_gen_algo_rules]:
-  "GEN_ALGO (0::nat, 0::nat) (is_init (invalid_assn (pure ((snat_rel :: ('l::len2 word \<times> nat) set) \<times>\<^sub>r (snat_rel :: ('l word \<times> nat) set)))))"
-  by (rule is_init_invalid_pure[OF is_init_snat2_rel])
 
 text \<open>Freeing a growable array frees its array and drops its credits.\<close>
 

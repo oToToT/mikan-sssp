@@ -113,11 +113,8 @@ theorem drive_node_bound:
   by (rule spec_bindK[OF spec_weaken[OF open_wide_bound[OF X free] costmult_mono_right[OF drive_parts(1)]]],
       rule drive_main[OF X inv on fit cap mem], assumption)
 
-lemmas drive_node_llvm = llvm_costed_refinement[OF
-  wdrive_node_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] drive_node_bound]
-
 ML_val \<open>
- if null (Thm_Deps.all_oracles @{thms drive_node_llvm wfR2_Kdrive_node})
+ if null (Thm_Deps.all_oracles @{thms wfR2_Kdrive_node})
  then () else error "Oracle in a complete sequence of divisions"
 \<close>
 

@@ -137,8 +137,5 @@ proof -
     done
 qed
 
-lemmas wascend_llvm =
-  llvm_costed_refinement[OF wascend_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] ascend_bound]
-
 end
 end

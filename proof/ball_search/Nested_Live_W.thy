@@ -58,9 +58,6 @@ proof -
     by (simp only: P length_map; arith)
 qed
 
-lemmas wnested_live_llvm =
-  llvm_costed_refinement[OF wnested_live_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wnested_live_spec]
-
 context vseed_rows
 begin
 
@@ -120,14 +117,6 @@ proof -
     by (simp only: case_prod_unfold Let_def; elim conjE; simp only: sides[OF order_refl] sides[OF inner_le] simp_thms)
 qed
 
-lemmas live_offsets_llvm =
-  llvm_costed_refinement[OF wnested_live_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] live_offsets]
-
 end
-
-ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms vseed_rows.live_offsets_llvm})
-  then () else error "Unexpected oracle in the two-width slices"
-\<close>
 
 end

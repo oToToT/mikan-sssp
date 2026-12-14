@@ -51,8 +51,6 @@ lemma split6: obtains x1 x2 x3 x4 x5 x6 where "x = (x1, x2, x3, x4, x5, x6)"
   by (rule that[of "fst x" "fst (snd x)" "fst (snd (snd x))" "fst (snd (snd (snd x)))" "fst (snd (snd (snd (snd x))))"
       "snd (snd (snd (snd (snd x))))"]) simp
 
-subsection \<open>Unmarking vertices and storing a list of cuts\<close>
-
 subsection \<open>Unmarking\<close>
 
 text \<open>Unmark the vertices of the first \<open>a\<close> records and take their mass off the volume.\<close>
@@ -252,10 +250,6 @@ end
 definition cutab :: "wcut \<Rightarrow> rtrial" where
   "cutab c = (case c of (out, pts, a, b, c1, c2) \<Rightarrow> RTCut out (map hrec pts) a b c1 c2)"
 
-definition fkab :: "nat \<Rightarrow> nat \<Rightarrow> rcover option option" where
-  "fkab fk sc = (if fk = 0 then None else Some (if fk = 2 then Some (RCenter sc)
-     else if fk = 3 then Some (RSide True []) else if fk = 4 then Some (RSide False []) else None))"
-
 definition cuts_ok :: "nat \<Rightarrow> wcut option list \<Rightarrow> rtrial list \<Rightarrow> bool" where
   "cuts_ok nc cuts zs \<longleftrightarrow> nc \<le> length cuts \<and> (\<forall>j<nc. cuts ! j \<noteq> None) \<and> (\<forall>j<length cuts. nc \<le> j \<longrightarrow> cuts ! j = None)
      \<and> zs = rev (map (cutab \<circ> the) (take nc cuts))"
@@ -278,15 +272,5 @@ lemma wfR2_blk_kb: "wfR2 blk_kb" unfolding blk_kb_def by simp
 
 definition con :: "bool \<Rightarrow> rtrial \<Rightarrow> bool" where
   "con sd z = (case z of RTCut out ps a b c1 c2 \<Rightarrow> out = sd | RTHeavy \<Rightarrow> False)"
-
-lemma fold_rj_center: "fold rj zs (RCenter s) = RCenter s"
-proof (induction zs)
-  case (Cons z zs) then show ?case by (cases z) simp_all
-qed simp
-
-lemma fold_rj_side: "fold rj zs (RSide sd xs) = RSide sd (filter (con sd) (rev zs) @ xs)"
-proof (induction zs arbitrary: xs)
-  case (Cons z zs) then show ?case by (cases z) (simp_all add: con_def)
-qed simp
 
 end

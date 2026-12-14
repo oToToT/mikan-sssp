@@ -300,7 +300,6 @@ abbreviation "ids \<equiv> concat rows"
 abbreviation "st \<equiv> offsets rows"
 abbreviation "dest \<equiv> map ((!) other) ids"
 
-lemma id_len: "length ids = length key" by (rule edge_ids(2)[OF kr])
 lemma id_range: "e < length ids \<Longrightarrow> ids ! e < length key"
   using nth_mem[of _ ids] edge_ids(1)[OF kr] by auto
 lemma layout: "length st = Suc N" "st ! 0 = 0" "sorted st" "st ! N = length dest" "length ids = length dest"

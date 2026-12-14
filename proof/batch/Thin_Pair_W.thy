@@ -158,9 +158,6 @@ proof -
     done
 qed
 
-lemmas wthin_pair_llvm =
-  llvm_costed_refinement[OF wthin_pair_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] thin_pair_bound]
-
 end
 
 end

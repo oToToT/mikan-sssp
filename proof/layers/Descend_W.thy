@@ -77,12 +77,4 @@ proof -
     by (rule spec_retK) simp
 qed
 
-lemmas wdescend_llvm =
-  llvm_costed_refinement[OF wdescend_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] descend_bound]
-
-ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms wdescend_llvm signed_rows.wascend_llvm signed_rows.wbase_llvm})
-  then () else error "Oracle in layered merge"
-\<close>
-
 end

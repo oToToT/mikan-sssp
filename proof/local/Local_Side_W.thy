@@ -102,12 +102,13 @@ sepref_def wdist_impl is "uncurry3 (PR_CONST (wdist TYPE('l::len2)))"
   apply (annot_snat_const "TYPE('l)")
   by sepref_solver
 
-
 subsection \<open>The node of a side\<close>
 
 text \<open>Cut \<open>c\<close> owns the lists \<open>3c\<close>, \<open>3c + 1\<close> and \<open>3c + 2\<close> of the sorted lists: its
-  outer piece, its ball and its band. They move into the node's arrays at the places
-  \<open>rkids\<close> and \<open>routs\<close> of \<open>Shape_RAM\<close> give them; the rest \<open>R\<close> comes in two copies.\<close>
+  outer piece, its ball and its band. They move into the node's arrays: the ball becomes
+  child \<open>c\<close> on the outer side and child \<open>m - c\<close> on the inner side, the order of \<open>rkids\<close> in
+  \<open>Side_RAM\<close>, and the outer piece and the band become two outputs; the rest \<open>R\<close> comes in
+  two copies.\<close>
 
 type_synonym wsn = "nat list option list \<times> (nat list \<times> nat) option list \<times> (nat \<times> nat list) option list"
 
@@ -140,38 +141,7 @@ definition wsnb :: "'l::len2 itself \<Rightarrow> bool \<Rightarrow> nat \<Right
           os \<leftarrow> mop_oarray_upd os q1 (0, Z);
           RETURN (out, ks, os) }) })"
 
-definition wsnode :: "'l::len2 itself \<Rightarrow> bool \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat list option list
-    \<Rightarrow> ((nat list \<times> nat) option list \<times> (nat \<times> nat list) option list, ecost) nrest" where
-  "wsnode TY sd m d R1 R2 out = doN {
-     ASSERT (m + 1 < max_snat LENGTH('l) \<and> 2 * m + 1 < max_snat LENGTH('l) \<and> 2 < max_snat LENGTH('l));
-     m1 \<leftarrow> SPECc2 ''add'' (+) m 1;
-     ks \<leftarrow> mop_oarray_new m1;
-     m2 \<leftarrow> SPECc2 ''mul'' (*) 2 m;
-     m21 \<leftarrow> SPECc2 ''add'' (+) m2 1;
-     os \<leftarrow> mop_oarray_new m21;
-     (out, ks, os) \<leftarrow> wfor TY 0 m (wsnb TY sd m d) (out, ks, os);
-     mop_oarray_free out;
-     MIf sd
-       (doN { ks \<leftarrow> mop_oarray_upd ks m (R1, d); os \<leftarrow> mop_oarray_upd os m2 (m1, R2); RETURN (ks, os) })
-       (doN { ks \<leftarrow> mop_oarray_upd ks 0 (R1, d); os \<leftarrow> mop_oarray_upd os 0 (1, R2); RETURN (ks, os) }) }"
-
-definition wside :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> bool \<Rightarrow> nat
-    \<Rightarrow> wcut option list \<Rightarrow> nat list \<Rightarrow> nat list \<Rightarrow> nat list option list \<Rightarrow> (wnode \<times> nat list option list, ecost) nrest" where
-  "wside TY D d bS lw bN Ps np sd k cs R1 R2 bk = doN {
-     bk \<leftarrow> wdmk TY k cs bk;
-     ASSERT (3 * k < max_snat LENGTH('l) \<and> 3 < max_snat LENGTH('l) \<and> 128 < max_snat LENGTH('l) \<and> 512 < max_snat LENGTH('l)
-       \<and> 128 * bS < max_snat LENGTH('l) \<and> 512 * bN < max_snat LENGTH('l));
-     m3 \<leftarrow> SPECc2 ''mul'' (*) 3 k;
-     (out, bk) \<leftarrow> wdist TY Ps np m3 bk;
-     (ks, os) \<leftarrow> wsnode TY sd k d R1 R2 out;
-     t0 \<leftarrow> wdivz D bS;
-     ASSERT (t0 + 1 < max_snat LENGTH('l));
-     t \<leftarrow> SPECc2 ''add'' (+) t0 1;
-     bi \<leftarrow> SPECc2 ''mul'' (*) 128 bS;
-     bo \<leftarrow> SPECc2 ''mul'' (*) 512 bN;
-     RETURN ((ks, t, bi, os, lw, bo), bk) }"
-
-sepref_register "wsnb TYPE('l::len2)" "wsnode TYPE('l::len2)" "wside TYPE('l::len2)"
+sepref_register "wsnb TYPE('l::len2)"
 
 sepref_def wsnb_impl is "uncurry4 (PR_CONST (wsnb TYPE('l::len2)))"
   :: "bool1_assn\<^sup>k *\<^sub>a (snat_assn' TYPE('l::len2))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
@@ -182,24 +152,6 @@ sepref_def wsnb_impl is "uncurry4 (PR_CONST (wsnb TYPE('l::len2)))"
   unfolding PR_CONST_def wsnb_def
   apply (annot_snat_const "TYPE('l)")
   by sepref_solver
-
-sepref_def wsnode_impl is "uncurry5 (PR_CONST (wsnode TYPE('l::len2)))"
-  :: "bool1_assn\<^sup>k *\<^sub>a (snat_assn' TYPE('l::len2))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (vs_assn TYPE('l))\<^sup>d
-      *\<^sub>a (vs_assn TYPE('l))\<^sup>d *\<^sub>a (bk_assn TYPE('l))\<^sup>d
-      \<rightarrow>\<^sub>a eoarray_assn (vs_assn TYPE('l) \<times>\<^sub>a snat_assn' TYPE('l)) \<times>\<^sub>a eoarray_assn (snat_assn' TYPE('l) \<times>\<^sub>a vs_assn TYPE('l))"
-  unfolding PR_CONST_def wsnode_def wfor_def
-  apply (annot_snat_const "TYPE('l)")
-  by sepref_solver
-
-sepref_def wside_impl is "uncurry12 (PR_CONST (wside TYPE('l::len2)))"
-  :: "(snat_assn' TYPE('l::len2))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
-      *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (array_assn (snat_assn' TYPE('l)))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a bool1_assn\<^sup>k
-      *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (eoarray_assn (wcut_assn TYPE('l)))\<^sup>d *\<^sub>a (vs_assn TYPE('l))\<^sup>d *\<^sub>a (vs_assn TYPE('l))\<^sup>d
-      *\<^sub>a (bk_assn TYPE('l))\<^sup>d \<rightarrow>\<^sub>a wnode_assn TYPE('l) \<times>\<^sub>a bk_assn TYPE('l)"
-  unfolding PR_CONST_def wside_def wdmk_def wfor_def
-  apply (annot_snat_const "TYPE('l)")
-  by sepref_solver
-
 
 subsection \<open>The layout\<close>
 
@@ -212,22 +164,13 @@ definition wbfb :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> bool li
 definition wbfilt :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> bool list \<Rightarrow> (nat list, ecost) nrest" where
   "wbfilt TY Ps np a = doN { acc \<leftarrow> mop_dempty (snat_assn' TY) TY; wfor TY 0 np (wbfb TY Ps a) acc }"
 
-definition wfcb :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> wcut option list \<Rightarrow> (wcut option list, ecost) nrest" where
-  "wfcb TY q cs = doN {
-     (z, cs) \<leftarrow> mop_oarray_extract cs q;
-     (case z of (out, pts, a, b, c1, c2) \<Rightarrow> doN { wforget pts; RETURN cs }) }"
-
-definition wfcuts :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> wcut option list \<Rightarrow> (nat, ecost) nrest" where
-  "wfcuts TY k cs = doN { cs \<leftarrow> wfor TY 0 k (wfcb TY) cs; mop_oarray_free cs; RETURN k }"
-
 definition wenode :: "'l::len2 itself \<Rightarrow> (wnode, ecost) nrest" where
   "wenode TY = doN {
      ks \<leftarrow> mop_oarray_new 0;
      os \<leftarrow> mop_oarray_new 0;
      RETURN (ks, 1, 0, os, 0, 0) }"
 
-sepref_register "wbfb TYPE('l::len2)" "wbfilt TYPE('l::len2)" "wfcuts TYPE('l::len2)"
-  "wenode TYPE('l::len2)"
+sepref_register "wbfb TYPE('l::len2)" "wbfilt TYPE('l::len2)" "wenode TYPE('l::len2)"
 
 sepref_def wbfb_impl is "uncurry3 (PR_CONST (wbfb TYPE('l::len2)))"
   :: "(array_assn (snat_assn' TYPE('l::len2)))\<^sup>k *\<^sub>a (array_assn bool1_assn)\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
@@ -239,12 +182,6 @@ sepref_def wbfilt_impl is "uncurry2 (PR_CONST (wbfilt TYPE('l::len2)))"
   :: "(array_assn (snat_assn' TYPE('l::len2)))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (array_assn bool1_assn)\<^sup>k
       \<rightarrow>\<^sub>a vs_assn TYPE('l)"
   unfolding PR_CONST_def wbfilt_def wfor_def
-  apply (annot_snat_const "TYPE('l)")
-  by sepref_solver
-
-sepref_def wfcuts_impl is "uncurry (PR_CONST (wfcuts TYPE('l::len2)))"
-  :: "(snat_assn' TYPE('l::len2))\<^sup>k *\<^sub>a (eoarray_assn (wcut_assn TYPE('l)))\<^sup>d \<rightarrow>\<^sub>a snat_assn' TYPE('l)"
-  unfolding PR_CONST_def wfcuts_def wfcb_def wfor_def
   apply (annot_snat_const "TYPE('l)")
   by sepref_solver
 
@@ -351,7 +288,6 @@ next
   show ?case using snoc.IH[OF p(1)] bpush_nth[OF p(2,3), of j v] j by (simp add: dout_fw_snoc oput_bpush)
 qed
 
-
 definition blk_wm :: "(char list, nat) acost" where "blk_wm = cost ''icmp_slt'' 1 + cost ''if'' 1"
 
 lemma wmin_spec: "wmin TYPE('l::len2) a n \<le> SPECT (emb (\<lambda>r. r = min a n) (lift_acost blk_wm))"
@@ -380,9 +316,6 @@ proof -
     apply (rule spec_bind[OF wbpush_spec[OF v f, unfolded u[symmetric]], where C = 0, simplified])
     by (simp add: Bucket_W.ret_spec)
 qed
-
-lemma bpush_len_le: "distinct l \<Longrightarrow> set l \<subseteq> {..<length bk} \<Longrightarrow> u < length bk \<Longrightarrow> length (bpush j l bk ! u) \<le> Suc (length (bk ! u))"
-  by (simp add: bpush_nth)
 
 lemma wrl_spec:
   assumes ab: "lo \<le> hi" "hi \<le> length pts" "hi < max_snat LENGTH('l::len2)" and d: "distinct (map snd pts)"
@@ -440,7 +373,6 @@ lemma cut3_cutab: "cut3 (cutab (out, pts, a, b, c1, c2)) = [map snd (take a pts)
 
 lemma dist_fw3: "dist_fw j [x, y, z] bk = bpush (j + 2) z (bpush (j + 1) y (bpush j x bk))"
   by simp
-
 
 lemma bpush_M:
   assumes "distinct l" "set l \<subseteq> {..<length bk}" "\<forall>u<length bk. length (bk ! u) \<le> M"
@@ -526,11 +458,7 @@ proof -
     unfolding cnt by simp
 qed
 
-
 subsection \<open>All cuts into the buckets\<close>
-
-lemma cutab_hrec: "map snd (map hrec pts) = map snd pts"
-  by (induction pts) (auto simp: hrec_def)
 
 lemma rgood_cutab:
   assumes "rgood P (cutab z)"
@@ -589,7 +517,6 @@ proof -
      apply (rule refl)
     by simp
 qed
-
 
 lemma wdmk_spec:
   assumes k: "k \<le> length cs" and S: "\<forall>q<k. cs ! q \<noteq> None" and Nn: "\<forall>q. k \<le> q \<longrightarrow> q < length cs \<longrightarrow> cs ! q = None"
@@ -687,7 +614,6 @@ proof -
     unfolding sumn by simp
 qed
 
-
 subsection \<open>The sorted lists and the emptied buckets\<close>
 
 lemma wdoj_spec:
@@ -731,7 +657,6 @@ proof -
   qed
   show ?thesis using W by (simp add: sum_list_triv)
 qed
-
 
 lemma wdob_spec:
   assumes i: "i < length Ps" and v: "Ps ! i < length bk" and d: "distinct (bk ! (Ps ! i))" "set (bk ! (Ps ! i)) \<subseteq> {..<length out}"
@@ -845,11 +770,7 @@ proof -
     unfolding s1 by (simp add: sum_list_triv np(1))
 qed
 
-
 subsection \<open>Places in the node\<close>
-
-lemma trip_len: "length (trip xs) = length xs div 3"
-  by (induction xs rule: trip.induct) simp_all
 
 lemma trip_nth:
   assumes "c < length xs div 3"
@@ -873,155 +794,15 @@ proof (induction xs arbitrary: c rule: trip.induct)
   qed
 qed simp_all
 
-lemma outsT_len: "length (outsT i xs R) = 2 * length xs + 1" by (induction xs arbitrary: i) simp_all
-lemma outsF_len: "length (outsF i xs) = 2 * length xs" by (induction xs arbitrary: i) simp_all
-
-lemma outsT_at:
-  "c < length xs \<Longrightarrow> outsT i xs R ! (2 * c) = (Some (i + c), fst (xs ! c))"
-  "c < length xs \<Longrightarrow> outsT i xs R ! (2 * c + 1) = (None, snd (snd (xs ! c)))"
-  "outsT i xs R ! (2 * length xs) = (Some (i + length xs), R)"
-proof (induction xs arbitrary: i c)
-  case (Cons x xs)
-  { case 1 then show ?case using Cons.IH(1)[of "c - 1" "Suc i"] by (cases c) simp_all }
-  { case 2 then show ?case using Cons.IH(2)[of "c - 1" "Suc i"] by (cases c) simp_all }
-  { case 3 show ?case using Cons.IH(3)[of "Suc i"] by simp }
-qed simp_all
-
-lemma outsF_at:
-  "c < length xs \<Longrightarrow> outsF i xs ! (2 * c) = (None, snd (snd (xs ! c)))"
-  "c < length xs \<Longrightarrow> outsF i xs ! (2 * c + 1) = (Some (i + c), fst (xs ! c))"
-proof (induction xs arbitrary: i c)
-  case (Cons x xs)
-  { case 1 then show ?case using Cons.IH(1)[of "c - 1" "Suc i"] by (cases c) simp_all }
-  { case 2 then show ?case using Cons.IH(2)[of "c - 1" "Suc i"] by (cases c) simp_all }
-qed simp_all
-
-definition tcode :: "nat option \<Rightarrow> nat" where "tcode q = (case q of None \<Rightarrow> 0 | Some k \<Rightarrow> Suc k)"
-
-lemma tagab_tcode [simp]: "tagab (tcode q) = q" by (cases q) (simp_all add: tcode_def tagab_def)
-
-definition ksF :: "bool \<Rightarrow> ('a \<times> 'a \<times> 'a) list \<Rightarrow> 'a \<Rightarrow> nat \<Rightarrow> ('a \<times> nat) list" where
-  "ksF sd xs R d = map (\<lambda>l. (l, d)) (rkids sd xs R)"
-
-definition osF :: "bool \<Rightarrow> ('a \<times> 'a \<times> 'a) list \<Rightarrow> 'a \<Rightarrow> (nat \<times> 'a) list" where
-  "osF sd xs R = map (\<lambda>(q, l). (tcode q, l)) (routs sd xs R)"
-
 definition pK :: "bool \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat" where "pK sd m c = (if sd then c else m - c)"
 definition pA :: "bool \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat" where "pA sd m c = (if sd then 2 * c else 2 * (m - c))"
 definition pZ :: "bool \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat" where "pZ sd m c = (if sd then 2 * c + 1 else 2 * (m - c) - 1)"
 definition pR :: "bool \<Rightarrow> nat \<Rightarrow> nat" where "pR sd m = (if sd then m else 0)"
 definition pRo :: "bool \<Rightarrow> nat \<Rightarrow> nat" where "pRo sd m = (if sd then 2 * m else 0)"
 
-lemma ksF_len: "length (ksF sd xs R d) = length xs + 1" by (cases sd) (simp_all add: ksF_def)
-lemma osF_len: "length (osF sd xs R) = 2 * length xs + 1"
-  by (cases sd) (simp_all add: osF_def routs_def outsT_len outsF_len)
-
-lemma ksF_at:
-  assumes c: "c < length xs"
-  shows "ksF sd xs R d ! pK sd (length xs) c = (fst (snd (xs ! c)), d)"
-proof (cases sd)
-  case False
-  have i: "length xs - c = Suc (length xs - Suc c)" using c by simp
-  have rv: "rev (map (fst \<circ> snd) xs) ! (length xs - Suc c) = fst (snd (xs ! c))"
-    using c by (simp add: rev_nth)
-  have lt: "length xs - Suc c < length xs" using c by simp
-  show ?thesis using False rv lt unfolding ksF_def pK_def i by simp
-qed (use c in \<open>simp add: ksF_def pK_def nth_append\<close>)
-
-lemma ksF_root_at:
-  "ksF sd xs R d ! pR sd (length xs) = (R, d)"
-  by (cases sd) (simp_all add: ksF_def pR_def nth_append)
-
-lemma osF_at:
-  assumes c: "c < length xs"
-  shows "osF sd xs R ! pA sd (length xs) c = (Suc (pK sd (length xs) c), fst (xs ! c))"
-    "osF sd xs R ! pZ sd (length xs) c = (0, snd (snd (xs ! c)))"
-proof -
-  let ?m = "length xs"
-  let ?i = "?m - Suc c"
-  have i: "?m - c = Suc ?i" using c by simp
-  have rv: "rev xs ! ?i = xs ! c" using c by (simp add: rev_nth)
-  have lt: "?i < length (rev xs)" using c by simp
-  have len: "2 * ?i < length (outsF 1 (rev xs))" "2 * ?i + 1 < length (outsF 1 (rev xs))"
-    using lt by (simp_all add: outsF_len)
-  have ofalse: "osF False xs R = (1, R) # map (\<lambda>(q,l). (tcode q,l)) (outsF 1 (rev xs))"
-    by (simp add: osF_def routs_def tcode_def)
-  have pa: "2 * (?m - c) = Suc (2 * ?i + 1)" using i by linarith
-  have pz: "2 * (?m - c) - 1 = Suc (2 * ?i)" using pa by simp
-  have plus1: "1 + ?i = Suc ?i" by simp
-  show "osF sd xs R ! pA sd ?m c = (Suc (pK sd ?m c), fst (xs ! c))"
-  proof (cases sd)
-    case True then show ?thesis using c outsT_at(1)[OF c, of 0 R] outsT_len[of 0 xs R]
-      by (simp add: osF_def routs_def pA_def pK_def tcode_def)
-  next
-    case False
-    show ?thesis unfolding pA_def pK_def
-      apply (simp only: False if_False)
-      apply (subst pa)
-      by (simp only: ofalse nth_Cons_Suc nth_map[OF len(2)] outsF_at(2)[OF lt]
-          rv prod.case tcode_def option.case i plus1)
-  qed
-  show "osF sd xs R ! pZ sd ?m c = (0, snd (snd (xs ! c)))"
-  proof (cases sd)
-    case True then show ?thesis using c outsT_at(2)[OF c, of 0 R] outsT_len[of 0 xs R]
-      by (simp add: osF_def routs_def pZ_def tcode_def)
-  next
-    case False
-    show ?thesis unfolding pZ_def
-      by (simp only: False if_False pz ofalse nth_Cons_Suc nth_map[OF len(1)] outsF_at(1)[OF lt]
-          rv prod.case tcode_def option.case)
-  qed
-qed
-
-lemma osF_root_at: "osF sd xs R ! pRo sd (length xs) = (Suc (pR sd (length xs)), R)"
-  by (cases sd) (simp_all add: osF_def routs_def pRo_def pR_def tcode_def outsT_at(3) outsT_len)
-
-lemma pK_cover: "i \<le> m \<Longrightarrow> i = pR sd m \<or> (\<exists>c<m. i = pK sd m c)"
-  by (cases sd) (auto simp: pR_def pK_def intro: exI[of _ "m - i"])
-
-lemma pO_cover: "p \<le> 2 * m \<Longrightarrow> p = pRo sd m \<or> (\<exists>c<m. p = pA sd m c) \<or> (\<exists>c<m. p = pZ sd m c)"
-proof (cases sd)
-  case True
-  assume p: "p \<le> 2 * m"
-  show ?thesis
-  proof (cases "p = 2 * m")
-    case False
-    then have "p < 2 * m" using p by simp
-    then show ?thesis using True by (cases "even p") (auto simp: pA_def pZ_def elim!: evenE oddE)
-  qed (simp add: pRo_def True)
-next
-  case False
-  assume p: "p \<le> 2 * m"
-  show ?thesis
-  proof (cases "p = 0")
-    case nz: False
-    show ?thesis
-    proof (cases "even p")
-      case True
-      then obtain q where q: "p = 2 * q" by (auto elim: evenE)
-      then have "0 < q" "q \<le> m" using nz p by simp_all
-      then show ?thesis using False q by (auto simp: pA_def intro!: exI[of _ "m - q"])
-    next
-      case odd: False
-      then obtain q where q: "p = 2 * q + 1" by (auto elim: oddE)
-      then have "q < m" using p by simp
-      then show ?thesis using False q by (auto simp: pZ_def intro!: exI[of _ "m - Suc q"])
-    qed
-  qed (simp add: pRo_def False)
-qed
-
-lemma pK_inj: "c < m \<Longrightarrow> c' < m \<Longrightarrow> pK sd m c = pK sd m c' \<Longrightarrow> c = c'" by (cases sd) (auto simp: pK_def)
-lemma pO_inj: "c < m \<Longrightarrow> c' < m \<Longrightarrow> pA sd m c = pA sd m c' \<Longrightarrow> c = c'"
-  "c < m \<Longrightarrow> c' < m \<Longrightarrow> pZ sd m c = pZ sd m c' \<Longrightarrow> c = c'"
-  "c < m \<Longrightarrow> c' < m \<Longrightarrow> pA sd m c \<noteq> pZ sd m c'"
-  "c < m \<Longrightarrow> pA sd m c \<noteq> pRo sd m" "c < m \<Longrightarrow> pZ sd m c \<noteq> pRo sd m"
-  "c < m \<Longrightarrow> pK sd m c \<noteq> pR sd m"
-  by (cases sd; auto simp: pA_def pZ_def pRo_def pK_def pR_def; presburger)+
-
 lemma pO_lt: "c < m \<Longrightarrow> pA sd m c < 2 * m + 1" "c < m \<Longrightarrow> pZ sd m c < 2 * m + 1" "pRo sd m < 2 * m + 1"
   "c < m \<Longrightarrow> pK sd m c < m + 1" "pR sd m < m + 1"
   by (auto simp: pA_def pZ_def pRo_def pK_def pR_def)
-
 
 definition blk_sT :: "(char list, nat) acost" where
   "blk_sT = cost ''mul'' 1 + mop_array_nth_cost + cost ''add'' 1 + mop_array_nth_cost + cost ''add'' 1 + mop_array_nth_cost
@@ -1075,108 +856,6 @@ next
     done
 qed
 
-
-definition kI :: "bool \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> 'a list \<Rightarrow> 'a option list" where
-  "kI sd m c xs = map (\<lambda>i. if i \<in> pK sd m ` {..<c} then Some (xs ! i) else None) [0..<m + 1]"
-
-definition oI :: "bool \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> 'a list \<Rightarrow> 'a option list" where
-  "oI sd m c xs = map (\<lambda>p. if p \<in> pA sd m ` {..<c} \<union> pZ sd m ` {..<c} then Some (xs ! p) else None) [0..<2 * m + 1]"
-
-lemma kI_length [simp]: "length (kI sd m c xs) = m + 1" by (simp add: kI_def)
-lemma oI_length [simp]: "length (oI sd m c xs) = 2 * m + 1" by (simp add: oI_def)
-
-lemma kI_nth [simp]:
-  "i < m + 1 \<Longrightarrow> kI sd m c xs ! i = (if i \<in> pK sd m ` {..<c} then Some (xs ! i) else None)"
-  by (simp add: kI_def del: upt_Suc)
-
-lemma oI_nth [simp]:
-  "i < 2 * m + 1 \<Longrightarrow>
-    oI sd m c xs ! i = (if i \<in> pA sd m ` {..<c} \<union> pZ sd m ` {..<c} then Some (xs ! i) else None)"
-  by (simp add: oI_def del: upt_Suc)
-
-lemma kI_step:
-  assumes c: "c < m"
-  shows "(kI sd m c xs)[pK sd m c := Some (xs ! pK sd m c)] = kI sd m (Suc c) xs"
-proof -
-  have l: "pK sd m c < m + 1" using pO_lt(4)[OF c] .
-  show ?thesis
-    apply (rule nth_equalityI)
-     apply simp
-    using l by (auto simp: nth_list_update lessThan_Suc)
-qed
-
-lemma kI_new: "kI sd m 0 xs = replicate (m + 1) None" by (simp add: kI_def map_replicate_const)
-lemma oI_new: "oI sd m 0 xs = replicate (2 * m + 1) None" by (simp add: oI_def map_replicate_const)
-
-lemma oI_step:
-  assumes c: "c < m"
-  shows "(oI sd m c xs)[pA sd m c := Some (xs ! pA sd m c), pZ sd m c := Some (xs ! pZ sd m c)] = oI sd m (Suc c) xs"
-proof -
-  have l: "pA sd m c < 2 * m + 1" "pZ sd m c < 2 * m + 1" using pO_lt(1,2)[OF c] .
-  show ?thesis
-    apply (rule nth_equalityI)
-     apply simp
-    using l by (auto simp: nth_list_update lessThan_Suc)
-qed
-
-lemma kI_none:
-  assumes c: "c < m"
-  shows "kI sd m c xs ! pK sd m c = None"
-proof -
-  have l: "pK sd m c < m + 1" by (rule pO_lt(4)[OF c])
-  have ne: "pK sd m c \<notin> pK sd m ` {..<c}"
-  proof
-    assume "pK sd m c \<in> pK sd m ` {..<c}"
-    then obtain j where j: "j < c" "pK sd m c = pK sd m j" by auto
-    have "j < m" using j c by linarith
-    then have "c = j" by (rule pK_inj[OF c _ j(2)])
-    then show False using j by simp
-  qed
-  show ?thesis by (simp only: kI_nth[OF l] ne if_False)
-qed
-
-lemma oI_none:
-  assumes c: "c < m"
-  shows "oI sd m c xs ! pA sd m c = None" "oI sd m c xs ! pZ sd m c = None"
-proof -
-  have hit: "pA sd m c \<noteq> pA sd m j" "pZ sd m c \<noteq> pZ sd m j"
-      "pA sd m c \<noteq> pZ sd m j" "pZ sd m c \<noteq> pA sd m j" if j: "j < c" for j
-  proof -
-    have jm: "j < m" using c j by linarith
-    show "pA sd m c \<noteq> pA sd m j" "pZ sd m c \<noteq> pZ sd m j"
-      using pO_inj(1,2)[OF c jm, of sd] j by auto
-    show "pA sd m c \<noteq> pZ sd m j" by (rule pO_inj(3)[OF c jm])
-    show "pZ sd m c \<noteq> pA sd m j" using pO_inj(3)[OF jm c, of sd] by auto
-  qed
-  have a: "pA sd m c \<notin> pA sd m ` {..<c} \<union> pZ sd m ` {..<c}" using hit(1,3) by auto
-  have z: "pZ sd m c \<notin> pA sd m ` {..<c} \<union> pZ sd m ` {..<c}" using hit(2,4) by auto
-  show "oI sd m c xs ! pA sd m c = None" by (simp only: oI_nth[OF pO_lt(1)[OF c]] a if_False)
-  show "oI sd m c xs ! pZ sd m c = None" by (simp only: oI_nth[OF pO_lt(2)[OF c]] z if_False)
-qed
-
-lemma kI_full:
-  assumes "length xs = m + 1"
-  shows "(kI sd m m xs)[pR sd m := Some (xs ! pR sd m)] = map Some xs"
-proof (rule nth_equalityI)
-  show "length ((kI sd m m xs)[pR sd m := Some (xs ! pR sd m)]) = length (map Some xs)" using assms by (simp add: kI_def)
-  fix i assume "i < length ((kI sd m m xs)[pR sd m := Some (xs ! pR sd m)])"
-  then have i: "i \<le> m" by (simp add: kI_def)
-  show "(kI sd m m xs)[pR sd m := Some (xs ! pR sd m)] ! i = map Some xs ! i"
-    using pK_cover[OF i, of sd] i assms pO_lt(5)[of sd m] by (auto simp: nth_list_update)
-qed
-
-lemma oI_full:
-  assumes "length xs = 2 * m + 1"
-  shows "(oI sd m m xs)[pRo sd m := Some (xs ! pRo sd m)] = map Some xs"
-proof (rule nth_equalityI)
-  show "length ((oI sd m m xs)[pRo sd m := Some (xs ! pRo sd m)]) = length (map Some xs)" using assms by (simp add: oI_def)
-  fix p assume "p < length ((oI sd m m xs)[pRo sd m := Some (xs ! pRo sd m)])"
-  then have p: "p \<le> 2 * m" by (simp add: oI_def)
-  show "(oI sd m m xs)[pRo sd m := Some (xs ! pRo sd m)] ! p = map Some xs ! p"
-    using pO_cover[OF p, of sd] p assms pO_lt(3)[of sd m] by (auto simp: nth_list_update)
-qed
-
-
 lemma wfR2_blk_s: "wfR2 blk_sT" "wfR2 blk_sF" unfolding blk_sT_def blk_sF_def by simp_all
 
 lemma rnone3:
@@ -1187,121 +866,6 @@ proof -
   have a: "3 * c < length cs" "Suc (3 * c) < length cs" "Suc (Suc (3 * c)) < length cs" using assms by simp_all
   have r: "3 * c + 1 = Suc (3 * c)" "3 * c + 2 = Suc (Suc (3 * c))" "3 * Suc c = Suc (Suc (Suc (3 * c)))" by simp_all
   show ?thesis by (simp only: r rnone_step(3)[OF a(1)] rnone_step(3)[OF a(2)] rnone_step(3)[OF a(3)])
-qed
-
-lemma wsnode_spec:
-  assumes ol: "length outl = 3 * m" and f: "3 * m + 2 < max_snat LENGTH('l::len2)" "2 * m + 2 < max_snat LENGTH('l)"
-    and K: "cost ''add'' 1 \<le> K" "cost ''mul'' 1 \<le> K" "cost ''if'' 1 \<le> K" "mop_array_upd_cost \<le> K"
-      "cost'_narray_new 1 \<le> K" "blk_sT + for_it_cost \<le> K" "blk_sF + for_it_cost \<le> K" "for_exit_cost \<le> K"
-  shows "wsnode TYPE('l) sd m d R R (map Some outl) \<le> SPECT (emb
-      (\<lambda>r. r = (map Some (ksF sd (trip outl) R d), map Some (osF sd (trip outl) R)))
-      (lift_acost ((5 * m + 11) *m K)))"
-proof -
-  let ?xs = "trip outl" and ?KS = "ksF sd (trip outl) R d" and ?OS = "osF sd (trip outl) R"
-  have lx: "length ?xs = m" using ol by (simp add: trip_len)
-  have lk: "length ?KS = m + 1" "length ?OS = 2 * m + 1" using lx by (simp_all add: ksF_len osF_len)
-  let ?I = "\<lambda>c x. x = (replicate (3 * c) None @ drop (3 * c) (map Some outl), kI sd m c ?KS, oI sd m c ?OS)"
-  have ml: "m < max_snat LENGTH('l)" using f by simp
-  have W: "wfor TYPE('l) 0 m (wsnb TYPE('l) sd m d) (map Some outl, replicate (m + 1) None, replicate (2 * m + 1) None)
-      \<le> SPECT (emb (?I m) (lift_acost ((sum_list (map (\<lambda>_. 1) [0..<m]) + 1) *m K)))"
-  proof (rule wfor_nrule[OF zero_le ml, where I = "?I" and C = "\<lambda>_. if sd then blk_sT else blk_sF"])
-    show "?I 0 (map Some outl, replicate (m + 1) None, replicate (2 * m + 1) None)" by (simp add: kI_new oI_new)
-    show "wfR2 (if sd then blk_sT else blk_sF)" using wfR2_blk_s by simp
-    show "(if sd then blk_sT else blk_sF) + for_it_cost \<le> 1 *m K" using K(6,7) by simp
-    show "for_exit_cost \<le> K" by (rule K(8))
-  next
-    fix c x assume c: "0 \<le> c" "c < m" and x: "?I c x"
-    let ?out = "replicate (3 * c) None @ drop (3 * c) (map Some outl)"
-    have c3: "3 * c + 2 < length outl" using c ol by linarith
-    have on: "?out ! (3 * c + t) = Some (outl ! (3 * c + t))" if "t < 3" for t
-      using that c3 by (simp add: nth_append)
-    have o0: "?out ! (3 * c) = Some (outl ! (3 * c))" using on[of 0] by simp
-    have tn: "?xs ! c = (outl ! (3 * c), outl ! (3 * c + 1), outl ! (3 * c + 2))" using c ol by (simp add: trip_nth)
-    have ka: "?KS ! pK sd m c = (outl ! (3 * c + 1), d)" using ksF_at[of c ?xs sd R d] c lx tn by simp
-    have oa: "?OS ! pA sd m c = (Suc (pK sd m c), outl ! (3 * c))" "?OS ! pZ sd m c = (0, outl ! (3 * c + 2))"
-      using osF_at(1,2)[of c ?xs sd R] c lx tn by simp_all
-    have kl: "pK sd m c < length (kI sd m c ?KS)" "pA sd m c < length (oI sd m c ?OS)" "pZ sd m c < length (oI sd m c ?OS)"
-      using pO_lt(4,1,2)[of c m sd] c by (simp_all add: kI_def oI_def)
-    have f2: "3 * c + 2 < max_snat LENGTH('l)" "2 * m + 1 < max_snat LENGTH('l)" using c f by linarith+
-    note S = wsnb_spec[OF c(2) _ _ _ _ kl(1) kI_none[OF c(2)] kl(2) oI_none(1)[OF c(2)] kl(3) oI_none(2)[OF c(2)] f2,
-        of ?out d]
-    show "wsnb TYPE('l) sd m d c x \<le> SPECT (emb (?I (Suc c)) (lift_acost (if sd then blk_sT else blk_sF)))"
-      unfolding x
-      apply (rule spec_postK[OF S])
-      using c3 on[of 0] on[of 1] on[of 2] apply (simp_all add: nth_append)[4]
-      using rnone3[of c "map Some outl"] c3 kI_step[OF c(2), of sd ?KS] oI_step[OF c(2), of sd ?OS] on[of 0] on[of 1] on[of 2] ka oa
-      by simp
-  qed
-  have fr: "set (replicate (3 * m) None @ drop (3 * m) (map Some outl)) \<subseteq> {None}" using ol by (simp add: set_replicate_conv_if)
-  have kR: "?KS ! pR sd m = (R, d)" using ksF_root_at[of sd ?xs R d] lx by simp
-  have oR: "?OS ! pRo sd m = (Suc (pR sd m), R)" using osF_root_at[of sd ?xs R] lx by simp
-  have KF: "(kI sd m m ?KS)[pR sd m := Some (R, d)] = map Some ?KS" using kI_full[OF lk(1), of sd] kR by simp
-  have OF: "(oI sd m m ?OS)[pRo sd m := Some (Suc (pR sd m), R)] = map Some ?OS" using oI_full[OF lk(2), of sd] oR by simp
-  have Rk: "pR sd m \<notin> pK sd m ` {..<m}"
-  proof
-    assume "pR sd m \<in> pK sd m ` {..<m}"
-    then obtain q where q: "q < m" "pR sd m = pK sd m q" by auto
-    show False using pO_inj(6)[OF q(1), of sd] q(2) by simp
-  qed
-  have Ro: "pRo sd m \<notin> pA sd m ` {..<m} \<union> pZ sd m ` {..<m}"
-  proof
-    assume "pRo sd m \<in> pA sd m ` {..<m} \<union> pZ sd m ` {..<m}"
-    then obtain q where q: "q < m" "pRo sd m = pA sd m q \<or> pRo sd m = pZ sd m q" by auto
-    show False using pO_inj(4,5)[OF q(1), of sd] q(2) by auto
-  qed
-  have lK: "pR sd m < length (kI sd m m ?KS)" "kI sd m m ?KS ! pR sd m = None"
-    using pO_lt(5)[of sd m] Rk by simp_all
-  have lO: "pRo sd m < length (oI sd m m ?OS)" "oI sd m m ?OS ! pRo sd m = None"
-    using pO_lt(3)[of sd m] Ro by simp_all
-  have N1: "mop_oarray_new (m + 1) \<le> SPECT (emb (\<lambda>r. r = replicate (m + 1) None) (lift_acost ((m + 2) *m K)))"
-    using spec_weaken[OF oarray_new_spec narray_new_K[OF K(5)], of "m + 1"] by simp
-  have N2: "mop_oarray_new (2 * m + 1) \<le> SPECT (emb (\<lambda>r. r = replicate (2 * m + 1) None) (lift_acost ((2 * m + 2) *m K)))"
-    using spec_weaken[OF oarray_new_spec narray_new_K[OF K(5)], of "2 * m + 1"] by simp
-  have br: "MIf sd (doN { ks \<leftarrow> mop_oarray_upd (kI sd m m ?KS) m (R, d); os \<leftarrow> mop_oarray_upd (oI sd m m ?OS) (2 * m) (m + 1, R);
-        RETURN (ks, os) })
-      (doN { ks \<leftarrow> mop_oarray_upd (kI sd m m ?KS) 0 (R, d); os \<leftarrow> mop_oarray_upd (oI sd m m ?OS) 0 (1, R); RETURN (ks, os) })
-    \<le> SPECT (emb (\<lambda>r. r = (map Some ?KS, map Some ?OS)) (lift_acost ((2 + 1) *m K)))"
-  proof (rule mif_K[OF _ _ K(3)])
-    assume sd: sd
-    have p: "pR sd m = m" "pRo sd m = 2 * m" using sd by (simp_all add: pR_def pRo_def)
-    show "doN { ks \<leftarrow> mop_oarray_upd (kI sd m m ?KS) m (R, d); os \<leftarrow> mop_oarray_upd (oI sd m m ?OS) (2 * m) (m + 1, R);
-        RETURN (ks, os) } \<le> SPECT (emb (\<lambda>r. r = (map Some ?KS, map Some ?OS)) (lift_acost (2 *m K)))"
-      using lK lO KF OF unfolding p
-      apply -
-      apply (rule spec_moreK)
-       apply (rule spec_bindK[OF upd_K], assumption, assumption, rule K(4), hypsubst)
-       apply (rule spec_bindK[OF upd_K], assumption, assumption, rule K(4), hypsubst)
-       apply (rule spec_retK[where n = 0])
-      by simp_all
-  next
-    assume sd: "\<not> sd"
-    have p: "pR sd m = 0" "pRo sd m = 0" using sd by (simp_all add: pR_def pRo_def)
-    show "doN { ks \<leftarrow> mop_oarray_upd (kI sd m m ?KS) 0 (R, d); os \<leftarrow> mop_oarray_upd (oI sd m m ?OS) 0 (1, R);
-        RETURN (ks, os) } \<le> SPECT (emb (\<lambda>r. r = (map Some ?KS, map Some ?OS)) (lift_acost (2 *m K)))"
-      using lK lO KF OF unfolding p
-      apply -
-      apply (rule spec_moreK)
-       apply (rule spec_bindK[OF upd_K], assumption, assumption, rule K(4), hypsubst)
-       apply (rule spec_bindK[OF upd_K], assumption, assumption, rule K(4), hypsubst)
-       apply (rule spec_retK[where n = 0])
-      by simp_all
-  qed
-  have a1: "m + 1 < max_snat LENGTH('l) \<and> 2 * m + 1 < max_snat LENGTH('l) \<and> 2 < max_snat LENGTH('l)"
-    using f by linarith
-  show ?thesis
-    unfolding wsnode_def
-    apply (rule spec_moreK)
-     apply (rule spec_assertK[OF a1])
-     apply (rule spec_bindK[OF specc2_K[OF K(1)]], hypsubst)
-     apply (rule spec_bindK[OF N1], hypsubst)
-     apply (rule spec_bindK[OF specc2_K[OF K(2)]], hypsubst)
-     apply (rule spec_bindK[OF specc2_K[OF K(1)]], hypsubst)
-     apply (rule spec_bindK[OF N2], hypsubst)
-     apply (rule spec_bindK[OF W], hypsubst)
-     apply (simp only: prod.case)
-     apply (rule spec_bindK[OF oarray_free_K[OF fr]])
-     apply (rule br)
-    by (simp add: sum_list_triv)
 qed
 
 subsection \<open>Filtering the remainder and releasing unused cuts\<close>
@@ -1357,54 +921,6 @@ proof -
     using W np(1) by (simp add: sum_list_triv)
   show ?thesis unfolding wbfilt_def
     using spec_bindK[OF dempty_K[OF K(3)], where b = "np + 1"] W' by simp
-qed
-
-lemma wfcb_spec:
-  assumes "i < length cs" "cs ! i \<noteq> None"
-  shows "wfcb TYPE('l::len2) i cs \<le> SPECT
-    (emb (\<lambda>r. r = cs[i := None]) (lift_acost mop_array_nth_cost))"
-proof -
-  obtain out pts a b c1 c2 where z: "the (cs ! i) = (out, pts, a, b, c1, c2)"
-    by (cases "the (cs ! i)") auto
-  show ?thesis unfolding wfcb_def
-    by (rule spec_bind[OF extract_spec[OF assms], where C = 0, simplified])
-       (simp add: z wforget_ret Bucket_W.ret_spec)
-qed
-
-lemma wfcuts_spec:
-  assumes k: "k \<le> length cs" "k < max_snat LENGTH('l::len2)"
-    and S: "\<forall>i<k. cs ! i \<noteq> None"
-    and Nn: "\<forall>i. k \<le> i \<longrightarrow> i < length cs \<longrightarrow> cs ! i = None"
-    and K: "mop_array_nth_cost + for_it_cost \<le> K" "for_exit_cost \<le> K"
-  shows "wfcuts TYPE('l) k cs \<le> SPECT (emb (\<lambda>r. r = k) (lift_acost ((k + 1) *m K)))"
-proof -
-  let ?I = "\<lambda>i acc. acc = replicate i None @ drop i cs"
-  have W: "wfor TYPE('l) 0 k (wfcb TYPE('l)) cs \<le> SPECT
-     (emb (?I k) (lift_acost ((sum_list (map (\<lambda>_. 1) [0..<k]) + 1) *m K)))"
-  proof (rule wfor_nrule[OF zero_le k(2), where I = "?I" and C = "\<lambda>_. mop_array_nth_cost"])
-    show "?I 0 cs" "wfR2 mop_array_nth_cost" by simp_all
-    show "mop_array_nth_cost + for_it_cost \<le> 1 *m K" "for_exit_cost \<le> K"
-      using K by (simp_all add: costmult_one)
-  next
-    fix i acc assume i: "0 \<le> i" "i < k" and I: "?I i acc"
-    have il: "i < length cs" using i k by simp
-    note E = rnone_step[OF il]
-    have a: "i < length acc" "acc ! i \<noteq> None" using I E S i il by simp_all
-    show "wfcb TYPE('l) i acc \<le> SPECT (emb (?I (Suc i)) (lift_acost mop_array_nth_cost))"
-      by (rule spec_postK[OF wfcb_spec[OF a]]) (simp add: I E)
-  qed
-  have fr: "set (replicate k None @ drop k cs) \<subseteq> {None}"
-  proof -
-    have "set (drop k cs) \<subseteq> {None}"
-      by (rule subsetI) (use Nn k(1) in \<open>auto simp: in_set_conv_nth nth_drop\<close>)
-    then show ?thesis by auto
-  qed
-  show ?thesis unfolding wfcuts_def
-    apply (rule spec_moreK)
-     apply (rule spec_bindK[OF W], hypsubst)
-     apply (rule spec_bindK[OF oarray_free_K[OF fr]])
-     apply (rule spec_retK[where n = 0], rule refl)
-    by (simp add: sum_list_triv)
 qed
 
 lemma wenode_spec:
@@ -1499,7 +1015,6 @@ proof -
   show ?thesis unfolding e unfolding wmark_def np(1) by (rule simr_rel[OF T]) simp
 qed
 
-
 definition Kshape0 :: "(char list, nat) acost" where
   "Kshape0 = (blk_rb + for_it_cost) + (for_exit_cost + (blk_wm + (cost ''add'' 1 + (mop_array_nth_cost +
     (cost ''mul'' 1 + (mop_array_upd_cost + (cost'_narray_new 0 + ((blk_on + for_it_cost) +
@@ -1520,102 +1035,5 @@ lemma Kshape0_parts:
 lemma wfR2_Kshape0: "wfR2 Kshape0"
   unfolding Kshape0_def blk_wm_def blk_dz_def blk_sb_def blk_mk_def for_it_cost_def for_exit_cost_def
   by (simp add: wfR2_blk_rb wfR2_blk_on wfR2_blk_s wfR2_blk_bf for_it_cost_def)
-
-context band_ram
-begin
-
-lemma wside_spec:
-  assumes nc: "nc \<le> length cs" and S: "\<forall>q<nc. cs ! q \<noteq> None"
-    and Nn: "\<forall>q. nc \<le> q \<longrightarrow> q < length cs \<longrightarrow> cs ! q = None"
-    and G: "\<forall>z \<in> set (czs nc cs). rgood P z" and Ps: "distinct Ps" "set Ps = P"
-    and PN: "P \<subseteq> {..<N}" and bk: "emptied N bk" and np: "np = length Ps"
-    and f: "6 * nc + 5 < max_snat LENGTH('l::len2)" "np + np + 1 < max_snat LENGTH('l)"
-      "\<forall>q<nc. length (fst (snd (the (cs ! q)))) < max_snat LENGTH('l)"
-      "128 < max_snat LENGTH('l)" "512 < max_snat LENGTH('l)"
-      "128 * cap_shells < max_snat LENGTH('l)" "512 * Gr.N0 < max_snat LENGTH('l)"
-      "D div cap_shells + 1 < max_snat LENGTH('l)"
-  shows "wside TYPE('l) D d cap_shells cap_peel Gr.N0 Ps np sd nc cs R R (map Some bk) \<le> SPECT (emb
-    (\<lambda>(nd, bk'). let (rn, bs) = tval (rside Ps sd (czs nc cs) R bk)
-      in wnode_full nd \<and> rn = wnab Ps nd \<and> bk' = map Some bs)
-    (lift_acost ((2 * ttime (rside Ps sd (czs nc cs) R bk)) *m Kshape0)))"
-proof -
-  let ?zs = "czs nc cs"
-  let ?L = "concat (map cut3 ?zs)"
-  let ?b = "dist_mk 0 ?L bk"
-  let ?o = "replicate (3 * nc) [] :: nat list list"
-  let ?out = "dout_fw Ps ?b ?o"
-  let ?bs = "fold (\<lambda>v a. a[v := []]) Ps ?b"
-  let ?p = "rside Ps sd ?zs R bk"
-  let ?K = Kshape0
-  note K = Kshape0_parts
-  have L: "length ?L = 3 * nc" by (simp only: len_cut3 length_map length_take min.absorb2[OF nc])
-  have b0: "length bk = N" "\<forall>v<length bk. bk ! v = []" using bk by (simp_all add: emptied_def)
-  have Pn: "P \<subseteq> {..<length bk}" using PN b0 by simp
-  have VL: "\<forall>l\<in>set ?L. distinct l \<and> set l \<subseteq> {..<length bk}"
-    using G cut3_good(1) Pn by fastforce
-  have vb: "?b ! v = filter (\<lambda>i. v \<in> set (?L ! i)) [0..<3*nc]" if "v < length bk" for v
-    using dist_mk_spec[OF VL that, of 0] b0(2) that L by simp
-  have W: "\<forall>v\<in>set Ps. v < length ?b \<and> distinct (?b ! v) \<and> set (?b ! v) \<subseteq> {..<3*nc}
-      \<and> length (?b ! v) < max_snat LENGTH('l)"
-  proof (intro ballI)
-    fix v assume "v \<in> set Ps"
-    then have v: "v < length bk" using Ps Pn by auto
-    have "length (filter (\<lambda>i. v \<in> set (?L ! i)) [0..<3*nc]) \<le> 3 * nc" by (rule order_trans[OF length_filter_le]) simp
-    then show "v < length ?b \<and> distinct (?b ! v) \<and> set (?b ! v) \<subseteq> {..<3*nc}
-      \<and> length (?b ! v) < max_snat LENGTH('l)"
-      using v f(1) unfolding vb[OF v] by (auto simp: dist_mk_length; linarith)
-  qed
-  have out: "?out = dist_out ?b Ps ?o" by (rule dout_fw_out) (use W in blast)
-  have dd: "tval (distribute Ps ?L bk) = (?out, ?bs)" by (simp only: distribute_def tick_simps L out)
-  have lo: "length ?out = 3 * nc" by simp
-  have lt: "length (trip ?out) = nc" by (simp add: trip_len)
-  let ?ks = "map Some (ksF sd (trip ?out) R d)"
-  let ?os = "map Some (osF sd (trip ?out) R)"
-  let ?node = "(?ks, D div cap_shells + 1, 128 * cap_shells, ?os, cap_peel, 512 * Gr.N0)"
-  have V: "tval ?p = (wnab Ps ?node, ?bs)"
-    unfolding rside_band_def prod.case
-    apply (simp only: tick_simps dd fst_conv snd_conv)
-    by (simp add: wnab_def ksF_def osF_def comp_def split_def)
-  let ?a = "sum_list (map length ?L)"
-  let ?bcount = "sum_list (map (\<lambda>v. length (?b ! v)) Ps)"
-  have lz: "length ?zs = nc" using nc by simp
-  have t: "ttime ?p = 6 * ?a + 4 * ?bcount + 6 * length Ps + 24 * nc + 20"
-    unfolding rside_band_def prod.case
-    apply (simp only: tick_simps dd fst_conv snd_conv lo lt)
-    apply (simp only: distribute_def tick_simps L lz)
-    by (simp add: algebra_simps; linarith)
-  have bnd: "?a + ?bcount + 23 * nc + 10 * length Ps + 21 \<le> 2 * ttime ?p"
-    unfolding t by (simp add: algebra_simps; linarith)
-  have fa: "3 * nc < max_snat LENGTH('l) \<and> 3 < max_snat LENGTH('l) \<and> 128 < max_snat LENGTH('l)
-    \<and> 512 < max_snat LENGTH('l) \<and> 128 * cap_shells < max_snat LENGTH('l) \<and> 512 * Gr.N0 < max_snat LENGTH('l)"
-    using f by (intro conjI; linarith)
-  have fn: "3 * nc + 2 < max_snat LENGTH('l)" "2 * nc + 2 < max_snat LENGTH('l)"
-    using f(1) by linarith+
-  have fl: "np < max_snat LENGTH('l)" "3 * nc < max_snat LENGTH('l)" using f by linarith+
-  note MK = wdmk_spec[OF nc S Nn G Pn b0(2) f(1,3) K(1,2,3,4,5,6) wfR2_Kshape0]
-  note DI = wdist_spec[OF np fl W f(2) K(1,2,5,7,8,9,10) wfR2_Kshape0]
-  note ND = wsnode_spec[OF lo fn K(4,6,13,7,10,11,12,2), of sd d R]
-  show ?thesis
-    unfolding wside_def
-    apply (rule spec_moreK)
-     apply (rule spec_bindK[OF MK], hypsubst)
-     apply (rule spec_assertK[OF fa])
-     apply (rule spec_bindK[OF specc2_K[OF K(6)]], hypsubst)
-     apply (rule spec_bindK[OF DI], hypsubst)
-     apply (simp only: prod.case)
-     apply (rule spec_bindK[OF ND], hypsubst)
-     apply (simp only: prod.case)
-     apply (rule spec_bindK[OF spec_oneK[OF wdivz_spec K(14)]], hypsubst)
-     apply (rule spec_assertK[OF f(8)])
-     apply (rule spec_bindK[OF specc2_K[OF K(4)]], hypsubst)
-     apply (rule spec_bindK[OF specc2_K[OF K(6)]], hypsubst)
-     apply (rule spec_bindK[OF specc2_K[OF K(6)]], hypsubst)
-     apply (rule spec_retK[where n = 0])
-     apply (simp add: V wnode_full_def)
-    using bnd np by linarith
-qed
-
-
-end
 
 end

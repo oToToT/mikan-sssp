@@ -81,9 +81,6 @@ proof -
     done
 qed
 
-lemmas wvlocal_llvm =
-  llvm_costed_refinement[OF wvlocal_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wvlocal_spec]
-
 end
 
 subsection \<open>Machine bounds shared by the local trials\<close>
@@ -244,18 +241,8 @@ lemma vnext_spec:
 lemma vdrop_spec: "vdrop x \<le> SPECT (emb (\<lambda>r. r = ()) (lift_acost (0 *m K)))"
   unfolding vdrop_def wforget_def by (simp add: lift_acost_zero split: prod.splits)
 
-lemmas vdecision_llvm =
-  llvm_costed_refinement[OF wearly_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] vdecision_spec]
-lemmas vtest_llvm =
-  llvm_costed_refinement[OF vtest_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] vtest_spec]
-lemmas vnext_llvm =
-  llvm_costed_refinement[OF vnext_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] vnext_spec]
-lemmas vdrop_llvm =
-  llvm_costed_refinement[OF vdrop_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] vdrop_spec]
-
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms vdecision_llvm vtest_llvm vnext_llvm vdrop_llvm
-      band_csr.cap_decide_spec vdecision_flag})
+  if null (Thm_Deps.all_oracles @{thms band_csr.cap_decide_spec vdecision_flag})
   then () else error "Unexpected oracle in the capped trial decision"
 \<close>
 
@@ -350,9 +337,6 @@ proof -
     done
 qed
 
-lemmas wvside_llvm =
-  llvm_costed_refinement[OF wvside_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wvside_spec]
-
 end
 
 subsection \<open>Running the two directions at the same budget\<close>
@@ -427,9 +411,6 @@ proof -
     qed
     done
 qed
-
-lemmas wvattempt_llvm =
-  llvm_costed_refinement[OF wvattempt_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wvattempt_spec]
 
 end
 

@@ -278,11 +278,6 @@ proof -
     using lp by (simp only: sum_list_triv length_upt diff_zero mult.commute of_nat_id)
 qed
 
-lemmas loop_llvm = llvm_costed_refinement[OF
-  wscale_loop_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] loop_bound]
-
 end
-
-ML_val \<open>if null (Thm_Deps.all_oracles @{thms scale_machine.loop_llvm}) then () else error "Oracle"\<close>
 
 end

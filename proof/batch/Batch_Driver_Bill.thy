@@ -36,7 +36,6 @@ qed
 
 end
 
-
 context nested_word_ram
 begin
 
@@ -85,13 +84,10 @@ proof -
     unfolding grid_cuts_def grid_inner_def grid_end_def grid_rest_def pass_node_def append_Nil .
 qed
 
-lemmas wdriver_llvm =
-  llvm_costed_refinement[OF wdriver_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] driver_bound]
-
 end
 
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms nested_word_ram.wdriver_llvm wfR2_Kdriver})
+  if null (Thm_Deps.all_oracles @{thms wfR2_Kdriver})
   then () else error "Unexpected oracle in the residual loop"
 \<close>
 

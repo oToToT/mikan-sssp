@@ -177,22 +177,6 @@ lemma rounds_log: "real J \<le> log 2 (real (card V)*real W) + 3 - real saved_bi
   using bits_le_log_plus_one[OF npos] bits_le_log_plus_one[OF wpos] npos wpos
   by (simp only: of_nat_add of_nat_diff[OF saved] of_nat_Suc; simp add: log_mult; linarith)
 
-text \<open>Count exactly the trees visited, including the last attempted correction
-  when it returns a negative-cycle status. The per-tree rule applies only to
-  those trees. Both the scale indices and the arithmetic above are unbounded.\<close>
-theorem scaled_tree_bill:
-  defines "ts \<equiv> snd (run J (\<lambda>_. 0))"
-  assumes rate: "0 \<le> K" and priced: "\<And>t. t\<in>set ts \<Longrightarrow> tsum work t \<le> K"
-  shows "sum_list (map (tsum work) ts) \<le> (log 2 (real (card V)*real W)+3-real saved_bits)*K"
-proof -
-  have len: "length ts \<le> J" using run_spec[OF first_scale] unfolding ts_def by blast
-  have "sum_list (map (tsum work) ts) \<le> sum_list (map (\<lambda>_. K) ts)" by (rule sum_list_mono[OF priced])
-  also have "\<dots> = real(length ts)*K" by (induction ts) (simp_all add: algebra_simps)
-  also have "\<dots> \<le> real J*K" by (rule mult_right_mono) (use len rate in simp_all)
-  also have "\<dots> \<le> (log 2 (real (card V)*real W)+3-real saved_bits)*K" by (rule mult_right_mono[OF rounds_log rate])
-  finally show ?thesis .
-qed
-
 end
 
 end

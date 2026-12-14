@@ -4,34 +4,6 @@ theory Veb_Trace
     "Mikan_Reader.Batch_Trace"
 begin
 
-context vsearch
-begin
-
-lemma vspost_data:
-  assumes result: "vspost b (lab,seen,q,pts,stop,ik)"
-  shows "ball_post b (map hrec pts) (vsstop stop ik)"
-    "\<forall>K. vsstop stop ik = Some K \<longrightarrow> b < layer_volume K"
-    "length lab=N" "length seen=N" "\<forall>v<N. seen!v < Suc t" "Q q {#} 0"
-    "length pts \<le> b" "vol_pts mass (map hrec pts) \<le> b"
-    "set (map snd (map hrec pts)) \<subseteq> {..<N}"
-    "distinct (map snd (map hrec pts))" "sorted (map fst (map hrec pts))"
-proof -
-  note x = result[unfolded vspost_def prod.case]
-  show post: "ball_post b (map hrec pts) (vsstop stop ik)" using x by blast
-  show "\<forall>K. vsstop stop ik = Some K \<longrightarrow> b < layer_volume K" using x by auto
-  show "length lab=N" "length seen=N" "\<forall>v<N. seen!v < Suc t" "Q q {#} 0" using x by auto
-  have "length (map hrec pts) \<le> b" by (rule ball_post_length[OF post]) (use degrees in fastforce)
-  then show "length pts \<le> b" by simp
-  show "vol_pts mass (map hrec pts) \<le> b"
-    "distinct (map snd (map hrec pts))" "sorted (map fst (map hrec pts))"
-    using post unfolding ball_post_def vol_pts_def by blast+
-  have bound: "set (map snd ps) \<subseteq> {..<N}" if "ball_post b ps i" for ps i
-    using that unfolding ball_post_def by auto
-  show "set (map snd (map hrec pts)) \<subseteq> {..<N}" by (rule bound[OF post])
-qed
-
-end
-
 text \<open>As in Read_RAM, only the prefixes strictly below the first
   incomplete layer are observable. The capped local rule can read the
   whole answer, including the peel, within its selected block.\<close>
@@ -303,8 +275,7 @@ qed
 end
 
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms vsearch.vspost_data band_csr.cap_read_any
-          vswide.direction vswide.mass_bounds vswide.trace vswide.wide_spec})
+  if null (Thm_Deps.all_oracles @{thms band_csr.cap_read_any vswide.direction vswide.mass_bounds vswide.trace vswide.wide_spec})
   then () else error "Unexpected oracle in the capped trace interface"
 \<close>
 

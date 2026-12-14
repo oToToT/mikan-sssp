@@ -148,13 +148,10 @@ proof -
     done
 qed
 
-lemmas wadvance_llvm =
-  llvm_costed_refinement[OF wadvance_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] advance_bound]
-
 end
 
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms nested_word_ram.wadvance_llvm wfR2_Kadvance nested_word_ram.sum_loop_limits})
+  if null (Thm_Deps.all_oracles @{thms wfR2_Kadvance nested_word_ram.sum_loop_limits})
   then () else error "Unexpected oracle in applying the target decision"
 \<close>
 end

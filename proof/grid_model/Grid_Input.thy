@@ -38,17 +38,6 @@ qed
 abbreviation "grid_scales \<equiv> if \<forall>(u,v,z)\<in>set H.input. 0\<le>H.G.a*z+2 then []
     else Sgrid.visited_costs (bits W+(H.G.H-H.G.saved)) (\<lambda>_.0)"
 
-lemma grid_visited:
-  assumes visit: "c \<in> set grid_scales"
-  shows "list_all (\<lambda>z. -2 \<le> z) (costs c)" "\<exists>j q. c = Sgrid.capped j q"
-proof -
-  have mem: "c \<in> set (Sgrid.visited_costs (bits W+(H.G.H-H.G.saved)) (\<lambda>_.0))"
-    using visit by (auto split: if_splits)
-  note vis = Sgrid.visited_scales[OF Sgrid.first_scale, simplified card_lessThan]
-  show "list_all (\<lambda>z. -2 \<le> z) (costs c)" using vis mem unfolding E checked_costs by auto
-  show "\<exists>j q. c = Sgrid.capped j q" by (rule Sgrid.visited_capped[OF mem])
-qed
-
 lemma grid_scale_sum:
   fixes bill :: "(nat \<Rightarrow> nat \<Rightarrow> int) \<Rightarrow> real" and limit :: real
   assumes pos: "0 \<le> limit"
@@ -88,8 +77,7 @@ theorem grid_all_scale_bills:
 end
 
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms grid_public_correct staged_sssp.grid_all_scale_bills
-      word_rows.grid_fallback_trace_paid}) then ()
+  if null (Thm_Deps.all_oracles @{thms grid_public_correct staged_sssp.grid_all_scale_bills word_rows.grid_fallback_trace_paid}) then ()
   else error "Two-grid correctness or scaling charges depend on an oracle"
 \<close>
 
@@ -311,8 +299,7 @@ qed
 end
 
 ML \<open>
-  if null (Thm_Deps.all_oracles @{thms unbounded_compaction.grid_input_correction_charges
-      unbounded_compaction.grid_edge_correction_charges unbounded_compaction.grid_log_correction_charges})
+  if null (Thm_Deps.all_oracles @{thms unbounded_compaction.grid_input_correction_charges unbounded_compaction.grid_edge_correction_charges unbounded_compaction.grid_log_correction_charges})
   then () else error "Unexpected oracle in the two-grid correction charges"
 \<close>
 

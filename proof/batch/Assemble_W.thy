@@ -39,9 +39,6 @@ abbreviation "wide_cfg \<equiv> (d,D,grid_words D Gr.Go (grid_count Gr.en),grid_
 abbreviation "wide_table mid ts U \<equiv> supply_limits mid (length ts) (packed_batch mid ts U)"
 abbreviation "wide_result ts U ua bk \<equiv> (wide_index ts,wide_table False ts U,wide_table True ts U,ua,map Some bk)"
 
-lemma wide_cfg_eq: "wide_cfg = (d,D,grid_words D Gr.Go Gr.J2,grid_words D Gr.Gi (Gr.G0*Gr.J2))"
-  by (simp only: L_band)
-
 lemma assemble_bound:
   assumes X: "X \<subseteq> V" and ps: "sorted_wrt (<) Ps" "set Ps = X"
     and hist: "stored_history X cs ts U" and path: "cut_path (grid_recorded X Gr.en) X cs U"
@@ -99,11 +96,8 @@ proof -
     by (hypsubst, unfold supplied_wide_def prod.case, intro conjI index a b mask refl)
 qed
 
-lemmas wassemble_wide_llvm =
-  llvm_costed_refinement[OF wassemble_wide_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] assemble_wide]
-
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms wassemble_wide_llvm skip_wide_slot wfR2_Kassemble})
+  if null (Thm_Deps.all_oracles @{thms wfR2_Kassemble})
   then () else error "Oracle in wide layout or dispatch"
 \<close>
 

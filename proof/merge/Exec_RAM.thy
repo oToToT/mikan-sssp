@@ -4,8 +4,6 @@ theory Exec_RAM
 begin
 
 instantiation potential_ops.gres :: mag begin
-definition mag_gres :: "potential_ops.gres \<Rightarrow> nat" where
-  "mag_gres g = (case g of potential_ops.GDone ys \<Rightarrow> mag ys | _ \<Rightarrow> 0)"
 instance ..
 end
 
@@ -931,7 +929,6 @@ next
   show ?case using IH Cons.prems(2) rs h0(1) by (simp add: Let_def)
 qed
 
-
 subsection \<open>Loops of the restrictions\<close>
 
 text \<open>Sorting one source: push its pairs into \<open>2n+1\<close> buckets, then concatenate the buckets.
@@ -1531,41 +1528,6 @@ lemma sum_list_filter_le_nat: "sum_list (map (f :: 'a \<Rightarrow> nat) (filter
 
 context signed_rows
 begin
-
-theorem combine_valid:
-  assumes vs: "distinct vs" "set vs \<subseteq> {..<N}"
-    and ks: "\<forall>z\<in>set ks. valid_region E c (set (fst z)) (fst z) (snd z) \<and> set (fst z) \<subseteq> set vs"
-    and r: "combine vs ks b = Return ys"
-  shows "valid_region E c (set vs) vs ys"
-proof (cases "vs = []")
-  case True then show ?thesis using r by (simp add: combine_def valid_region_def)
-next
-  case ne: False
-  let ?ks = "filter (\<lambda>z. fst z \<noteq> []) ks"
-  let ?ix = "potential_ops.region vs (replicate N 0)"
-  have ix: "length ?ix = N" "\<And>i. i < length vs \<Longrightarrow> ?ix ! (vs ! i) = i"
-    by (rule potential_ops.region_props[OF vs]; simp)+
-  have inside: "fst (?ks ! j) \<noteq> [] \<and> set (fst (?ks ! j)) \<subseteq> set vs \<and>
-      valid_region E c (set (fst (?ks ! j))) (fst (?ks ! j)) (snd (?ks ! j))" if j: "j < length ?ks" for j
-  proof -
-    have mem: "?ks ! j \<in> set ?ks" by (rule nth_mem[OF j])
-    then show ?thesis using ks by auto
-  qed
-  interpret M: merge_graph N st to eid cst vs ?ix ?ks b E c
-    apply unfold_locales
-    apply (rule csr | rule heads | rule edge | rule incident | rule lower | rule vs | rule ix | assumption)+
-    by (use inside in \<open>auto simp: merge_ctx.n_def merge_ctx.m_def merge_ctx.cvs_def merge_ctx.cys_def valid_region_def\<close>)
-  have run: "M.merge = Return ys" using r ne by (simp add: combine_def)
-  have n: "1 \<le> M.n" unfolding M.n_def using ne by (cases vs) auto
-  note labels = M.merge_valid(1)[OF n run]
-  have feas: "ys ! j \<le> ys ! i + c (vs ! i) (vs ! j)" if ij: "i < length vs" "j < length vs" and arc: "(vs ! i, vs ! j) \<in> E" for i j
-  proof -
-    have "M.lf ys (vs ! j) \<le> M.lf ys (vs ! i) + c (vs ! i) (vs ! j)"
-      using labels nth_mem[OF ij(1)] nth_mem[OF ij(2)] arc unfolding feasible_def M.P_def by blast
-    then show ?thesis by (simp only: M.lf_def ix(2)[OF ij(1)] ix(2)[OF ij(2)])
-  qed
-  show ?thesis using labels vs(1) feas by (auto simp: valid_region_def M.n_def)
-qed
 
 definition rcombine :: "nat list \<Rightarrow> (nat list \<times> int list) list \<Rightarrow> nat \<Rightarrow> bool list \<Rightarrow> nat list \<Rightarrow>
     (mresult \<times> bool list \<times> nat list) tick" where

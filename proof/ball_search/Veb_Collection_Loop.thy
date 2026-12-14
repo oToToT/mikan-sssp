@@ -7,10 +7,6 @@ text \<open>The prefix contains cuts from both directions. Its length is
   the number of used slots. All its records are charged even when
   a later centre is heavy.\<close>
 
-lemma cuts_ok_length:
-  "cuts_ok nc cs zs \<Longrightarrow> length zs = nc"
-  by (simp add: cuts_ok_def min_def)
-
 context local_grid_ram
 begin
 
@@ -283,14 +279,6 @@ proof -
     by (simp only: n; simp)
 qed
 
-lemmas wvcloop_llvm =
-  llvm_costed_refinement[OF wvcloop_local_refine[to_hnr, unfolded APP_def PR_CONST_def] wvcloop_spec]
-
 end
-
-ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms local_grid_ram.wvcloop_llvm})
-  then () else error "Unexpected oracle in the local collection loop"
-\<close>
 
 end

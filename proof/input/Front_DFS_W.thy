@@ -667,10 +667,6 @@ proof -
     by simp
 qed
 
-lemmas wpub_dfs_llvm =
-  llvm_costed_refinement[OF wpub_dfs_impl.refine[to_hnr, unfolded APP_def PR_CONST_def]
-    wpub_dfs_simr[unfolded simr_def]]
-
 section \<open>Adjacency on the successful public-input branch\<close>
 
 lemma wpub_input_ends:
@@ -722,24 +718,8 @@ proof -
     by (rule spec_retK[where n=0]) simp
 qed
 
-lemmas wpub_buckets_llvm =
-  llvm_costed_refinement[OF wpub_buckets_impl.refine[to_hnr, unfolded APP_def PR_CONST_def]
-    wpub_buckets_simr[unfolded simr_def]]
-
-lemma tpub_buckets_bind:
-  fixes f :: "nat list list \<Rightarrow> (nat \<times> int) list list \<Rightarrow> 'a tick"
-  shows "tval (tbind (tpub_buckets n A) (case_prod f)) =
-    tval (do { a \<leftarrow> tbucket fst (\<lambda>(_,v,_). v) n A;
-      b \<leftarrow> tbucket fst (\<lambda>(_,v,z). (v,z)) n A; f a b })"
-    "ttime (tbind (tpub_buckets n A) (case_prod f)) =
-    ttime (do { a \<leftarrow> tbucket fst (\<lambda>(_,v,_). v) n A;
-      b \<leftarrow> tbucket fst (\<lambda>(_,v,z). (v,z)) n A; f a b })"
-  unfolding tpub_buckets_def by (simp_all only: tick_simps prod.case add_0_right add.assoc)
-
 lemmas [public_word_checks] =
-  wpub_input_simr wpub_input_llvm wpub_bucket_simr wpub_bucket_llvm
-  wpub_bucket_w_simr wpub_bucket_w_llvm wpub_buckets_simr wpub_buckets_llvm tpub_buckets_bind
-  wfR2_Kpub_input wfR2_Kpub_bucket
+  wpub_input_simr wpub_bucket_simr wpub_bucket_w_simr wpub_buckets_simr wfR2_Kpub_input wfR2_Kpub_bucket
 
 abbreviation "wpub_adj n A \<equiv> tval (tbucket fst (\<lambda>(_,v,_). v) n A)"
 
@@ -780,12 +760,7 @@ lemma wpub_dfs_public_simr:
   by (rule wpub_dfs_simr[OF wpub_adj_valid(1)[OF V] wpub_adj_valid(2)[OF V, symmetric] wpub_input_ends(1)[OF V] _ W])
     (simp only: wpub_adj_valid(3)[OF V] order_refl)
 
-lemmas wpub_dfs_public_llvm =
-  llvm_costed_refinement[OF wpub_dfs_impl.refine[to_hnr, unfolded APP_def PR_CONST_def]
-    wpub_dfs_public_simr[unfolded simr_def]]
-
 lemmas [public_word_checks] =
-  wpd_grow_ok wpd_step_ok wpd_runs wpd_push_spec wpd_open_spec wpd_step_spec
-  wpd_loop_simr wpub_dfs_simr wpub_dfs_llvm wpub_dfs_public_simr wpub_dfs_public_llvm wfR2_Kpd
+  wpd_grow_ok wpd_step_ok wpd_runs wpd_push_spec wpd_open_spec wpd_step_spec wpd_loop_simr wpub_dfs_simr wpub_dfs_public_simr wfR2_Kpd
 
 end

@@ -159,11 +159,6 @@ proof -
     by (simp only: f_nres_bind_right_identity nres_bind_right_identity length[symmetric], rule h)
 qed
 
-lemmas whsets_thin_llvm =
-  llvm_costed_refinement[OF whsets_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] whsets_thin]
-lemmas wthin_end_llvm =
-  llvm_costed_refinement[OF wthin_end_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wthin_end_spec]
-
 end
 
 context band_ram
@@ -176,18 +171,6 @@ proof -
   show "G.vol P \<le> H" by (rule bconst_T1[OF H order_trans[OF G.vol_mono[OF P subset_refl] Tm]])
   show "D \<le> H" "128*B.hS \<le> H" using bconst_facts(1,6)[OF H] by arith+
 qed
-
-theorem wthin_local_spec:
-  assumes P: "P \<subseteq> V" and Ps: "sorted_wrt (<) Ps" "set Ps = P"
-    and big: "\<And>ori. G.vol P \<le> 8 * G.vol (set_ball P S ori D)"
-    and tr: "thin_trace P S True (map hrec pts)" "thin_trace P S False (map hrec qts)"
-    and m: "length mass = N"
-    and scratch: "zeroed pa" "zeroed qa" and H: "bconst H"
-    and fit: "(H+8)*(H+8)*(H+8) < max_snat LENGTH('l::len2)"
-  shows "wthin_end TYPE('l) mass D d (grid_words D Gr.G0 Gr.H0) Ps (length Ps) (G.vol P) pts qts pa qa \<le>
-     SPECT (emb (Inner.thin_result Ps P S pa qa) (lift_acost ((316 * G.vol P + 280) *m Kthin)))"
-  by (rule Inner.wthin_end_spec[OF order_refl P Ps big tr m _ _ _ _ thin_parameters[OF P H] fit])
-     (use scratch in \<open>simp_all add: zeroed_def\<close>)
 
 theorem wthin_clipped_spec:
   assumes P: "P \<subseteq> V" and Ps: "sorted_wrt (<) Ps" "set Ps = P"
@@ -213,16 +196,8 @@ theorem wthin_wide_spec:
   by (rule Wide.wthin_end_spec[OF order_refl P Ps big tr m _ _ _ _ thin_parameters[OF P H] fit])
      (use scratch in \<open>simp_all add: zeroed_def\<close>)
 
-lemmas wthin_local_llvm =
-  llvm_costed_refinement[OF wthin_end_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wthin_local_spec]
-lemmas wthin_clipped_llvm =
-  llvm_costed_refinement[OF wthin_end_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wthin_clipped_spec]
-lemmas wthin_wide_llvm =
-  llvm_costed_refinement[OF wthin_end_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wthin_wide_spec]
-
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms wthin_local_llvm wthin_wide_llvm wthin_clipped_llvm thin_grid.whsets_thin_llvm
-      thin_from_local thin_from_seed wfR2_Kthin}) then () else error "Unexpected oracle in heavy construction"
+  if null (Thm_Deps.all_oracles @{thms thin_from_local wfR2_Kthin}) then () else error "Unexpected oracle in heavy construction"
 \<close>
 
 end

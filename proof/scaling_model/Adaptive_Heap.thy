@@ -38,35 +38,6 @@ qed
 
 text \<open>Any choice of source walks suffices for the representatives.
   A directed spanning tree provides one such choice in linear time.\<close>
-theorem maximal_walk_modulus:
-  fixes j :: nat and tree :: "nat \<Rightarrow> arc list"
-  assumes paths: "\<And>v. v<n \<Longrightarrow> is_arc_walk es s (tree v) v"
-    and sums: "\<And>v. v<n \<Longrightarrow> T v=walk_weight(tree v)"
-  shows "j \<le> saved \<longleftrightarrow> j\<le>H \<and> (\<forall>v xs ys. is_arc_walk es s xs v \<longrightarrow> is_arc_walk es s ys v
-    \<longrightarrow> (2::int)^j dvd (walk_weight xs-walk_weight ys))"
-proof
-  assume j: "j \<le> saved"
-  interpret R: residue_graph es n T "\<lambda>_.0" a g by (rule residue_model)
-  have diff: "(2::int)^j dvd (walk_weight xs-walk_weight ys)" if x: "is_arc_walk es s xs v" and y: "is_arc_walk es s ys v" for xs ys v
-  proof -
-    have "g dvd (walk_weight xs-walk_weight ys)" using dvd_diff[OF R.walk_lattice[OF x] R.walk_lattice[OF y]] by simp
-    then show ?thesis by (rule dvd_trans[OF le_imp_power_dvd[OF j]])
-  qed
-  show "j\<le>H \<and> (\<forall>v xs ys. is_arc_walk es s xs v \<longrightarrow> is_arc_walk es s ys v \<longrightarrow> (2::int)^j dvd (walk_weight xs-walk_weight ys))"
-    using order_trans[OF j certified_bits(1)] diff by blast
-next
-  assume all: "j\<le>H \<and> (\<forall>v xs ys. is_arc_walk es s xs v \<longrightarrow> is_arc_walk es s ys v \<longrightarrow> (2::int)^j dvd (walk_weight xs-walk_weight ys))"
-  have edge: "(2::int)^j dvd (z+T u-T v)" if e: "(u,v,z)\<in>set es" for u v z
-  proof -
-    have u: "u<n" and v: "v<n" using arcs[OF e] by blast+
-    have snoc: "is_arc_walk es s (tree u@[(u,v,z)]) v" by (rule walk_snoc_arc[OF paths[OF u] e])
-    have "(2::int)^j dvd (walk_weight(tree u@[(u,v,z)])-walk_weight(tree v))" using all snoc paths[OF v] by blast
-    then show ?thesis by (simp only: weight_snoc sums[OF u] sums[OF v] add.commute)
-  qed
-  have valid: "\<forall>z\<in>set checks. (2::int)^j dvd z" using edge by (auto split: prod.splits)
-  obtain h c where scan: "scan_bits H checks=(h,c)" by (cases "scan_bits H checks")
-  show "j \<le> saved" using scan_bits_spec[OF scan, THEN conjunct2, THEN spec, of j] valid all by (simp add: saved_def scan)
-qed
 
 lemma tilted_nonnegative:
   assumes nz: "\<And>u v z. (u,v,z)\<in>set es \<Longrightarrow> 0\<le>a*z+2+p u-p v"
@@ -77,23 +48,6 @@ proof -
   from mem_arc[unfolded set_map] obtain e where eq: "(u,v,z)=R.tilt e" and mem: "e\<in>set es" by (rule imageE)
   obtain i j x where ex: "e=(i,j,x)" by (cases e)
   show ?thesis using nz[OF mem[unfolded ex]] eq by (simp add: ex R.tilt_def)
-qed
-
-theorem no_corrections:
-  assumes small: "a * int W \<le> 2"
-  shows "\<not>reachable_negative_cycle es s"
-    "is_shortest_distance (map (residue_graph.tilt (\<lambda>_.0) a) es) s v D \<Longrightarrow>
-     is_shortest_distance es s v (residue_graph.decode T (\<lambda>_.0) a g s v D)"
-proof -
-  interpret R: residue_graph es n T "\<lambda>_.0" a g by (rule residue_model)
-  have nz: "0\<le>a*z+2+0-0" if "(u,v,z)\<in>set es" for u v z
-  proof -
-    have le: "-int W\<le>z" using arcs[OF that] by blast
-    from mult_left_mono[OF le, of a] small show ?thesis by simp
-  qed
-  have f: "\<And>u v z. (u,v,z)\<in>set R.rs \<Longrightarrow> 0\<le>z" by (rule tilted_nonnegative[OF nz])
-  show "\<not>reachable_negative_cycle es s" by (rule R.original_cycles[OF f src])
-  show "is_shortest_distance R.rs s v D \<Longrightarrow> is_shortest_distance es s v (R.decode s v D)" by (rule R.residue_distance[OF f src])
 qed
 
 context fixes correct :: "(nat \<Rightarrow> nat \<Rightarrow> int) \<Rightarrow> (nat \<Rightarrow> int) option \<times> nat call"
@@ -218,21 +172,6 @@ lemma map_reduced_rows:
 
 text \<open>The native decoder keeps the low word of each tree sum. Masking a
   wrapped difference gives the same remainder for every retained width.\<close>
-lemma wrapped_excess:
-  fixes x r :: int assumes h: "h\<le>b"
-  shows "(take_bit b (take_bit b x - take_bit b r) AND mask h) = (x-r) mod 2^h"
-proof -
-  have eq: "take_bit b (take_bit b x - take_bit b r)=take_bit b (x-r)" by (rule take_bit_diff)
-  show ?thesis by (simp only: take_bit_eq_mask[symmetric] eq take_bit_take_bit min_absorb1[OF h];
-      simp add: take_bit_eq_mod)
-qed
-
-definition decode_heap where
-  "decode_heap n st to raw T p h =
-    (let sh=Suc(bits n)-h; a=(2::int)^sh
-     in map_option (\<lambda>(lab,fin,heap). map (\<lambda>v.
-       let q=(lab!v+p v-p 0) div a in q - ((q-(T v-T 0)) AND mask h)) [0..<n])
-       (drun n st to (map ((*) a) raw) (map p [0..<n])))"
 
 locale residue_csr =
   G: compact_integer_graph "arcs n st to raw" n 0 W w T
@@ -249,13 +188,6 @@ definition finish_heap where
   "finish_heap p = map_option (\<lambda>(lab,fin,h).
      map (\<lambda>v. residue_graph.decode T p G.a G.g 0 v (lab!v)) [0..<n])
      (drun n st to scaled (price p))"
-
-lemma executable_heap: "decode_heap n st to raw T p G.saved = finish_heap p"
-proof -
-  interpret R: residue_graph input n T p G.a G.g by (rule G.residue_model)
-  show ?thesis by (simp only: decode_heap_def Let_def finish_heap_def R.decode_remainder
-    take_bit_eq_mask[symmetric] take_bit_eq_mod)
-qed
 
 lemma heap_lengths: "rarcs n st to scaled (price p)=map (residue_graph.tilt p G.a) input"
 proof -
@@ -307,23 +239,6 @@ proof -
   show thesis by (rule that[OF answer _ no exact]) simp
 qed
 
-theorem direct_heap:
-  assumes small: "G.a * int W \<le> 2"
-  obtains xs where "finish_heap (\<lambda>_.0)=Some xs" "length xs=n" "\<not>reachable_negative_cycle input 0"
-    "\<And>v. v<n \<Longrightarrow> is_shortest_distance input 0 v (xs!v)"
-proof -
-  have nz: "0\<le>G.a*z+2+0-0" if "(u,v,z)\<in>set input" for u v z
-  proof -
-    have le: "-int W\<le>z" using G.arcs[OF that] by blast
-    from mult_left_mono[OF le, of G.a] small show ?thesis by simp
-  qed
-  have f: "\<And>u v z. (u,v,z)\<in>set(map (residue_graph.tilt (\<lambda>_.0) G.a) input) \<Longrightarrow> 0\<le>z"
-    by (rule G.tilted_nonnegative[OF nz])
-  show thesis
-    apply (rule finish_heap_exact[where p="\<lambda>_.0"])
-     apply (fact f)
-    by (rule that; assumption)
-qed
 end
 
 end

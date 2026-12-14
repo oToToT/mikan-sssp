@@ -121,9 +121,7 @@ proof (rule witness_execution[OF w])
   show thesis by (rule that[OF run mem(2) _ mem(3) cost]) (simp only: mem(1) answer)
 qed
 
-lemmas input64_reply = witness_reply[OF input64_width]
-
-ML_val \<open>if null (Thm_Deps.all_oracles @{thms witness_reply input64_reply})
+ML_val \<open>if null (Thm_Deps.all_oracles @{thms witness_reply})
   then () else error "Oracle in the output decoding proof"\<close>
 
 end

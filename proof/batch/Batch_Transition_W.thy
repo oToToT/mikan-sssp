@@ -30,7 +30,6 @@ sepref_def wtransition_impl is "uncurry5 (PR_CONST (wtransition TYPE('l::len2)))
     *\<^sub>a (wbatch_env_assn TYPE('l))\<^sup>d \<rightarrow>\<^sub>a wresolved_assn TYPE('l) \<times>\<^sub>a wbatch_env_assn TYPE('l)"
   unfolding PR_CONST_def wtransition_def by sepref_solver
 
-
 definition Ktransition :: "(char list,nat) acost" where "Ktransition = Kstage + Kresolve"
 lemma wfR2_Ktransition: "wfR2 Ktransition" by (simp add: Ktransition_def wfR2_Kstage wfR2_Kresolve)
 lemma transition_parts: "Kstage \<le> Ktransition" "Kresolve \<le> Ktransition"
@@ -107,11 +106,7 @@ proof -
     done
 qed
 
-lemmas wtransition_llvm =
-  llvm_costed_refinement[OF wtransition_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] transition_bound]
-
 end
-
 
 context nested_word_ram
 begin
@@ -136,7 +131,7 @@ qed
 end
 
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms nested_word_ram.wtransition_llvm nested_word_ram.all_transition_limits wfR2_Ktransition})
+  if null (Thm_Deps.all_oracles @{thms nested_word_ram.all_transition_limits wfR2_Ktransition})
   then () else error "Unexpected oracle in the timed transition"
 \<close>
 

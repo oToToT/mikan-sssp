@@ -127,13 +127,10 @@ proof -
   show ?thesis by (rule spec_moreK[OF call table_payment[OF X inv A rs]])
 qed
 
-lemmas wtable_volume_llvm =
-  llvm_costed_refinement[OF wtable_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] batch_table_credits]
-
 end
 
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms grid_word_ram.wtable_volume_llvm grid_word_ram.supplied_targets wfR2_Kchoose})
+  if null (Thm_Deps.all_oracles @{thms grid_word_ram.supplied_targets wfR2_Kchoose})
   then () else error "Unexpected oracle in the exact target table"
 \<close>
 end

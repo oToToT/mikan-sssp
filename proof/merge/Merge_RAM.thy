@@ -462,7 +462,6 @@ proof -
     by (intro tick_eqI) (simp_all add: K_sum m_def)
 qed
 
-
 text \<open>The edges of the piece leaving a vertex, read with a membership array.\<close>
 
 definition redges :: "bool list \<Rightarrow> nat \<Rightarrow> nat list" where
@@ -835,7 +834,6 @@ proof -
     using MK by (simp add: tdown_def trev_eq dkids_val down_lt_def)
 qed
 
-
 text \<open>The edges of the piece with the positions of their ends.\<close>
 
 definition edges_mb :: "bool list \<Rightarrow> (nat \<times> nat \<times> int) list" where
@@ -919,7 +917,6 @@ lemma tedges_all:
   using tedges_from[of 0 n mb] tedges_mag[of mb 0 "st ! (vs ! 0)"]
   by (intro tick_eqI) (simp_all add: edges_mb_def)
 
-
 text \<open>The least value over the copies of each vertex, in one pass over the copies.\<close>
 
 definition cmin :: "nat list \<Rightarrow> int list \<Rightarrow> int list \<Rightarrow> int list \<Rightarrow> int list" where
@@ -952,7 +949,6 @@ proof -
       using g[of K] u by (simp add: cmin_def K_def[symmetric] c)
   qed
 qed
-
 
 subsection \<open>Rounds\<close>
 
@@ -1175,7 +1171,6 @@ proof -
       by (simp only: S tick_simps tmag_simps fst_conv snd_conv mag_unit_def lb absorb max_0L)
   qed
 qed
-
 
 definition DV :: nat where "DV = sum_list (map (deg st) vs)"
 definition DC :: nat where "DC = (\<Sum>j\<leftarrow>[0..<m]. \<Sum>v\<leftarrow>cvs j. deg st v)"

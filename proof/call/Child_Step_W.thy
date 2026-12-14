@@ -97,7 +97,6 @@ proof -
     by simp
 qed
 
-
 lemma wbsolve_kid_inactive:
   assumes i: "i < length todo" "todo ! i = Some (n,vs,e)"
     and K: "Kbsolve \<le> C"
@@ -139,7 +138,6 @@ proof -
   show ?thesis
     by (rule spec_weaken[OF M]) (simp only: costmult_one add.commute[of T]; rule acost_add_mono_nat[OF K acost_le_refl])
 qed
-
 
 lemma wbsolve_kid_active_weighted:
   assumes i: "i < length todo" "todo ! i = Some (n,vs,e)"

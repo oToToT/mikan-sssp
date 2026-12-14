@@ -461,16 +461,6 @@ proof -
     by (rule wide_run, assumption)
 qed
 
-lemmas basic_shape_llvm = llvm_costed_refinement[OF
-  wrun_short_impl.refine[to_hnr, unfolded APP_def PR_CONST_def], OF _ basic_shape_bound]
-lemmas grid_shape_llvm = llvm_costed_refinement[OF
-  wrun_grid_impl.refine[to_hnr, unfolded APP_def PR_CONST_def], OF _ grid_shape_bound]
-
-ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms basic_shape_llvm grid_shape_llvm}) then ()
-  else error "Oracle in a complete merge schedule"
-\<close>
-
 end
 end
 

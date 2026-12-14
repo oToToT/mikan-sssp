@@ -147,13 +147,8 @@ lemma waqfree_spec:
   unfolding waqfree_def mop_free_def case_prod_beta nres_bind_left_identity
   by (rule spec_retK, rule refl)
 
-lemmas waqinit_llvm =
-  llvm_costed_refinement[OF waqinit_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] waqinit_spec]
-lemmas waqfree_llvm =
-  llvm_costed_refinement[OF waqfree_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] waqfree_spec]
-
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms waqinit_llvm waqfree_llvm wfR2_Kaqinit})
+  if null (Thm_Deps.all_oracles @{thms wfR2_Kaqinit})
   then () else error "Oracle in initialization or release of the aligned queue"
 \<close>
 

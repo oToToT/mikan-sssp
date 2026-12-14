@@ -624,7 +624,6 @@ proof -
 qed
 
 lemmas dstep_work = dstep_charges[THEN conjunct1]
-lemmas dstep_unscanned = dstep_charges[THEN conjunct2]
 
 lemma dstep_measure:
   assumes "dinv (key,bk,i)" "i < nb"
@@ -724,32 +723,6 @@ proof -
   show ?thesis using init bound all by (simp add: dmeasure_def; arith)
 qed
 
-fun pass_work :: "nat \<Rightarrow> dial_state \<Rightarrow> nat" where
-  "pass_work 0 s = 0"
-| "pass_work (Suc k) (key,bk,i) = (if i < nb then
-    step_work (key,bk,i) + pass_work k (dstep (key,bk,i)) else 0)"
-
-lemma pass_work_le: "dinv s \<Longrightarrow> pass_work k s \<le> dmeasure s"
-proof (induction k arbitrary: s)
-  case 0 then show ?case by simp
-next
-  case (Suc k)
-  obtain key bk i where s: "s = (key,bk,i)" by (cases s)
-  show ?case
-  proof (cases "i<nb")
-    case True
-    note I = Suc.prems[unfolded s]
-    show ?thesis using dstep_work[OF I True] Suc.IH[OF dstep_inv[OF I True]]
-      by (simp add: s True; arith)
-  next
-    case False then show ?thesis by (simp add: s)
-  qed
-qed
-
-theorem bucket_pass_work:
-  "pass_work k (key0,buckets0,0) \<le> nb + K + 2 * sum_list (map length down)"
-  by (rule order_trans[OF pass_work_le[OF dinit] initial_work])
-
 text \<open>The run ends with every key the least initial key plus walk length that reaches it.\<close>
 
 theorem drun_result:
@@ -796,27 +769,6 @@ proof -
   qed
   show ?thesis
     using s' e I'(1,3) low by (intro exI[of _ key] exI[of _ bk] exI[of _ i]) (fastforce)
-qed
-
-theorem drun_work:
-  defines "start \<equiv> (key0,buckets0,0)"
-  obtains k where "drun = Some ((dstep ^^ k) start)"
-    "\<forall>j<k. snd (snd ((dstep ^^ j) start)) < nb"
-    "nb \<le> snd (snd ((dstep ^^ k) start))"
-    "pass_work k start \<le> nb + K + 2 * sum_list (map length down)"
-proof -
-  let ?done = "\<lambda>k. \<not> (snd (snd ((dstep ^^ k) start)) < nb)"
-  have guard: "(\<lambda>(key,bk,i). i < nb) = (\<lambda>s::dial_state. snd (snd s) < nb)"
-    by auto
-  obtain t where "drun = Some t" using drun_result by blast
-  then have ex: "\<exists>k. ?done k"
-    by (auto simp: drun_def start_def guard while_option_def split: if_splits)
-  let ?k = "LEAST k. ?done k"
-  have stop: "?done ?k" using ex by (rule exE) (erule LeastI)
-  have before: "\<forall>j<?k. \<not> ?done j" by (metis not_less_Least)
-  have answer: "drun = Some ((dstep ^^ ?k) start)"
-    unfolding drun_def guard while_option_def start_def[symmetric] by (simp only: if_P[OF ex])
-  show thesis by (rule that[OF answer]) (use before stop bucket_pass_work[of ?k] in \<open>simp_all add: start_def\<close>)
 qed
 
 end

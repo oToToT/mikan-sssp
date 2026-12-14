@@ -123,10 +123,5 @@ proof -
     using sizes(1,2) kids_length by linarith
 qed
 
-lemmas wmake_extra_llvm =
-  llvm_costed_refinement[OF wmake_extra_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] make_extra_bound]
-lemmas wopen_schedule_llvm =
-  llvm_costed_refinement[OF wopen_schedule_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] open_schedule_bound]
-
 end
 end

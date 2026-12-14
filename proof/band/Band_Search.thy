@@ -342,42 +342,6 @@ definition choose_band where
        else map_option (Light_Cut k)
          (List.find (band_cut_test L T G s) [4*G*k+G..<4*G*k+3*G]))"
 
-theorem choose_band_total:
-  fixes s :: "nat \<Rightarrow> nat"
-  assumes L: "0 < L" and G: "0 < G" and b: "0 < b" and T: "T \<le> 2^L"
-    and pos: "0 < s 0" and mono: "\<And>i. s i \<le> s (Suc i)"
-    and jump: "2^b * (12*L) \<le> (2^e)*G"
-  defines "n \<equiv> band_blocks L G b e"
-  shows "\<exists>z. choose_band L T G s n = Some z \<and> (case z of
-      Heavy_Block k \<Rightarrow> k<n \<and> (T+7) div 8 \<le> s (4*G*Suc k)
-    | Light_Cut k i \<Rightarrow> k<n \<and> s (4*G*Suc k) < (T+7) div 8 \<and>
-        4*G*k+G \<le> i \<and> i < 4*G*k+3*G \<and> band_cut_test L T G s i)"
-proof -
-  let ?heavy = "\<lambda>k. (T+7) div 8 \<le> s (4*G*Suc k)"
-  let ?test = "\<lambda>k. ?heavy k \<or> dy_block L T G s k"
-  have "\<exists>k<n. ?test k" unfolding n_def
-    using band_block_found[OF L G b T pos mono jump] by blast
-  then obtain k where found: "List.find ?test [0..<n] = Some k"
-    by (cases "List.find ?test [0..<n]") (auto simp: find_None_iff)
-  have ok: "k<n" "?test k" using found by (auto dest: find_Some_iff[THEN iffD1])
-  show ?thesis
-  proof (cases "?heavy k")
-    case True
-    then show ?thesis using found ok(1) by (simp add: choose_band_def)
-  next
-    case False
-    then have light: "dy_block L T G s k" using ok by simp
-    let ?xs = "[4*G*k+G..<4*G*k+3*G]"
-    have "\<exists>i\<in>set ?xs. band_cut_test L T G s i"
-      using dy_block_shell[OF G L pos mono light] unfolding band_cut_test_def by auto
-    then obtain i where cut: "List.find (band_cut_test L T G s) ?xs = Some i"
-      by (cases "List.find (band_cut_test L T G s) ?xs") (auto simp: find_None_iff)
-    have "i \<in> set ?xs" "band_cut_test L T G s i"
-      using cut by (auto dest: find_Some_iff[THEN iffD1])
-    then show ?thesis using found ok(1) cut False by (simp add: choose_band_def)
-  qed
-qed
-
 subsection \<open>Choosing the block size\<close>
 
 lemma band_count_price:

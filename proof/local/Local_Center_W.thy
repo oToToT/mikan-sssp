@@ -113,9 +113,6 @@ proof -
     done
 qed
 
-lemmas wrecenter_llvm =
-  llvm_costed_refinement[OF wrecenter_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wrecenter_spec]
-
 end
 
 end

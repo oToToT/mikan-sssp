@@ -32,7 +32,6 @@ proof -
        (use wnode_full_slot[OF nd] ok in \<open>fastforce simp: candidate_nth split: option.splits\<close>)+
 qed
 
-
 lemma candidates_decode:
   assumes kd: "map (\<lambda>(vs,e). (set vs,e)) (map the ks) = deep_children A plan"
     and os: "map (\<lambda>z. set (snd (the z))) os = pieces w (deep_exact A plan)"

@@ -26,27 +26,6 @@ proof (induction xs arbitrary: r)
   then show ?case using Cons.IH[of "r[og ! i := min (r ! (og ! i)) (key ! i + ofs ! i)]"] Cons.prems by simp
 qed simp
 
-lemma sweep_mag:
-  "\<forall>x \<in> set es. fst x < length l0 \<Longrightarrow> mag nx \<le> M \<Longrightarrow> mag l0 + mag es \<le> M \<Longrightarrow>
-    mag (fold (\<lambda>(u, v, w) nx. nx[v := min (nx ! v) ((l0 :: int list) ! u + w)]) es (nx :: int list)) \<le> M"
-proof (induction es arbitrary: nx)
-  case (Cons x es)
-  obtain u v w where x: "x = (u, v, w)" by (cases x)
-  have u: "u < length l0" using Cons.prems(1) x by simp
-  have w: "mag w \<le> mag (x # es)" using x by (simp add: le_max_iff_disj)
-  have a: "mag (l0 ! u + w) \<le> M"
-    using mag_add_le[of "l0 ! u" w] Cons.prems(3) mag_list_elem[OF nth_mem[OF u]] w by linarith
-  have nx: "mag (nx[v := min (nx ! v) (l0 ! u + w)]) \<le> M"
-  proof (cases "v < length nx")
-    case True
-    have h: "mag (nx ! v) \<le> M" by (rule mag_nth_le[OF Cons.prems(2) True])
-    have "mag (min (nx ! v) (l0 ! u + w)) \<le> M" by (rule le_trans[OF mag_min_le max.boundedI[OF h a]])
-    then show ?thesis by (rule mag_update_le[OF Cons.prems(2)])
-  qed (simp add: Cons.prems(2))
-  have "mag l0 + mag es \<le> M" using Cons.prems(3) by simp
-  then show ?case using Cons.IH[OF _ nx] Cons.prems(1) x by simp
-qed simp
-
 context dial
 begin
 
@@ -265,19 +244,6 @@ proof -
   then show ?thesis using mag_list_elem[of "cst ! (eid ! e)" cst] vs_index[OF R(2)] by (simp add: nth_mem)
 qed
 
-lemma edges_mag: "mag edges \<le> n + mag cst" "\<forall>x \<in> set edges. fst x < n"
-proof -
-  have "mag x \<le> n + mag cst \<and> fst x < n" if "x \<in> set edges" for x
-  proof -
-    have "\<exists>u e. u < n \<and> e \<in> set (region_edges u) \<and> x = (u, index ! (to ! e), cst ! (eid ! e))"
-      using that by (auto simp: edges_def)
-    then obtain u e where ue: "u < n" "e \<in> set (region_edges u)" "x = (u, index ! (to ! e), cst ! (eid ! e))"
-      by blast
-    then show ?thesis using cost_mag[OF ue(1,2)] by simp
-  qed
-  then show "mag edges \<le> n + mag cst" "\<forall>x \<in> set edges. fst x < n" unfolding mag_list_le by blast+
-qed
-
 lemma down_mag: "mag down \<le> mag cst + 4 * K + 4 * m"
 proof -
   have "mag a \<le> mag cst + 4 * K + 4 * m" if f: "fr < K" and a: "a \<in> set (arcs_of fr)" for fr a
@@ -297,13 +263,6 @@ proof -
     then show ?thesis using A(1) tl by simp
   qed
   then show ?thesis unfolding down_def mag_list_le by auto
-qed
-
-lemma copies_mag: "mag orig \<le> n" "mag col \<le> K"
-proof -
-  have "orig ! i < n \<and> col ! i < m" if "i < K" for i using copy_vertex[OF that] by simp
-  then show "mag orig \<le> n" "mag col \<le> K" using len_col m_le_K unfolding K_def mag_nat_list_le
-    by (auto simp: in_set_conv_nth K_def less_imp_le dest!: spec[of _ "_ :: nat"]) (metis K_def le_trans less_imp_le_nat)
 qed
 
 lemma rclosure_mag:
@@ -366,112 +325,6 @@ proof -
   have "4 * n + 12 * K + 1 \<le> B" using B by (simp add: mconst_def)
   then show "tmag (rclosure orig off down low nbk l) \<le> B"
     using k0m DM(1) cm fm by (simp add: rclosure_def tupt_eq tcmin_fold tfoldl_parts cmin_def k0 K_def[symmetric] e)
-qed
-
-lemma rrounds_mag:
-  assumes B: "mconst B"
-  shows "length l = n \<Longrightarrow> (\<forall>u<n. floor \<le> l ! u \<and> l ! u \<le> 0) \<Longrightarrow>
-    tmag (rrounds orig off down edges low nbk k l) \<le> B \<and> mag (tval (rrounds orig off down edges low nbk k l)) \<le> B"
-proof (induction k arbitrary: l)
-  case 0 then show ?case by simp
-next
-  case (Suc k)
-  have r: "\<And>u. u < n \<Longrightarrow> floor \<le> l ! u \<and> l ! u \<le> 0" using Suc.prems(2) by blast
-  note C = rclosure_spec[OF Suc.prems(1) r]
-  note CM = rclosure_mag[OF Suc.prems(1) r B]
-  let ?l1 = "closure l"
-  obtain key where cp: "length ?l1 = n" "\<And>u. u < n \<Longrightarrow> ?l1 ! u \<le> l ! u"
-    using closure_props[OF Suc.prems(1) r] by metis
-  have l1m: "mag ?l1 \<le> 4 * n + 12 * K + 1" using CM(2) C(1) by simp
-  have l1B: "mag ?l1 \<le> B" using l1m B by (simp add: mconst_def)
-  let ?l2 = "fold (\<lambda>(u, v, w) nx. nx[v := min (nx ! v) (?l1 ! u + w)]) edges ?l1"
-  have l2m: "mag ?l2 \<le> B"
-  proof (rule sweep_mag)
-    show "\<forall>x \<in> set edges. fst x < length ?l1" using edges_mag(2) cp(1) by simp
-    show "mag ?l1 \<le> B" by (rule l1B)
-    show "mag ?l1 + mag edges \<le> B" using l1m edges_mag(1) B by (simp add: mconst_def)
-  qed
-  have fm: "fmid (\<lambda>(u, v, w) nx. nx[v := min (nx ! v) (?l1 ! u + w)]) edges ?l1 \<le> B"
-  proof (rule fmid_inv[where P = "\<lambda>nx. mag nx \<le> B"])
-    show "mag ?l1 \<le> B" by (rule l1B)
-  next
-    fix x and a :: "int list" assume x: "x \<in> set edges" and a: "mag a \<le> B"
-    have "mag (fold (\<lambda>(u, v, w) nx. nx[v := min (nx ! v) (?l1 ! u + w)]) [x] a) \<le> B"
-    proof (rule sweep_mag)
-      show "\<forall>y \<in> set [x]. fst y < length ?l1" using edges_mag(2) cp(1) x by simp
-      show "mag a \<le> B" by (rule a)
-      show "mag ?l1 + mag [x] \<le> B" using l1m edges_mag(1) B mag_list_elem[OF x] by (simp add: mconst_def)
-    qed
-    then show "mag ((\<lambda>(u, v, w) nx. nx[v := min (nx ! v) (?l1 ! u + w)]) x a) \<le> B" by simp
-  qed simp
-  note S = sweep_fold_le[of ?l1 edges ?l1]
-  show ?case
-  proof (cases "\<exists>u<n. ?l1 ! u < floor")
-    case True
-    have h: "(\<exists>u<n. ?l1 ! u < floor) = True" using True by simp
-    show ?thesis using CM(1) by (simp only: rrounds.simps tick_simps tmag_simps C(1) h if_True below_floor) simp
-  next
-    case f1: False
-    show ?thesis
-    proof (cases "\<exists>u<n. ?l2 ! u < floor")
-      case True
-      then show ?thesis using f1 CM(1) l1B l2m fm by (simp add: C(1) tfoldl_parts tmap_eq)
-    next
-      case f2: False
-      show ?thesis
-      proof (cases "?l2 = ?l1")
-        case True
-        then show ?thesis using f1 f2 CM(1) l1B l2m fm by (simp add: C(1) tfoldl_parts tmap_eq)
-      next
-        case ne: False
-        have l2: "length ?l2 = n" "\<forall>u<n. floor \<le> ?l2 ! u \<and> ?l2 ! u \<le> 0"
-        proof -
-          show "length ?l2 = n" using S cp(1) by simp
-          show "\<forall>u<n. floor \<le> ?l2 ! u \<and> ?l2 ! u \<le> 0"
-          proof (intro allI impI)
-            fix u assume u: "u < n"
-            have "?l2 ! u \<le> ?l1 ! u" using S cp(1) u by simp
-            moreover have "?l1 ! u \<le> l ! u" by (rule cp(2)[OF u])
-            moreover have "floor \<le> ?l2 ! u" using f2 u not_less by blast
-            ultimately show "floor \<le> ?l2 ! u \<and> ?l2 ! u \<le> 0" using r[OF u] by simp
-          qed
-        qed
-        note IH = Suc.IH[OF l2]
-        have h: "(\<exists>u<n. ?l1 ! u < floor) = False" "(\<exists>u<n. ?l2 ! u < floor) = False" "(?l2 = ?l1) = False"
-          using f1 f2 ne by simp_all
-        have bound: "tmag (rrounds orig off down edges low nbk (Suc k) l) \<le> B"
-          using IH CM(1) l1B l2m fm by (simp add: C(1) h tfoldl_parts tmap_eq)
-        have next_round: "tval (rrounds orig off down edges low nbk (Suc k) l) = tval (rrounds orig off down edges low nbk k ?l2)"
-          by (simp add: C(1) h tfoldl_parts tmap_eq)
-        show ?thesis by (rule conjI[OF bound], subst next_round, rule IH[THEN conjunct2])
-      qed
-    qed
-  qed
-qed
-
-theorem rmerge_mag:
-  assumes mb: "length mb = N" "\<forall>w<N. \<not> mb ! w" and B: "mconst B"
-  shows "tmag (rmerge mb) \<le> B" "mag (tval (rmerge mb)) \<le> B"
-proof -
-  let ?mb1 = "fold (\<lambda>v a. a[v := True]) vs mb"
-  note M1 = fold_set_marks[OF mb(1) vsN, of True]
-  have mk: "marks ?mb1" using M1 mb(2) by (auto simp: marks_def)
-  have l0: "length (replicate n (0::int)) = n" "\<forall>u<n. floor \<le> replicate n (0::int) ! u \<and> replicate n (0::int) ! u \<le> 0"
-    by (simp_all add: floor_def)
-  note R = rrounds_mag[OF B l0, of "Suc (min bound (n - 1))"]
-  have mK: "m \<le> K" by (rule m_le_K)
-  have c: "mag orig \<le> B" "mag col \<le> B" "mag off \<le> B" "nat \<bar>low\<bar> \<le> B" "nbk \<le> B" "mag down \<le> B" "mag edges \<le> B"
-    using copies_mag off_mag low_eq down_mag edges_mag(1) B mK by (simp_all add: mconst_def)
-  have v: "tval (rmerge mb) = (tval (rrounds orig off down edges low nbk (Suc (min bound (n - 1))) (replicate n 0)),
-      fold (\<lambda>v a. a[v := False]) vs ?mb1)"
-    by (simp add: rmerge_def cpass_all down_lt_eq[OF mk] edges_mb_eq[OF mk] del: rrounds.simps)
-  show answer_value: "mag (tval (rmerge mb)) \<le> B"
-    by (simp only: v mag_simps(5) mag_bool_list max.bounded_iff R[THEN conjunct2] zero_le simp_thms)
-  have zeroes: "mag (replicate n (0::int)) \<le> B" by (rule mag_replicate_le) simp
-  show "tmag (rmerge mb) \<le> B"
-    using answer_value[unfolded v] R c zeroes
-    by (simp only: rmerge_def tick_simps tmag_simps cpass_all down_lt_eq[OF mk] edges_mb_eq[OF mk]
-        prod.sel mag_simps mag_bool_list max.bounded_iff zero_le)
 qed
 
 end

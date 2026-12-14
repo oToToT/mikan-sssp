@@ -12,17 +12,6 @@ text \<open>For a single centre the records come directly from the ball
 context band_csr
 begin
 
-lemma thin_from_seed:
-  assumes U: "U \<subseteq> V"
-    and tr: "seed_trace n ua U read_mass limit D (set_ball U S out) G.vol bud ps"
-    and full: "G.vol U \<le> bud"
-  shows "thin_trace U S out (live_records ua ps)"
-proof -
-  have q: "G.vol (set_ball U S out i) \<le> bud" for i
-    by (rule order_trans[OF G.vol_mono[OF seeded_balls.ball_sub U] full])
-  show ?thesis using tr unfolding thin_trace_def seed_trace_def by (blast intro: q)
-qed
-
 lemma thin_from_local:
   fixes inc :: "int option"
   assumes U: "U \<subseteq> V" and s: "s \<in> U"

@@ -118,5 +118,4 @@ proof -
   show ?thesis by (simp only: map_map out, simp only: map_map[symmetric] core_decode[OF len] eq)
 qed
 
-
 end

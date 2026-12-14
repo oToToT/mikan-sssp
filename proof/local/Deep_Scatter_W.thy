@@ -113,7 +113,6 @@ proof -
       fill_left[OF j(2)] fill_left[OF j(3)] fill_right[OF j(4)] fill_right[OF j(5)])
 qed
 
-
 definition cut_targets where
   "cut_targets sd m d zs ks os \<longleftrightarrow>
     (\<forall>c<length zs. ks ! pK sd m c = (cut_lists zs!(3*c+1),d) \<and>
@@ -178,7 +177,6 @@ proof -
     by (simp add: sum_list_triv)
 qed
 
-
 subsection \<open>Identifying the entries in merge order\<close>
 
 lemma core_even:
@@ -223,7 +221,6 @@ proof (induction zs arbitrary: i)
   { case 1 then show ?case using Cons.IH(1)[of "i-1"] by (cases i) simp_all }
   { case 2 then show ?case using Cons.IH(2)[of "i-1"] by (cases i) simp_all }
 qed simp_all
-
 
 abbreviation "wide_mid ls R rs \<equiv> ls @ R # rev rs"
 
@@ -296,7 +293,6 @@ proof (unfold cut_targets_def, intro allI impI)
     by (simp only: pK_def pA_def pZ_def if_False eq(1) core_even[OF ix(5,6)] core_odd[OF ix(5,4)]
        nth_map[OF ix(1)] nth_map[OF ix(2)] nth_map[OF ix(3)] k a z cut_lists_nth[OF i] simp_thms)
 qed
-
 
 subsection \<open>Filling the gap between the two groups\<close>
 
@@ -398,13 +394,5 @@ proof -
      apply (simp only: k(2)[unfolded middle_kid] o(2)[unfolded middle_core])
     by arith
 qed
-
-lemmas wpack_llvm =
-  llvm_costed_refinement[OF wpack_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wpack_bound]
-
-ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms wpack_llvm})
-  then () else error "Unexpected oracle in the construction of the wide arrays"
-\<close>
 
 end

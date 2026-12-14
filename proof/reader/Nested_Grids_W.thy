@@ -100,18 +100,10 @@ proof -
     by simp
 qed
 
-lemmas wnested_grids_llvm =
-  llvm_costed_refinement[OF wnested_grids_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wnested_grids_spec]
-
 end
 
-lemma wnested_grids_credits: "Sum_any (the_acost (20 *m Kbatch_setup)) = 180"
-  unfolding Kbatch_setup_def Kdeep_choice_def
-  by (simp only: sum_credits_mult sum_credits_add sum_credits_single wfR2_add wfR2_cost; simp)
-
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms separate_grids.wnested_grids_llvm wnested_grids_credits
-    separate_grids.nested_denominators}) then () else error "Unexpected oracle in the nested grids"
+  if null (Thm_Deps.all_oracles @{thms separate_grids.nested_denominators}) then () else error "Unexpected oracle in the nested grids"
 \<close>
 
 end

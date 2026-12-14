@@ -39,10 +39,6 @@ lemma edges_of_simps [simp]:
   "edges_of [] = []" "edges_of [x] = []" "edges_of (x # y # xs) = (x, y) # edges_of (y # xs)"
   by (simp_all add: edges_of_def)
 
-lemma edges_of_append:
-  "edges_of (xs @ y # ys) = edges_of (xs @ [y]) @ edges_of (y # ys)"
-  by (induction xs rule: induct_list012) auto
-
 lemma edges_of_snoc:
   "xs \<noteq> [] \<Longrightarrow> edges_of (xs @ [y]) = edges_of xs @ [(last xs, y)]"
   by (induction xs rule: induct_list012) auto
@@ -90,9 +86,6 @@ proof (induction xs)
 qed simp
 
 text \<open>Gluing two walks that share an endpoint.\<close>
-
-lemma cost_glue: "cost c (xs @ y # ys) = cost c (xs @ [y]) + cost c (y # ys)"
-  by (rule cost_append)
 
 lemma len_cost_pos:
   assumes "\<forall>(u, v) \<in> set (edges_of xs). -2 \<le> c u v"

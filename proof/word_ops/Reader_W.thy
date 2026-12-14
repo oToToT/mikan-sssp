@@ -554,7 +554,6 @@ lemma wfR2_Kp: "wfR2 Kp"
   using wfR2_Ka by simp
 
 lemma Kc_Kp: "Kp \<le> Kc" unfolding Kc_def by (rule acost_le_add_nat)
-lemma Kd_Kc: "Kc \<le> Kd" unfolding Kd_def by (rule acost_le_add_nat)
 
 lemma le_nK: "(X :: ('x, nat) acost) \<le> K \<Longrightarrow> 1 \<le> n \<Longrightarrow> X \<le> n *m K"
   using acost_le_trans_nat acost_le_scale by blast
@@ -1042,16 +1041,6 @@ proof -
         done
     qed
     done
-qed
-
-text \<open>The choice takes at least one counted step, which pays the read's test of its flag.\<close>
-
-lemma rchoose_ge: "1 \<le> ttime (rchoose H)"
-proof -
-  let ?x = "(0::nat, cnt ps 0, prefix_weight mass ps 0, None :: (nat \<times> nat) option)"
-  have I: "BI H ?x" by (simp add: BI_def cnt_le)
-  have "ttime (bpass H ?x) \<le> ttime (rchoose H)" by (simp add: rchoose_def adv0(1))
-  then show ?thesis using bpass_ge[OF I] by linarith
 qed
 
 end

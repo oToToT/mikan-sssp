@@ -131,8 +131,5 @@ proof -
     by (rule spec_retK) (unfold layer_done_def layer_clear_def prod.case, blast)
 qed
 
-lemmas wkeep_join_llvm =
-  llvm_costed_refinement[OF wkeep_join_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] keep_join_bound]
-
 end
 end

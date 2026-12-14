@@ -168,10 +168,6 @@ proof (rule simrI)
   qed
 qed
 
-lemmas wb_combine_sized_llvm =
-  llvm_costed_refinement[OF wb_combine_sized_impl.refine[to_hnr, unfolded APP_def PR_CONST_def],
-    OF wb_combine_sized_simr[unfolded simr_def]]
-
 end
 
 lemma wb_kept_children_le:

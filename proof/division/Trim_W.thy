@@ -79,7 +79,6 @@ proof -
     by simp
 qed
 
-
 lemma trim_table:
   assumes fit: "length xs < max_snat LENGTH('l::len2)"
   shows "wtrim_table TYPE('l) (length xs) (written n xs) \<le>
@@ -136,7 +135,5 @@ proof -
      apply (rule refl)
     by arith
 qed
-
-lemmas wtrim_llvm = llvm_costed_refinement[OF wtrim_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] trim]
 
 end

@@ -42,14 +42,6 @@ proof -
   show ?thesis by (rule that[OF C(1) C(2) ne C(3)[unfolded i(2)]])
 qed
 
-lemma blen_mag:
-  assumes "e < length to" shows "blen e \<le> int (mag cst)"
-proof -
-  have "eid ! e < length cst" using heads[OF assms] by simp
-  then have "mag (cst ! (eid ! e)) \<le> mag cst" by (intro mag_list_elem nth_mem)
-  then show ?thesis unfolding blen_def by auto
-qed
-
 lemma ball_post_volume:
   assumes p: "ball_post b ps inc" and S: "S \<subseteq> snd ` set ps"
   shows "sum ((!) mass) S \<le> b"

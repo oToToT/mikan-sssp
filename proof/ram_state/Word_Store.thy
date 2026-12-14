@@ -310,41 +310,4 @@ qed
 
 end
 
-text \<open>A range update is a loop of individual indexed writes.
-  Unused memory can start with arbitrary contents.\<close>
-
-fun fill_writes :: "nat \<Rightarrow> 'w::len word \<Rightarrow> 'a \<Rightarrow> ('w word \<Rightarrow> 'a) \<Rightarrow> 'w word \<Rightarrow> 'a" where
-  "fill_writes 0 a v f = f"
-| "fill_writes (Suc n) a v f = (fill_writes n a v f)(a+of_nat n:=v)"
-
-lemma fill_writes_exact:
-  fixes a :: "'w::len2 word"
-  assumes bound: "unat a + n < max_snat LENGTH('w)"
-  shows "fill_writes n a v f = fill_slots a (of_nat n) v f"
-proof -
-  have eq: "fill_writes n a v f i =
-    (if unat a \<le> unat i \<and> unat i < unat a+n then v else f i)" for i
-    using bound
-  proof (induction n)
-    case 0 then show ?case by auto
-  next
-    case (Suc n)
-    have old: "unat a + n < max_snat LENGTH('w)" using Suc.prems by simp
-    have endp: "unat (a+of_nat n) = unat a + n"
-      using small_word[OF old] by (simp add: of_nat_add)
-    show ?case by (simp only: fill_writes.simps fun_upd_apply Suc.IH[OF old] word_unat_eq_iff endp)
-      (auto split: if_splits)
-  qed
-  have endp: "unat (a+of_nat n) = unat a + n"
-    using small_word[OF bound] by (simp add: of_nat_add)
-  show ?thesis
-    by (rule ext, simp only: eq fill_slots_def word_le_nat_alt word_less_nat_alt endp)
-qed
-
-lemma fill_slots_loop:
-  fixes a :: "'w::len2 word"
-  assumes "unat a + unat n < max_snat LENGTH('w)"
-  shows "fill_slots a n v f = fill_writes (unat n) a v f"
-  using fill_writes_exact[OF assms, of v f] by simp
-
 end

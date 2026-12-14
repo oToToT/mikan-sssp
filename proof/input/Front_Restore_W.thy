@@ -314,16 +314,11 @@ proof -
     by (rule c)
 qed
 
-lemmas wpub_restore_llvm =
-  llvm_costed_refinement[OF wpub_restore_impl.refine[to_hnr, unfolded APP_def PR_CONST_def]
-    wpub_restore_simr[unfolded simr_def]]
-
 lemma wfR2_Kpub_restore: "wfR2 (5 *m Kpub_rest)"
   by (rule wfR2_costmult[OF wfR2_Kpub_rest])
 
 lemmas [public_word_checks] =
-  wpub_restore_at_spec wpub_restore_dist_spec
-  wpub_restore_dist_observe wpub_restore_simr wpub_restore_llvm wfR2_Kpub_restore
+  wpub_restore_at_spec wpub_restore_dist_spec wpub_restore_dist_observe wpub_restore_simr wfR2_Kpub_restore
 
 section \<open>Restoration from the counted compact names\<close>
 
@@ -368,11 +363,7 @@ next
     unfolding L(2)[OF t] by (rule tpub_cid_guard[OF D R M v])
 qed
 
-lemmas wpub_restore_call_llvm =
-  llvm_costed_refinement[OF wpub_restore_impl.refine[to_hnr, unfolded APP_def PR_CONST_def]
-    wpub_restore_call_simr[unfolded simr_def]]
-
 lemmas [public_word_checks] =
-  tpub_cid_guard wpub_restore_call_llvm
+  tpub_cid_guard
 
 end

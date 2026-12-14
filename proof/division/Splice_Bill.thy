@@ -54,7 +54,6 @@ proof -
     by simp
 qed
 
-
 theorem splice_loop:
   assumes len: "Suc (length us) = 2 * length vs"
     and fit: "length us < max_snat LENGTH('l::len2)" "n < max_snat LENGTH('l)"

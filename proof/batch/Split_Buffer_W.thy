@@ -120,7 +120,4 @@ proof -
     by (simp only: sum; linarith)
 qed
 
-lemmas wsplit_buffer_llvm =
-  llvm_costed_refinement[OF wsplit_buffer_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] split_buffer_bound]
-
 end

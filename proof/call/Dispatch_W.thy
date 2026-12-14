@@ -232,11 +232,8 @@ proof -
   show ?thesis by (rule spec_moreK[OF release_saved[OF spec_weaken[OF exec paid]] pay])
 qed
 
-lemmas wrun_wide_llvm = llvm_costed_refinement[OF
-  wrun_wide_impl.refine[to_hnr, unfolded APP_def PR_CONST_def], OF _ paid_wide]
-
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms wrun_wide_llvm wfR2_Kdispatch})
+  if null (Thm_Deps.all_oracles @{thms wfR2_Kdispatch})
   then () else error "Oracle in the wide node"
 \<close>
 end

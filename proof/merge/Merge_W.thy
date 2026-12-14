@@ -9,9 +9,7 @@ text \<open>The counted merge is refined in three parts: constructing the copy a
   clearing the mark workspace. The machine keeps the input child table. A boolean
   distinguishes a successful result from a negative-cycle result; only success
   exposes the corresponding label array. The main simulation \<open>wmmerge_simr\<close>
-  charges a fixed cost vector per counted step. The LLVM triples \<open>wmmerge_llvm\<close>
-  and \<open>wmmerge_bound_llvm\<close> give respectively that simulation and the closed
-  bound from the counted merge, subject to the stated word-size premises.\<close>
+  charges a fixed cost vector per counted step.\<close>
 
 subsection \<open>Latest-copy registration on the word machine\<close>
 
@@ -95,53 +93,6 @@ proof -
   qed
   show ?thesis using W by (simp add: wreg_prog_def sum_list_const_acost)
 qed
-
-context merge_graph
-begin
-
-lemma wreg_dreg:
-  assumes ab: "lo \<le> hi" "hi < max_snat LENGTH('l::len2)" "hi \<le> length og"
-    and v: "\<forall>j\<in>set [lo..<hi]. og ! j < length lt"
-  shows "wreg_prog TYPE('l) og lo hi (map copy_code lt) \<le> SPECT
-    (emb (\<lambda>r. r = map copy_code (tval (dreg og lo hi lt)))
-      (lift_acost ((hi - lo) *m (blk_reg + for_it_cost) + for_exit_cost)))"
-proof -
-  have R: "reg og = (\<lambda>j l. l[og ! j := Some j])"
-    by (rule ext)+ (simp add: reg_def)
-  show ?thesis using wreg_prog_spec[OF ab v] dreg_run[of og lo hi lt] by (simp add: R)
-qed
-
-definition Kreg :: "(char list, nat) acost" where
-  "Kreg = (blk_reg + for_it_cost) + for_exit_cost"
-
-lemma wreg_dreg_bound:
-  assumes ab: "lo \<le> hi" "hi < max_snat LENGTH('l::len2)" "hi \<le> length og"
-    and v: "\<forall>j\<in>set [lo..<hi]. og ! j < length lt"
-  shows "wreg_prog TYPE('l) og lo hi (map copy_code lt) \<le> SPECT
-    (emb (\<lambda>r. r = map copy_code (tval (dreg og lo hi lt)))
-      (lift_acost ((ttime (dreg og lo hi lt) + 1) *m Kreg)))"
-proof -
-  have a: "blk_reg + for_it_cost \<le> 1 *m Kreg" and b: "for_exit_cost \<le> 1 *m Kreg"
-    unfolding Kreg_def by (simp_all add: acost_le_add_left acost_le_add_nat acost_le_refl)
-  have first: "(hi - lo) *m (blk_reg + for_it_cost) + for_exit_cost \<le> ((hi - lo) + 1) *m Kreg"
-    using linear_cost[OF a b, of "hi - lo"] by simp
-  have second: "((hi - lo) + 1) *m Kreg \<le> (ttime (dreg og lo hi lt) + 1) *m Kreg"
-    by (rule costmult_mono_left) (use dreg_run[of og lo hi lt] in simp)
-  show ?thesis by (rule spec_weaken[OF wreg_dreg[OF ab v] acost_le_trans_nat[OF first second]])
-qed
-
-lemma wfR2_Kreg: "wfR2 Kreg"
-  unfolding Kreg_def for_it_cost_def for_exit_cost_def by (simp add: wfR2_blk_reg)
-
-lemmas wreg_llvm = llvm_costed_refinement[OF wreg_prog_impl.refine[to_hnr, unfolded APP_def PR_CONST_def],
-  OF wreg_dreg_bound]
-
-ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms wreg_llvm wreg_dreg_bound}) then ()
-  else error "Latest-copy registration depends on an oracle"
-\<close>
-
-end
 
 subsection \<open>Taking a vertex from a Dial bucket\<close>
 
@@ -245,10 +196,6 @@ proof -
   show ?thesis
     by (rule spec_postK[OF S[unfolded map_map]]) (simp add: i H map_update)
 qed
-
-
-lemmas wdial_take_llvm = llvm_costed_refinement[OF wdial_take_impl.refine[to_hnr, unfolded APP_def PR_CONST_def],
-  OF wdial_take_stack]
 
 subsection \<open>Relaxing one down arc\<close>
 
@@ -354,7 +301,6 @@ proof -
     by simp
 qed
 
-
 context dial
 begin
 
@@ -389,15 +335,7 @@ proof -
   show ?thesis by (rule spec_postK[OF S], assumption+, erule trans[OF _ V[symmetric]])
 qed
 
-lemmas wdial_relax_llvm = llvm_costed_refinement[OF wdial_relax_impl.refine[to_hnr, unfolded APP_def PR_CONST_def],
-  OF wdial_relax_stack]
-
 end
-
-ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms wdial_take_llvm dial.wdial_relax_llvm}) then ()
-  else error "A Dial bucket theorem depends on an oracle"
-\<close>
 
 subsection \<open>Scanning the down arcs of a copy\<close>
 
@@ -506,9 +444,6 @@ proof -
   qed
   show ?thesis unfolding wdial_row_def mop_dlen_bind using W by (simp add: sum_list_const_acost)
 qed
-
-lemmas wdial_row_llvm = llvm_costed_refinement[OF wdial_row_impl.refine[to_hnr, unfolded APP_def PR_CONST_def],
-  OF wdial_row_spec]
 
 end
 
@@ -1138,9 +1073,6 @@ qed
 
 definition Kdown :: "(char list, nat) acost" where "Kdown = 2 *m Kdown0"
 
-lemma wfR2_Kdown: "wfR2 Kdown"
-  unfolding Kdown_def using wfR2_Kdown0 by (rule wfR2_costmult)
-
 lemma wdown_spec:
   assumes M: "marks mb"
     and fit: "N < max_snat LENGTH('l::len2)" "2 * length to + 1 < max_snat LENGTH('l)"
@@ -1195,10 +1127,8 @@ proof -
   show ?thesis by (rule spec_weaken[OF L C])
 qed
 
-lemmas wdown_llvm = llvm_costed_refinement[OF wdown_impl.refine[to_hnr, unfolded APP_def PR_CONST_def], OF wdown_spec]
-
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms wdown_llvm wdown_spec}) then ()
+  if null (Thm_Deps.all_oracles @{thms wdown_spec}) then ()
   else error "The down-row refinement depends on an oracle"
 \<close>
 
@@ -1308,11 +1238,8 @@ proof -
     by simp
 qed
 
-lemmas wdown_free_llvm = llvm_costed_refinement[OF wdown_free_impl.refine[to_hnr, unfolded APP_def PR_CONST_def],
-  OF wdown_free_spec]
-
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms wdown_free_llvm wdown_free_spec}) then ()
+  if null (Thm_Deps.all_oracles @{thms wdown_free_spec}) then ()
   else error "The down-row reclamation depends on an oracle"
 \<close>
 
@@ -1611,7 +1538,6 @@ proof -
   then show ?thesis by (simp add: distinct_card[OF d])
 qed
 
-
 text \<open>Every physical bucket is short because the Dial invariant keeps each
 bucket distinct, even though a copy can have obsolete entries in other
 buckets. This bound applies to prefixes of a row as well as whole rounds.\<close>
@@ -1730,7 +1656,6 @@ sepref_def wdial_step_impl is "uncurry (PR_CONST (wdial_step TYPE('l::len2)))"
   apply (annot_snat_const "TYPE('l)")
   by sepref
 
-
 definition Kround :: "(char list, nat) acost" where
   "Kround = Ktake + ((Krrow + for_it_cost) + (for_exit_cost + (cost ''add'' 1 +
     (cost ''if'' 1 + (cost ''icmp_eq'' 1 + (mop_array_nth_cost + mop_array_upd_cost))))))"
@@ -1773,7 +1698,6 @@ lemma wdial_body_value:
   unfolding dbody_val dstep_st_def
   by (simp add: Let_def split: if_splits)
 
-
 lemma wdial_row_Kround:
   assumes n: "length row < max_snat LENGTH('l::len2)"
     and fit: "\<And>i. i < length row \<Longrightarrow>
@@ -1802,7 +1726,6 @@ proof -
      apply (simp_all only: if_True if_False)
     by (simp_all add: algebra_simps)
 qed
-
 
 lemma wdial_step_empty:
   assumes i: "i < length bk" and e: "bk ! i = []"
@@ -2281,14 +2204,6 @@ lemma is_init_medge[sepref_gen_algo_rules]:
   "GEN_ALGO (0::nat, 0::nat, 0::int)
     (is_init (snat_assn' TYPE('l::len2) \<times>\<^sub>a snat_assn' TYPE('l) \<times>\<^sub>a sint_assn' TYPE('l)))"
   using is_init_prod[OF is_init_snat[where 'a='l] is_init_prod[OF is_init_snat[where 'a='l] is_init_sint[where 'a='l]]]
-  by simp
-
-lemma is_init_medge_rel[sepref_gen_algo_rules]:
-  "GEN_ALGO (0::nat, 0::nat, 0::int)
-    (is_init (pure ((snat_rel :: ('l::len2 word \<times> nat) set) \<times>\<^sub>r
-                  (snat_rel :: ('l word \<times> nat) set) \<times>\<^sub>r (sint_rel :: ('l word \<times> int) set))))"
-  using is_init_pure_prod[OF is_init_snat[where 'a='l]
-    is_init_pure_prod[OF is_init_snat[where 'a='l] is_init_sint[where 'a='l]]]
   by simp
 
 lemmas [sepref_fr_rules] = dnth_hfref[OF is_init_medge] dlen_hfref[OF is_init_medge]
@@ -2958,12 +2873,6 @@ text \<open>Scan the vertices of the piece and the CSR row of each vertex in ord
   in the piece and the original signed weight. The resulting array has
   the order of the counted cons pass.\<close>
 
-lemma is_init_medge_inv[sepref_gen_algo_rules]:
-  "GEN_ALGO (0::nat, 0::nat, 0::int)
-    (is_init (invalid_assn (pure ((snat_rel :: ('l::len2 word \<times> nat) set) \<times>\<^sub>r
-       (snat_rel :: ('l word \<times> nat) set) \<times>\<^sub>r (sint_rel :: ('l word \<times> int) set)))))"
-  by (rule is_init_invalid_pure[OF is_init_medge_rel])
-
 lemmas [sepref_fr_rules] = dpush_hfref[OF is_init_medge] dempty_hfref[OF is_init_medge]
 
 type_synonym medgelist = "(nat \<times> nat \<times> int) list"
@@ -3009,25 +2918,6 @@ sepref_def wmedge_add_impl is "uncurry7 (PR_CONST (wmedge_add TYPE('l::len2)))"
       *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k
       *\<^sub>a (medge_assn TYPE('l))\<^sup>d \<rightarrow>\<^sub>a medge_assn TYPE('l)"
   unfolding PR_CONST_def wmedge_add_def
-  by sepref
-
-sepref_def wmedge_row_impl is "uncurry8 (PR_CONST (wmedge_row TYPE('l::len2)))"
-  :: "(mnat_assn TYPE('l::len2))\<^sup>k *\<^sub>a (mnat_assn TYPE('l))\<^sup>k *\<^sub>a (mnat_assn TYPE('l))\<^sup>k
-      *\<^sub>a (mlab_assn TYPE('l))\<^sup>k *\<^sub>a (vs_assn TYPE('l))\<^sup>k
-      *\<^sub>a (mnat_assn TYPE('l))\<^sup>k *\<^sub>a (array_assn bool1_assn)\<^sup>k
-      *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (medge_assn TYPE('l))\<^sup>d
-      \<rightarrow>\<^sub>a medge_assn TYPE('l)"
-  unfolding PR_CONST_def wmedge_row_def wfor_def
-  apply (annot_snat_const "TYPE('l)")
-  by sepref
-
-sepref_def wmedges_impl is "uncurry6 (PR_CONST (wmedges TYPE('l::len2)))"
-  :: "(mnat_assn TYPE('l::len2))\<^sup>k *\<^sub>a (mnat_assn TYPE('l))\<^sup>k *\<^sub>a (mnat_assn TYPE('l))\<^sup>k
-      *\<^sub>a (mlab_assn TYPE('l))\<^sup>k *\<^sub>a (vs_assn TYPE('l))\<^sup>k
-      *\<^sub>a (mnat_assn TYPE('l))\<^sup>k *\<^sub>a (array_assn bool1_assn)\<^sup>k
-      \<rightarrow>\<^sub>a medge_assn TYPE('l)"
-  unfolding PR_CONST_def wmedges_def wfor_def
-  apply (annot_snat_const "TYPE('l)")
   by sepref
 
 definition Kmedges :: "(char list, nat) acost" where
@@ -4120,9 +4010,6 @@ proof -
   finally show ?thesis .
 qed
 
-lemma cp_store_prefix_empty: "cp_store 0 (cpass 0 0 (take 0 children)) a = a"
-  by (simp add: cp_store_parts prod.expand)
-
 lemma cp_store_prefix_full:
   assumes size: "length (fst a) = K" "length (fst (snd a)) = K" "length (snd (snd a)) = K"
   shows "cp_store 0 (cpass 0 0 (take m children)) a = (orig, col, off)"
@@ -4131,40 +4018,6 @@ proof -
   have length: "length orig = K" "length col = K" "length off = K" by (simp_all add: K_def[symmetric] len_col len_off)
   show ?thesis unfolding s cpass_all cp_store_parts cp_segment_def fst_conv snd_conv
     using length size by simp
-qed
-
-text \<open>The wrapper carries the length of the prefix while it fills the arrays.
-  A client supplies the child iteration (including how its two input arrays are
-  obtained). The loop rule composes the per-child vector costs without charging
-  every child for the largest child.\<close>
-
-lemma wcp_for_prefix:
-  fixes C :: "nat \<Rightarrow> (char list, nat) acost"
-  assumes fit: "m < max_snat LENGTH('l::len2)"
-    and size: "length (fst a) = K" "length (fst (snd a)) = K" "length (snd (snd a)) = K"
-    and fc: "\<And>j. wfR2 (C j)"
-    and child: "\<And>j. j < m \<Longrightarrow>
-      body j (base j, cp_store 0 (cpass 0 0 (take j children)) a) \<le> SPECT (emb
-      (\<lambda>r. r = (base (Suc j), cp_store 0 (cpass 0 0 (take (Suc j) children)) a))
-      (lift_acost (C j)))"
-  shows "wfor TYPE('l) 0 m body (0, a) \<le> SPECT (emb
-    (\<lambda>r. r = (K, tval (tcp 0 0 0 children)))
-    (lift_acost (sum_list (map (\<lambda>j. C j + for_it_cost) [0..<m]) + for_exit_cost)))"
-proof -
-  let ?I = "\<lambda>j r. r = (base j, cp_store 0 (cpass 0 0 (take j children)) a)"
-  have L: "wfor TYPE('l) 0 m body (0, a) \<le> SPECT (emb (?I m)
-    (lift_acost (sum_list (map (\<lambda>j. C j + for_it_cost) [0..<m]) + for_exit_cost)))"
-  proof (rule wfor_rule[where I = ?I and C = C, OF _ fit])
-    show "0 \<le> m" by simp
-    show "?I 0 (0, a)" by (simp add: base_def cp_store_parts prod.expand)
-    show "wfR2 (C j)" for j by (rule fc)
-  next
-    fix j r assume "0 \<le> j" and j: "j < m" and r: "?I j r"
-    show "body j r \<le> SPECT (emb (?I (Suc j)) (lift_acost (C j)))"
-      unfolding r by (rule child[OF j])
-  qed
-  have val: "tval (tcp 0 0 0 children) = (orig, col, off)" by (simp only: tcp_all tick_simps cpass_all)
-  show ?thesis using L by (simp only: len_orig[symmetric] cp_store_prefix_full[OF size] val)
 qed
 
 end
@@ -4211,8 +4064,6 @@ sepref_def wcp_shift_impl is "uncurry2 (PR_CONST (wcp_shift TYPE('l::len2)))"
 
 definition blk_cp_shift :: "(char list, nat) acost" where
   "blk_cp_shift = cost ''add'' 3 + cost ''mul'' 1"
-
-lemma wfR2_blk_cp_shift: "wfR2 blk_cp_shift" by (simp add: blk_cp_shift_def)
 
 lemma wcp_shift_bounds:
   "2 * Suc (b + n + j) < T \<Longrightarrow> 2 < T \<and> b + n < T \<and> b + n + j < T
@@ -4468,10 +4319,6 @@ qed
 definition copy_ends :: "nat list" where
   "copy_ends = map (\<lambda>j. base (Suc j)) [0..<m]"
 
-lemma copy_ends_nth:
-  "j < m \<Longrightarrow> copy_ends ! j = base (Suc j)"
-  by (simp add: copy_ends_def)
-
 abbreviation "cp_end_prefix j \<equiv> cp_segment 0 (map (\<lambda>i. base (Suc i)) [0..<j]) (replicate m 0)"
 
 lemma cp_end_prefix_len:
@@ -4557,15 +4404,6 @@ lemma wcp_pass_spec:
     (\<lambda>r. r = (cp_children_of children, tval (tcp 0 0 0 children), copy_ends))
     (lift_acost (ttime (tcp 0 0 0 children) *m Kcp)))"
   by (rule spec_weaken[OF wcp_pass_exact[OF fit]]) (simp only: tcp_all tick_simps tcp_machine_cost_bound)
-
-lemma wcp_pass_simr:
-  "2 * K + 2 * m < max_snat LENGTH('l::len2) \<Longrightarrow>
-   simr (\<lambda>r x. r = (cp_children_of children, x, copy_ends)) Kcp
-      (tcp 0 0 0 children) (wcp_pass TYPE('l) index m K (cp_children_of children))"
-  unfolding simr_def by (rule wcp_pass_spec)
-
-lemmas wcp_pass_llvm = llvm_costed_refinement[
-  OF wcp_pass_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wcp_pass_spec]
 
 end
 
@@ -4774,7 +4612,6 @@ definition wmp_mark :: "'l::len2 itself \<Rightarrow> nat list \<Rightarrow> nat
     bool \<Rightarrow> bool list \<Rightarrow> (bool list, ecost) nrest" where
   "wmp_mark TY vs n x mb = wfor TY 0 n (wmp_mark_body vs x) mb"
 
-
 text \<open>The flat wrapper groups the pointers only in the concrete calling convention.
   Returning an abstract pair of owned arrays would require a move, not a copy.\<close>
 
@@ -4886,7 +4723,6 @@ proof -
   qed
   show ?thesis unfolding e unfolding wmp_mark_def np(1) by (rule simr_rel[OF T]) simp
 qed
-
 
 context merge_graph
 begin
@@ -5053,9 +4889,6 @@ lemma wmmerge_asm_spec:
     by (auto simp: RETURNT_def emb'_def wmo_result_def lift_acost_zero le_fun_def)
   done
 
-lemmas wmmerge_asm_llvm =
-  llvm_costed_refinement[OF wmmerge_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wmmerge_asm_spec]
-
 definition Kwmo_mark :: "(char list, nat) acost" where
   "Kwmo_mark = blk_mp_mark + for_it_cost + for_exit_cost"
 
@@ -5202,36 +5035,6 @@ proof -
   show ?thesis unfolding Kmerge_word_def
     by (rule wmmerge_from_rounds[OF blank ne(2) fit(1) to dv cst nb two R])
 qed
-
-lemmas wmmerge_llvm =
-  llvm_costed_refinement[OF wmmerge_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wmmerge_simr[unfolded simr_def]]
-
-end
-
-subsection \<open>The merge result and its closed time bound\<close>
-
-context merge_graph
-begin
-
-theorem wmmerge_bound:
-  assumes blank: "length mb = N" "\<forall>x<N. \<not> mb ! x"
-    and fit: "N < max_snat LENGTH('l::len2)" "length to \<le> B"
-      "mconst B" "2 * B + 1 < max_snat LENGTH('l)"
-  shows "wmmerge TYPE('l) (st,to,eid,cst) vs index n m K bound (cp_children_of children) mb \<le>
-    SPECT (emb (\<lambda>x. fst x = cp_children_of children \<and> fst (snd x) = mb \<and> wmo_result x = merge)
-      (lift_acost ((90 * Suc bound * (n + K + DV + DC + 1)) *m Kmerge_word)))"
-proof -
-  note S = wmmerge_simr[OF blank fit, unfolded simr_def]
-  note R = rmerge_spec[OF blank]
-  have reset: "snd (tval (rmerge mb)) = mb"
-    by (rule nth_equalityI) (use R(2,3) blank in auto)
-  show ?thesis
-    apply (rule spec_postK[OF spec_weaken[OF S costmult_mono_left[OF R(4)]]])
-    by (simp only: R(1) reset)
-qed
-
-lemmas wmmerge_bound_llvm =
-  llvm_costed_refinement[OF wmmerge_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wmmerge_bound]
 
 end
 

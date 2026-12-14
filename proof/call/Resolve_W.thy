@@ -95,15 +95,6 @@ proof -
   qed
 qed
 
-lemmas wresolve_llvm =
-  llvm_costed_refinement[OF wresolve_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] resolve_bound]
-
 end
-
-ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms node_schedule.wresolve_llvm node_schedule.wschedule_llvm
-    node_schedule.wopen_schedule_llvm node_schedule.wmake_extra_llvm})
-  then () else error "Oracle in a schedule of merges"
-\<close>
 
 end

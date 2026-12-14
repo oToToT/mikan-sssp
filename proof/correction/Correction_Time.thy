@@ -34,7 +34,6 @@ lemma prep_valid:
   apply (rule conjI[OF _ conjI[OF assms(2,3)]])
   by (simp only: scale_information_def row_lengths(5))
 
-
 lemma prep_bound:
   "wprepare_region TYPE('l) dims source_rows (costs c) level_cache \<le>
     SPECT (emb (solver_state c 1) (lift_acost (prepare_steps N arc_count (Suc level_cap) *m Kcorrection)))"

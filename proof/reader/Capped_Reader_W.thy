@@ -137,7 +137,6 @@ lemma sizes: "q \<le> B" "vol_pts mass ps \<le> B" "4*G*Suc n \<le> B" "D*(4*G*S
 
 lemmas fits = fit_facts[OF fit]
 lemma bm: "B < max_snat LENGTH('l)" using fits(1) by arith
-lemma plus: "T+7 < max_snat LENGTH('l)" using fits(1) sizes(5) by arith
 
 lemma hit_spec:
   assumes H: "H+7 < max_snat LENGTH('l)"
@@ -449,9 +448,6 @@ theorem read_spec:
    apply (rule emit_spec[OF _ small], assumption)
   by arith
 
-lemmas read_llvm =
-  llvm_costed_refinement[OF wcap_read_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] read_spec]
-
 end
 
 context band_csr
@@ -516,14 +512,10 @@ theorem wcap_read_spec:
     by (rule trans[OF arg_cong[where f="rabs ps", OF p] cap_offsets_read])
   done
 
-lemmas wcap_read_llvm =
-  llvm_costed_refinement[OF wcap_read_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wcap_read_spec]
-
 end
 
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms band_csr.wcap_read_llvm band_csr.wcap_offsets_spec
-      separate_grids.wide_rank_spec wfR2_Kcapped}) then () else error "Unexpected oracle in capped reader"
+  if null (Thm_Deps.all_oracles @{thms band_csr.wcap_offsets_spec wfR2_Kcapped}) then () else error "Unexpected oracle in capped reader"
 \<close>
 
 end

@@ -50,9 +50,6 @@ proof -
     unfolding distrib_left by linarith
 qed
 
-lemmas wlight_end_llvm =
-  llvm_costed_refinement[OF wlight_end_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wlight_end_spec]
-
 end
 
 end

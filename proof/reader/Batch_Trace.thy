@@ -65,15 +65,6 @@ lemma live_records_bounds:
   "mag (live_records a ps) \<le> mag ps"
   unfolding live_records_def vol_pts_def by (auto intro: length_filter_le mag_filter_le sum_list_filter_le_nat)
 
-definition twide_filter :: "bool list \<Rightarrow> helem list \<Rightarrow> helem list tick" where
-  "twide_filter a ps = do {
-    _ \<leftarrow> step 1 ();
-    tfilter 2 (\<lambda>p. a ! snd p) ps }"
-
-lemma twide_filter_eq:
-  "twide_filter a ps = step (3 * length ps + 2) (live_records a ps)"
-  by (simp add: twide_filter_def tfilter_eq step_pad live_records_def)
-
 lemma live_prefix:
   assumes order: "sorted (map fst ps)" and verts: "set (map snd ps) \<subseteq> {..<N}"
     and mark: "U = {v. v<N \<and> ua!v}"
@@ -133,27 +124,6 @@ proof -
   show ?thesis unfolding tbatch_slices_def tick_simps
     using h[of "D*i div den"] h[of "D*(i+1) div den"] h[of "D*i div den-g"] h[of "D*i div den+g"] by arith
 qed
-
-definition tbatch_live where
-  "tbatch_live ua mass ps D den i g = do {
-     kept \<leftarrow> twide_filter ua ps;
-     z \<leftarrow> tbatch_slices mass kept D den i g;
-     tret (kept,z) }"
-
-lemma tbatch_live_val:
-  "tval (tbatch_live ua mass ps D den i g) =
-    (live_records ua ps,batch_slices (live_records ua ps) (grid D den i) (grid D den (Suc i)) g)"
-  by (simp only: tbatch_live_def twide_filter_eq tick_simps tbatch_slices_val)
-
-lemma tbatch_live_time:
-  "ttime (tbatch_live ua mass ps D den i g) \<le> 27*length ps+19"
-  using tbatch_slices_time[of mass "live_records ua ps" D den i g] live_records_bounds(1)[of ua ps]
-  unfolding tbatch_live_def twide_filter_eq tick_simps by arith
-
-ML_val \<open>
-  val _ = if null (Thm_Deps.all_oracles @{thms tbatch_live_val tbatch_live_time})
-    then () else error "Unexpected oracle in the counted trace reader";
-\<close>
 
 context band_csr
 begin
@@ -247,7 +217,5 @@ proof -
     apply (rule spec_bindK[OF specc2_K[OF K(2)]], hypsubst)
     by (rule spec_retK, rule vote_logic)
 qed
-
-lemmas wbatch_vote_llvm = llvm_costed_refinement[OF wbatch_vote_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wbatch_vote_spec]
 
 end

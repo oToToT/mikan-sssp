@@ -115,8 +115,5 @@ proof -
     done
 qed
 
-lemmas apply_pass_llvm = llvm_costed_refinement[OF
-  wapply_pass_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] apply_pass]
-
 end
 end

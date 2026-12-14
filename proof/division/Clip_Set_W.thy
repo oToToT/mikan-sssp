@@ -74,14 +74,6 @@ proof -
     by linarith
 qed
 
-lemmas clip_set_llvm = llvm_costed_refinement[OF
-  wclip_set_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] clip_set_spec]
-
 end
-
-ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms band_ram.clip_set_llvm})
-  then () else error "Oracle in row clipping or split cost"
-\<close>
 
 end

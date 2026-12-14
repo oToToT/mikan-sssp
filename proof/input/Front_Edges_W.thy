@@ -496,12 +496,7 @@ proof -
     by (rule spec_moreK[OF SS T])
 qed
 
-lemmas wpub_compact_llvm =
-  llvm_costed_refinement[OF wpub_compact_impl.refine[to_hnr, unfolded APP_def PR_CONST_def]
-    wpub_compact_simr[unfolded simr_def]]
-
 lemmas [public_word_checks] =
-  wpub_cid_simr wpub_cid_llvm wfR2_Kpub_cid wpc_edge_spec wpc_row_loop
-  wpub_compact_simr wpub_compact_llvm wfR2_Kpc
+  wpub_cid_simr wfR2_Kpub_cid wpc_edge_spec wpc_row_loop wpub_compact_simr wfR2_Kpc
 
 end

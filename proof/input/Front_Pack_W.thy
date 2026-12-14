@@ -200,36 +200,8 @@ proof -
   show ?thesis unfolding simr_def costmult_assoc by (rule spec_moreK[OF run p])
 qed
 
-lemmas wpub_rows_llvm =
-  llvm_costed_refinement[OF wpub_rows_impl.refine[to_hnr, unfolded APP_def PR_CONST_def]
-    wpub_rows_simr[unfolded simr_def]]
-
 lemmas [public_word_checks] =
-  wpub_rows_simr wpub_rows_llvm wfR2_Kcr
-
-definition tpub_rows where
-  "tpub_rows cs N = do {
-     (ef,et,wl) \<leftarrow> tpub_proj cs;
-     fw \<leftarrow> trows N ef et;
-     bw \<leftarrow> trows N et ef;
-     raw \<leftarrow> tmap 1 ((!) wl) (snd (snd fw));
-     tret (fw,bw,raw) }"
-
-lemma tpub_rows_bind:
-  fixes F :: "(nat list \<times> nat list \<times> nat list) \<Rightarrow>
-    (nat list \<times> nat list \<times> nat list) \<Rightarrow> int list \<Rightarrow> 'a::mag tick"
-    and cs :: "arc list" and N :: nat
-  defines "x \<equiv> do { p \<leftarrow> tpub_rows cs N; F (fst p) (fst (snd p)) (snd (snd p)) }"
-    and "y \<equiv> do {
-       ef \<leftarrow> tmap 1 fst cs;
-       et \<leftarrow> tmap 1 (fst \<circ> snd) cs;
-       wl \<leftarrow> tmap 1 (snd \<circ> snd) cs;
-       fw \<leftarrow> trows N ef et;
-       bw \<leftarrow> trows N et ef;
-       raw \<leftarrow> tmap 1 ((!) wl) (snd (snd fw));
-       F fw bw raw }"
-  shows "tval x = tval y" "ttime x = ttime y"
-  unfolding x_def y_def tpub_rows_def tpub_proj_def by (simp_all add: tick_simps add.assoc)
+  wpub_rows_simr wfR2_Kcr
 
 lemma wcr_rows_eid:
   fixes other :: "nat list"
@@ -263,7 +235,7 @@ lemma tpub_proj_exact:
   by (simp_all add: tpub_proj_def tmap_eq algebra_simps)
 
 lemmas [public_word_checks] =
-  tpub_rows_bind wcr_rows_eid tpub_proj_exact
+  wcr_rows_eid tpub_proj_exact
 
 type_synonym wpub_rows_out = "nat list \<times> nat list \<times> int list \<times> wcr_out \<times> wcr_out \<times> int list"
 
@@ -294,21 +266,6 @@ definition tpub_rows_full :: "arc list \<Rightarrow> nat \<Rightarrow> wpub_rows
      raw \<leftarrow> tmap 1 ((!) wl) (snd (snd fw));
      tret (ef,et,wl,fw,bw,raw) }"
 
-lemma tpub_rows_full_bind:
-  fixes F :: "nat list \<Rightarrow> nat list \<Rightarrow> int list \<Rightarrow> wcr_out \<Rightarrow> wcr_out \<Rightarrow> int list \<Rightarrow> 'a::mag tick"
-    and cs :: "arc list" and N :: nat
-  defines "x \<equiv> do { (ef,et,wl,fw,bw,raw) \<leftarrow> tpub_rows_full cs N; F ef et wl fw bw raw }"
-    and "y \<equiv> do {
-       ef \<leftarrow> tmap 1 fst cs;
-       et \<leftarrow> tmap 1 (fst \<circ> snd) cs;
-       wl \<leftarrow> tmap 1 (snd \<circ> snd) cs;
-       fw \<leftarrow> trows N ef et;
-       bw \<leftarrow> trows N et ef;
-       raw \<leftarrow> tmap 1 ((!) wl) (snd (snd fw));
-       F ef et wl fw bw raw }"
-  shows "tval x = tval y" "ttime x = ttime y"
-  unfolding x_def y_def tpub_rows_full_def tpub_proj_def by (simp_all add: tick_simps add.assoc)
-
 lemma tpub_rows_full_exact:
   fixes cs :: "arc list" and N :: nat
   defines "fw \<equiv> tval (trows N (tails cs) (targets cs))"
@@ -319,10 +276,6 @@ lemma tpub_rows_full_exact:
       (ttime (trows N (targets cs) (tails cs)) +
       ttime (tmap 1 ((!) (weights cs)) (snd (snd fw)))))"
   unfolding fw_def bw_def tpub_rows_full_def by (simp_all only: tick_simps tpub_proj_exact(1) prod.case tmap_eq add_0)
-
-lemma wfR2_Kpub_rows_ready:
-  "wfR2 (3 *m Kcr)"
-  by (rule wfR2_costmult[OF wfR2_Kcr])
 
 lemma wpub_rows_ready_simr:
   assumes N: "N+1 < max_snat LENGTH('l::len2)"
@@ -368,12 +321,7 @@ proof -
   show ?thesis unfolding simr_def tpub_rows_full_exact by (rule X[unfolded add_0_right])
 qed
 
-lemmas wpub_rows_ready_llvm =
-  llvm_costed_refinement[OF wpub_rows_ready_impl.refine[to_hnr, unfolded APP_def PR_CONST_def]
-    wpub_rows_ready_simr[unfolded simr_def]]
-
 lemmas [public_word_checks] =
-  wpub_rows_ready_llvm wpub_rows_ready_simr
-  tpub_rows_full_bind tpub_rows_full_exact wfR2_Kpub_rows_ready
+  wpub_rows_ready_simr tpub_rows_full_exact
 
 end

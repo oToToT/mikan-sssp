@@ -56,21 +56,12 @@ lemma arrival_mono: "s \<le> t \<Longrightarrow> arrival s w \<le> arrival t w"
 lemma arrival_zero[simp]: "arrival t 0 = t"
   by (simp add: arrival_def grain_small)
 
-lemma arrival_cutoff:
-  assumes "t \<le> R" "2*(R-t) < w"
-  shows "R < arrival t w"
-  using assms arrival_lower[of t w] by arith
-
 definition clock_step :: "int \<Rightarrow> int \<Rightarrow> int" where
   "clock_step t w = int (arrival (nat t) (nat w))"
 
 lemma clock_step_mono: "s \<le> t \<Longrightarrow> clock_step s w \<le> clock_step t w"
   by (simp add: clock_step_def arrival_mono nat_mono)
 lemma clock_step_inc: "t \<le> clock_step t w"
-  using arrival_lower[of "nat t" "nat w"] by (simp add: clock_step_def; linarith)
-lemma clock_step_upper: "0 \<le> t \<Longrightarrow> 0 \<le> w \<Longrightarrow> clock_step t w \<le> t+w"
-  using arrival_upper[of "nat t" "nat w"] by (simp add: clock_step_def; linarith)
-lemma clock_step_lower: "2*t+w \<le> 2*clock_step t w"
   using arrival_lower[of "nat t" "nat w"] by (simp add: clock_step_def; linarith)
 
 definition arc_clock :: "arc list \<Rightarrow> int" where

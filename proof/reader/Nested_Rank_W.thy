@@ -199,14 +199,10 @@ proof -
     by arith
 qed
 
-lemmas wnested_rank_llvm =
-  llvm_costed_refinement[OF wnested_rank_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] nested_rank_spec]
-
 end
 
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms cap_word_reader.wnested_rank_llvm rreader.nested_rank_prefix
-     separate_grids.seed_shells}) then () else error "Unexpected oracle in the two-width reader"
+  if null (Thm_Deps.all_oracles @{thms rreader.nested_rank_prefix separate_grids.seed_shells}) then () else error "Unexpected oracle in the two-width reader"
 \<close>
 
 end

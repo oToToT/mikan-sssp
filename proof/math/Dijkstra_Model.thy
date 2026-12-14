@@ -726,13 +726,6 @@ qed
 lemma weight_append [simp]: "walk_weight (p @ q) = walk_weight p + walk_weight q"
   by (simp add: walk_weight_def)
 
-lemma walk_appendD: "is_arc_walk A x (p @ q) y \<Longrightarrow> \<exists>z. is_arc_walk A x p z \<and> is_arc_walk A z q y"
-proof (induction p arbitrary: x)
-  case Nil then show ?case by auto
-next
-  case (Cons r p) then show ?case by (cases r) auto
-qed
-
 text \<open>Cut out a closed piece \<open>p[i..j)\<close>; it is a closed walk from a vertex reachable from \<open>x\<close>.\<close>
 
 lemma walk_cut:

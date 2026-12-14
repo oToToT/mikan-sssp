@@ -326,17 +326,7 @@ proof -
   show ?thesis by (rule X[unfolded eq])
 qed
 
-lemma wcert_trim_simr:
-  assumes "h < LENGTH('l::len2)"
-  shows "simr (=) (3 *m Kcert_trim) (ttrim h z a c 0) (wcert_trim TYPE('l) h z a c)"
-  unfolding simr_def ttrim tick_simps costmult_assoc
-  by (rule spec_moreK[OF wcert_trim_spec[OF assms]]) presburger
-
-lemmas wcert_trim_llvm =
-  llvm_costed_refinement[OF wcert_trim_impl.refine[to_hnr, unfolded APP_def PR_CONST_def]
-    wcert_trim_simr[unfolded simr_def]]
-
 lemmas [public_word_checks] =
-  wcert_trim_simr wcert_trim_llvm wcert_residue_spec wfR2_Kcert_trim
+  wcert_residue_spec wfR2_Kcert_trim
 
 end

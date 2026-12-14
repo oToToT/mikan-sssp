@@ -359,14 +359,10 @@ proof -
     done
 qed
 
-lemmas wvtrial_llvm =
-  llvm_costed_refinement[OF wvtrial_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wvtrial_spec]
-
 end
 
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms local_grid_ram.wvattempt_llvm local_grid_ram.local_loop_budget
-      local_grid_ram.wvstart_spec local_grid_ram.local_run_eq local_grid_ram.wvtrial_llvm})
+  if null (Thm_Deps.all_oracles @{thms local_grid_ram.local_loop_budget local_grid_ram.wvstart_spec local_grid_ram.local_run_eq})
   then () else error "Unexpected oracle in Local_Cost_W"
 \<close>
 

@@ -307,13 +307,6 @@ proof -
     by presburger
 qed
 
-lemma wbtgo_simr:
-  assumes n: "n = length outs" "n < max_snat LENGTH('l::len2)"
-  shows "simr (\<lambda>r tg. r = (map fst tg, wtarget_rows tg)) Kbtgo_total (tmap 1 (bout_target m) outs)
-    (wbtgo TYPE('l) m n (wbout_rows outs))"
-  unfolding simr_def tmap_eq tick_simps n(1)[symmetric]
-  using wbtgo_spec[OF n, of m] by (simp add: mult_2)
-
 subsection \<open>Appending the inner piece for the outer restrictions\<close>
 
 text \<open>The last source is the inner piece and its labels. Move existing
@@ -441,8 +434,5 @@ proof -
      apply (simp only: O)
     by presburger
 qed
-
-lemmas wbsource_append_llvm = llvm_costed_refinement[OF wbsource_append_impl.refine[to_hnr, unfolded APP_def PR_CONST_def],
-  OF wbsource_append_spec]
 
 end

@@ -9,9 +9,6 @@ definition step_run where
     run (costed_call (of_nat n::'w word) (of_nat (length A)) (of_nat s)
        (input_handle (length A))) (flat_input TYPE('w) A f)"
 
-lemma step_rate_value: "step_rate = 2^18"
-  by (simp add: step_rate_def)
-
 lemma step_rows: "step_rate \<le> b \<Longrightarrow> row_stride \<le> b"
   by (rule order_trans[of _ step_rate]) (simp_all add: step_rate_def row_stride_def bank_count_def)
 

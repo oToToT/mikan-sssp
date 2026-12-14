@@ -107,8 +107,5 @@ proof -
     by (rule spec_moreK[OF spec_bindK[OF branch[unfolded s prod.case] release] cost])
 qed
 
-lemmas wschedule_llvm =
-  llvm_costed_refinement[OF wschedule_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] schedule_bound]
-
 end
 end

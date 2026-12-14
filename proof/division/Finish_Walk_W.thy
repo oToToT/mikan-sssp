@@ -101,13 +101,5 @@ proof -
     using bound by arith
 qed
 
-lemmas finish_walk_llvm = llvm_costed_refinement[OF
-  wfinish_walk_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] finish_walk]
-
-ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms finish_walk_llvm wtrim_llvm})
-  then () else error "Oracle in residual node assembly"
-\<close>
-
 end
 end

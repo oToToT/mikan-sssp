@@ -237,5 +237,4 @@ proof -
   then show ?thesis unfolding solver_base_def max_def by (auto split: if_splits; linarith)
 qed
 
-
 end

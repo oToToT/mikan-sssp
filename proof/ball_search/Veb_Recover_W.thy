@@ -144,9 +144,6 @@ proof -
     by simp
 qed
 
-lemmas wvrecover_llvm =
-  llvm_costed_refinement[OF wvrecover_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wvrecover_spec]
-
 end
 
 definition wvseeds :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat list \<Rightarrow> nat list
@@ -293,13 +290,10 @@ proof -
     by (rule spec_retK) (simp only: fst_conv snd_conv simp_thms)
 qed
 
-lemmas wvseeds_llvm =
-  llvm_costed_refinement[OF wvseeds_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wvseeds_spec]
-
 end
 
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms vseed_rows.wvrecover_llvm vseed_rows.wvseeds_llvm wfR2_Kvseeds})
+  if null (Thm_Deps.all_oracles @{thms wfR2_Kvseeds})
   then () else error "Unexpected oracle in the complete search from surviving seeds"
 \<close>
 

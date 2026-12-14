@@ -21,7 +21,6 @@ sepref_def wmake_arrays_impl is "uncurry6 (PR_CONST (wmake_arrays TYPE('l::len2)
     *\<^sub>a (bk_assn TYPE('l))\<^sup>d \<rightarrow>\<^sub>a wide_slots_assn TYPE('l) \<times>\<^sub>a bk_assn TYPE('l)"
   unfolding PR_CONST_def wmake_arrays_def by sepref_solver
 
-
 context nested_word_ram
 begin
 
@@ -82,9 +81,6 @@ proof -
     apply (rule spec_bindK[OF pack])
     by (rule spec_retK) simp
 qed
-
-lemmas wmake_arrays_llvm =
-  llvm_costed_refinement[OF wmake_arrays_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] make_arrays_bound]
 
 end
 

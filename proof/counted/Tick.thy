@@ -100,12 +100,6 @@ lemma mag_update_le [simp]: "mag xs \<le> B \<Longrightarrow> mag x \<le> B \<Lo
 lemma mag_replicate_le [simp]: "mag x \<le> B \<Longrightarrow> mag (replicate n x) \<le> B"
   unfolding mag_list_le by simp
 
-lemma mag_take_le [simp]: "mag xs \<le> B \<Longrightarrow> mag (take n xs) \<le> B"
-  by (rule mag_subset[OF set_take_subset])
-
-lemma mag_drop_le [simp]: "mag xs \<le> B \<Longrightarrow> mag (drop n xs) \<le> B"
-  by (rule mag_subset[OF set_drop_subset])
-
 lemma mag_filter_le [simp]: "mag xs \<le> B \<Longrightarrow> mag (filter P xs) \<le> B"
   by (rule mag_subset) auto
 

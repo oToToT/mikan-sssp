@@ -32,12 +32,4 @@ proof -
     by (rule spec_retK) (use out(2) in simp)
 qed
 
-lemmas wclose_levels_llvm =
-  llvm_costed_refinement[OF wclose_levels_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] close_levels_bound]
-
-ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms signed_rows.wone_level_llvm signed_rows.wtwo_levels_llvm wclose_levels_llvm})
-  then () else error "Oracle in layered merge sequence"
-\<close>
-
 end

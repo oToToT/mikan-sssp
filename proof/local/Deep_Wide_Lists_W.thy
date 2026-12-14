@@ -140,9 +140,6 @@ proof -
     by (simp only: length_map; linarith)
 qed
 
-lemmas wwide_lists_llvm =
-  llvm_costed_refinement[OF wwide_lists_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wwide_lists_bound]
-
 abbreviation "sorted_core z \<equiv> sorted_list_of_set (fst (rcut z))"
 
 lemma cut_lists_length [simp]: "length (cut_lists zs) = 3*length zs"

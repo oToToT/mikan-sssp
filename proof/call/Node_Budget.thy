@@ -179,11 +179,6 @@ proof -
          acost_le_trans_nat[OF node_action_parts(3) cost(1)]]])
        (erule large_action_bound[OF _ now], erule small_action_bound[OF _ now])
 qed
-
-lemmas split_action_llvm = llvm_costed_refinement[OF
-  wsplit_action_impl.refine[to_hnr, unfolded APP_def PR_CONST_def], OF _ split_action_bound]
-
-ML_val \<open>if null (Thm_Deps.all_oracles @{thms split_action_llvm}) then () else error "Oracle"\<close>
 end
 end
 

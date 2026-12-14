@@ -97,7 +97,6 @@ lemma wregion_refine:
     (region_in_assn TYPE('l) )\<^sup>d \<rightarrow>\<^sub>a region_out_assn TYPE('l)"
   by (rule hfrefI) (simp only: keep_drop_sels PR_CONST_def; rule wregion_hnr[unfolded hn_ctxt_def])
 
-
 ML_val \<open>if null (Thm_Deps.all_oracles @{thms wregion_hnr wregion_unfold}) then () else error "Oracle"\<close>
 
 end

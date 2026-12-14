@@ -8,9 +8,6 @@ type_synonym wfinish_decode_in = "int list \<times> int list \<times> int list"
 type_synonym wfinish_decode_par = "nat \<times> nat \<times> int \<times> int \<times> int"
 type_synonym wfinish_decode_args = "nat \<times> nat \<times> int"
 
-abbreviation "wfinish_decode_in_assn TY \<equiv> mlab_assn TY \<times>\<^sub>a mlab_assn TY \<times>\<^sub>a mlab_assn TY"
-abbreviation "wfinish_decode_par_assn TY \<equiv> snat_assn' TY \<times>\<^sub>a snat_assn' TY \<times>\<^sub>a
-  sint_assn' TY \<times>\<^sub>a sint_assn' TY \<times>\<^sub>a sint_assn' TY"
 abbreviation "wfinish_decode_args_assn TY \<equiv> snat_assn' TY \<times>\<^sub>a snat_assn' TY \<times>\<^sub>a sint_assn' TY"
 
 definition wfinish_power :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> (int,ecost) nrest" where
@@ -323,12 +320,6 @@ definition wscale_ge ::
   "wscale_ge TY m xs lo = wfor TY 0 m (wscale_ge_at xs lo) True"
 
 sepref_register wscale_ge_at "wscale_ge TYPE('l::len2)"
-
-sepref_def wscale_ge_at_impl is "uncurry3 (PR_CONST wscale_ge_at)"
-  :: "(mlab_assn TYPE('l::len2))\<^sup>k *\<^sub>a (sint_assn' TYPE('l))\<^sup>k
-    *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a bool1_assn\<^sup>k \<rightarrow>\<^sub>a bool1_assn"
-  unfolding PR_CONST_def wscale_ge_at_def
-  by sepref
 
 sepref_def wscale_ge_impl is "uncurry2 (PR_CONST (wscale_ge TYPE('l::len2)))"
   :: "(snat_assn' TYPE('l))\<^sup>k *\<^sub>a (mlab_assn TYPE('l))\<^sup>k

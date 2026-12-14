@@ -168,8 +168,7 @@ proof -
 qed
 
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms witness_ram_llvm witness_width_log witness_fits
-      witness_instruction_bound reachable_cycle_report}) then ()
+  if null (Thm_Deps.all_oracles @{thms witness_ram_llvm witness_width_log witness_fits witness_instruction_bound reachable_cycle_report}) then ()
   else error "Oracle in the word RAM proof with a sized cycle witness"
 \<close>
 

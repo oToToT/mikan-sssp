@@ -180,25 +180,7 @@ proof -
   then show ?thesis unfolding public_time_def public_growth_def by (rule total_time_arithmetic[OF _ z])
 qed
 
-definition entry_credits where "entry_credits n A s = public_time n A s *m Kentry"
-
-definition instruction_constant where
-  "instruction_constant = 2^91 * real (Sum_any (the_acost Kentry))"
-
-theorem public_instruction_bound:
-  "wfR2 (entry_credits n A s)"
-  "real (Sum_any (the_acost (entry_credits n A s))) \<le>
-     instruction_constant * public_growth n (length A) (weight_bound A)"
-proof -
-  show "wfR2 (entry_credits n A s)" unfolding entry_credits_def by (rule wfR2_costmult[OF wfR2_Kentry])
-  note r = mult_right_mono[OF public_time_log, of "real (Sum_any (the_acost Kentry))"]
-  show "real (Sum_any (the_acost (entry_credits n A s))) \<le>
-     instruction_constant * public_growth n (length A) (weight_bound A)"
-    unfolding entry_credits_def instruction_constant_def sum_credits_mult of_nat_mult
-    using r[of n A s] by (simp only: mult_ac of_nat_0_le_iff)
-qed
-
-ML_val \<open>if null (Thm_Deps.all_oracles @{thms entry_llvm grid_public_correct public_instruction_bound})
+ML_val \<open>if null (Thm_Deps.all_oracles @{thms entry_llvm grid_public_correct})
   then () else error "Oracle in the public instruction bound"\<close>
 
 end

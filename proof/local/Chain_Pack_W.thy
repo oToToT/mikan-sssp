@@ -82,9 +82,6 @@ proof -
     by arith
 qed
 
-lemmas chain_pack_llvm =
-  llvm_costed_refinement[OF wchain_pack_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] chain_pack_bound]
-
 end
 
 end

@@ -53,12 +53,11 @@ lemma acost_le_refl: "(a :: ('c, 'd :: order) acost) \<le> a"
 
 text \<open>\<open>sc_solve\<close> only matches \<open>cost n x\<close> atoms. When both sides also carry the same
   symbolic summand, finish by AC-normalising and merging atoms of one currency.\<close>
-lemma enat_Suc0: "enat (Suc 0) = 1" by (simp add: one_enat_def)
 
 lemma enat_Suc_plus: "enat (Suc n) = enat n + 1" by (simp add: one_enat_def)
 
-lemmas sym_cost_simps = leq_sidecon_def add_ac cost_same_curr_add cost_same_curr_left_add
-  enat_Suc0 enat_Suc_plus enat_0 enat_numeral acost_le_refl
+lemmas sym_cost_simps =
+  leq_sidecon_def add_ac cost_same_curr_add cost_same_curr_left_add enat_Suc_plus enat_0 enat_numeral acost_le_refl
 
 lemma emb_leI: "P x \<Longrightarrow> t \<le> T \<Longrightarrow> Some t \<le> emb P T x"
   by (simp add: emb'_def)
@@ -269,10 +268,6 @@ subsection \<open>Constant operands\<close>
 text \<open>Check the common indices and divisors once. Returning a constant
   leaves every array in the surrounding frame unchanged.\<close>
 
-lemma solver_numerals:
-  "2 \<in> snats LENGTH(64)" "3 \<in> snats LENGTH(64)" "4 \<in> snats LENGTH(64)" "128 \<in> snats LENGTH(64)"
-  by (simp_all add: snats_def max_snat_def)
-
 lemma frame_constant:
   assumes "hn_refine \<box> c \<box> R a"
   shows "hn_refine G c G R a"
@@ -280,10 +275,6 @@ lemma frame_constant:
 
 lemmas solver_constants =
   frame_constant[OF hn_snat_0] frame_constant[OF hn_snat_1]
-  frame_constant[OF hn_snat_numeral[OF solver_numerals(1)]]
-  frame_constant[OF hn_snat_numeral[OF solver_numerals(2)]]
-  frame_constant[OF hn_snat_numeral[OF solver_numerals(3)]]
-  frame_constant[OF hn_snat_numeral[OF solver_numerals(4)]]
 
 subsection \<open>Tuple patterns\<close>
 

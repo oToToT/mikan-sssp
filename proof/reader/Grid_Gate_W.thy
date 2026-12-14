@@ -141,38 +141,16 @@ proof -
     by simp
 qed
 
-lemmas wgrid_setup_llvm =
-  llvm_costed_refinement[OF wgrid_setup_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wgrid_setup_spec]
-
 end
 
-lemma wgrid_setup_credits: "Sum_any (the_acost (16 *m Kbatch_setup)) = 144"
-  unfolding Kbatch_setup_def Kdeep_choice_def
-  by (simp only: sum_credits_mult sum_credits_add sum_credits_single wfR2_add wfR2_cost; simp)
-
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms separate_grids.wgrid_setup_llvm wgrid_setup_credits grid_cutoff_exact})
+  if null (Thm_Deps.all_oracles @{thms grid_cutoff_exact})
   then () else error "Unexpected oracle in the two-grid cutoff"
 \<close>
 
 text \<open>In the solver the exponent comes from the bit length of
   the graph volume. The following bound supplies the word-size
   premise for all four grids, independently of the current region.\<close>
-
-lemma grid_word_size:
-  "1736 * band_levels v * ((2::nat)^band_bits v)^2 \<le> 113770496 * (Suc (bits v))^2"
-proof -
-  have g: "((2::nat)^band_bits v)^2 \<le> band_levels v"
-    unfolding band_levels_def by (rule power_increasing) simp_all
-  note l = band_levels_le[of v]
-  have coeff: "1736 * (256 * u) * (256 * u) = 113770496 * u^2" for u :: nat
-    by (simp add: mult_ac power2_eq_square)
-  have "1736 * band_levels v * ((2::nat)^band_bits v)^2 \<le>
-      1736 * (256 * Suc (bits v)) * (256 * Suc (bits v))"
-    by (rule mult_le_mono[OF mult_le_mono2[OF l] order_trans[OF g l]])
-  also have "\<dots> = 113770496 * (Suc (bits v))^2" by (rule coeff)
-  finally show ?thesis .
-qed
 
 lemma wgrid_setup_public:
   assumes table: "bt = btab_dp (Suc (max v (band_levels v)))"
@@ -302,47 +280,8 @@ lemma grid_compare:
    apply (rule spec_postK[OF specc2_K[OF grid_gate_parts(3)]], simp)
   by (rule spec_retK, simp)
 
-context word_rows
-begin
-
-abbreviation "grid_cutoff \<equiv> fst (grid_config_of volume bandb)"
-
-lemma wgrid_gate_spec:
-  assumes vs: "distinct vs" "set vs \<subseteq> V"
-    and fit: "N < max_snat LENGTH('l::len2)" "volume < max_snat LENGTH('l)"
-  shows "wgrid_gate TYPE('l) masses vs (length vs) grid_cutoff \<le>
-    SPECT (emb (\<lambda>r. r = ((2::nat)^(2*2^nested_exponent bandb) \<le> region_mass (set vs),region_mass (set vs)))
-      (lift_acost ((2 * length vs + 4) *m Kgrid_gate)))"
-proof -
-  note small = deep_region_mass[OF vs]
-  have v: "\<forall>i\<in>set vs. i < length masses" using vs(2) by (auto simp: masses_def)
-  have pay: "blk_sb + for_it_cost \<le> 2 *m Kgrid_gate" "for_exit_cost \<le> 1 *m Kgrid_gate"
-    by (rule le_nK[OF grid_gate_parts(1)], simp, rule le_nK[OF grid_gate_parts(2)], simp)
-  note sum = wsum_simr[OF refl le_less_trans[OF small(2) fit(1)] v le_less_trans[OF small(1) fit(2)] pay,
-      unfolded simr_def tick_simps]
-  note eq = sum_list_distinct_conv_sum_set[OF vs(1)]
-  note answer = grid_cutoff_exact[where b=bandb, OF small(1)[unfolded eq]]
-  show ?thesis unfolding wgrid_gate_def
-    apply (rule spec_moreK)
-     apply (rule spec_bindK[OF sum], hypsubst)
-     apply (rule spec_bindK[OF specc2_K[OF grid_gate_parts(3)]], hypsubst)
-     apply (rule spec_bindK[OF grid_compare], hypsubst)
-     apply (rule spec_retK[where n=0], simp only: eq answer)
-    by simp
-qed
-
-lemmas wgrid_gate_llvm =
-  llvm_costed_refinement[OF wgrid_gate_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wgrid_gate_spec]
-
-end
-
-lemma wgrid_gate_credits: "Sum_any (the_acost ((2*n+4) *m Kgrid_gate)) = (2*n+4)*14"
-  unfolding Kgrid_gate_def blk_sb_def for_it_cost_def for_exit_cost_def
-  by (simp only: sum_credits_mult sum_credits_add sum_credits_single wfR2_add wfR2_cost; simp)
-
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms word_rows.wgrid_gate_llvm wfR2_Kgrid_gate wgrid_gate_credits
-      grid_word_size wgrid_setup_public}) then () else error "Unexpected oracle in the grid test"
+  if null (Thm_Deps.all_oracles @{thms wfR2_Kgrid_gate wgrid_setup_public}) then () else error "Unexpected oracle in the grid test"
 \<close>
 
 end

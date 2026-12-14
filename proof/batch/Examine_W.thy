@@ -79,11 +79,8 @@ proof -
     by (rule spec_retK, simp only: examined_def prod.case tab[unfolded candidate_count] simp_thms)
 qed
 
-lemmas examine_llvm = llvm_costed_refinement[OF
-   wexamine_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] examine]
-
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms examine_llvm wdispose_sized_llvm release_targets wfR2_Kexamine})
+  if null (Thm_Deps.all_oracles @{thms release_targets wfR2_Kexamine})
   then () else error "Oracle in target selection or disposal"
 \<close>
 

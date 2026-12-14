@@ -175,7 +175,6 @@ proof -
     by (rule B)
 qed
 
-
 lemma wtgi_filter_prefix:
   "i < length vs \<Longrightarrow> filter P (take (Suc i) vs) =
     (if P (vs ! i) then filter P (take i vs) @ [vs ! i] else filter P (take i vs))"
@@ -283,7 +282,6 @@ proof -
     by (rule F)
 qed
 
-
 definition Ktgi_filter :: "(char list, nat) acost" where "Ktgi_filter = 12 *m Ktgi0"
 
 lemma wfR2_Ktgi_filter: "wfR2 Ktgi_filter"
@@ -298,10 +296,6 @@ proof -
   show ?thesis unfolding simr_def tfilt_eq tick_simps Ktgi_filter_def costmult_assoc
     by (rule spec_weaken[OF wtgi_filter_spec[OF fit V] costmult_mono_left[OF B]])
 qed
-
-lemmas wtgi_filter_tfilt_llvm =
-  llvm_costed_refinement[OF wtgi_filter_impl.refine[to_hnr, unfolded APP_def PR_CONST_def]
-    wtgi_filter_tfilt_simr[unfolded simr_def]]
 
 lemma wtgi_at_spec:
   assumes j: "j < length cs" "cs ! j = Some (cp_child_of child)" "j < length ids"
@@ -429,42 +423,6 @@ proof -
     unfolding time cost by (rule bound)
 qed
 
-lemma wtgi_simr:
-  assumes "m = length srcs" "m < max_snat LENGTH('l::len2)"
-    "\<And>z. z \<in> set srcs \<Longrightarrow> length (fst z) < max_snat LENGTH('l)"
-    "\<And>z. z \<in> set srcs \<Longrightarrow> \<forall>v\<in>set (fst z). v < length mb"
-  shows "simr (\<lambda>x y. x = (cp_children_of srcs, map fst y, wtarget_rows y)) Ktgi
-    (ttgi srcs mb 0) (wtgi TYPE('l) m (cp_children_of srcs) mb)"
-  unfolding simr_def by (rule wtgi_spec[OF assms])
-
-lemma wtgi_srcs_simr:
-  assumes m: "m = length srcs" "m < max_snat LENGTH('l::len2)"
-    and N: "length mb = N" "N < max_snat LENGTH('l)"
-    and V: "\<forall>z\<in>set srcs. src_ok N z"
-  shows "simr (\<lambda>x y. x = (cp_children_of srcs, map fst y, wtarget_rows y)) Ktgi
-    (ttgi srcs mb 0) (wtgi TYPE('l) m (cp_children_of srcs) mb)"
-proof (rule wtgi_simr[OF m])
-  fix z assume "z \<in> set srcs"
-  then have z: "src_ok N z" using V by blast
-  show "length (fst z) < max_snat LENGTH('l)" by (rule le_less_trans[OF src_len[OF z] N(2)])
-  show "\<forall>v\<in>set (fst z). v < length mb" using z N(1) by (auto simp: src_ok_def)
-qed
-
-lemma wtgi_target_valid:
-  assumes D: "\<forall>z\<in>set srcs. distinct (fst z)"
-  shows "\<forall>t\<in>set (tval (ttgi srcs mb 0)). fst t < length srcs \<and> distinct (snd t) \<and>
-      set (snd t) \<subseteq> set (fst (srcs ! fst t))"
-proof
-  fix t assume "t \<in> set (tval (ttgi srcs mb 0))"
-  then obtain i where i: "i < length srcs" "t = (i, filter (\<lambda>v. mb ! v) (fst (srcs ! i)))"
-    by (auto simp: ttgi_eq)
-  have "distinct (fst (srcs ! i))" using i(1) D by simp
-  then show "fst t < length srcs \<and> distinct (snd t) \<and> set (snd t) \<subseteq> set (fst (srcs ! fst t))"
-    using i by simp
-qed
-
-lemmas wtgi_llvm = llvm_costed_refinement[OF wtgi_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wtgi_spec]
-
 subsection \<open>Preparing an inner Band restriction\<close>
 
 type_synonym wbinprep_out =
@@ -542,20 +500,6 @@ proof -
     unfolding tinner_prepare_def by (simp_all only: tick_simps M F)
 qed
 
-lemma tinner_prepare_bind:
-  fixes F :: "nat list \<Rightarrow> (nat \<times> nat list) list \<Rightarrow> bool list \<Rightarrow> 'a tick"
-  shows "do {
-     (Us,tg,mb2) \<leftarrow> tinner_prepare Ps srcs outs mb;
-     F Us tg mb2 } =
-   do {
-     mb1 \<leftarrow> tmark_none True outs mb;
-     Us \<leftarrow> tfilt (\<lambda>v. mb1 ! v) Ps;
-     tg \<leftarrow> ttgi srcs mb1 0;
-     mb2 \<leftarrow> tmark_none False outs mb1;
-     F Us tg mb2 }"
-  unfolding tinner_prepare_def
-  by (rule tick_eqI) (simp_all add: tmark_none_eq tfilt_eq ttgi_eq max.assoc max.left_commute max.commute)
-
 lemma wbinprep_simr:
   assumes np: "np = length Ps" "np < max_snat LENGTH('l::len2)" "\<forall>v\<in>set Ps. v < length mb"
     and m: "m = length srcs" "m < max_snat LENGTH('l)"
@@ -604,9 +548,6 @@ proof -
     apply (simp only: prod.case)
     by (rule spec_retK[where n=0]) (rule refl)
 qed
-
-lemmas wbinprep_llvm =
-  llvm_costed_refinement[OF wbinprep_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wbinprep_simr[unfolded simr_def]]
 
 lemma tinner_prepare_union:
   assumes P: "set Ps \<subseteq> {..<N}"
@@ -674,23 +615,6 @@ proof -
   have out': "\<forall>z\<in>set outs. set (snd z) \<subseteq> {..<N}" using out by blast
   note S = wbinprep_simr[OF size(1) np pv size(2) fit(2) src_n sv size(3) fit(3) out_n ov]
   show ?thesis using S unfolding simr_def tinner_prepare_union[OF ps(2) src' out'] .
-qed
-
-lemma tinner_prepare_target_valid:
-  fixes Ps :: "nat list" and outs :: "(nat option \<times> nat list) list" and mb :: "bool list"
-  assumes src: "\<forall>z\<in>set srcs. src_ok N z"
-  defines "tg \<equiv> fst (snd (tval (tinner_prepare Ps srcs outs mb)))"
-  shows "length tg = length srcs"
-    "\<forall>t\<in>set tg. fst t < length srcs \<and> distinct (snd t) \<and>
-        set (snd t) \<subseteq> set (fst (srcs ! fst t))"
-proof -
-  have E: "tg = tval (ttgi srcs (mark_none True outs mb) 0)"
-    by (simp only: tg_def tinner_prepare_parts fst_conv snd_conv)
-  show "length tg = length srcs" unfolding E ttgi_eq tick_simps by simp
-  have D: "\<forall>z\<in>set srcs. distinct (fst z)" using src by (simp add: src_ok_def)
-  show "\<forall>t\<in>set tg. fst t < length srcs \<and> distinct (snd t) \<and>
-        set (snd t) \<subseteq> set (fst (srcs ! fst t))"
-    unfolding E by (rule wtgi_target_valid[OF D])
 qed
 
 end

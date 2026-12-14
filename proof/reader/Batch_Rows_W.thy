@@ -119,13 +119,10 @@ qed
 
 lemmas wseed_install_result = wseed_install_overwrite[where old="Suc count"]
 
-lemmas wseed_install_llvm =
-  llvm_costed_refinement[OF wseed_install_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wseed_install_result]
-
 end
 
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms seed_rows.wseed_install_llvm wfR2_Kseed_install seed_install_mag})
+  if null (Thm_Deps.all_oracles @{thms wfR2_Kseed_install})
   then () else error "Unexpected oracle in the LLVM source-row update"
 \<close>
 
@@ -172,9 +169,6 @@ proof -
     apply (simp only: prod.case)
     by (rule spec_retK, rule refl)
 qed
-
-lemmas wseed_rows_llvm =
-  llvm_costed_refinement[OF wseed_rows_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] change_sources]
 
 end
 

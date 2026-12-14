@@ -163,12 +163,8 @@ proof (rule simrI)
     by (rule costmult_mono_left) (use m(1) in simp)
 qed
 
-lemmas wpub_weight_llvm =
-  llvm_costed_refinement[OF wpub_weight_impl.refine[to_hnr, unfolded APP_def PR_CONST_def]
-    wpub_weight_simr[unfolded simr_def]]
-
 lemmas [public_word_checks] =
-  wpub_weight_simr wpub_weight_llvm
+  wpub_weight_simr
 
 section \<open>Mass and volume of the compact CSR graph\<close>
 
@@ -339,14 +335,7 @@ proof -
     by (rule spec_moreK[OF X]) presburger
 qed
 
-lemmas wpub_vol_llvm =
-  llvm_costed_refinement[OF wpub_vol_impl.refine[to_hnr, unfolded APP_def PR_CONST_def]
-    wpub_vol_simr[unfolded simr_def]]
-
-lemma wfR2_wpub_vol: "wfR2 (3 *m Kpub_vol)"
-  by (rule wfR2_costmult[OF wfR2_Kpub_vol])
-
 lemmas [public_word_checks] =
-  tpub_vol_array tpub_vol_time wpub_vol_simr wpub_vol_llvm wfR2_wpub_vol
+  tpub_vol_array tpub_vol_time wpub_vol_simr
 
 end

@@ -191,9 +191,6 @@ proof -
     by (rule spec_bindK[OF alloc], hypsubst, rule loop[unfolded full eq])
 qed
 
-lemmas wtable_llvm =
-  llvm_costed_refinement[OF wtable_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] table_bound]
-
 end
 
 abbreviation "pair_fields (rs::candidate_row list) \<equiv> map (\<lambda>r0. (set (fst (snd r0)),snd (snd r0))) rs"

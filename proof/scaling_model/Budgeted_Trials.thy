@@ -113,24 +113,9 @@ proof -
   then show ?thesis using run by (auto simp: binv_def)
 qed
 
-lemma queue_search_marks:
-  assumes "queue_search s = Some z" "marks_le s"
-  shows "marks_le z"
-  using while_option_rule[of marks_le "\<lambda>s. \<not> bdone s" queue_step s z] assms bstep_marks
-  by auto
-
 end
 
 subsection \<open>Producing the residual divider's traces with a graph search\<close>
-
-lemma oriented_ball_subgraph:
-  "U\<subseteq>P \<Longrightarrow> oriented_ball E c U s out r\<subseteq>oriented_ball E c P s out r"
-proof -
-  assume sub: "U\<subseteq>P"
-  have mono: "clock_reach E c P s out v t" if "clock_reach E c U s out v t" for v t
-    using that by induction (blast intro: clock_reach.intros dest: subsetD[OF sub])+
-  show ?thesis unfolding oriented_ball_def using mono sub by blast
-qed
 
 locale trace_divider = G: recursion V "(!) mass" L
   for V :: "nat set" and mass L +

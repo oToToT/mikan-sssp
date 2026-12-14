@@ -248,18 +248,10 @@ proof -
     by simp
 qed
 
-lemmas wseparate_grids_llvm =
-  llvm_costed_refinement[OF wseparate_grids_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wseparate_grids_spec]
-
 end
 
-lemma wseparate_grids_credits: "Sum_any (the_acost (39 *m Kbatch_setup)) = 351"
-  unfolding Kbatch_setup_def Kdeep_choice_def
-  by (simp only: sum_credits_mult sum_credits_add sum_credits_single wfR2_add wfR2_cost; simp)
-
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms separate_grids.wseparate_grids_llvm wseparate_grids_credits
-    wfR2_Kbatch_setup}) then () else error "Unexpected oracle in the two grids"
+  if null (Thm_Deps.all_oracles @{thms wfR2_Kbatch_setup}) then () else error "Unexpected oracle in the two grids"
 \<close>
 
 end

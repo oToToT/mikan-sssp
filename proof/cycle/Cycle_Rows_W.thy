@@ -126,9 +126,6 @@ proof -
     nres_bind_right_identity f_nres_bind_right_identity by (rule spec_bindK[OF a], rule b, assumption)
 qed
 
-lemmas cycle_ids_llvm = llvm_costed_refinement[OF
-  wcycle_ids_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] cycle_ids_bound]
-
 end
 
 end

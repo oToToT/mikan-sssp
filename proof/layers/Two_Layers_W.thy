@@ -69,8 +69,5 @@ proof -
     by (rule spec_weaken[OF up costmult_mono_right[OF two_levels_parts(3)]], assumption)
 qed
 
-lemmas wtwo_levels_llvm =
-  llvm_costed_refinement[OF wtwo_levels_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] two_levels_bound]
-
 end
 end

@@ -4,32 +4,6 @@ theory Front_RAM
 begin
 hide_const (open) Correctness.cost
 
-lemma mag_hd_le [simp]: "mag xs \<le> B \<Longrightarrow> xs \<noteq> [] \<Longrightarrow> mag (hd xs) \<le> B"
-  unfolding mag_list_le by simp
-
-lemma mag_tl_le [simp]: "mag xs \<le> B \<Longrightarrow> mag (tl xs) \<le> B"
-  by (cases xs) simp_all
-
-lemma mag_butlast_le [simp]: "mag xs \<le> B \<Longrightarrow> mag (butlast xs) \<le> B"
-  unfolding mag_list_le by (auto dest: in_set_butlastD)
-
-lemma mag_map_le: "(\<And>x. x \<in> set xs \<Longrightarrow> mag (f x) \<le> B) \<Longrightarrow> mag (map f xs) \<le> B"
-  unfolding mag_list_le by simp
-
-lemma mag_concat_le: "(\<And>x. x \<in> set xss \<Longrightarrow> mag x \<le> B) \<Longrightarrow> mag (concat xss) \<le> B"
-  unfolding mag_list_le by auto
-
-lemma mag_upt_le: "j \<le> Suc B \<Longrightarrow> mag [i..<j] \<le> B"
-  unfolding mag_list_le by auto
-
-lemma mag_zip_le: "mag xs \<le> B \<Longrightarrow> mag ys \<le> B \<Longrightarrow> mag (zip xs ys) \<le> B"
-proof (induction xs arbitrary: ys)
-  case (Cons x xs) then show ?case by (cases ys) simp_all
-qed simp
-
-lemma mag_nat_list_le: "mag (xs :: nat list) \<le> B \<longleftrightarrow> (\<forall>x\<in>set xs. x \<le> B)"
-  by (simp add: mag_list_le)
-
 function tupt :: "nat \<Rightarrow> (nat \<Rightarrow> 'b::mag) \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> 'b list tick" where
   "tupt c g i n = (if i < n then do { y \<leftarrow> step c (g i); ys \<leftarrow> tupt c g (Suc i) n; step 1 (y # ys) }
      else step 1 [])"
@@ -61,9 +35,6 @@ lemma tall_eq: "tall c P xs = step (c * length xs + 1) (list_all P xs)"
 primrec trev :: "nat \<Rightarrow> 'a::mag list \<Rightarrow> 'a list \<Rightarrow> 'a list tick" where
   "trev c [] acc = step 1 acc"
 | "trev c (x # xs) acc = do { a \<leftarrow> step c (x # acc); trev c xs a }"
-
-lemma trev_eq: "trev c xs acc = step (c * length xs + 1) (rev xs @ acc)"
-  by (induction xs arbitrary: acc) (rule tick_eqI; simp add: max.left_commute max.commute)+
 
 text \<open>A fold stores its intermediate states; \<open>fmid\<close> is the largest number among them.\<close>
 
@@ -388,7 +359,6 @@ proof -
     "dfs_meas adj (rdfs_step adj s) < dfs_meas adj s" by simp_all
 qed
 
-
 lemma heads_count: "(\<Sum>v<n. length (heads v)) = length es"
 proof -
   have "length (heads v) = length (filter (\<lambda>e. fst e = v) es)" for v
@@ -456,7 +426,6 @@ proof -
     show "\<And>v. v < n \<Longrightarrow> mk ! v \<longleftrightarrow> v \<in> set seen" using oks s' by (simp add: dfs_ok_def)
   qed (rule tt)
 qed
-
 
 end
 

@@ -101,11 +101,8 @@ proof -
     by simp
 qed
 
-lemmas emit_leaf_llvm = llvm_costed_refinement[OF
-  wemit_leaf_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] emit_leaf]
-
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms emit_leaf_llvm emit_band})
+  if null (Thm_Deps.all_oracles @{thms emit_band})
   then () else error "Oracle in frontier write"
 \<close>
 

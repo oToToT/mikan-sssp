@@ -27,7 +27,6 @@ lemma ll_ashr_sint_hfref[sepref_fr_rules]:
 
 type_synonym wscale_inputs = "int list \<times> nat list \<times> nat list \<times> int list"
 type_synonym wscale_params = "int \<times> nat \<times> int"
-abbreviation "wscale_inputs_assn l \<equiv> mlab_assn l \<times>\<^sub>a mnat_assn l \<times>\<^sub>a mnat_assn l \<times>\<^sub>a mlab_assn l"
 abbreviation "wscale_params_assn l \<equiv> sint_assn' l \<times>\<^sub>a snat_assn' l \<times>\<^sub>a sint_assn' l"
 
 definition wscale_cost_at ::
@@ -67,27 +66,6 @@ definition wscale_costs ::
     wfor TY 0 m (wscale_cost_write TY dat p) a }"
 
 sepref_register "wscale_cost_at TYPE('l::len2)" "wscale_cost_write TYPE('l::len2)" "wscale_costs TYPE('l::len2)"
-
-sepref_def wscale_cost_at_impl is "uncurry2 (PR_CONST (wscale_cost_at TYPE('l::len2)))"
-  :: "(wscale_inputs_assn TYPE('l))\<^sup>k *\<^sub>a (wscale_params_assn TYPE('l))\<^sup>k
-     *\<^sub>a (snat_assn' TYPE('l))\<^sup>k \<rightarrow>\<^sub>a sint_assn' TYPE('l)"
-  unfolding PR_CONST_def wscale_cost_at_def
-  apply (annot_sint_const "TYPE('l)")
-  by sepref
-
-sepref_def wscale_cost_write_impl is "uncurry3 (PR_CONST (wscale_cost_write TYPE('l::len2)))"
-  :: "(wscale_inputs_assn TYPE('l))\<^sup>k *\<^sub>a (wscale_params_assn TYPE('l))\<^sup>k
-     *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (mlab_assn TYPE('l))\<^sup>d \<rightarrow>\<^sub>a mlab_assn TYPE('l)"
-  unfolding PR_CONST_def wscale_cost_write_def
-  by sepref
-
-sepref_def wscale_costs_impl is "uncurry2 (PR_CONST (wscale_costs TYPE('l::len2)))"
-  :: "(wscale_inputs_assn TYPE('l))\<^sup>k *\<^sub>a (wscale_params_assn TYPE('l))\<^sup>k
-     *\<^sub>a (snat_assn' TYPE('l))\<^sup>k \<rightarrow>\<^sub>a mlab_assn TYPE('l)"
-  unfolding PR_CONST_def wscale_costs_def wfor_def
-  apply (rewrite at "mop_array_new _ (\<hole>) _" fold_sint(1))
-  apply (annot_snat_const "TYPE('l)")
-  by sepref
 
 definition wscale_cap_value ::
   "wscale_inputs \<Rightarrow> wscale_params \<Rightarrow> nat \<Rightarrow> int" where
@@ -228,14 +206,6 @@ proof -
     by (rule spec_moreK[OF X]) presburger
 qed
 
-lemmas wscale_cost_at_llvm =
-  llvm_costed_refinement[OF wscale_cost_at_impl.refine[to_hnr, unfolded APP_def PR_CONST_def]
-    wscale_cost_at_spec]
-
-lemmas wscale_costs_llvm =
-  llvm_costed_refinement[OF wscale_costs_impl.refine[to_hnr, unfolded APP_def PR_CONST_def]
-    wscale_costs_simr[unfolded simr_def]]
-
 lemma wfR2_wscale_costs: "wfR2 (2 *m Kscale_edge)"
   by (rule wfR2_costmult[OF wfR2_Kscale_edge])
 
@@ -346,10 +316,6 @@ proof -
   show ?thesis unfolding simr_def tick_simps costmult_assoc
     by (rule spec_moreK[OF X]) presburger
 qed
-
-lemmas wscale_price_llvm =
-  llvm_costed_refinement[OF wscale_price_impl.refine[to_hnr, unfolded APP_def PR_CONST_def]
-    wscale_price_simr[unfolded simr_def]]
 
 lemma wfR2_wscale_price: "wfR2 (2 *m Kscale_price)"
   by (rule wfR2_costmult[OF wfR2_Kscale_price])

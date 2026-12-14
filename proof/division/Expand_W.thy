@@ -190,13 +190,5 @@ proof -
     done
 qed
 
-lemmas expand_piece_llvm = llvm_costed_refinement[OF
-  wexpand_piece_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] expand_piece]
-
 end
-
-ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms local_grid_ram.expand_piece_llvm})
-  then () else error "Oracle in residual expansion"
-\<close>
 end

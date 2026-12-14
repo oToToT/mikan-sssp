@@ -672,8 +672,6 @@ lemma wheap_pop_spec:
 lemma cost_le_scale: "a \<le> k * b \<Longrightarrow> cost x a \<le> k *m cost x (b :: nat)"
   by (auto simp: costmult_def cost_def less_eq_acost_def zero_acost_def)
 
-lemmas costmult_assoc_nat = costmult_assoc
-
 lemma push_cost_scale: "push_cost c \<le> (floor_log c + 1) *m push_cost 0"
   unfolding push_cost_def costmult_add_distrib
   by (intro acost_add_mono_nat acost_le_scale) (simp_all add: acost_le_refl)
@@ -696,7 +694,6 @@ sepref_def wheap_push_impl is "uncurry4 (PR_CONST (wheap_push TYPE('l::len2)))"
   unfolding PR_CONST_def wheap_push_def sift_up_prog_def heap_swap_def
   apply (annot_snat_const "TYPE('l)")
   by sepref
-
 
 sepref_def wheap_pop_impl is "uncurry2 (PR_CONST (wheap_pop TYPE('l::len2)))"
   :: "(array_assn (wkey_assn :: _ \<Rightarrow> 'l word \<Rightarrow> _))\<^sup>d *\<^sub>a (array_assn (wid_assn :: _ \<Rightarrow> 'l word \<Rightarrow> _))\<^sup>d

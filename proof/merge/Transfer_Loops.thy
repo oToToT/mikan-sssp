@@ -18,28 +18,11 @@ qed
 lemma mag_min_le: "mag (min (a::int) b) \<le> max (mag a) (mag b)"
   by (simp add: min_def)
 
-lemma mag_hd_le [simp]: "mag xs \<le> B \<Longrightarrow> xs \<noteq> [] \<Longrightarrow> mag (hd xs) \<le> B"
-  unfolding mag_list_le by simp
-
 lemma mag_tl_le [simp]: "mag xs \<le> B \<Longrightarrow> mag (tl xs) \<le> B"
   by (cases xs) simp_all
 
-lemma mag_butlast_le [simp]: "mag xs \<le> B \<Longrightarrow> mag (butlast xs) \<le> B"
-  unfolding mag_list_le by (auto dest: in_set_butlastD)
-
 lemma mag_map_le: "(\<And>x. x \<in> set xs \<Longrightarrow> mag (f x) \<le> B) \<Longrightarrow> mag (map f xs) \<le> B"
   unfolding mag_list_le by simp
-
-lemma mag_concat_le: "(\<And>x. x \<in> set xss \<Longrightarrow> mag x \<le> B) \<Longrightarrow> mag (concat xss) \<le> B"
-  unfolding mag_list_le by auto
-
-lemma mag_upt_le: "j \<le> Suc B \<Longrightarrow> mag [i..<j] \<le> B"
-  unfolding mag_list_le by auto
-
-lemma mag_zip_le: "mag xs \<le> B \<Longrightarrow> mag ys \<le> B \<Longrightarrow> mag (zip xs ys) \<le> B"
-proof (induction xs arbitrary: ys)
-  case (Cons x xs) then show ?case by (cases ys) simp_all
-qed simp
 
 lemma mag_nat_list_le: "mag (xs :: nat list) \<le> B \<longleftrightarrow> (\<forall>x\<in>set xs. x \<le> B)"
   by (simp add: mag_list_le)
@@ -69,15 +52,9 @@ primrec tsum :: "nat \<Rightarrow> ('a \<Rightarrow> nat) \<Rightarrow> 'a list 
   "tsum c g [] a = step 1 a"
 | "tsum c g (x # xs) a = do { a' \<leftarrow> step c (a + g x); tsum c g xs a' }"
 
-lemma tsum_eq: "tsum c g xs a = step (c * length xs + 1) (a + sum_list (map g xs))"
-  by (induction xs arbitrary: a) (rule tick_eqI; simp add: add.assoc)+
-
 primrec tall :: "nat \<Rightarrow> ('a \<Rightarrow> bool) \<Rightarrow> 'a list \<Rightarrow> bool tick" where
   "tall c P [] = step 1 True"
 | "tall c P (x # xs) = do { b \<leftarrow> step c (P x); r \<leftarrow> tall c P xs; step 0 (b \<and> r) }"
-
-lemma tall_eq: "tall c P xs = step (c * length xs + 1) (list_all P xs)"
-  by (induction xs) (rule tick_eqI; simp)+
 
 function texr :: "nat \<Rightarrow> (nat \<Rightarrow> bool) \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> bool tick" where
   "texr c P i n = (if i < n then do { b \<leftarrow> step c (P i); r \<leftarrow> texr c P (Suc i) n; step 0 (b \<or> r) }
@@ -137,16 +114,5 @@ next
     using IH that l(3) Cons.prems(1) by (cases "u = v") simp_all
   then show ?case using IH by simp
 qed
-
-lemma tbind_magI: "tmag m \<le> B \<Longrightarrow> tmag (f (tval m)) \<le> B \<Longrightarrow> tmag (tbind m f) \<le> B" by simp
-lemma step_magI: "mag x \<le> B \<Longrightarrow> tmag (step n x) \<le> B" by simp
-lemma tret_magI: "mag x \<le> B \<Longrightarrow> tmag (tret x) \<le> B" by simp
-
-lemma push_mag: "mag ((a :: 'a::mag list list)[v := x # a ! v]) \<le> max (mag a) (mag x)"
-proof (cases "v < length a")
-  case True
-  have "mag (a ! v) \<le> mag a" using True by (simp add: mag_list_elem)
-  then show ?thesis using mag_update_le[of a "max (mag a) (mag x)" "x # a ! v" v] by simp
-qed simp
 
 end

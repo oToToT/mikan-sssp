@@ -7,10 +7,6 @@ definition cycle_witness :: "arc list \<Rightarrow> nat \<Rightarrow> arc list \
   "cycle_witness A s zs \<longleftrightarrow> (\<exists>v. reachable A s v \<and> is_arc_walk A v zs v \<and>
        walk_weight zs < 0 \<and> distinct (targets zs))"
 
-lemma cycle_witness_sound:
-  "cycle_witness A s zs \<Longrightarrow> reachable_negative_cycle A s"
-  unfolding cycle_witness_def reachable_negative_cycle_def by blast
-
 definition restore_arc :: "nat list \<Rightarrow> arc \<Rightarrow> arc" where
   "restore_arc ns x = (ns!fst x,ns!fst (snd x),snd (snd x))"
 

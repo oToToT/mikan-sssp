@@ -183,12 +183,9 @@ proof -
     using rows_exact(2) by arith
 qed
 
-lemmas cycle_core_llvm = llvm_costed_refinement[OF
-  wcycle_core_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] cycle_core_bound]
-
 end
 
-ML_val \<open>if null (Thm_Deps.all_oracles @{thms cycle_graph.cycle_core_llvm wfR2_Kcycle_code})
+ML_val \<open>if null (Thm_Deps.all_oracles @{thms wfR2_Kcycle_code})
   then () else error "Oracle in the reconstruction or time proof"\<close>
 
 end

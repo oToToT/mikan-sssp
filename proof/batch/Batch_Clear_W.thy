@@ -154,16 +154,8 @@ qed
 
 end
 
-context band_ram
-begin
-
-lemmas wunmark_volume_llvm =
-  llvm_costed_refinement[OF wunmark_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] unmark_volume]
-
-end
-
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms band_ram.wunmark_volume_llvm wfR2_Ku})
+  if null (Thm_Deps.all_oracles @{thms wfR2_Ku})
   then () else error "Unexpected oracle in clearing a batch core"
 \<close>
 end

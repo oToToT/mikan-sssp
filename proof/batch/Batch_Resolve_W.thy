@@ -35,7 +35,6 @@ sepref_def wresolve_impl is "uncurry11 (PR_CONST (wresolve TYPE('l::len2)))"
   apply (annot_snat_const "TYPE('l)")
   by sepref_solver
 
-
 definition Kresolve :: "(char list,nat) acost" where "Kresolve = Kouter_drop + Ksurvivors + Koutcome"
 
 lemma wfR2_Kresolve: "wfR2 Kresolve"
@@ -139,9 +138,6 @@ proof -
       by (rule spec_retK, rule rejection[OF no], assumption)
     done
 qed
-
-lemmas wresolve_llvm =
-  llvm_costed_refinement[OF wresolve_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] resolve_bound]
 
 end
 

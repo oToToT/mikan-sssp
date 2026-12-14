@@ -122,7 +122,6 @@ proof -
   show ?thesis unfolding wclear_targets_def using clear by (simp only: comp_def map_map length_map)
 qed
 
-
 definition wdispose_sized :: "'l::len2 itself \<Rightarrow> wsized_node \<Rightarrow> (unit,ecost) nrest" where
   "wdispose_sized TY x = (case x of (nk,no,ks,t,bi,os,v,bo) \<Rightarrow> doN {
      wrelease TY (\<lambda>(vs,e). vforget vs) 0 nk ks;
@@ -178,9 +177,6 @@ proof -
   note no = tbl(3)
   show ?thesis unfolding x by (rule spec_moreK[OF dispose_filled[OF full]]) (use fit nk no in arith)+
 qed
-
-lemmas wdispose_sized_llvm = llvm_costed_refinement[OF
-  wdispose_sized_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] discard_division]
 
 end
 end

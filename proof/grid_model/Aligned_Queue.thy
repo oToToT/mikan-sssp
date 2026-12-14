@@ -379,8 +379,7 @@ lemma aqreset_spec:
   by (simp add: aqrep_def qmask_def)
 
 ML \<open>
-  if null (Thm_Deps.all_oracles @{thms arrival_window qmask_first qphase_step
-      aqinit_spec aqlive_spec aqpush_spec aqpop_spec aqreset_spec})
+  if null (Thm_Deps.all_oracles @{thms arrival_window qmask_first qphase_step aqinit_spec aqlive_spec aqpush_spec aqpop_spec aqreset_spec})
   then () else error "Unexpected oracle in the aligned queue"
 \<close>
 

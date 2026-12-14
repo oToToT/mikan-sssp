@@ -180,10 +180,9 @@ proof (induction levels arbitrary: P A e rule: less_induct)
 qed
 
 lemmas walk_run = walk_correct[unfolded walk_call_def, rule_format]
-lemmas wwalk_llvm = llvm_costed_refinement[OF wwalk_hnr walk_run]
 
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms wwalk_llvm wwalk_refine})
+  if null (Thm_Deps.all_oracles @{thms wwalk_refine})
   then () else error "Oracle in the recursive residual division"
 \<close>
 

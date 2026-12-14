@@ -13,12 +13,6 @@ abbreviation "wcut_buffer_assn TY \<equiv> wbcw TY \<times>\<^sub>a eoarray_assn
 definition peel_of :: "bool \<Rightarrow> wstored \<Rightarrow> wcut" where
   "peel_of mid t = (case t of (out,ps,v,u) \<Rightarrow> (out,ps,if mid then u else v))"
 
-lemma peel_dir[simp]: "fst (peel_of mid t) = fst t"
-  by (cases t) (simp add: peel_of_def)
-
-lemma peel_pts[simp]: "fst (snd (peel_of mid t)) = fst (snd t)"
-  by (cases t) (simp add: peel_of_def)
-
 definition Kwide_pass :: "(char list,nat) acost" where
   "Kwide_pass = Ktarget_ops + Ku"
 

@@ -430,48 +430,7 @@ proof -
   qed
 qed
 
-lemma wcert_scan_layout:
-  "fst (tval (tscan b es h sn ta)) \<le> h \<and>
-   length (fst (snd (tval (tscan b es h sn ta)))) = length sn \<and>
-   length (snd (snd (tval (tscan b es h sn ta)))) = length ta"
-proof (induction es arbitrary: h sn ta)
-  case Nil then show ?case by simp
-next
-  case (Cons e es)
-  show ?case
-  proof (cases "0<h")
-    case False then have "h=0" by simp
-    then show ?thesis by (simp only: tscan_stop fst_conv snd_conv le_refl)
-  next
-    case True
-    let ?r = "wcert_model_at b e (h,sn,ta)"
-    have hp: "0<fst (h,sn,ta)" using True by simp
-    note T = wcert_counted_at(1)[OF hp, of b e es, unfolded fst_conv snd_conv]
-    note I = Cons.IH[of "fst ?r" "fst (snd ?r)" "snd (snd ?r)"]
-    note W = wcert_model_bounds[of b e "(h,sn,ta)", unfolded fst_conv snd_conv]
-    show ?thesis unfolding T using I W by auto
-  qed
-qed
-
-lemma wpub_cert_layout:
-  "fst (tval (tcert n h es)) \<le> h"
-  "length (fst (snd (tval (tcert n h es)))) = n"
-  "length (snd (snd (tval (tcert n h es)))) = n"
-  using wcert_scan_layout[of h es h "(replicate n False)[0:=True]" "replicate n 0"]
-  unfolding tcert_flat by simp_all
-
-lemmas wcert_scan_llvm =
-  llvm_costed_refinement[OF wcert_scan_impl.refine[to_hnr, unfolded APP_def PR_CONST_def]
-    wcert_scan_simr[unfolded simr_def]]
-
-lemmas wpub_cert_llvm =
-  llvm_costed_refinement[OF wpub_cert_impl.refine[to_hnr, unfolded APP_def PR_CONST_def]
-    wpub_cert_simr[unfolded simr_def]]
-
-lemma wfR2_wpub_cert: "wfR2 (5 *m Kpub_cert)"
-  by (rule wfR2_costmult[OF wfR2_Kpub_cert])
-
 lemmas [public_word_checks] =
-  wcert_scan_simr wcert_scan_llvm wpub_cert_simr wpub_cert_llvm wfR2_wpub_cert wpub_cert_layout
+  wcert_scan_simr wpub_cert_simr
 
 end

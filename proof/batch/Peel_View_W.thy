@@ -74,7 +74,6 @@ lemma view_empty:
   unfolding mop_dempty_def by (rule spec_oneK[OF order_refl], rule acost_le_trans_nat[OF _ filter_view])
     (unfold Kwide_filter_def, rule acost_le_add_left)
 
-
 context vseed_rows
 begin
 
@@ -172,9 +171,6 @@ proof -
     subgoal by (rule seed_light_spec[OF ok _ b C fit], simp only: choice if_False)
     done
 qed
-
-lemmas view_llvm = llvm_costed_refinement[OF
-  wseed_view_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] view_spec]
 
 end
 end

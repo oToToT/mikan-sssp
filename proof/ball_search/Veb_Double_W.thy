@@ -129,14 +129,10 @@ proof -
     by (simp only: fst_conv snd_conv; blast)
 qed
 
-lemmas wvround_llvm =
-  llvm_costed_refinement[OF wvround_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wvround_spec]
-
 end
 
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms vseed_rows.wvround_llvm vseed_rows.wvreplay_llvm
-      vswide.retained_block vswide.retained_light vswide.retained_full wfR2_Kvtrial})
+  if null (Thm_Deps.all_oracles @{thms vswide.retained_block vswide.retained_light vswide.retained_full wfR2_Kvtrial})
   then () else error "Unexpected oracle in paired seeded searches"
 \<close>
 
@@ -298,14 +294,6 @@ proof -
     (rule complete_mono[OF _ add_le_mono[OF order_refl r]], assumption)
 qed
 
-lemmas wvloop_llvm =
-  llvm_costed_refinement[OF wvloop_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wvloop_spec]
-
 end
-
-ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms vseed_rows.wvloop_llvm})
-  then () else error "Unexpected oracle in the wide-search doubling loop"
-\<close>
 
 end

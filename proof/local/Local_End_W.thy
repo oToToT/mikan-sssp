@@ -150,9 +150,6 @@ proof -
     done
 qed
 
-lemmas wvend_llvm = llvm_costed_refinement[
-  OF wvend_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wvend_spec]
-
 end
 
 end

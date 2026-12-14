@@ -127,9 +127,6 @@ proof -
     using lp by (simp only: sum_list_triv length_upt diff_zero mult.commute of_nat_id)
 qed
 
-lemmas probe_loop_llvm = llvm_costed_refinement[OF
-  wprobe_loop_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] probe_loop_bound]
-
 end
 
 definition wthreshold_plan :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> (nat \<times> int \<times> int,ecost) nrest" where

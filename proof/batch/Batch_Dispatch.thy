@@ -63,26 +63,6 @@ proof -
     by (rule paired[OF grouped_other[OF X inv M e ord]])
 qed
 
-theorem skip_wide_slot:
-  assumes idx: "dispatch_index X i"
-  shows "i < length (wide_kids X)" "wide_kids X ! i = (rest_set X,d)"
-    "grid_requests X Gr.en = grid_inner_requests X Gr.en @
-       take i (wide_kids X) @ drop (Suc i) (wide_kids X)"
-proof -
-  obtain ls rs where i: "length ls = i" and ks: "wide_kids X = ls @ (rest_set X,d) # rs"
-    and excl: "\<forall>z\<in>set (ls@rs). fst z \<noteq> rest_set X" using idx unfolding dispatch_index_def by blast
-  have U: "node_domain (grid_inner X Gr.en) = rest_set X"
-    by (cases "grid_end X Gr.en")
-      (simp_all add: grid_inner_def cap_node_def Wide.thin_node_def deep_band_node_def)
-  show "i < length (wide_kids X)" "wide_kids X ! i = (rest_set X,d)" by (simp_all add: ks i[symmetric])
-  have f: "filter (\<lambda>z. fst z \<noteq> rest_set X) ls = ls" "filter (\<lambda>z. fst z \<noteq> rest_set X) rs = rs"
-    by (rule filter_True, use excl in auto)+
-  show "grid_requests X Gr.en = grid_inner_requests X Gr.en @ take i (wide_kids X) @ drop (Suc i) (wide_kids X)"
-    apply (subst grid_shape_def)
-    apply (subst deep_requests.simps(2))
-    unfolding ks U i[symmetric] by (simp add: f)
-qed
-
 end
 
 end

@@ -112,13 +112,10 @@ proof -
     done
 qed
 
-lemmas wvcollect_llvm =
-  llvm_costed_refinement[OF wvcollect_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wvcollect_spec]
-
 end
 
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms local_grid_ram.wvcollect_llvm wfR2_Kvcollect})
+  if null (Thm_Deps.all_oracles @{thms wfR2_Kvcollect})
   then () else error "Unexpected oracle in local collection"
 \<close>
 

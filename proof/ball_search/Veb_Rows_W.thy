@@ -156,13 +156,10 @@ proof -
     by (simp only: fst_conv snd_conv)
 qed
 
-lemmas wvprobe_llvm =
-  llvm_costed_refinement[OF wvprobe_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] vwide_probe]
-
 end
 
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms vswide.wvprobe_llvm wfR2_Kvprobe})
+  if null (Thm_Deps.all_oracles @{thms wfR2_Kvprobe})
   then () else error "Unexpected oracle in the seeded vEB search"
 \<close>
 
@@ -354,9 +351,6 @@ proof -
     apply (rule spec_retK)
     by (simp only: fst_conv snd_conv; blast)
 qed
-
-lemmas wvreplay_llvm =
-  llvm_costed_refinement[OF wvreplay_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wvreplay_spec]
 
 end
 

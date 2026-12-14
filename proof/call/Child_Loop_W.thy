@@ -9,7 +9,6 @@ fun ret_of :: "mresult \<Rightarrow> int list" where
   "ret_of (Return ys) = ys"
 | "ret_of NegCycle = []"
 
-
 primrec rsolve_kids :: "(nat list \<Rightarrow> nat \<Rightarrow> 'v::mag \<Rightarrow> (mresult \<times> 'v::mag) tick) \<Rightarrow> (nat list \<times> nat) list \<Rightarrow> 'v::mag \<Rightarrow>
     (mresult list \<times> 'v::mag) tick" where
   "rsolve_kids solve [] W = tret ([], W)"
@@ -312,7 +311,6 @@ proof -
     unfolding e eq[of "[0..<n]"] by (simp add: add.assoc)
   show ?thesis by (rule spec_weaken[OF L Price[unfolded Eq]])
 qed
-
 
 theorem wbsolve_kids_weighted:
   assumes n: "n = length ks" "n < max_snat LENGTH('l::len2)"

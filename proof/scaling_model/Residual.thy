@@ -170,38 +170,6 @@ proof -
   show ?thesis using cross part by (cases outward) (auto simp: padded_split_def sup_commute)
 qed
 
-text \<open>The local heavy divider first takes the outward split and then
-  splits its pad inward. Its middle child retains the center needed by a
-  residual restart. All balls use the same ambient graph.\<close>
-
-lemma heavy_padded_division:
-  fixes E :: "('v \<times> 'v) set" and c :: "'v \<Rightarrow> 'v \<Rightarrow> int" and s :: "'v" and X :: "'v set"
-  assumes widths: "ro\<le>po" "ro+w\<le>Suc po" "ri\<le>pin" "ri+w\<le>Suc pin"
-    and radii: "po\<le>2*D" "pin\<le>2*D"
-  defines "ocore \<equiv> oriented_ball E c X s True ro" and "opad \<equiv> oriented_ball E c X s True po"
-    and "icore \<equiv> oriented_ball E c X s False ri" and "ipad \<equiv> oriented_ball E c X s False pin"
-  shows "padded_refinement E c w X [opad-icore,opad\<inter>ipad,X-ocore]"
-    "directed_balls.compact_at (walk_radius E c X) D s (opad\<inter>ipad)"
-proof -
-  have subs: "ocore\<subseteq>X" "opad\<subseteq>X" "icore\<subseteq>X" "ipad\<subseteq>X" by (auto simp: ocore_def opad_def icore_def ipad_def oriented_ball_def)
-  have out: "padded_split E c w X opad (X-ocore)"
-    using oriented_split[where s=s and c=c and E=E and outward=True, OF subset_refl[of X] widths(1,2)]
-    subs by (simp add: opad_def ocore_def inf_absorb2)
-  have diff: "opad-(opad\<inter>oriented_ball E c X s False ri) = opad-icore" unfolding icore_def by blast
-  have inward: "padded_split E c w opad (opad-icore) (opad\<inter>ipad)"
-    using oriented_split[where s=s and c=c and E=E and outward=False, OF subs(2) widths(3,4)]
-    by (simp add: ipad_def diff)
-  have splitB: "padded_refinement E c w opad [opad-icore,opad\<inter>ipad]"
-    using padded_refinement.split[OF inward padded_refinement.leaf padded_refinement.leaf] by simp
-  show "padded_refinement E c w X [opad-icore,opad\<inter>ipad,X-ocore]"
-    using padded_refinement.split[OF out splitB padded_refinement.leaf] by simp
-  interpret balls: directed_balls "walk_radius E c X" by (rule walk_radius_directed)
-  show "balls.compact_at D s (opad\<inter>ipad)" unfolding balls.compact_at_def opad_def ipad_def
-    using oriented_stretch[where out=True and r=po and z="4*D"]
-      oriented_stretch[where out=False and r=pin and z="4*D"] radii
-    by (auto; fastforce)
-qed
-
 subsection \<open>Residual division at a fixed inherited width\<close>
 
 text \<open>Each local divider returns ordered children and optionally a center
@@ -306,41 +274,6 @@ next
       show ?thesis using bspec[OF Suc.IH[where s=q, OF bx levels' child center'] mem] ba by auto
     qed
     show ?thesis using False each by (fastforce split: prod.splits)
-  qed
-qed
-
-lemma residual_work:
-  assumes A: "A\<subseteq>X"
-  shows "vol A \<le> frontier_mass vol (divide_residual k A s) \<and>
-    expanded_work vol (divide_residual k A s) \<le> k*frontier_mass vol (divide_residual k A s)"
-  using A
-proof (induction k arbitrary: A s)
-  case 0 show ?case by (simp add: frontier_mass_def)
-next
-  case (Suc k)
-  show ?case
-  proof (cases "s\<noteq>None \<or> 2^tau*vol A\<le>vol X")
-    case True then show ?thesis by (simp add: frontier_mass_def)
-  next
-    case False
-    have big: "vol X<2^tau*vol A" using False by simp
-    let ?kids = "divide A"
-    let ?tree = "\<lambda>p. divide_residual k (fst p) (snd p)"
-    let ?m = "\<lambda>p. frontier_mass vol (?tree p)"
-    let ?w = "\<lambda>p. expanded_work vol (?tree p)"
-    have bx: "fst p\<subseteq>X" if p: "p\<in>set ?kids" for p
-    proof -
-      have "fst p\<subseteq>A" by (rule sub[OF Suc.prems big, of "fst p" "snd p"]) (use p in simp)
-      then show ?thesis using Suc.prems by blast
-    qed
-    have m: "sum_list (map (vol o fst) ?kids) \<le> sum_list (map ?m ?kids)"
-      by (rule sum_list_mono) (use Suc.IH[OF bx] in auto)
-    have w: "sum_list (map ?w ?kids) \<le> sum_list (map (\<lambda>p. k*?m p) ?kids)"
-      by (rule sum_list_mono) (use Suc.IH[OF bx] in auto)
-    have root: "vol A \<le> sum_list (map ?m ?kids)" using covers_mass[OF Suc.prems big] m by simp
-    have tot: "vol A+sum_list (map ?w ?kids) \<le> sum_list (map ?m ?kids)+k*sum_list (map ?m ?kids)"
-      using add_mono[OF root w] by (simp only: sum_list_const_mult)
-    show ?thesis using root tot False by (simp add: comp_def case_prod_unfold)
   qed
 qed
 

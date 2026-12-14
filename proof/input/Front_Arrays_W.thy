@@ -10,8 +10,6 @@ context
   assumes INIT: "GEN_ALGO z (is_init A)"
 begin
 lemmas A_pure = Dyn.A_pure[OF INIT]
-lemmas A_free = Dyn.A_free[OF INIT]
-lemmas A_array_free = Dyn.A_array_free[OF INIT]
 lemmas dyn_modify = Dyn.dyn_modify[OF INIT]
 lemmas dyn_read = Dyn.dyn_read[OF INIT]
 
@@ -285,10 +283,6 @@ proof -
     by (rule spec_weaken[OF H costmult_mono_left[OF c]])
 qed
 
-lemmas wpub_input_llvm =
-  llvm_costed_refinement[OF wpub_input_impl.refine[to_hnr, unfolded APP_def PR_CONST_def]
-    wpub_input_simr[unfolded simr_def]]
-
 section \<open>Public adjacency and weighted adjacency on the word machine\<close>
 
 definition wpub_append :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> 'a \<Rightarrow> 'a list option list
@@ -509,14 +503,6 @@ lemma wpub_bucket_w_simr:
   unfolding wpub_bucket_w_def
   by (rule wpub_bucket_open[OF wsrt_alloc_spec[OF n Kpub_bucket_parts(1,3,2)] m V])
 
-lemmas wpub_bucket_llvm =
-  llvm_costed_refinement[OF wpub_bucket_impl.refine[to_hnr, unfolded APP_def PR_CONST_def]
-    wpub_bucket_simr[unfolded simr_def]]
-
-lemmas wpub_bucket_w_llvm =
-  llvm_costed_refinement[OF wpub_bucket_w_impl.refine[to_hnr, unfolded APP_def PR_CONST_def]
-    wpub_bucket_w_simr[unfolded simr_def]]
-
 section \<open>Reachability compaction: dense vertex ids\<close>
 
 definition wpub_cid_at :: "nat list \<Rightarrow> nat \<Rightarrow> nat list \<Rightarrow> (nat list,ecost) nrest" where
@@ -601,9 +587,5 @@ proof -
   show ?thesis unfolding simr_def
     by (rule spec_moreK[OF X]) (simp add: wpub_tcid_time)
 qed
-
-lemmas wpub_cid_llvm =
-  llvm_costed_refinement[OF wpub_cid_impl.refine[to_hnr, unfolded APP_def PR_CONST_def]
-    wpub_cid_simr[unfolded simr_def]]
 
 end

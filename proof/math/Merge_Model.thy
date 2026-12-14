@@ -270,21 +270,6 @@ qed
 
 text \<open>Two copies of one vertex in one child are the same copy.\<close>
 
-lemma copy_unique:
-  assumes "i < K" "i' < K" "orig ! i = orig ! i'" "col ! i = col ! i'"
-  shows "i = i'"
-proof -
-  obtain j a where p: "j < m" "a < length (cvs j)" "i = base j + a" "orig ! i = index ! (cvs j ! a)" "col ! i = j"
-    using copy_pos[OF assms(1)] by metis
-  obtain j' a' where p': "j' < m" "a' < length (cvs j')" "i' = base j' + a'" "orig ! i' = index ! (cvs j' ! a')" "col ! i' = j'"
-    using copy_pos[OF assms(2)] by metis
-  have jj: "j' = j" using p(5) p'(5) assms(4) by simp
-  have "cvs j ! a = cvs j ! a'"
-    using assms(3) p(4) p'(4) jj vs_index[OF child_vs[OF p(1,2)]] vs_index[OF child_vs[OF p(1)]] p'(2) by metis
-  then have "a = a'" using ch[OF p(1)] p(2) p'(2) jj by (simp add: nth_eq_iff_index_eq)
-  then show ?thesis using p(3) p'(3) jj by simp
-qed
-
 lemma sorted_le_last: "sorted xs \<Longrightarrow> x \<in> set xs \<Longrightarrow> x \<le> last xs"
 proof (induction xs)
   case Nil then show ?case by simp

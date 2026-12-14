@@ -463,10 +463,6 @@ proof -
   show ?thesis unfolding simr_def T V costmult_assoc by (rule spec_moreK[OF X C])
 qed
 
-lemmas wpub_proj_llvm =
-  llvm_costed_refinement[OF wpub_proj_impl.refine[to_hnr, unfolded APP_def PR_CONST_def]
-    wpub_proj_simr[unfolded simr_def]]
-
 lemma wpub_raw_loop:
   assumes m: "m = length eid" "m < max_snat LENGTH('l::len2)"
     and ids: "\<And>i. i < m \<Longrightarrow> eid ! i < length wl"
@@ -516,11 +512,7 @@ proof -
   show ?thesis unfolding simr_def T V costmult_assoc by (rule spec_moreK[OF X C])
 qed
 
-lemmas wpub_raw_llvm =
-  llvm_costed_refinement[OF wpub_raw_impl.refine[to_hnr, unfolded APP_def PR_CONST_def]
-    wpub_raw_simr[unfolded simr_def]]
-
 lemmas [public_word_checks] =
-  wpub_proj_simr wpub_proj_llvm wpub_raw_simr wpub_raw_llvm wfR2_Kcr
+  wpub_proj_simr wpub_raw_simr wfR2_Kcr
 
 end

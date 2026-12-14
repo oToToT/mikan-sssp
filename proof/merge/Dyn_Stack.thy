@@ -11,7 +11,6 @@ begin
 abbreviation "stack_raw_assn \<equiv> array_assn A \<times>\<^sub>a (wn_assn :: _ \<Rightarrow> 'l::len2 word \<Rightarrow> _) \<times>\<^sub>a (wn_assn :: _ \<Rightarrow> 'l word \<Rightarrow> _)"
 
 lemmas pure_A = A_pure[OF INIT]
-lemmas free_A = A_free[OF INIT]
 
 definition dlast :: "'a list \<times> nat \<times> nat \<Rightarrow> ('a, ecost) nrest" where
   "dlast s = (case s of (c, n, cap) \<Rightarrow> doN { ASSERT (0 < n); m \<leftarrow> SPECc2 ''sub'' (-) n 1; mop_array_nth c m })"
@@ -39,14 +38,14 @@ sepref_register dlast dpop
 
 sepref_def dlast_impl is "dlast"
   :: "(stack_raw_assn :: _ \<Rightarrow> 'c ptr \<times> 'l::len2 word \<times> 'l word \<Rightarrow> _)\<^sup>k \<rightarrow>\<^sub>a A"
-  supply pure_A[safe_constraint_rules] free_A[sepref_frame_free_rules] A_array_free[sepref_frame_free_rules]
+  supply pure_A[safe_constraint_rules] A_array_free[sepref_frame_free_rules]
   unfolding dlast_def
   apply (annot_snat_const "TYPE('l)")
   by sepref
 
 sepref_def dpop_impl is "dpop"
   :: "(stack_raw_assn :: _ \<Rightarrow> 'c ptr \<times> 'l::len2 word \<times> 'l word \<Rightarrow> _)\<^sup>d \<rightarrow>\<^sub>a (stack_raw_assn :: _ \<Rightarrow> 'c ptr \<times> 'l::len2 word \<times> 'l word \<Rightarrow> _)"
-  supply pure_A[safe_constraint_rules] free_A[sepref_frame_free_rules] A_array_free[sepref_frame_free_rules]
+  supply pure_A[safe_constraint_rules] A_array_free[sepref_frame_free_rules]
   unfolding dpop_def
   apply (annot_snat_const "TYPE('l)")
   by sepref

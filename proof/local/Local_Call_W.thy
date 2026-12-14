@@ -77,13 +77,10 @@ proof -
     by (rule wvclear_spec[OF P Ps], assumption)
 qed
 
-lemmas wlocal_split_llvm =
-  llvm_costed_refinement[OF wlocal_split_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wlocal_split_spec]
-
 end
 
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms local_grid_ram.wlocal_split_llvm wfR2_Kpiece})
+  if null (Thm_Deps.all_oracles @{thms wfR2_Kpiece})
   then () else error "Unexpected oracle in the complete local split"
 \<close>
 

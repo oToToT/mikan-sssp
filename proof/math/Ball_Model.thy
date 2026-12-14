@@ -79,22 +79,6 @@ proof -
   then show ?thesis using assms d by (auto simp: S_def)
 qed
 
-lemma \<delta>_tri:
-  assumes "(x, y, l) \<in> set A"
-  shows "\<delta> y \<le> \<delta> x + enat (nat l)"
-proof (cases "\<delta> x")
-  case infinity then show ?thesis by simp
-next
-  case (enat k)
-  obtain p where p: "is_arc_walk A c p x" "nat (arc_clock p) = k" using \<delta>_attained[OF enat] by blast
-  have "is_arc_walk A c (p @ [(x, y, l)]) y" using p(1) assms by (simp add: walk_snoc_iff)
-  then have "\<delta> y \<le> enat (nat (clock_step (arc_clock p) l))"
-    using \<delta>_le by (simp add: arc_clock_snoc[symmetric, where x=x and y=y])
-  also have "\<dots> \<le> enat (nat (arc_clock p) + nat l)"
-    by (simp add: clock_step_def arrival_upper)
-  finally show ?thesis using p(2) enat by simp
-qed
-
 subsection \<open>The search\<close>
 
 definition brelax :: "int \<Rightarrow> nat \<Rightarrow> int list \<times> nat list \<times> helem list \<Rightarrow> int list \<times> nat list \<times> helem list" where
@@ -749,45 +733,6 @@ text \<open>The search only marks vertices with its own epoch, so the marks stay
 definition marks_le :: "bstate \<Rightarrow> bool" where
   "marks_le s \<longleftrightarrow> (case s of (lab, seen, h, pts, bud, inc) \<Rightarrow>
      length lab = N \<and> length seen = N \<and> (\<forall>v<N. seen ! v \<le> t))"
-
-lemma fold_brelax_marks:
-  "length lab = N \<Longrightarrow> length seen = N \<Longrightarrow> \<forall>v<N. seen ! v \<le> t
-     \<Longrightarrow> case fold (brelax k) es (lab, seen, h) of (lab', seen', h') \<Rightarrow>
-           length lab' = N \<and> length seen' = N \<and> (\<forall>v<N. seen' ! v \<le> t)"
-proof (induction es arbitrary: lab seen h)
-  case Nil then show ?case by simp
-next
-  case (Cons e es)
-  obtain lab1 seen1 h1 where r: "brelax k e (lab, seen, h) = (lab1, seen1, h1)"
-    by (cases "brelax k e (lab, seen, h)")
-  have upd: "\<forall>v<N. seen[u := t] ! v \<le> t" for u
-  proof (intro allI impI)
-    fix v assume "v < N"
-    then show "seen[u := t] ! v \<le> t" using Cons.prems by (cases "u = v") simp_all
-  qed
-  have "length lab1 = N \<and> length seen1 = N \<and> (\<forall>v<N. seen1 ! v \<le> t)"
-    using Cons.prems r upd by (auto simp: brelax_def Let_def split: if_splits)
-  then show ?case using Cons.IH r by simp
-qed
-
-lemma bstep_marks: "marks_le s \<Longrightarrow> marks_le (bstep s)"
-proof -
-  assume m: "marks_le s"
-  obtain lab seen h pts bud inc where s: "s = (lab, seen, h, pts, bud, inc)" by (cases s)
-  obtain k v where hk: "h ! 0 = (k, v)" by (cases "h ! 0")
-  have b: "length lab = N" "length seen = N" "\<forall>v<N. seen ! v \<le> t" using m by (simp_all add: marks_le_def s)
-  show ?thesis
-  proof (cases "k \<noteq> lab ! v \<or> bud < mass ! v")
-    case True then show ?thesis using b hk by (auto simp: marks_le_def s bstep_def)
-  next
-    case False
-    obtain lab' seen' h' where fo: "fold (brelax k) (out_edges st v) (lab, seen, pop h) = (lab', seen', h')"
-      by (cases "fold (brelax k) (out_edges st v) (lab, seen, pop h)")
-    have "length lab' = N \<and> length seen' = N \<and> (\<forall>v<N. seen' ! v \<le> t)"
-      using fold_brelax_marks[OF b, of k "out_edges st v" "pop h"] fo by simp
-    then show ?thesis using False hk fo by (simp add: marks_le_def s bstep_def)
-  qed
-qed
 
 text \<open>With a budget covering every admissible vertex, the search never stops early.\<close>
 

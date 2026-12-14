@@ -151,9 +151,6 @@ proof (cases "g = 0")
     unfolding Phi_def using X Y g1 by (intro mult_mono) auto
 qed (simp add: Phi_def)
 
-lemma Phi_nonneg: "0 < L \<Longrightarrow> g = 0 \<or> 1 \<le> g \<Longrightarrow> 1 \<le> e \<Longrightarrow> 0 \<le> Phi L g e"
-  unfolding Phi_def by (cases "g = 0") (auto intro!: mult_nonneg_nonneg)
-
 lemma Phi_ge: "0 < L \<Longrightarrow> g = 0 \<or> 1 \<le> g \<Longrightarrow> 1 \<le> e \<Longrightarrow> g \<le> Phi L g e"
 proof (cases "g = 0")
   case False
