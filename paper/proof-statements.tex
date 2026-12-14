@@ -82,7 +82,7 @@ abbreviation correct_unbounded_shortest_paths where
 end
 \end{verbatim}
 }
-\par\medskip\noindent{\small\path{proof/batch_signed/Grid_Public.thy}}\par\nobreak
+\par\medskip\noindent{\small\path{proof/grid_model/Grid_Public.thy}}\par\nobreak
 {\scriptsize
 \begin{verbatim}
 theorem grid_public_correct:
@@ -90,7 +90,7 @@ theorem grid_public_correct:
   "grid_public n A s = Some r ==> correct_unbounded_shortest_paths n A s r"
 \end{verbatim}
 }
-\par\medskip\noindent{\small\path{proof/batch_total/Grid_Correction.thy}}\par\nobreak
+\par\medskip\noindent{\small\path{proof/grid_model/Grid_Correction.thy}}\par\nobreak
 {\scriptsize
 \begin{verbatim}
 theorem grid_correction_bill:
@@ -98,30 +98,13 @@ theorem grid_correction_bill:
     3*((48000000::real)+7*2^25)*real volume*real (grid_factor * bandL)"
 \end{verbatim}
 }
-\par\medskip\noindent{\small\path{proof/grid_trace/Grid_Trace.thy}}\par\nobreak
-{\scriptsize
-\begin{verbatim}
-theorem grid_trace_coupled:
-  "grid_trace c (Suc (volume+4*N)) V (4*N) =
-   (grid_solve c, grid_calls c (Suc (volume+4*N)) V (4*N))"
-
-definition trace_charge where
-  "trace_charge c = Recursion_Cost.tsum (grid_call_work c)
-       (snd (grid_trace c (Suc (volume+4*N)) V (4*N)))"
-
-theorem traced_correction_bound:
-  "sum_list (map Gs.trace_charge Gs.grid_scales) <=
-     2^56 * real (length A) * grid_order n *
-     grid_log (real n * real (weight_bound A))"
-\end{verbatim}
-}
-\par\medskip\noindent{\small\path{proof/adaptive/Staged_Public.thy}}\par\nobreak
+\par\medskip\noindent{\small\path{proof/scaling_model/Staged_Public.thy}}\par\nobreak
 {\scriptsize
 \begin{verbatim}
 definition weight_bound where "weight_bound A=Max(insert 1 (set(map (%z. nat(-z)) (weights A))))"
 \end{verbatim}
 }
-\par\medskip\noindent{\small\path{proof/batch_total/Grid_Input.thy}}\par\nobreak
+\par\medskip\noindent{\small\path{proof/grid_model/Grid_Input.thy}}\par\nobreak
 {\scriptsize
 \begin{verbatim}
 definition grid_log :: "real => real" where
@@ -129,9 +112,14 @@ definition grid_log :: "real => real" where
 
 definition grid_order :: "nat => real" where
   "grid_order n = grid_log (real n) powr (3/2) / sqrt (grid_log (grid_log (real n)))"
+
+theorem grid_log_correction_charges:
+  "sum_list (map Gs.grid_scale_charge Gs.grid_scales) <=
+     2^56 * real (length A) * grid_order n *
+     grid_log (real n * real (weight_bound A))"
 \end{verbatim}
 }
-\par\medskip\noindent{\small\path{proof/public_rate/Public_Rate.thy}}\par\nobreak
+\par\medskip\noindent{\small\path{proof/cycle/Public_Rate.thy}}\par\nobreak
 {\scriptsize
 \begin{verbatim}
 definition public_growth :: "nat => nat => nat => real" where
@@ -139,7 +127,7 @@ definition public_growth :: "nat => nat => nat => real" where
      real (min m (n*n)) * grid_order n * grid_log (real n * real W)"
 \end{verbatim}
 }
-\par\medskip\noindent{\small\path{proof/final_decode/Public_Output.thy}}\par\nobreak
+\par\medskip\noindent{\small\path{proof/scaling/Public_Output.thy}}\par\nobreak
 {\scriptsize
 \begin{verbatim}
 definition wpub_project :: "wpub_dists => nat => int option" where
@@ -152,7 +140,7 @@ definition wpub_observe :: "wpub_result => shortest_path_result option" where
      else Some (Distances (map (wpub_project ds) [0..<length (fst ds)])))"
 \end{verbatim}
 }
-\par\medskip\noindent{\small\path{proof/front_restore/Front_Restore_W.thy}}\par\nobreak
+\par\medskip\noindent{\small\path{proof/input/Front_Restore_W.thy}}\par\nobreak
 {\scriptsize
 \begin{verbatim}
 definition wpub_layout :: "nat => wpub_result => bool" where
@@ -160,7 +148,7 @@ definition wpub_layout :: "nat => wpub_result => bool" where
      (fst z = 3 --> length (fst (snd z)) = n & length (snd (snd z)) = n)"
 \end{verbatim}
 }
-\par\medskip\noindent{\small\path{proof/public_words/Public_Words.thy}}\par\nobreak
+\par\medskip\noindent{\small\path{proof/cycle/Public_Words.thy}}\par\nobreak
 {\scriptsize
 \begin{verbatim}
 definition ram_size where
@@ -187,7 +175,7 @@ lemma public_distances:
     "marks ! v ==> is_shortest_distance A s v (labels ! v)"
 \end{verbatim}
 }
-\par\medskip\noindent{\small\path{proof/cycle_rows/Cycle_Lift.thy}}\par\nobreak
+\par\medskip\noindent{\small\path{proof/cycle/Cycle_Lift.thy}}\par\nobreak
 {\scriptsize
 \begin{verbatim}
 definition cycle_witness :: "arc list => nat => arc list => bool" where
@@ -195,7 +183,7 @@ definition cycle_witness :: "arc list => nat => arc list => bool" where
        walk_weight zs < 0 & distinct (targets zs))"
 \end{verbatim}
 }
-\par\medskip\noindent{\small\path{proof/cycle_output/Cycle_Mean.thy}}\par\nobreak
+\par\medskip\noindent{\small\path{proof/cycle/Cycle_Mean.thy}}\par\nobreak
 {\scriptsize
 \begin{verbatim}
 definition minimum_cycle_mean where
@@ -203,7 +191,7 @@ definition minimum_cycle_mean where
       walk_weight zs * int (length p) <= walk_weight p * int (length zs))"
 \end{verbatim}
 }
-\par\medskip\noindent{\small\path{proof/cycle_output/Cycle_Output_W.thy}}\par\nobreak
+\par\medskip\noindent{\small\path{proof/cycle/Cycle_Output_W.thy}}\par\nobreak
 {\scriptsize
 \begin{verbatim}
 definition reported_cycle where
@@ -211,7 +199,7 @@ definition reported_cycle where
       minimum_cycle_mean A s zs)"
 \end{verbatim}
 }
-\par\medskip\noindent{\small\path{proof/cycle_rate/Cycle_Rate.thy}}\par\nobreak
+\par\medskip\noindent{\small\path{proof/cycle/Cycle_Rate.thy}}\par\nobreak
 {\scriptsize
 \begin{verbatim}
 definition witness_credits where "witness_credits n A s = witness_time n A s *m Kcycle_code"
@@ -224,7 +212,7 @@ theorem witness_instruction_bound:
      (2^95 * real cycle_units) * public_growth n (length A) (weight_bound A)"
 \end{verbatim}
 }
-\par\medskip\noindent{\small\path{proof/cycle_rate/Cycle_Words.thy}}\par\nobreak
+\par\medskip\noindent{\small\path{proof/cycle/Cycle_Words.thy}}\par\nobreak
 {\scriptsize
 \begin{verbatim}
 definition witness_space where
@@ -267,52 +255,7 @@ lemma reachable_cycle_report:
     "~reachable_negative_cycle A s ==> k=0 & zs=[]"
 \end{verbatim}
 }
-\par\medskip\noindent{\small\path{proof/active_rate/Active_Rate.thy}}\par\nobreak
-{\scriptsize
-\begin{verbatim}
-definition active_log :: "nat => nat => nat => real" where
-  "active_log r W h = grid_log (real r * real W / 2^h)"
-
-definition active_work :: "nat => nat => nat => nat => real" where
-  "active_work r e W h = real (e+1) * grid_order r * active_log r W h"
-
-definition active_growth :: "nat => nat => nat => nat => nat => nat => real" where
-  "active_growth n m r e W h = 1 + real n + real m + active_work r e W h"
-
-definition active_saved where "active_saved = P.H.G.saved"
-
-theorem compact_instruction_bound:
-  assumes valid: "valid_unbounded_input n A s"
-  obtains ns ord h where
-    "unbounded_compaction n A s ns" "dfs_data.dfs A s = Some ([],rev ns,ord)"
-    "h = unbounded_compaction.active_saved A ns"
-    "real (Sum_any (the_acost (entry_credits n A s))) <=
-      (2^91 * real entry_units) * active_growth n (length A) (length ns)
-        (length (weighted_records A ns)) (weight_bound (weighted_records A ns)) h"
-    "real (Sum_any (the_acost (witness_credits n A s))) <=
-      (2^95 * real cycle_units) * active_growth n (length A) (length ns)
-        (length (weighted_records A ns)) (weight_bound (weighted_records A ns))
-        (if reachable_negative_cycle A s then 0 else h)"
-\end{verbatim}
-}
-\par\medskip\noindent{\small\path{proof/active_rate/Row_Modulus.thy}}\par\nobreak
-{\scriptsize
-\begin{verbatim}
-definition dyadic_certificate :: "arc list => nat => bool" where
-  "dyadic_certificate es j <-> (EX f. ALL (u,v,z):set es. (2::int)^j dvd (z + f u - f v))"
-
-theorem row_modulus_maximal:
-  assumes d: "dfs_data.dfs A source = Some ([],rev ns,ord)"
-  shows "j <= active_saved <-> j <= rH & dyadic_certificate C j"
-
-corollary saved_by_walks:
-  assumes d: "dfs_data.dfs A source = Some ([],rev ns,ord)"
-  shows "j <= active_saved <-> j<=rH &
-    (ALL v xs ys. is_arc_walk C 0 xs v --> is_arc_walk C 0 ys v -->
-      (2::int)^j dvd (walk_weight xs - walk_weight ys))"
-\end{verbatim}
-}
-\par\medskip\noindent{\small\path{proof/witness_abi/Witness_ABI.thy}}\par\nobreak
+\par\medskip\noindent{\small\path{proof/llvm_run/Witness_ABI.thy}}\par\nobreak
 {\scriptsize
 \begin{verbatim}
 lemma entry_total: "entry_units = 275796"
@@ -340,7 +283,7 @@ lemmas input64_llvm = witness_ram_llvm[OF input64_width,
   unfolded uncurry_def prod.case, folded cycle_abi_apply]
 \end{verbatim}
 }
-\par\medskip\noindent{\small\path{proof/array_memory/Array_Memory.thy}}\par\nobreak
+\par\medskip\noindent{\small\path{proof/word_ops/Array_Memory.thy}}\par\nobreak
 {\scriptsize
 \begin{verbatim}
 definition array_base :: "'a::llvm_rep list => 'a ptr" where
@@ -366,7 +309,7 @@ lemma preserved_run:
     "memory_holds (R x r ** P ** GC) s'"
 \end{verbatim}
 }
-\par\medskip\noindent{\small\path{proof/execution/Witness_Run.thy}}\par\nobreak
+\par\medskip\noindent{\small\path{proof/llvm_run/Witness_Run.thy}}\par\nobreak
 {\scriptsize
 \begin{verbatim}
 definition word_edges :: "arc list => 'l::len2 word_edge list" where
@@ -405,7 +348,7 @@ theorem witness_execution:
 lemmas input64_execution = witness_execution[OF input64_width]
 \end{verbatim}
 }
-\par\medskip\noindent{\small\path{proof/execution/Read_Witness.thy}}\par\nobreak
+\par\medskip\noindent{\small\path{proof/llvm_run/Read_Witness.thy}}\par\nobreak
 {\scriptsize
 \begin{verbatim}
 definition read_witness :: "llvm_memory => 'l::len2 word_reply => wpub_result * nat * arc list"
@@ -513,7 +456,7 @@ definition ram_release :: "'w::len2 handle_words => ('w,unit) ram_prog" where
   "ram_release p = M.M (%s. SUCC () (if fst p=0 then 2 else 3) s)"
 \end{verbatim}
 }
-\par\medskip\noindent{\small\path{proof/ram_program/Machine_Code.thy}}\par\nobreak
+\par\medskip\noindent{\small\path{proof/word_ram/Machine_Code.thy}}\par\nobreak
 {\scriptsize
 \begin{verbatim}
 abbreviation reply_rel where
@@ -588,26 +531,149 @@ corollary input64_machine:
     "rows_fit TYPE(1024) (unat (high_water t))"
 \end{verbatim}
 }
-\par\medskip\noindent{\small\path{proof/word_ram/Machine_Charges.thy}}\par\nobreak
+\par\medskip\noindent{\small\path{proof/ram_state/Costed_Eval.thy}}\par\nobreak
 {\scriptsize
 \begin{verbatim}
-theorem machine_compact_time:
-  assumes w: "witness_width b n A s <= LENGTH('w::len2)" and pos: "row_stride <= b"
-    and run: "machine_run TYPE('w) n A s f = SUCC r T t" and valid: "valid_unbounded_input n A s"
-  obtains ns ord h where "unbounded_compaction n A s ns"
-    "dfs_data.dfs A s = Some ([],rev ns,ord)" "h = unbounded_compaction.active_saved A ns"
-    "real T <= (2^95 * 823294) * active_growth n (length A) (length ns)
-        (length (weighted_records A ns)) (weight_bound (weighted_records A ns))
-        (if reachable_negative_cycle A s then 0 else h)"
+definition step_rate :: nat where "step_rate = 262144"
 
-lemma machine_rejection_time:
-  assumes w: "witness_width b n A s <= LENGTH('w::len2)" and pos: "row_stride <= b"
-    and run: "machine_run TYPE('w) n A s f = SUCC r T t" and invalid: "~valid_unbounded_input n A
-      s"
-  shows "T <= (33*n + 40*length A + 33)*823294"
+definition meter_rel :: "nat => nat => ('w::len2,'a) ram_prog => ('w,'a) ram_prog => bool" where
+  "meter_rel n d p q <-> (ALL s x t s'. run p s = SUCC x t s' --> t<n -->
+     (EX u. run q s = SUCC x u s' & u <= step_rate * t + d))"
 \end{verbatim}
 }
-\par\medskip\noindent{\small\path{proof/ram_llvm/NREST_Loops.thy}}\par\nobreak
+\par\medskip\noindent{\small\path{proof/word_ram/Metered_Code.thy}}\par\nobreak
+{\scriptsize
+\begin{verbatim}
+definition costed_call where
+  "costed_call n m s p =
+    invoke (apply_cost (apply_cost (apply_cost (apply_cost costed_solver (atom_cost n))
+       (atom_cost m)) (atom_cost s)) (atom_cost p))"
+
+theorem costed_call_sim:
+  fixes n :: "'w::len2 word"
+  shows "meter_rel (max_snat LENGTH('w)) step_rate
+    (machine_solver n m s p) (costed_call n m s p)"
+\end{verbatim}
+}
+\par\medskip\noindent{\small\path{proof/word_ram/Step_Bounds.thy}}\par\nobreak
+{\scriptsize
+\begin{verbatim}
+definition step_run where
+  "step_run TYPE('w::len2) n A s f =
+    run (costed_call (of_nat n::'w word) (of_nat (length A)) (of_nat s)
+       (input_handle (length A))) (flat_input TYPE('w) A f)"
+
+theorem word_step_execution:
+  assumes w: "witness_width b n A s <= LENGTH('w::len2)" and reserve: "step_rate <= b"
+  obtains r V t T where
+    "step_run TYPE('w) n A s f = SUCC r V t"
+    "witness_contract n A s (ram_answer t n r)"
+    "ram_edges t (input_handle (length A)) (length A) = A"
+    "real V <= 2^18 * (1 + 2^95 * 823294 * public_growth n (length A) (weight_bound A))"
+    "V < max_snat LENGTH('w)"
+    "machine_run TYPE('w) n A s f = SUCC r T t" "V <= step_rate * (1+T)"
+    "b * (ram_size n A s + T) < max_snat LENGTH('w)"
+    "unat (high_water t) <= length A + T" "unat (num_blocks t) <= unat (high_water t)"
+    "rows_fit TYPE('w) (unat (high_water t))"
+\end{verbatim}
+}
+\par\medskip\noindent{\small\path{proof/word_ram/Packed_Input.thy}}\par\nobreak
+{\scriptsize
+\begin{verbatim}
+definition packed_input :: "arc list => ('w::len2 word => 'w word) => bool" where
+  "packed_input A f <-> (ALL i<length A. consecutive f (of_nat i) =
+    write_fields ((word_edges A::'w word_edge list)!i))"
+\end{verbatim}
+}
+\par\medskip\noindent{\small\path{proof/word_ram/Packed_Output.thy}}\par\nobreak
+{\scriptsize
+\begin{verbatim}
+definition packed_arrays ::
+    "'w::len2 flat_store => nat => 'w word => 'w word => 'w reply_data" where
+  "packed_arrays u n a k =
+     (if unat a=3 then
+        (let labels = map (%i. read_fields (get_span u (2*i) 2)::1 word * 'w word) [0..<n]
+         in (map fst labels, map snd labels, []))
+      else ([], [], map (%i. read_fields (get_span u (3*i) 3)::'w word_edge) [0..<unat k]))"
+
+definition packed_answer where
+  "packed_answer u n a k = decode_arrays a k (packed_arrays u n a k)"
+\end{verbatim}
+}
+\par\medskip\noindent{\small\path{proof/word_ram/Packed_Solver.thy}}\par\nobreak
+{\scriptsize
+\begin{verbatim}
+definition packed_solver ::
+    "'w::len2 word => 'w word => 'w word => ('w,'w word * 'w word) ram_prog" where
+  "packed_solver n m s = debit 2 (Monad.bind (pack_initial m) (%p.
+       debit 2 (Monad.bind (costed_call n m s p) (copy_result n))))"
+\end{verbatim}
+}
+\par\medskip\noindent{\small\path{proof/graph_library/Library_Agreement.thy}}\par\nobreak
+{\scriptsize
+\begin{verbatim}
+definition walk_verts :: "nat => arc list => nat list" where
+  "walk_verts u p = u # map (%(_, b, _). b) p"
+
+definition library_answer where
+  "library_answer n r <-> (case r of
+     Negative_Cycle => (EX C. lib.weight C < 0 & hd C = last C)
+   | Overflow => False
+   | Distances ds => (~EX C. lib.weight C < 0 & hd C = last C) & length ds = n &
+       (ALL v<n. case ds ! v of
+          None => v ~: set V
+        | Some d => v : set V & (if v = s then d = 0 else bf_label v = ereal (of_int d))))"
+
+definition graph_answer where
+  "graph_answer n es s r <->
+    (if EX v w. (s,v,w) : set es then source_graph.library_answer es s n r
+     else EX ds. r = Distances ds & length ds = n &
+       (ALL v<n. ds ! v = (if v = s then Some 0 else None)))"
+
+theorem graph_answer_iff:
+  "correct_unbounded_shortest_paths n es s r <-> graph_answer n es s r"
+
+definition (in source_graph) closed_in_library :: "nat list => bool" where
+  "closed_in_library C <-> lib.weight C < 0 & hd C = last C & set C <= set V"
+
+definition library_cycle :: "arc list => nat => arc list => bool" where
+  "library_cycle es s zs <-> (EX b w. (s, b, w) : set es) &
+     (EX v. source_graph.closed_in_library es s (walk_verts v zs))"
+\end{verbatim}
+}
+\par\medskip\noindent{\small\path{proof/main/Mikan_Theorems.thy}}\par\nobreak
+{\scriptsize
+\begin{verbatim}
+definition library_contract where
+  "library_contract n A s x <-> (case x of (z, out) =>
+     (if valid_unbounded_input n A s then
+        EX r. wpub_observe z = Some r & graph_answer n A s r &
+          (if r = Negative_Cycle then library_cycle A s (snd out) else out = (0, []))
+      else wpub_observe z = None))"
+
+theorem mikan_word_ram:
+  fixes u :: "'w::len2 flat_store"
+  assumes w: "witness_width b n A s <= LENGTH('w)" and r: "step_rate <= b"
+    and src: "packed_input A (ram_cells u)"
+  obtains a k U v where
+    "run (packed_solver (of_nat n) (of_nat (length A)) (of_nat s)) u = SUCC (a,k) U v"
+    "witness_contract n A s (packed_answer v n a k)"
+    "library_contract n A s (packed_answer v n a k)"
+    "ram_edges v (input_handle (length A)) (length A) = A"
+    "unat k <= n" "3*n < max_snat LENGTH('w)" "U < max_snat LENGTH('w)"
+    "real U <= 2^18 * (2 + real n + real (length A)
+                  + 2^95 * 823294 * public_growth n (length A) (weight_bound A))"
+
+theorem mikan_llvm:
+  assumes w: "witness_width b n A s <= LENGTH('l::len2)"
+  obtains r x c h where
+    "witness_run TYPE('l) n A s = SUCC r c h"
+    "witness_contract n A s x" "library_contract n A s x"
+    "witness_storage TYPE('l) A x r h"
+    "real (Sum_any (the_acost c)) <= 2^95 * 823294 * public_growth n (length A) (weight_bound A)"
+\end{verbatim}
+}
+\par\medskip\noindent{\small\path{proof/word_ops/NREST_Loops.thy}}\par\nobreak
 {\scriptsize
 \begin{verbatim}
 lemma llvm_costed_refinement:

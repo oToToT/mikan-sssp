@@ -434,17 +434,21 @@ representing $A$. For sufficiently wide words, it terminates and
 rejects exactly the malformed inputs. On valid inputs its answer
 satisfies \cref{thm:intro}, including a sized array of original edges
 in the negative case. The sum of the supplied instruction credits is
-at most $2^{95}K R(n,m,W)$ for a fixed finite $K$. For a fixed memory
-layout, $C+9\log_2(n+m+W_{\max}+8)$ bits suffice, rounded up, with
-$C$ independent of the graph.
+at most $2^{95}K R(n,m,W)$ for a fixed finite $K$. The RAM program
+reads the edges from consecutive words and writes its answer to
+consecutive words. It takes at most $2^{18}(2+n+m+2^{95}K R(n,m,W))$
+steps, counting every evaluation, branch and memory access. For a
+fixed memory layout, $C+9\log_2(n+m+W_{\max}+8)$ bits suffice, rounded
+up, with $C$ independent of the graph.
 
-The theorems \isa{witness\_ram\_llvm} and
-\isa{reachable\_cycle\_report} describe the LLVM output.
-For the bounds on its charges and word width see
-\isa{witness\_instruction\_bound} and \isa{witness\_width\_log}. The theorem
-\isa{word\_machine\_execution} gives the result and the same bound
-on charges for the RAM program. \Cref{app:spec} prints the
-declarations from the theories. \Cref{sec:verification} explains
+The development ends in two theorems, \isa{mikan\_word\_ram} for the
+RAM program and \isa{mikan\_llvm} for the LLVM program. Each states
+its answer twice, once by the specification and once in the terms of
+the Isabelle Graph Library~\cite{IsabelleGraphLibrary}. The theorems
+\isa{witness\_ram\_llvm} and \isa{reachable\_cycle\_report} describe
+the LLVM output. For the bounds on its charges and word width see
+\isa{witness\_instruction\_bound} and \isa{witness\_width\_log}.
+\Cref{app:spec} prints the declarations from the theories. \Cref{sec:verification} explains
 the units of cost and the scope of the checks. The C++ implementation is a separate test of the algorithm.
 
 \subsection{How this result was obtained}
@@ -4762,7 +4766,7 @@ adding $O(m)$ edges after an $O(n+m)$ scan.
 \section{A machine-checked proof}
 \label{sec:verification}
 
-We describe the development at commit \texttt{a82e19b5dbc4} of the
+We describe the development at commit \texttt{ef6bc432f1e5} of the
 repository. \Cref{app:spec} prints the specification and the principal
 statements directly from the Isabelle theories. We distinguish a
 \emph{credit} of recursive progress (\cref{lem:pricing}) from an
@@ -4785,10 +4789,10 @@ questions, and it is easy to blur them.
 \end{enumerate}
 Isabelle checks all three for the implementation in its LLVM
 semantics. It also checks the transfer of the answer and charges to
-an implementation with word addresses (\cref{sec:gap}). Both checks
-include the minimum-mean witness of \cref{thm:cycle}. There is also a smaller public entry point
-for callers who only require detection. \Cref{fig:stack} shows how
-the results fit together.
+an implementation with word addresses, and counts the steps of that
+implementation (\cref{sec:gap}). Both checks
+include the minimum-mean witness of \cref{thm:cycle}. \Cref{fig:stack}
+shows how the results fit together.
 
 \begin{figure}[!ht]
 \centering
@@ -4801,13 +4805,13 @@ the results fit together.
   \isa{grid\_correction\_bill} (\cref{sec:formalcharge})};
 \node[st] (fun) at (0,-1.6) {\textbf{Mathematical solver}\\\isa{grid\_public\_correct}};
 \node[sd] (clock) at (7.2,-1.6) {\textbf{Budget for the children and merges}\\\isa{clock\_pay}, \isa{clock\_root}};
-\node[st] (entry) at (0,-3.2) {\textbf{Timed edge-list program}\\\isa{word\_ram\_llvm}};
+\node[st] (entry) at (0,-3.2) {\textbf{Timed edge-list program}\\\isa{entry\_llvm}};
 \node[sd] (ops) at (7.2,-3.2) {\textbf{Timed recursion and correction}\\\isa{solver\_llvm}, \isa{correction\_llvm}};
 \node[st,fill=Mikan!16] (cert) at (0,-4.8) {\textbf{Timed program with cycle output}\\\isa{witness\_ram\_llvm}};
 \node[sd,fill=Mikan!16] (bound) at (7.2,-4.8) {\textbf{Time and word width}\\
   \isa{witness\_instruction\_bound}, \isa{witness\_fits}};
 \node[st,fill=Mikan!16] (ram) at (3.6,-6.4)
-  {\textbf{Execution in one array of words}\\\isa{word\_machine\_execution}};
+  {\textbf{Steps on one array of words}\\\isa{mikan\_word\_ram}};
 \draw[->] (cert)--(ram);
 \draw[->] (bound)--(ram);
 \draw[->] (spec)--(fun);
@@ -4820,8 +4824,8 @@ the results fit together.
 \draw[-] (cert)--(bound);
 \end{tikzpicture}
 \caption{The correctness argument on the left and the budget argument
-on the right meet in the timed program. The RAM program incurs the
-sum of the LLVM instruction charges.}
+on the right meet in the timed program. Each LLVM instruction charge
+pays for a bounded number of steps of the RAM program.}
 \label{fig:stack}
 \end{figure}
 
@@ -4875,7 +4879,9 @@ shows that our predicate holds for a result if and only if the result
 agrees with the library on negative cycles, on reachability and on
 every label. (The library takes its vertices from the endpoints of the
 edges, so when the source has no outgoing edge the theorem compares
-with the answer written out by hand.)
+with the answer written out by hand.) The theory needs only the
+specification and the library. The final theorems of \cref{sec:gap}
+repeat their answers in these terms (\isa{library\_contract}).
 
 \paragraph{The correctness theorem.}
 \label{sec:formalcorrect}
@@ -4928,26 +4934,24 @@ vector is feasible, and on restricted costs a vector is returned.}
 
 The proof has to connect the tree used in the analysis to the
 function that computes the answer. Consider one correction on the
-compact graph and put $k=1+V+4n'$. The evaluator \isa{grid\_trace}
-returns a pair. Its only recursive step makes a list of the requested
-regions and their parameters, and maps the evaluator with fuel $k-1$
-over the list. The merges read the answers from this list. The tree is
-assembled from the second components of the same results. Requests
+compact graph and put $k=1+V+4n'$. The function \isa{grid\_calls}
+builds the tree with fuel $k$. At a region it takes the split that
+\isa{grid\_solve} computes there, lists the requested regions with
+their parameters, and recurses on this list with fuel $k-1$. Requests
 with identical arguments have equal answers, but their costs are
 counted with multiplicity. The wide chain takes the already computed
 value on the remainder. It does not request that region again.
 
-The recorded tree omits empty children and stops at the first small
-region in each branch. Empty requests return immediately and the parent
-pays their constant overhead. A small region is passed to the
-depth-one solver and the leaf pays for its entire subtree
-(\isa{grid\_fallback\_trace\_paid}). With these conventions the
-two projections are exactly \isa{grid\_solve} and \isa{grid\_calls},
-by \isa{grid\_trace\_coupled}. The distinguishing property is
-\isa{matching\_deep}. The result of a merge plan depends on the
-recursive function only at arguments on its request list. This also
-lets the analysis charge every scheduled child if an implementation
-exits early on failure.
+The tree omits empty children and stops at the first small region in
+each branch. Empty requests return immediately and the parent pays
+their constant overhead. A small region is passed to the depth-one
+solver and the leaf pays for its entire subtree
+(\isa{grid\_fallback\_trace\_paid}). The timed proof of
+\cref{sec:llvm} links this tree to the running program. The budget of
+a call is the sum of the charges in its subtree. By
+\isa{clock\_split} it covers the work of the call and the budgets of
+all requested regions. An implementation that exits early on failure
+spends less.
 
 For the explicit constants, write $r=\min(2^{4b},16\tau)$ for
 \isa{grid\_factor}. The depth satisfies
@@ -4965,8 +4969,8 @@ small leaf is charged $7\cdot2^{25}\tau L$ times its mass. The theorem
 In particular these estimates use the shared local remainder and both
 layers at a heavy ending. The list \isa{grid\_scales} stops at the
 first failure and is empty at the feasibility shortcut.
-The theorem \isa{traced\_correction\_bound} bounds the sum of the
-recorded charges over this list by
+The theorem \isa{grid\_log\_correction\_charges} bounds the sum of the
+charges over this list by
 \[
        2^{56}\,m\,\ell(n)^{3/2}\ell(nW)/\sqrt{\ell(\ell(n))},
 \]
@@ -5011,7 +5015,7 @@ Recursion on prepared rows & \isa{solver\_llvm} &
   $(10^9 H(V)+64)u(K_{\rm reg})$\\
 Whole correction & \isa{correction\_llvm} &
   $(10^9 H(V)+100D_s+264)u(K_{\rm cor})$\\
-Full solver, detection & \isa{word\_ram\_llvm} &
+Edge-list program, detection & \isa{entry\_llvm}, \isa{public\_time\_log} &
   $2^{91} R(n,m,W)u(K_{\rm ent})$\\
 DFS on critical edges & \isa{find\_llvm} &
   $100(n'+m'+1)u(K_{\rm find})$\\
@@ -5020,7 +5024,7 @@ Full solver, minimum-mean cycle & \isa{witness\_ram\_llvm} &
 \bottomrule
 \end{tabular}
 \caption{Upper bounds in the timed semantics at commit
-\texttt{a82e19b5dbc4}. In order the vectors are
+\texttt{ef6bc432f1e5}. In order the vectors are
 \isa{Kveb}, the ball vector summed by \isa{aligned\_search\_total},
 \isa{Kdriver} applied to \isa{Kbuild\_division}, \isa{Kregion},
 \isa{Kcorrection}, \isa{Kentry}, \isa{Kfind} and \isa{Kcycle\_code}.
@@ -5071,13 +5075,12 @@ The proof of \isa{compact\_llvm} includes the bit loop, its prices,
 the last heap pass and exact rounding. The theorem \isa{entry\_llvm}
 includes validation, reachability, compaction, the residue certificate
 and restoration of vertex names. The bound
-\isa{public\_instruction\_bound} pays for all of these, using
+\isa{public\_time\_log} pays for all of these, using
 $m'\le\min(m,n^2)$ and $V\le3m'+1$ to express it in the original
 parameters. The case $m=0$ is separate and takes $O(1+n)$.
-For detection alone the result is \isa{word\_ram\_llvm}.
 
 What can the caller read? The statements \isa{public\_tags} and
-\isa{public\_distances} hold for both interfaces. The tag is $0$
+\isa{public\_distances} answer this. The tag is $0$
 exactly on invalid input, $1$ on valid input with a reachable
 negative cycle and $3$ on all remaining inputs. In the last case
 both arrays have length $n$. The mark at $v$ is set exactly when $v$
@@ -5153,7 +5156,7 @@ input $s<n$ and $Y\le\max(n,W_{\max})$. In particular the theorem
                   9\log_2(n+m+W_{\max}+8).
 \]
 The constants here allow simple polynomial inequalities. They are
-quite conservative even for the detection program alone.
+quite conservative.
 
 \paragraph{A fixed instance.}
 The lemmas \isa{entry\_total} and \isa{cycle\_total} evaluate
@@ -5215,31 +5218,67 @@ inequality used throughout the run is
         257(q+1)\le d_0(U+t)<2^{w-1}.
 \]
 The result specializes to the $1024$-bit program
-(\isa{input64\_machine}). The sharper bound using the reachable
-subgraph and saved bits applies to this same run
-(\isa{machine\_compact\_time}).
+(\isa{input64\_machine}).
 
-\paragraph{From charges to unit operations.}
+\paragraph{From charges to steps.}
 One charge need not mean one elementary instruction. For instance,
-an array read costs two charges whatever its element type. The two
-address computations and the transfers of at most $256$ fields
-cost a constant number of the operations specified after
-\cref{thm:intro}. Initialization takes constant time per charged row.
-The lists used to encode and decode a single product have statically
-bounded lengths. Input preparation takes $O(1+m)$ operations, and
-reading the output takes $O(1+n)$.
+an array read costs two charges whatever its element type, and the
+helpers between two charged instructions run for free. A second
+translation, \path{proof/word_ram/Meter_Program.ML}, therefore counts
+the steps of the RAM program itself. Forming a constant, reading a
+variable and forming a function value cost one step each. A call
+costs one step in addition to its arguments and its body. The
+transfer of one field costs three steps, for the two operations on
+the address and the access to the cell. Loop tests, recursive calls
+and the initialization of each row are counted in the same way.
 
-It remains to account for control and moving intermediate results.
-Calls and branches are charged. Unfolding \isa{ram\_while} gives
-a charged call and branch at each test. The remaining helpers, once
-the recursive calls and loops are cut at these instructions, form a
-fixed acyclic program. Thus the straight-line work per visited part,
-including moving fixed products, is bounded by a program constant.
-Charge each return to its call. Each activation needs a fixed number
-of words, so even $t+1$ stack frames fit in the other half of the
-address space for a sufficiently large constant $d_0$. This gives
-$O(1+n+m+t)$ time in the standard word-RAM model. Neither $Y$ nor
-$s$ requires an initialization pass of length $U$.
+Calls and branches are charged in the LLVM semantics, and unfolding
+\isa{ram\_while} gives a charged call and branch at each test. Once
+the loops and recursive calls are cut at these instructions, the
+remaining helpers form a fixed acyclic program. Hence the steps
+between two charges are bounded by a program constant, and the
+translation checks the constant $2^{18}$ against every loop body,
+every recursive body and the entry point. The theorem
+\isa{costed\_call\_sim} states the result. The counted program
+returns the same value and the same final memory as the first one,
+and a run with charge $t$ takes at most $2^{18}(t+1)$ steps
+(\isa{word\_step\_execution}, for $d_0\ge2^{18}$).
+
+\paragraph{The complete program.}
+The program \isa{packed\_solver} receives $n$, $m$ and $s$ in
+registers and the tail, head and weight of edge $i$ at the addresses
+$3i$, $3i+1$ and $3i+2$ of an otherwise arbitrary memory. It expands
+the triples in place into the rows of the first block, working
+backwards so that source and destination may overlap. Then it runs
+the solver and writes the result to consecutive words starting at
+address $2^{w-1}$. These are a mark and a distance for each vertex,
+or else the triples of the cycle. The tag and the length of the cycle
+stay in registers.
+
+The theorem \isa{mikan\_word\_ram} in
+\path{proof/main/Mikan_Theorems.thy} is the final statement. For
+$w\ge w_*$ and $d_0\ge2^{18}$ the run succeeds, the output words decode
+to an answer satisfying the contract, the input is preserved, and the
+number of steps is below $2^{w-1}$ and at most
+\[
+        2^{18}\bigl(2+n+m+2^{95}K R(n,m,W)\bigr).
+\]
+The count includes reading the input and writing the output. Neither
+$Y$ nor $s$ requires an initialization pass of length $U$. The
+theorem states the answer a second time with the definitions of the
+Graph Library. There the distances and reachability are those of its
+Bellman--Ford algorithm, and a reported cycle is a closed list of
+vertices of negative weight (\isa{library\_cycle}). The library has no
+notion of a minimum mean, so that part is stated only by
+\isa{minimum\_cycle\_mean}. The theorem \isa{mikan\_llvm} gives both
+forms of the answer for the LLVM run of \cref{sec:llvm}.
+
+One feature of a machine is absent from the count. The steps are
+those of evaluating the program, and a machine keeps a frame of fixed
+size for each live call. There are at most $t+1$ live calls. For
+$d_0$ at least the size of a frame, the frames fit in the upper half
+of the address space, which the program uses only after the solver
+has returned.
 
 \subsection{What formalization changed}
 \label{sec:changed}
@@ -5318,15 +5357,15 @@ The split (\cref{alg:split,lem:children,lem:bill}) &
 Small regions (\cref{lem:smallcalls}) &
 \isa{small\_node\_price}, \isa{grid\_fallback\_bill}\\
 Correctness (\cref{thm:sound,thm:correct}) &
-\isa{grid\_sound}, \isa{grid\_complete}, \isa{grid\_public\_correct}, \isa{grid\_public\_graph\_correct}\\
+\isa{grid\_sound}, \isa{grid\_complete}, \isa{grid\_public\_correct}, \isa{graph\_answer\_iff}\\
 Total cost (\cref{thm:main}) &
-\isa{traced\_correction\_bound}, \isa{pay\_recursion}, \isa{public\_instruction\_bound}, \isa{width\_log}\\
+\isa{grid\_log\_correction\_charges}, \isa{pay\_recursion}, \isa{public\_time\_log}, \isa{width\_log}\\
 Minimum mean (\cref{thm:cycle}) &
 \isa{threshold\_step}, \isa{critical\_cycle}, \isa{critical\_minimum\_mean}, \isa{minimum\_original\_mean}, \isa{reachable\_cycle\_report}\\
 Timed result (\cref{thm:intro}) &
 \isa{witness\_ram\_llvm}, \isa{witness\_instruction\_bound}, \isa{witness\_fits}, \isa{witness\_width\_log}\\
 Execution (\cref{sec:gap}) &
-\isa{witness\_reply}, \isa{machine\_refines}, \isa{word\_machine\_execution}, \isa{machine\_compact\_time}\\
+\isa{witness\_reply}, \isa{machine\_refines}, \isa{word\_machine\_execution}, \isa{costed\_call\_sim}, \isa{mikan\_word\_ram}\\
 \bottomrule
 \end{tabular}
 \caption{Where to start reading the theories under \texttt{proof/}.
@@ -5337,8 +5376,8 @@ The names can be searched without a locale prefix.}
 \paragraph{Scope of the checks.}
 A reader must trust Isabelle's kernel and check that the specification
 in \cref{app:spec} expresses the intended problem. Agreement with the
-Graph Library is an additional check on the distance and detection
-parts. The time statement also requires reading the semantics of
+Graph Library is an additional check on distances, on detection and on
+the reported cycle as a closed walk of negative weight. The time statement also requires reading the semantics of
 Isabelle-LLVM with Time~\cite{Lammich19,HaslbeckL22} as ported to
 Isabelle2026 in this repository. In particular the credits are a
 mathematical cost model. They do not predict processor cycles.
@@ -5346,26 +5385,23 @@ mathematical cost model. They do not predict processor cycles.
 The top theories use \isa{Thm\_Deps.all\_oracles} to reject dependencies
 on proof oracles, including admitted proofs. This test alone would
 allow new axioms. A separate source inspection found no new axiom
-declarations in the project theories. Two ML checks in
-\path{proof/ram/} inspect selected intermediate programs for steps
-of non-constant size and uses of lists that would prevent in-place
-updates. They serve as diagnostics. The refinement theorems do not
-assume their conclusions.
+declarations in the project theories.
 
-Isabelle checks the single-array layout and the charge bound.
-The constant-factor accounting for control, the stack and word
-transfers in \cref{sec:gap} is on paper. Printing LLVM text, native
+Isabelle checks the single-array layout, the charge bound and the
+count of steps, including control and the transfer of words. The
+frames of the calls in \cref{sec:gap} are accounted for on paper.
+Printing LLVM text, native
 compilation, the C++ implementation and the command-line adapters
 are outside the checked proof.
 
 \paragraph{Reproduction.}
-The development at the commit above contains 131 sessions with
-345 theories and $97\,765$ lines of theory source, excluding libraries.
-The RAM translation takes another 255 lines of Isabelle/ML.
+The development at the commit above contains 24 sessions with
+347 theories and $89\,293$ lines of theory source, excluding libraries.
+The two RAM translations take another 486 lines of Isabelle/ML.
 Run \path{proof/setup.sh} to obtain the pinned dependencies and
 \path{proof/build.sh} to build all sessions. An incremental build reuses
-the session heaps. The target \texttt{Mikan\_Word\_RAM} checks both
-concrete runs and their dependencies. The command \path{proof/replay.py} reads every
+the session heaps. The target \texttt{Mikan\_Main} checks both
+theorems and their dependencies. The command \path{proof/replay.py} reads every
 project theory from source in one session above a heap of external
 libraries. It uses the same theory names and imports.
 
@@ -6643,36 +6679,25 @@ applies directly.
 \paragraph{What the implementation saves.}
 Write $W'=\max(1,W_-)$ for the negative magnitude bound on compact
 edges. Use the clamped logarithm $\ell$ of \cref{sec:intro-formal}.
-The theorem \isa{compact\_instruction\_bound} in \path{proof/active_rate/}
-bounds the two full solver rows of \cref{tab:timed}, including the
-final heap pass, with $R$ replaced by
-\[
-  1+n+m+(1+m')
-       \frac{\ell(n')^{3/2}\,\ell(n'W'/g_*)}
-            {\sqrt{\ell(\ell(n'))}} .
-\]
-Here $g_*=g$ for the detection program and for the witness program
-when it returns distances. Use $g_*=1$ when the latter constructs
-a minimum-mean cycle. Indeed the ordinary loop has at most
-$\ell(n'W'/g)+3$ bit levels, while the separate threshold loop
-starts from scratch. The compact volume is at most $3m'+1$
-and $m'\le (n')^2$, which suffices to use $n'$ in the grid bound.
-The original $n+m$ term pays for reading the graph, building the
-compact rows up to twice and restoring names.
+With the residues the ordinary loop has at most $\ell(n'W'/g)+3$ bit
+levels, on a compact graph of volume at most $3m'+1$ with
+$m'\le (n')^2$. The separate threshold loop for a minimum-mean cycle
+starts from scratch, so there $g$ is replaced by one. The formal bound
+of \cref{sec:verification} is stated in the input parameters $n$, $m$
+and $W$. It does not record this saving.
 
 The code computes representatives in a scan of the forward rows.
 Every non-source vertex was first discovered across an edge from an
 earlier vertex in DFS discovery order. Compaction retains an edge
 between those endpoints. Thus before the scan starts a row, its
 tail's residue has been fixed, unless the modulus has already dropped
-to one. The proof of \isa{row\_modulus\_maximal} shows that every
-assignment satisfying the congruences, normalized to zero at the
-source, agrees with each representative already set, modulo its own
-modulus. Hence every such modulus survives the scan. Conversely the
-surviving modulus satisfies the congruences. The corollary
-\isa{saved\_by\_walks} characterizes it by differences of weights of
-walks from the source. The sharper time for the special case of
-zero corrections above is a separate paper bound.
+to one. Every assignment satisfying the congruences, normalized to
+zero at the source, agrees with each representative already set,
+modulo its own modulus. Hence every such modulus survives the scan.
+Conversely the surviving modulus satisfies the congruences. It is
+therefore characterized by differences of weights of walks from the
+source. The sharper time for the special case of zero corrections
+above is a separate paper bound.
 
 For the example of \cref{fig:residue} on $n'=16{,}384$ vertices, with an
 edge from the source to every other vertex, no scaling round is needed.
@@ -6691,23 +6716,20 @@ the symbols and wraps long lines. Run it with \texttt{--write} to refresh
 The conventions are \texttt{EX} and \texttt{ALL} for the quantifiers,
 \texttt{!!} for meta-level universal quantification, \texttt{\%} for
 $\lambda$, \texttt{<->} for logical equivalence, \texttt{==>} for
-implication between judgments and \texttt{:} for membership. A string
+implication between judgments, \texttt{:} for membership and
+\texttt{\textasciitilde} for negation, also in front of \texttt{EX} and
+\texttt{:}. On sets \texttt{<=} is inclusion. A string
 following \texttt{text} or \texttt{section} is prose. In the final
 lifting rule \texttt{**} separates heap resources, \texttt{\$} supplies a
 budget and \texttt{\^{}} embeds a proposition as an assertion.
 
 The context of \isa{grid\_correction\_bill} fixes the compact rows and
-costs at least $-2$ on all edges. The context of
-\isa{grid\_trace\_coupled} fixes the rows. The sum in
-\isa{traced\_correction\_bound} fixes a valid input and its enumeration
-of reachable vertices. The public results in \isa{Cycle\_Words} require
-no compact graph from the caller. In particular, the graph passed to
-\isa{wcycle\_entry} is the original list, with all parallel edges.
-In the residue statements \texttt{ns} is the compact list of
-vertices in discovery order, \texttt{C} is
-\texttt{weighted\_records A ns} and \texttt{rH} is
-$1+\bits(\texttt{length ns})$. The exponent
-\texttt{active\_saved} is $\lg g$ of \cref{app:residue}.
+costs at least $-2$ on all edges. The sum in
+\isa{grid\_log\_correction\_charges} fixes a valid input and its
+enumeration of reachable vertices. The public results in
+\isa{Cycle\_Words} require no compact graph from the caller. In
+particular, the graph passed to \isa{wcycle\_entry} is the original
+list, with all parallel edges.
 The declaration of \isa{witness\_ram\_llvm} applies the last rule in
 the listings to the synthesized implementation and its time bound.
 In the execution statements \texttt{word\_edge} is a triple of words
@@ -6721,6 +6743,12 @@ In \isa{machine\_run}, \texttt{SUCC r T t} has a scalar charge
 \texttt{ram\_cells} from words to words. The brackets
 \texttt{(|} and \texttt{|)} delimit records and record updates.
 The parameter \texttt{b} in the width hypothesis denotes $d_0$.
+In \isa{mikan\_word\_ram} the store \texttt{u} is the initial memory
+with its registers, \texttt{a} and \texttt{k} are the tag and the
+length of the cycle, \texttt{U} is the number of steps and \texttt{v}
+is the final store. The locale \texttt{source\_graph} of the last
+listings fixes an edge list in which the source has an outgoing edge
+and names the library's Bellman--Ford instance \texttt{lib}.
 
 \input{proof-statements.tex}
 

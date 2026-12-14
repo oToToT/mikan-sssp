@@ -16,41 +16,36 @@ OUTPUT = PAPER / "proof-statements.tex"
 # structure of a declaration or a new symbol requires an explicit review.
 EXCERPTS = [
     ("spec/SSSP_Spec", []),
-    ("batch_signed/Grid_Public", ["grid_public_correct"]),
-    ("batch_total/Grid_Correction", ["grid_correction_bill"]),
-    ("grid_trace/Grid_Trace", ["grid_trace_coupled", "trace_charge", "traced_correction_bound"]),
-    ("adaptive/Staged_Public", ["weight_bound"]),
-    ("batch_total/Grid_Input", ["grid_log", "grid_order"]),
-    ("public_rate/Public_Rate", ["public_growth"]),
-    ("final_decode/Public_Output", ["wpub_project", "wpub_observe"]),
-    ("front_restore/Front_Restore_W", ["wpub_layout"]),
-    ("public_words/Public_Words", [
+    ("grid_model/Grid_Public", ["grid_public_correct"]),
+    ("grid_model/Grid_Correction", ["grid_correction_bill"]),
+    ("scaling_model/Staged_Public", ["weight_bound"]),
+    ("grid_model/Grid_Input", ["grid_log", "grid_order", "grid_log_correction_charges"]),
+    ("cycle/Public_Rate", ["public_growth"]),
+    ("scaling/Public_Output", ["wpub_project", "wpub_observe"]),
+    ("input/Front_Restore_W", ["wpub_layout"]),
+    ("cycle/Public_Words", [
         "ram_size", "entry_units", "public_contract", "public_tags", "public_distances",
     ]),
-    ("cycle_rows/Cycle_Lift", ["cycle_witness"]),
-    ("cycle_output/Cycle_Mean", ["minimum_cycle_mean"]),
-    ("cycle_output/Cycle_Output_W", ["reported_cycle"]),
-    ("cycle_rate/Cycle_Rate", ["witness_credits", "cycle_units", "witness_instruction_bound"]),
-    ("cycle_rate/Cycle_Words", [
+    ("cycle/Cycle_Lift", ["cycle_witness"]),
+    ("cycle/Cycle_Mean", ["minimum_cycle_mean"]),
+    ("cycle/Cycle_Output_W", ["reported_cycle"]),
+    ("cycle/Cycle_Rate", ["witness_credits", "cycle_units", "witness_instruction_bound"]),
+    ("cycle/Cycle_Words", [
         "witness_space", "witness_width", "witness_fits", "witness_width_log",
         "witness_contract", "witness_ram", "witness_ram_llvm", "reachable_cycle_report",
     ]),
-    ("active_rate/Active_Rate", [
-        "active_log", "active_work", "active_growth", "active_saved", "compact_instruction_bound",
-    ]),
-    ("active_rate/Row_Modulus", ["dyadic_certificate", "row_modulus_maximal", "saved_by_walks"]),
-    ("witness_abi/Witness_ABI", [
+    ("llvm_run/Witness_ABI", [
         "entry_total", "cycle_total", "input64", "input64_width_bound", "input64_width",
         "cycle_abi", "cycle_abi_apply", "input64_llvm",
     ]),
-    ("array_memory/Array_Memory", [
+    ("word_ops/Array_Memory", [
         "array_base", "array_memory", "array_deposit", "memory_holds", "preserved_run",
     ]),
-    ("execution/Witness_Run", [
+    ("llvm_run/Witness_Run", [
         "word_edges", "run_assn", "witness_run", "witness_storage",
         "witness_succeeds", "witness_execution", "input64_execution",
     ]),
-    ("execution/Read_Witness", ["read_witness", "witness_reply"]),
+    ("llvm_run/Read_Witness", ["read_witness", "witness_reply"]),
     ("ram_state/Word_Store", ["bank_count"]),
     ("ram_state/Single_Memory", [
         "row_stride", "cell_addr", "rows_fit", "cell_exact", "cell_unique", "read_row",
@@ -60,13 +55,23 @@ EXCERPTS = [
     ("ram_state/RAM_Arrays", [
         "ram_address", "field_load", "ram_nth", "ram_upd", "ram_new", "ram_release",
     ]),
-    ("ram_program/Machine_Code", ["reply_rel", "machine_refines"]),
+    ("word_ram/Machine_Code", ["reply_rel", "machine_refines"]),
     ("word_ram/Word_Interface", [
         "input_handle", "flat_input", "read_slots", "ram_edges", "ram_answer",
     ]),
     ("word_ram/Machine_Run", ["machine_run", "word_machine_execution", "input64_machine"]),
-    ("word_ram/Machine_Charges", ["machine_compact_time", "machine_rejection_time"]),
-    ("ram_llvm/NREST_Loops", ["llvm_costed_refinement"]),
+    ("ram_state/Costed_Eval", ["step_rate", "meter_rel"]),
+    ("word_ram/Metered_Code", ["costed_call", "costed_call_sim"]),
+    ("word_ram/Step_Bounds", ["step_run", "word_step_execution"]),
+    ("word_ram/Packed_Input", ["packed_input"]),
+    ("word_ram/Packed_Output", ["packed_arrays", "packed_answer"]),
+    ("word_ram/Packed_Solver", ["packed_solver"]),
+    ("graph_library/Library_Agreement", [
+        "walk_verts", "library_answer", "graph_answer", "graph_answer_iff",
+        "closed_in_library", "library_cycle",
+    ]),
+    ("main/Mikan_Theorems", ["library_contract", "mikan_word_ram", "mikan_llvm"]),
+    ("word_ops/NREST_Loops", ["llvm_costed_refinement"]),
 ]
 
 SYMBOLS = {
@@ -77,12 +82,14 @@ SYMBOLS = {
     "le": "<=", "ge": ">=", "noteq": "~=", "equiv": "==", "bar": "|",
     "up": "^", "circ": "o", "alpha": "alpha", "^sub": "_",
     "lparr": "(|", "rparr": "|)",
+    "nexists": "~EX ", "notin": "~:", "subseteq": "<=",
 }
 
 
 def declaration(source, name):
     start, = re.finditer(
-        r'^(definition|abbreviation|theorem|lemma|lemmas|corollary) "?' + re.escape(name) + r'\b',
+        r'^(definition|abbreviation|theorem|lemma|lemmas|corollary) (\(in \w+\) )?"?'
+        + re.escape(name) + r'\b',
         source, re.MULTILINE)
     lines = source[start.start():].splitlines()
     end = 1

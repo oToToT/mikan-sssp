@@ -62,33 +62,34 @@ $O(L)$ bits of progress per scale. Sections 4–8 of the
 
 ## What is proved
 
-[Isabelle-LLVM with Time](proof/README.md) checks the complete aligned
-solver from the input edge array to the output arrays. The
-[public theorem](proof/cycle_rate/Cycle_Words.thy) includes validity
-checks, distances and a reachable negative cycle of minimum mean.
-The [instruction bound](proof/cycle_rate/Cycle_Rate.thy) uses the same
-growth rate as the paper, with $m$ replaced in the logarithmic term by
-$\min(m,n^2)$ and an additional linear scan of the input. The proof
-also bounds the word width and cumulative address allowance. The
-[execution theorem](proof/execution/Witness_Run.thy) starts with the
-edge triples in a concrete LLVM memory and bounds the actual charges of
-the successful run.
+Isabelle2026 checks the complete aligned solver, from the input edge
+array to the output, in [two theorems](proof/main/Mikan_Theorems.thy).
 
-Isabelle also checks a [translation](proof/ram_program/Machine_Code.thy)
-to a program with a single array of machine words. Its
-[RAM execution theorem](proof/word_ram/Machine_Run.thy) gives the answer,
-preserves the input and bounds the charges and addresses even when the
-unused memory starts with arbitrary contents. A
-[finer bound on the same run](proof/word_ram/Machine_Charges.thy) uses
-only the compact graph in the logarithmic term and accounts for saved
-scaling rounds on distance answers.
-[Graph Library agreement](proof/graph_library/Grid_Library.thy)
-compares the underlying SSSP answers with Bellman–Ford.
+* `mikan_word_ram` runs the solver on a RAM with a single array of
+  machine words. The edges are read from consecutive words of otherwise
+  arbitrary memory and the answer is written to consecutive words. The
+  theorem gives a successful run, rejection of exactly the malformed
+  inputs, distances or a reachable negative cycle of minimum mean, and at
+  most $2^{18}(2+n+m+2^{95}\cdot 823294\cdot R)$ steps. Here $R$ has the
+  growth rate of the paper, with $m$ replaced in the logarithmic term by
+  $\min(m,n^2)$. Every evaluation, branch and memory access counts as
+  a step.
+* `mikan_llvm` runs the program in
+  [Isabelle-LLVM with Time](proof/README.md) on the edge triples in a
+  concrete LLVM memory. It gives the same answer and bounds the
+  instructions charged in that run. This is the program that the
+  [native driver](native/README.md) exports.
 
-Section 9 of the paper accounts for the constant number of elementary
-word-RAM operations per charge, including stack management. Code export,
-native compilation and the handwritten C++ library are outside the
-checked proof.
+Both state the answer by a [77-line contract](proof/spec/SSSP_Spec.thy)
+and again in the terms of the
+[Isabelle Graph Library](https://github.com/mabdula/Isabelle-Graph-Library):
+distances and reachability are those of its Bellman–Ford algorithm, and
+a reported cycle is a closed walk of negative weight there. The proof
+also bounds the word width.
+
+The stack of activation records, code export, native compilation and
+the handwritten C++ library are outside the checked proof. Section 9 of
+the paper describes the layers.
 
 Run `proof/setup.sh` once, then `proof/build.sh` for incremental builds
 or `proof/replay.py` to check every project theory from source with
@@ -154,7 +155,7 @@ int main() {
 
 | Entry point | Search | Negative result |
 |---|---|---|
-| [Formal program](proof/cycle_entry/Cycle_Entry.thy) `wcycle_entry_impl` | Aligned | Minimum-mean simple cycle of original triples |
+| [Formal program](proof/cycle/Cycle_Entry.thy) `wcycle_entry_impl` | Aligned | Minimum-mean simple cycle of original triples |
 | `mikan::reference::aligned_shortest_paths` | Aligned | Simple path and simple negative cycle of original edge IDs |
 | `mikan::reference::shortest_paths` | Exact | Same witness contract as the aligned reference |
 | `mikan::shortest_paths` with `MIKAN_VERIFIED=ON` | Earlier LLVM baseline | Detection only |
