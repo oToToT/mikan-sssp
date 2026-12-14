@@ -522,8 +522,8 @@ session Mikan_Active_Rate in active_rate = Mikan_Cycle_Rate +
   theories Row_Modulus
 
 session Mikan_Array_Memory in array_memory = Mikan_Word_Ops +
-  description "A concrete initial array and recovery of its stored credits."
-  theories Array_Memory
+  description "Preparing an array, reading its final block and recovering its credits."
+  theories Read_Block
 
 session Mikan_Execution in execution = Mikan_Witness_ABI +
   description "Running the timed word program on a concrete edge list."
