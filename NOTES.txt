@@ -1,5 +1,38 @@
 Ideas beyond paper/paper.tex
 
+Beyond the cap on saved bits (14 December, paper-level idea)
+
+The current certificate stops at P = 2^(1 + bits N) > 2N for N
+reachable vertices. Try a dyadic modulus g even when g > P. Compute
+exact source tree sums f on compact rows. Each discrepancy is
+z = w(u,v) + f(u) - f(v). If all vanish, f is already the answer.
+Otherwise take the least lowbit(|z|) over nonzero discrepancies, using
+x AND (-x) on unsigned words. This g can be found in linear work
+without counting leading zeros or walking through log W bits.
+
+Instead of shifting up by P/g, use the integer weights
+q(e) = floor(P w(e) / g), with the usual +2. No real operation is
+needed. At every level j the prefix floor(q(e)/2^j) equals
+floor(P w(e)/(g 2^j)). A nonnegative cycle has prefix total strictly
+above minus its edge count. A simple negative one has original
+weight at most -g, so even at the end the +2 cannot hide it.
+On any simple s-v path of weight d, the perturbed length differs
+from P d/g by an amount in [0,2N), hence less than P. For the final
+unpriced shortest length t recover d by rounding floor(g t/P)
+down to residue f(v) modulo g. The products have polynomial magnitude.
+There are O(log(2 + N W/g)) bit levels, even if W is huge. For example,
+the two edges of a directed 2-cycle can have weights -2^k and 2^(k+1).
+The old cap saves only three bits. The new method needs O(1) levels.
+
+For minimum mean, use B = 2^(2 + 3 bits N) and floor(B w(e)/g)
+instead. A negative simple cycle has sum at most -g, and two
+different simple means differ by at least g/N^2. There is now an
+extra rounding interval of width g/B. The critical window has
+width at most (3N+1)g/B, still strictly below g/N^2. This suggests
+O(log(2 + N^3 W/g)) levels for recovery. Both extensions would
+require changes to the word operations and the proofs. They leave
+the worst case g = 1 unchanged.
+
 A different deterministic choice for a wide cut
 
 Let G and g be the outer and inner widths, with 2g dividing G.
