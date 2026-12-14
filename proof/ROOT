@@ -516,3 +516,7 @@ session Mikan_Grid_Trace in grid_trace = Mikan_Batch_Total +
 session Mikan_Witness_ABI in witness_abi = Mikan_Cycle_Rate +
   description "A 1024-bit entry point for all 64-bit inputs with explicit credit constants."
   theories Witness_ABI Mikan_Alloc_Width
+
+session Mikan_Active_Rate in active_rate = Mikan_Cycle_Rate +
+  description "Charging only the reachable compact graph and the unsaved bits."
+  theories Row_Modulus
