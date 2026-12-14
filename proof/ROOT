@@ -512,3 +512,7 @@ session Mikan_Cycle_Rate in cycle_rate = Mikan_Cycle_Entry +
 session Mikan_Grid_Trace in grid_trace = Mikan_Batch_Total +
   description "Deriving the correction tree from the recursive evaluator."
   theories Grid_Trace
+
+session Mikan_Witness_ABI in witness_abi = Mikan_Cycle_Rate +
+  description "A 1024-bit entry point for all 64-bit inputs with explicit credit constants."
+  theories Witness_ABI Mikan_Alloc_Width
