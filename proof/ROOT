@@ -532,7 +532,7 @@ session Mikan_Execution in execution = Mikan_Witness_ABI +
 
 session Mikan_RAM_State in ram_state = Mikan_Array_Memory +
   description "Flat words for array elements and handles."
-  theories RAM_Arithmetic RAM_Arrays
+  theories RAM_Arithmetic RAM_Arrays Single_Memory
 
 session Mikan_RAM_Program in ram_program = Mikan_Cycle_Entry +
   description "A word-addressed implementation of the timed LLVM solver."
