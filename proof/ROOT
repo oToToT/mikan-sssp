@@ -556,4 +556,4 @@ session Mikan_Meter_Program in meter_program = Mikan_RAM_Program +
 session Mikan_RAM_Time in meter_run = Mikan_Meter_Program +
   description "Step bounds for the word program including evaluation."
   sessions Mikan_Word_RAM
-  theories Step_Bounds Packed_Input
+  theories Output_Zone Packed_Input
