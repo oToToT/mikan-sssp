@@ -1,6 +1,6 @@
 section \<open>Counted loops and magnitudes for merges and label transfers\<close>
 theory Transfer_Loops
-  imports "Mikan_RAM.Tick" "Mikan_RAM.Audit"
+  imports "Mikan_RAM.Tick"
 begin
 
 lemma mag_add_le: "mag ((a::int) + b) \<le> mag a + mag b"

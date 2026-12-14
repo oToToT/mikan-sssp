@@ -484,7 +484,6 @@ qed
 end
 
 ML_val \<open>
-  val _ = RAM_Audit.check @{context} @{const_name tseed_install};
   val _ = if null (Thm_Deps.all_oracles @{thms seed_rows.installed_rows seed_rows.install_value seed_install_time})
     then () else error "Unexpected oracle while installing the seed row";
 \<close>

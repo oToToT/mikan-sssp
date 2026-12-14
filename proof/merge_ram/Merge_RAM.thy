@@ -23,7 +23,7 @@ text \<open>The merge of \<open>Merge_Model\<close> on the unit-cost machine. A 
   \<^item> The closure's labels are a minimum over all copies of each vertex, taken in one pass
     over the copies.
 
-  Every pass is a loop of flat steps (\<open>Tick\<close>, \<open>Flat_Audit\<close>). Each loop is shown equal to
+  Every pass is a loop of flat steps (\<open>Tick\<close>). Each loop is shown equal to
   the single step that charged the whole pass, or, where it stores more than the result
   (the bucket arrays of a round, the latest-copy array), its count and value are shown and
   \<open>Merge_Mag\<close> bounds what it stores.\<close>

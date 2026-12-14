@@ -9,9 +9,9 @@ text \<open>A program returns a value and the number of unit-cost RAM steps.
   A step can read or write a cell, allocate one cell, test a condition or
   perform one arithmetic, bit or comparison operation. Lists represent
   arrays. A call to \<open>step n e\<close> charges \<open>n\<close> operations for \<open>e\<close>.
-  Calls to other counted programs add their own costs. For the programs
-  checked by \<open>RAM_Audit\<close>, the audits in \<open>Audit\<close> check that steps cover
-  these costs and that each array can be updated in place.
+  Calls to other counted programs add their own costs. The timed LLVM
+  refinements (theories ending in \<open>_W\<close>) relate these counts to instruction
+  credits and update each array in place.
 
   A program also records \<open>tmag\<close>, the largest number in any value that one of its steps
   produced. A bound \<open>B\<close> on \<open>tmag\<close> says that a word of \<open>\<lceil>log\<^sub>2 (B + 1)\<rceil> + 1\<close> bits holds every
@@ -207,8 +207,7 @@ text \<open>The steps of the band programs are \emph{flat}: a step \<open>step c
   \<open>c\<close> and an expression \<open>e\<close> of constant size over unit-cost operations, or it allocates an array
   (\<open>replicate n x\<close> or \<open>[0..<n]\<close> for \<open>n + 1\<close>), or it pads the count (\<open>step k ()\<close>). The loops
   below run a flat body once per element; each equals the single step that charges the whole
-  pass, so a program may be written with either. \<open>Flat_Audit\<close> checks that the programs use flat
-  steps only.\<close>
+  pass, so a program may be written with either.\<close>
 
 lemma tick_eqI: "tval p = tval q \<Longrightarrow> ttime p = ttime q \<Longrightarrow> tmag p = tmag q \<Longrightarrow> p = q"
   by (cases p; cases q) simp

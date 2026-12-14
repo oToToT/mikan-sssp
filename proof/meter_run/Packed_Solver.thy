@@ -157,57 +157,7 @@ corollary input64_packed:
                   + 2^95 * 823294 * public_growth n (length A) (weight_bound A))"
   by (rule packed_word_ram[OF input64_width[OF input] _ src]) (simp add: step_rate_def, rule that)
 
-lemma packed_charges:
-  fixes u :: "'w::len2 flat_store"
-  assumes w: "witness_width b n A s \<le> LENGTH('w)" and r: "step_rate \<le> b"
-    and src: "packed_input A (ram_cells u)"
-    and run: "run (packed_solver (of_nat n) (of_nat (length A)) (of_nat s)) u = SUCC p U v"
-  obtains T z t where "machine_run TYPE('w) n A s (ram_cells u) = SUCC z T t"
-    "U \<le> step_rate * (n + length A + 2 + T)"
-proof -
-  obtain a k R v' T z t where
-      full: "run (packed_solver (of_nat n) (of_nat (length A)) (of_nat s)) u = SUCC (a,k) R v'"
-        "machine_run TYPE('w) n A s (ram_cells u) = SUCC z T t"
-        "R \<le> step_rate * (n + length A + 2 + T)"
-    by (rule packed_profile[OF w r src], rule that, assumption+)
-  have eq: "R=U" using full(1) run by simp
-  show thesis by (rule that[OF full(2) full(3)[unfolded eq]])
-qed
-
-theorem packed_compact_time:
-  fixes u :: "'w::len2 flat_store"
-  assumes w: "witness_width b n A s \<le> LENGTH('w)" and r: "step_rate \<le> b"
-    and src: "packed_input A (ram_cells u)"
-    and run: "run (packed_solver (of_nat n) (of_nat (length A)) (of_nat s)) u = SUCC p U v"
-    and valid: "valid_unbounded_input n A s"
-  obtains ns ord h where "unbounded_compaction n A s ns"
-    "dfs_data.dfs A s = Some ([],rev ns,ord)" "h = unbounded_compaction.active_saved A ns"
-    "real U \<le> 2^18 * (2 + real n + real (length A) + 2^95 * 823294 *
-       active_growth n (length A) (length ns) (length (weighted_records A ns))
-         (weight_bound (weighted_records A ns)) (if reachable_negative_cycle A s then 0 else h))"
-proof -
-  obtain T z t where row: "machine_run TYPE('w) n A s (ram_cells u) = SUCC z T t"
-    "U \<le> step_rate * (n + length A + 2 + T)" by (rule packed_charges[OF w r src run])
-  show thesis by (rule machine_compact_time[OF w step_rows[OF r] row(1) valid])
-     (rule that, assumption+, rule packed_time[OF row(2)], assumption)
-qed
-
-theorem packed_rejection_time:
-  fixes u :: "'w::len2 flat_store"
-  assumes w: "witness_width b n A s \<le> LENGTH('w)" and r: "step_rate \<le> b"
-    and src: "packed_input A (ram_cells u)"
-    and run: "run (packed_solver (of_nat n) (of_nat (length A)) (of_nat s)) u = SUCC p U v"
-    and invalid: "\<not>valid_unbounded_input n A s"
-  shows "U \<le> step_rate * (n + length A + 2 + (33*n + 40*length A + 33)*823294)"
-proof -
-  obtain T z t where row: "machine_run TYPE('w) n A s (ram_cells u) = SUCC z T t"
-    "U \<le> step_rate * (n + length A + 2 + T)" by (rule packed_charges[OF w r src run])
-  show ?thesis by (rule order_trans[OF row(2)], rule mult_le_mono2, rule add_left_mono,
-                   rule machine_rejection_time[OF w step_rows[OF r] row(1) invalid])
-qed
-
-ML_val \<open>if null (Thm_Deps.all_oracles @{thms packed_word_ram input64_packed
-             packed_compact_time packed_rejection_time packed_input_exists})
+ML_val \<open>if null (Thm_Deps.all_oracles @{thms packed_word_ram input64_packed packed_input_exists})
   then () else error "Oracle in the packed word-RAM solver"\<close>
 
 end

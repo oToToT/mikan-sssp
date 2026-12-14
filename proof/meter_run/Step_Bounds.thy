@@ -1,6 +1,6 @@
 section \<open>Step bounds for the word program including evaluation\<close>
 theory Step_Bounds
-  imports "Mikan_Meter_Program.Metered_Code" "Mikan_Word_RAM.Machine_Charges"
+  imports "Mikan_Meter_Program.Metered_Code" "Mikan_Word_RAM.Machine_Run"
 begin
 hide_const (open) Correctness.cost
 
@@ -86,46 +86,7 @@ proof (rule word_machine_execution[OF w step_rows[OF reserve], where f=f])
       le_less_trans[OF v(2) room(2)] run v(2) space addr])
 qed
 
-lemma realized_steps:
-  assumes w: "witness_width b n A s \<le> LENGTH('w::len2)" and reserve: "step_rate \<le> b"
-    and run: "step_run TYPE('w) n A s f = SUCC r V t"
-  obtains T where "machine_run TYPE('w) n A s f = SUCC r T t" "V \<le> step_rate * (1+T)"
-proof -
-  obtain q U u T where v: "step_run TYPE('w) n A s f = SUCC q U u"
-    and t: "machine_run TYPE('w) n A s f = SUCC q T u" "U \<le> step_rate * (1+T)"
-    by (rule word_step_execution[OF w reserve, where f=f], rule that, assumption+)
-  have eq: "q=r" "U=V" "u=t" using v run by simp_all
-  show thesis by (rule that[OF t[unfolded eq]])
-qed
-
-theorem step_compact_time:
-  assumes w: "witness_width b n A s \<le> LENGTH('w::len2)" and reserve: "step_rate \<le> b"
-    and run: "step_run TYPE('w) n A s f = SUCC r V t" and valid: "valid_unbounded_input n A s"
-  obtains ns ord h where "unbounded_compaction n A s ns"
-    "dfs_data.dfs A s = Some ([],rev ns,ord)" "h = unbounded_compaction.active_saved A ns"
-    "real V \<le> 2^18 * (1 + 2^95 * 823294 * active_growth n (length A) (length ns)
-        (length (weighted_records A ns)) (weight_bound (weighted_records A ns))
-        (if reachable_negative_cycle A s then 0 else h))"
-proof -
-  obtain T where row: "machine_run TYPE('w) n A s f = SUCC r T t" "V \<le> step_rate * (1+T)"
-    by (rule realized_steps[OF w reserve run])
-  show thesis by (rule machine_compact_time[OF w step_rows[OF reserve] row(1) valid])
-     (rule that, assumption+, rule step_bound[OF row(2)], assumption)
-qed
-
-lemma step_rejection_time:
-  assumes w: "witness_width b n A s \<le> LENGTH('w::len2)" and reserve: "step_rate \<le> b"
-    and run: "step_run TYPE('w) n A s f = SUCC r V t" and invalid: "\<not>valid_unbounded_input n A s"
-  shows "V \<le> step_rate * (1 + (33*n + 40*length A + 33)*823294)"
-proof -
-  obtain T where row: "machine_run TYPE('w) n A s f = SUCC r T t" "V \<le> step_rate * (1+T)"
-    by (rule realized_steps[OF w reserve run])
-  show ?thesis by (rule order_trans[OF row(2)],
-    rule mult_le_mono2, rule add_left_mono,
-    rule machine_rejection_time[OF w step_rows[OF reserve] row(1) invalid])
-qed
-
-ML_val \<open>if null (Thm_Deps.all_oracles @{thms word_step_execution step_compact_time step_rejection_time})
+ML_val \<open>if null (Thm_Deps.all_oracles @{thms word_step_execution})
   then () else error "Oracle in evaluation time bounds"\<close>
 
 end

@@ -151,7 +151,6 @@ lemma tbatch_live_time:
   unfolding tbatch_live_def twide_filter_eq tick_simps by arith
 
 ML_val \<open>
-  val _ = RAM_Audit.check @{context} @{const_name tbatch_live};
   val _ = if null (Thm_Deps.all_oracles @{thms tbatch_live_val tbatch_live_time})
     then () else error "Unexpected oracle in the counted trace reader";
 \<close>

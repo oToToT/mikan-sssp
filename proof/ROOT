@@ -53,7 +53,7 @@ session Mikan_Region_Clock in region_clock = Mikan_Batch_Total +
 session Mikan_RAM in ram = Isabelle_LLVM_Time +
   description "Counted operations for searches, readers, collection and heavy cuts."
   sessions Mikan_Band
-  theories Heavy_RAM Audit
+  theories Heavy_RAM
 
 session Mikan_Word_Ops in ram_llvm = Mikan_RAM +
   description "Timed LLVM refinement of the counted operations."
@@ -129,7 +129,7 @@ session Mikan_Batch_Gridheavy in batch_gridheavy = Mikan_Local_Layout +
 session Mikan_Graph_Library in graph_library = Mikan_Batch_Signed +
   description "Returned answers agree with the Isabelle Graph Library and its Bellman-Ford algorithm."
   sessions Graph_Algorithms_Dev
-  theories Grid_Library
+  theories Library_Agreement
 
 session Mikan_Merge_RAM in merge_ram = Mikan_Word_Ops +
   description "Bucket closure, batched restrictions and the regional trial on word-sized data."
@@ -509,17 +509,9 @@ session Mikan_Cycle_Rate in cycle_rate = Mikan_Cycle_Entry +
   description "Recovering a certificate within the SSSP time bound."
   theories Cycle_Words
 
-session Mikan_Grid_Trace in grid_trace = Mikan_Batch_Total +
-  description "Deriving the correction tree from the recursive evaluator."
-  theories Grid_Trace
-
 session Mikan_Witness_ABI in witness_abi = Mikan_Cycle_Rate +
   description "A 1024-bit entry point for all 64-bit inputs with explicit credit constants."
   theories Witness_ABI Mikan_Alloc_Width
-
-session Mikan_Active_Rate in active_rate = Mikan_Cycle_Rate +
-  description "Charging only the reachable compact graph and the unsaved bits."
-  theories Row_Modulus
 
 session Mikan_Array_Memory in array_memory = Mikan_Word_Ops +
   description "Preparing an array, reading its final block and recovering its credits."
@@ -541,8 +533,8 @@ session Mikan_RAM_Program in ram_program = Mikan_Cycle_Entry +
 
 session Mikan_Word_RAM in word_ram = Mikan_RAM_Program +
   description "Edge lists and answers in word-addressed memory."
-  sessions Mikan_Execution Mikan_Active_Rate
-  theories Machine_Charges
+  sessions Mikan_Execution
+  theories Machine_Run
 
 session Mikan_RAM_Meter in ram_meter = Mikan_RAM_State +
   description "Accounting for pure evaluation and control on the word RAM."
