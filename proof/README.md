@@ -14,8 +14,17 @@ weight and the input addresses.
 
 ## Public theorems
 
-Start with [Cycle_Words](cycle_rate/Cycle_Words.thy). The four statements
-below concern the same [edge-list program](cycle_entry/Cycle_Entry.thy).
+For a statement starting from just $n$, the edge list and the source, see
+[`witness_execution`](execution/Witness_Run.thy). With sufficient word
+width, the LLVM evaluator returns `SUCC r c h`. The final memory $h$
+represents the answer in $r$ and preserves the input. The vector $c$
+counts instructions actually charged during that run.
+[`preserved_run`](array_memory/Array_Memory.thy) cancels the input array’s
+reserved credits, so `witness_succeeds` bounds $c$ componentwise by
+`witness_credits`. The 1024-bit instance is `input64_execution`.
+
+The following results from [Cycle_Words](cycle_rate/Cycle_Words.thy)
+and its dependencies concern the same [edge-list program](cycle_entry/Cycle_Entry.thy).
 It takes $n,m,s$ and a represented array of $m$ input triples, preserves
 the array and returns a status with the distance and witness arrays.
 
@@ -84,6 +93,7 @@ proof/setup.sh                     # pinned Isabelle2026, AFP, Graph Library and
 proof/build.sh                     # all proofs in ROOT
 proof/build.sh Mikan_Cycle_Rate    # full timed program with witness
 proof/build.sh Mikan_Witness_ABI   # concrete 1024-bit instance
+proof/build.sh Mikan_Execution     # start with one block of edge triples or an empty heap
 proof/build.sh Mikan_Public_Words  # full timed program with detection
 proof/build.sh Mikan_Grid_Trace    # HOL correctness and recorded charges
 proof/build.sh Mikan_Active_Rate   # compact size and maximal residue saving

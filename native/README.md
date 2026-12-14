@@ -59,7 +59,11 @@ have strictly smaller mean.
 
 The Isabelle theorem [`input64_llvm`](../proof/witness_abi/Witness_ABI.thy)
 is about the timed shallow LLVM semantics. Its program takes the array
-length as a represented argument. The wrapper checks the exported signature
+length as a represented argument. The corollary
+[`input64_execution`](../proof/execution/Witness_Run.thy) starts the same
+program with the encoded input in one block, or a null pointer and empty
+memory for an empty list, and bounds the charges of that execution.
+The wrapper checks the exported signature
 before linking, preserves signed weights, prints full-width distances
 and releases the three result arrays.
 

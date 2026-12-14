@@ -4758,7 +4758,7 @@ adding $O(m)$ edges after an $O(n+m)$ scan.
 \section{A machine-checked proof}
 \label{sec:verification}
 
-We describe the development at commit \texttt{4e07c2e8e506} of the
+We describe the development at commit \texttt{80244f6edf33} of the
 repository. \Cref{app:spec} prints the specification and the principal
 statements directly from the Isabelle theories. We distinguish a
 \emph{credit} of recursive progress (\cref{lem:pricing}) from an
@@ -5011,7 +5011,7 @@ Full solver, minimum-mean cycle & \isa{witness\_ram\_llvm} &
 \bottomrule
 \end{tabular}
 \caption{Upper bounds in the timed semantics at commit
-\texttt{4e07c2e8e506}. In order the vectors are
+\texttt{80244f6edf33}. In order the vectors are
 \isa{Kveb}, the ball vector summed by \isa{aligned\_search\_total},
 \isa{Kdriver} applied to \isa{Kbuild\_division}, \isa{Kregion},
 \isa{Kcorrection}, \isa{Kentry}, \isa{Kfind} and \isa{Kcycle\_code}.
@@ -5087,6 +5087,28 @@ preserves the input array and gives the caller the result arrays.
 In particular its precondition contains no potential, merge plan,
 precomputed logarithm table or recursion budget supplied by an oracle.
 
+\paragraph{An execution from an edge list.}
+One can also start with $n,A,s$ alone. The definition \isa{witness\_run}
+encodes each edge as a triple of words and places the triples in one
+block of the LLVM memory. An empty list uses an empty memory and a null
+pointer. The counts and source are words, with $m$ set to the length of
+$A$. The theorem \isa{witness\_succeeds} gives a successful execution of
+\isa{wcycle\_entry\_impl} on precisely this state. Its hypothesis is the
+width condition below. The result includes the returned words and
+pointers, the final memory and the vector $C$ of charges actually
+incurred. The final memory represents both the answer and the original
+edge list (\isa{witness\_storage}).
+
+There is a detail in obtaining the cost of this execution. The library
+attaches two credits to the input array for a branch and a pointer
+comparison, plus a free credit if the array is nonempty. Write $D$ for
+this vector and $B$ for \isa{witness\_credits}. The triple starts with
+$B+D$, so it immediately gives $C\le B+D$. But the postcondition
+contains the same input array with the same $D$. Thus $C+D\le B+D$
+and $C\le B$ componentwise (\isa{preserved\_run}). In particular
+\isa{witness\_execution} bounds $u(C)$ by the last row of
+\cref{tab:timed}.
+
 \subsection{Words, addresses and the cost model}
 \label{sec:gap}
 
@@ -5129,7 +5151,8 @@ weights to be signed 64-bit integers. Then $\bits(U)\le67$.
 For $d_0=2^{64}$ the last term of $w_*$ is at most $84$, so
 $w_*\le202+9\cdot67+84=889$ (\isa{input64\_width\_bound}).
 The theorem \isa{input64\_llvm} instantiates the triple at $1024$
-bits. This gives room for the numerical ranges and the stated
+bits. The corollary \isa{input64\_execution} runs this instance from
+the encoded list. This gives room for the numerical ranges and the stated
 abstract address allowance. A physical machine with 64-bit
 addresses may still run out of memory.
 
@@ -5274,11 +5297,12 @@ as LLVM text, compiling it, the C++ implementation and the command-line
 adapters are outside the checked proof.
 
 \paragraph{Reproduction.}
-The development at the commit above contains 126 sessions with
-329 theories and $95\,145$ lines of theory source, excluding libraries.
+The development at the commit above contains 128 sessions with
+332 theories and $95\,558$ lines of theory source, excluding libraries.
 Run \path{proof/setup.sh} to obtain the pinned dependencies and
 \path{proof/build.sh} to build all sessions. An incremental build reuses
-the session heaps. The command \path{proof/replay.py} reads every
+the session heaps. The target \texttt{Mikan\_Execution} checks the concrete
+run and its dependencies. The command \path{proof/replay.py} reads every
 project theory from source in one session above a heap of external
 libraries. It uses the same theory names and imports.
 
@@ -6623,6 +6647,11 @@ $1+\bits(\texttt{length ns})$. The exponent
 \texttt{active\_saved} is $\lg g$ of \cref{app:residue}.
 The declaration of \isa{witness\_ram\_llvm} applies the last rule in
 the listings to the synthesized implementation and its time bound.
+In the execution statements \texttt{word\_edge} is a triple of words
+and \texttt{*\_a} pairs two representation assertions. The result
+\texttt{SUCC r c h} of \texttt{run} means termination with return
+value $r$, instruction vector $c$ and final memory $h$. The variable
+\texttt{x} is the mathematical answer represented by $r$ in $h$.
 
 \input{proof-statements.tex}
 

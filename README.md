@@ -69,7 +69,10 @@ checks, distances and a reachable negative cycle of minimum mean.
 The [instruction bound](proof/cycle_rate/Cycle_Rate.thy) uses the same
 growth rate as the paper, with $m$ replaced in the logarithmic term by
 $\min(m,n^2)$ and an additional linear scan of the input. The proof
-also bounds the word width and cumulative address allowance.
+also bounds the word width and cumulative address allowance. The
+[execution theorem](proof/execution/Witness_Run.thy) starts with the
+edge triples in a concrete LLVM memory and bounds the actual charges of
+the successful run.
 A [finer bound](proof/active_rate/Active_Rate.thy) uses only the compact
 graph in the logarithmic term and accounts for saved scaling rounds on
 distance answers. [Graph Library agreement](proof/graph_library/Grid_Library.thy)

@@ -340,6 +340,71 @@ lemmas input64_llvm = witness_ram_llvm[OF input64_width,
   unfolded uncurry_def prod.case, folded cycle_abi_apply]
 \end{verbatim}
 }
+\par\medskip\noindent{\small\path{proof/array_memory/Array_Memory.thy}}\par\nobreak
+{\scriptsize
+\begin{verbatim}
+definition array_base :: "'a::llvm_rep list => 'a ptr" where
+  "array_base xs = (if xs = [] then null else PTR (LLVM_PTR (RP_ADDR (ADDR 0 this_addr))))"
+
+definition array_memory :: "'a::llvm_rep list => llvm_memory" where
+  "array_memory xs = (if xs = [] then llvm_empty_memory
+     else LLVM_MEMORY (MEMORY [Some (map (llvm_val.the_val o to_val) xs)]))"
+
+definition array_deposit :: "'a list => cost" where
+  "array_deposit xs = cost ''if'' 1 + cost ''ptrcmp_eq'' 1 +
+     (if xs=[] then 0 else cost ''free'' 1)"
+
+definition memory_holds :: "ll_assn => llvm_memory => bool" where
+  "memory_holds P h <-> (EX c. P (llvm_alpha h,c))"
+
+lemma preserved_run:
+  fixes f :: "'r llM"
+  assumes triple: "llvm_htriple ($lift_acost T ** P) f (%r. (EXS x. ^(W x) ** R x r) ** P)"
+    and pre: "P (llvm_alpha s,lift_acost D)"
+    and refund: "!!z. P z ==> snd z = lift_acost D"
+  obtains r x c s' where "run f s = SUCC r c s'" "c <= T" "W x"
+    "memory_holds (R x r ** P ** GC) s'"
+\end{verbatim}
+}
+\par\medskip\noindent{\small\path{proof/execution/Witness_Run.thy}}\par\nobreak
+{\scriptsize
+\begin{verbatim}
+definition word_edges :: "arc list => 'l::len2 word_edge list" where
+  "word_edges A = map (%(u,v,z). (of_nat u,of_nat v,word_of_int z)) A"
+
+abbreviation run_assn where
+  "run_assn TY == wpub_result_assn TY *_a wcycle_assn TY"
+
+definition witness_run where
+  "witness_run TYPE('l::len2) n A s =
+    run (wcycle_entry_impl (of_nat n::'l word) (of_nat (length A)) (of_nat s) (array_base
+      (word_edges A)))
+     (array_memory (word_edges A::'l word_edge list))"
+
+definition witness_storage where
+  "witness_storage TYPE('l::len2) A x r h <->
+     memory_holds (run_assn TYPE('l) x r **
+         wpub_arcs_assn TYPE('l) A (array_base (word_edges A)) ** GC) h"
+
+theorem witness_succeeds:
+  assumes w: "witness_width b n A s <= LENGTH('l::len2)"
+  obtains r x c h where
+    "witness_run TYPE('l) n A s = SUCC r c h"
+    "witness_contract n A s x" "witness_storage TYPE('l) A x r h"
+    "c <= witness_credits n A s"
+
+theorem witness_execution:
+  assumes w: "witness_width b n A s <= LENGTH('l::len2)"
+  obtains r x c h where
+    "witness_run TYPE('l) n A s = SUCC r c h"
+    "witness_contract n A s x" "witness_storage TYPE('l) A x r h"
+    "wfR2 c"
+    "real (Sum_any (the_acost c)) <= 2^95 * 823294 * public_growth n (length A) (weight_bound A)"
+    "b * (ram_size n A s + Sum_any (the_acost c)) < max_snat LENGTH('l)"
+
+lemmas input64_execution = witness_execution[OF input64_width]
+\end{verbatim}
+}
 \par\medskip\noindent{\small\path{proof/ram_llvm/NREST_Loops.thy}}\par\nobreak
 {\scriptsize
 \begin{verbatim}

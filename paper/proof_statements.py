@@ -43,6 +43,13 @@ EXCERPTS = [
         "entry_total", "cycle_total", "input64", "input64_width_bound", "input64_width",
         "cycle_abi", "cycle_abi_apply", "input64_llvm",
     ]),
+    ("array_memory/Array_Memory", [
+        "array_base", "array_memory", "array_deposit", "memory_holds", "preserved_run",
+    ]),
+    ("execution/Witness_Run", [
+        "word_edges", "run_assn", "witness_run", "witness_storage",
+        "witness_succeeds", "witness_execution", "input64_execution",
+    ]),
     ("ram_llvm/NREST_Loops", ["llvm_costed_refinement"]),
 ]
 
@@ -52,7 +59,7 @@ SYMBOLS = {
     "longrightarrow": "-->", "And": "!!", "lambda": "%", "forall": "ALL ",
     "exists": "EX ", "and": "&", "or": "|", "not": "~", "in": ":",
     "le": "<=", "ge": ">=", "noteq": "~=", "equiv": "==", "bar": "|",
-    "up": "^", "circ": "o",
+    "up": "^", "circ": "o", "alpha": "alpha", "^sub": "_",
 }
 
 
