@@ -4758,7 +4758,7 @@ adding $O(m)$ edges after an $O(n+m)$ scan.
 \section{A machine-checked proof}
 \label{sec:verification}
 
-We describe the development at commit \texttt{ef1c777e4024} of the
+We describe the development at commit \texttt{4e07c2e8e506} of the
 repository. \Cref{app:spec} prints the specification and the principal
 statements directly from the Isabelle theories. We distinguish a
 \emph{credit} of recursive progress (\cref{lem:pricing}) from an
@@ -5011,7 +5011,7 @@ Full solver, minimum-mean cycle & \isa{witness\_ram\_llvm} &
 \bottomrule
 \end{tabular}
 \caption{Upper bounds in the timed semantics at commit
-\texttt{ef1c777e4024}. In order the vectors are
+\texttt{4e07c2e8e506}. In order the vectors are
 \isa{Kveb}, the ball vector summed by \isa{aligned\_search\_total},
 \isa{Kdriver} applied to \isa{Kbuild\_division}, \isa{Kregion},
 \isa{Kcorrection}, \isa{Kentry}, \isa{Kfind} and \isa{Kcycle\_code}.
@@ -5274,8 +5274,8 @@ as LLVM text, compiling it, the C++ implementation and the command-line
 adapters are outside the checked proof.
 
 \paragraph{Reproduction.}
-The development at the commit above contains 125 sessions with
-327 theories and $94\,672$ lines of theory source, excluding libraries.
+The development at the commit above contains 126 sessions with
+329 theories and $95\,145$ lines of theory source, excluding libraries.
 Run \path{proof/setup.sh} to obtain the pinned dependencies and
 \path{proof/build.sh} to build all sessions. An incremental build reuses
 the session heaps. The command \path{proof/replay.py} reads every
@@ -6553,9 +6553,38 @@ $2^{\sigma'}w+2$ are non-negative with $p=0$, and Dijkstra's algorithm
 applies directly.
 \end{proof}
 
-The formal solver of \cref{sec:verification} uses this exponent,
-rounding and feasibility shortcut. Its bound on the total instruction
-count includes the final heap pass. The sharper time for the case of
+\paragraph{What the implementation saves.}
+Write $W'=\max(1,W_-)$ for the negative magnitude bound on compact
+edges. Use the clamped logarithm $\ell$ of \cref{sec:intro-formal}.
+The theorem \isa{compact\_instruction\_bound} in \path{proof/active_rate/}
+bounds the two full solver rows of \cref{tab:timed}, including the
+final heap pass, with $R$ replaced by
+\[
+  1+n+m+(1+m')
+       \frac{\ell(n')^{3/2}\,\ell(n'W'/g_*)}
+            {\sqrt{\ell(\ell(n'))}} .
+\]
+Here $g_*=g$ for the detection program and for the witness program
+when it returns distances. Use $g_*=1$ when the latter constructs
+a minimum-mean cycle. Indeed the ordinary loop has at most
+$\ell(n'W'/g)+3$ bit levels, while the separate threshold loop
+starts from scratch. The compact volume is at most $3m'+1$
+and $m'\le (n')^2$, which suffices to use $n'$ in the grid bound.
+The original $n+m$ term pays for reading the graph, building the
+compact rows up to twice and restoring names.
+
+The code computes representatives in a scan of the forward rows.
+Every non-source vertex was first discovered across an edge from an
+earlier vertex in DFS discovery order. Compaction retains an edge
+between those endpoints. Thus before the scan starts a row, its
+tail's residue has been fixed, unless the modulus has already dropped
+to one. The proof of \isa{row\_modulus\_maximal} shows that every
+assignment satisfying the congruences, normalized to zero at the
+source, agrees with each representative already set, modulo its own
+modulus. Hence every such modulus survives the scan. Conversely the
+surviving modulus satisfies the congruences. The corollary
+\isa{saved\_by\_walks} characterizes it by differences of weights of
+walks from the source. The sharper time for the special case of
 zero corrections above is a separate paper bound.
 
 For the example of \cref{fig:residue} on $n'=16{,}384$ vertices, with an
@@ -6587,6 +6616,11 @@ costs at least $-2$ on all edges. The context of
 of reachable vertices. The public results in \isa{Cycle\_Words} require
 no compact graph from the caller. In particular, the graph passed to
 \isa{wcycle\_entry} is the original list, with all parallel edges.
+In the residue statements \texttt{ns} is the compact list of
+vertices in discovery order, \texttt{C} is
+\texttt{weighted\_records A ns} and \texttt{rH} is
+$1+\bits(\texttt{length ns})$. The exponent
+\texttt{active\_saved} is $\lg g$ of \cref{app:residue}.
 The declaration of \isa{witness\_ram\_llvm} applies the last rule in
 the listings to the synthesized implementation and its time bound.
 

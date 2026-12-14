@@ -35,6 +35,10 @@ EXCERPTS = [
         "witness_space", "witness_width", "witness_fits", "witness_width_log",
         "witness_contract", "witness_ram", "witness_ram_llvm", "reachable_cycle_report",
     ]),
+    ("active_rate/Active_Rate", [
+        "active_log", "active_work", "active_growth", "active_saved", "compact_instruction_bound",
+    ]),
+    ("active_rate/Row_Modulus", ["dyadic_certificate", "row_modulus_maximal", "saved_by_walks"]),
     ("witness_abi/Witness_ABI", [
         "entry_total", "cycle_total", "input64", "input64_width_bound", "input64_width",
         "cycle_abi", "cycle_abi_apply", "input64_llvm",
@@ -54,7 +58,7 @@ SYMBOLS = {
 
 def declaration(source, name):
     start, = re.finditer(
-        r'^(definition|abbreviation|theorem|lemma|lemmas) "?' + re.escape(name) + r'\b',
+        r'^(definition|abbreviation|theorem|lemma|lemmas|corollary) "?' + re.escape(name) + r'\b',
         source, re.MULTILINE)
     lines = source[start.start():].splitlines()
     end = 1

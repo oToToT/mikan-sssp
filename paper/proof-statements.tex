@@ -267,6 +267,51 @@ lemma reachable_cycle_report:
     "~reachable_negative_cycle A s ==> k=0 & zs=[]"
 \end{verbatim}
 }
+\par\medskip\noindent{\small\path{proof/active_rate/Active_Rate.thy}}\par\nobreak
+{\scriptsize
+\begin{verbatim}
+definition active_log :: "nat => nat => nat => real" where
+  "active_log r W h = grid_log (real r * real W / 2^h)"
+
+definition active_work :: "nat => nat => nat => nat => real" where
+  "active_work r e W h = real (e+1) * grid_order r * active_log r W h"
+
+definition active_growth :: "nat => nat => nat => nat => nat => nat => real" where
+  "active_growth n m r e W h = 1 + real n + real m + active_work r e W h"
+
+definition active_saved where "active_saved = P.H.G.saved"
+
+theorem compact_instruction_bound:
+  assumes valid: "valid_unbounded_input n A s"
+  obtains ns ord h where
+    "unbounded_compaction n A s ns" "dfs_data.dfs A s = Some ([],rev ns,ord)"
+    "h = unbounded_compaction.active_saved A ns"
+    "real (Sum_any (the_acost (entry_credits n A s))) <=
+      (2^91 * real entry_units) * active_growth n (length A) (length ns)
+        (length (weighted_records A ns)) (weight_bound (weighted_records A ns)) h"
+    "real (Sum_any (the_acost (witness_credits n A s))) <=
+      (2^95 * real cycle_units) * active_growth n (length A) (length ns)
+        (length (weighted_records A ns)) (weight_bound (weighted_records A ns))
+        (if reachable_negative_cycle A s then 0 else h)"
+\end{verbatim}
+}
+\par\medskip\noindent{\small\path{proof/active_rate/Row_Modulus.thy}}\par\nobreak
+{\scriptsize
+\begin{verbatim}
+definition dyadic_certificate :: "arc list => nat => bool" where
+  "dyadic_certificate es j <-> (EX f. ALL (u,v,z):set es. (2::int)^j dvd (z + f u - f v))"
+
+theorem row_modulus_maximal:
+  assumes d: "dfs_data.dfs A source = Some ([],rev ns,ord)"
+  shows "j <= active_saved <-> j <= rH & dyadic_certificate C j"
+
+corollary saved_by_walks:
+  assumes d: "dfs_data.dfs A source = Some ([],rev ns,ord)"
+  shows "j <= active_saved <-> j<=rH &
+    (ALL v xs ys. is_arc_walk C 0 xs v --> is_arc_walk C 0 ys v -->
+      (2::int)^j dvd (walk_weight xs - walk_weight ys))"
+\end{verbatim}
+}
 \par\medskip\noindent{\small\path{proof/witness_abi/Witness_ABI.thy}}\par\nobreak
 {\scriptsize
 \begin{verbatim}

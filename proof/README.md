@@ -41,6 +41,17 @@ the array and returns a status with the distance and witness arrays.
   charged operations with contiguous arrays, an explicit stack and
   standard word arithmetic including integer division.
 
+There is also a [sharper bound](active_rate/Active_Rate.thy) for both
+programs on valid inputs. Keep the linear term $1+n+m$. In the remaining
+term of the bound, replace $\min(m,n^2)$ by $1+m'$ and use only the
+compact vertex count $n'$ and compact negative weight bound $W'$.
+For detection, and for the witness program on distance answers, the
+last factor drops to $\max(1,\log_2(n'W'/g))$. Here $g$ is the
+[largest power of two](active_rate/Row_Modulus.thy) up to
+$2^{1+\mathrm{bits}(n')}$ dividing every difference of walk weights
+from the source to the same compact vertex. The proof includes the
+discovery order of DFS and the order in which the program scans rows.
+
 The [array results](public_words/Public_Words.thy) `public_tags` and
 `public_distances` give the representation of both outputs. A tag of
 0 means invalid input, 1 reports a reachable negative cycle and 3 gives
@@ -75,6 +86,7 @@ proof/build.sh Mikan_Cycle_Rate    # full timed program with witness
 proof/build.sh Mikan_Witness_ABI   # concrete 1024-bit instance
 proof/build.sh Mikan_Public_Words  # full timed program with detection
 proof/build.sh Mikan_Grid_Trace    # HOL correctness and recorded charges
+proof/build.sh Mikan_Active_Rate   # compact size and maximal residue saving
 proof/replay.py                    # fresh check of all project theories
 proof/graph_library/build.sh       # both correctness specifications
 proof/build.sh Mikan_Batch_Vball   # timed ball search and its dependencies

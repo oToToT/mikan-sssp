@@ -70,7 +70,9 @@ The [instruction bound](proof/cycle_rate/Cycle_Rate.thy) uses the same
 growth rate as the paper, with $m$ replaced in the logarithmic term by
 $\min(m,n^2)$ and an additional linear scan of the input. The proof
 also bounds the word width and cumulative address allowance.
-[Graph Library agreement](proof/graph_library/Grid_Library.thy)
+A [finer bound](proof/active_rate/Active_Rate.thy) uses only the compact
+graph in the logarithmic term and accounts for saved scaling rounds on
+distance answers. [Graph Library agreement](proof/graph_library/Grid_Library.thy)
 compares the underlying SSSP answers with Bellman–Ford.
 
 Section 9 of the paper explains the word-RAM layout and the limits of
