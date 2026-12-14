@@ -1,6 +1,6 @@
 section \<open>Word arithmetic for capped edge costs and the price update\<close>
 theory Scaling_Edges_W
-  imports "Mikan_Final_Dijkstra.Final_Dijkstra_W"
+  imports "Mikan_Merge_LLVM.Merge_W"
 begin
 hide_const (open) Correctness.cost
 

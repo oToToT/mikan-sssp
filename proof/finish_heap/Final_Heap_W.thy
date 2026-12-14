@@ -1,6 +1,6 @@
 section \<open>The binary heap for the final shortest-path pass at arbitrary word width\<close>
 theory Final_Heap_W
-  imports "Mikan_Correction_Time.Correction_Time"
+  imports "Mikan_Word_Ops.Trial_W"
 begin
 hide_const (open) Correctness.cost
 

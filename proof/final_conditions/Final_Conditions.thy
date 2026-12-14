@@ -1,6 +1,8 @@
 section \<open>Word bounds for the last nonnegative pass and residue decoding\<close>
 theory Final_Conditions
   imports "Mikan_Final_Decode.Final_Decode_W"
+          "Mikan_Final_Dijkstra.Final_Dijkstra_W"
+          "Mikan_Scale_Step.Scale_Step_W"
 begin
 hide_const (open) Correctness.cost
 

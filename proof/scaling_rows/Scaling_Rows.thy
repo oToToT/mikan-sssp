@@ -1,6 +1,6 @@
 section \<open>Price bounds and word sizes for scaling on compact rows\<close>
 theory Scaling_Rows
-  imports "Mikan_Scaling_Edges.Scaling_Edges_W"
+  imports "Mikan_Correction_Time.Correction_Time" "Mikan_Scaling_Edges.Scaling_Edges_W"
 begin
 hide_const (open) Correctness.cost
 

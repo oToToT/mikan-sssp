@@ -1,6 +1,6 @@
 section \<open>Scaling input weights and decoding final distances on signed words\<close>
 theory Final_Decode_W
-  imports "Mikan_Scale_Step.Scale_Step_W" Public_Output
+  imports "Mikan_Scaling_Edges.Scaling_Edges_W" "Mikan_Batch_Gridwords.Separate_Grids_W" Public_Output
 begin
 hide_const (open) Correctness.cost
 
