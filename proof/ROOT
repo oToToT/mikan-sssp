@@ -552,3 +552,8 @@ session Mikan_Meter_Program in meter_program = Mikan_RAM_Program +
   description "Charging the complete word program for evaluation and memory operations."
   sessions Mikan_RAM_Meter
   theories Metered_Code
+
+session Mikan_RAM_Time in meter_run = Mikan_Meter_Program +
+  description "Step bounds for the word program including evaluation."
+  sessions Mikan_Word_RAM
+  theories Step_Bounds
