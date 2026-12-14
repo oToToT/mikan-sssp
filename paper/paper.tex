@@ -5312,8 +5312,14 @@ inputs. \Cref{app:experiments} has the details.
 \item[The formal solver] has two complete timed entry points
   (\cref{tab:timed}). Both use the aligned split. The second supplies
   a minimum-mean witness (\cref{thm:cycle}). They are defined in the
-  semantics of Isabelle-LLVM and are separate from the checked-in
-  library binaries.
+  semantics of Isabelle-LLVM. For a separate execution test use
+  \path{native/export.sh} and \path{native/link_cli.sh} after the
+  proof build. The adapter for the $1024$-bit instance prints the
+  full distance or a list of original arc triples. The tests in
+  \path{native/check_cli.py} check the decision and distances by
+  Bellman--Ford. For a cycle of $k$ edges and total weight $z$, they
+  also check that $kw(e)-z$ admits no reachable negative cycle,
+  which certifies the reported mean.
 \item[The library entry points] \isa{mikan::shortest\_paths} and
   \isa{mikan::shortest\_paths\_sparse}, when built with Clang, run LLVM
   code that Isabelle-LLVM generated from an earlier solver with one

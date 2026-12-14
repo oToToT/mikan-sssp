@@ -2,7 +2,7 @@
 
 **Deterministic single-source shortest paths with integer weights that may be negative**
 
-[Paper (PDF)](paper/paper.pdf) · [What is proved](#what-is-proved) · [Isabelle proofs](proof/README.md) · [C++17 quick start](#quick-start) · [Measurements](docs/performance.md)
+[Paper (PDF)](paper/paper.pdf) · [What is proved](#what-is-proved) · [Isabelle proofs](proof/README.md) · [C++17 quick start](#quick-start) · [LLVM witness executable](native/README.md) · [Measurements](docs/performance.md)
 
 Mikan computes distances from a source in a directed multigraph, marking
 unreachable vertices. If a negative cycle is reachable, the algorithm can
@@ -80,6 +80,15 @@ library are outside the checked proof.
 Run `proof/setup.sh` once, then `proof/build.sh` for incremental builds
 or `proof/replay.py` to check every project theory from source with
 cached external libraries. See the [proof guide](proof/README.md#build).
+
+To run the aligned solver with a minimum-mean cycle witness after the
+proof build, use the [optional native driver](native/README.md).
+
+```sh
+native/export.sh
+native/link_cli.sh
+printf '3 3 0\n0 1 6\n1 2 -3\n2 1 1\n' | tools/mikan-llvm/mikan_witness
+```
 
 ## Quick start
 

@@ -186,6 +186,13 @@ refinement theorems state their word-width and workspace hypotheses.
   [output pass](cycle_output/Cycle_Output_W.thy) returns a sized array
   of original arcs.
 
+## Native witness executable
+
+After `proof/build.sh Mikan_Witness_ABI`, run `native/export.sh` and
+`native/link_cli.sh`. The [native guide](../native/README.md) describes
+the edge-list format, differential tests, and assumptions of the exporter
+and C runtime. The native executable is independent of the CMake library.
+
 ## Earlier exports
 
 The C++ library and tests use checked-in [baseline exports](generated/).
