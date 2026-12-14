@@ -1,6 +1,6 @@
 section \<open>Two correction attempts per bit in a timed LLVM loop\<close>
 theory Cycle_Loop_W
-  imports "Mikan_Cycle_Attempt.Cycle_Attempt_W"
+  imports "Mikan_Cycle_Attempt.Cycle_Attempt_W" "Mikan_Compact_Solver.Compact_Solver_W"
 begin
 hide_const (open) Correctness.cost
 

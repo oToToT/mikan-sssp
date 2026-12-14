@@ -1,6 +1,6 @@
 section \<open>Linear time for an array of cycle edge indices\<close>
 theory Cycle_Find_W
-  imports "Mikan_Cycle_Step.Cycle_Step_W"
+  imports "Mikan_Cycle_Step.Cycle_Step_W" "Mikan_Cycle_Probe.Cycle_Probe_W"
 begin
 hide_const (open) Correctness.cost
 

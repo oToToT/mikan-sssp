@@ -1,6 +1,6 @@
 section \<open>Timed row transformations for testing a smaller threshold\<close>
 theory Cycle_Probe_W
-  imports "Mikan_Cycle_Price.Cycle_Price"
+  imports "Mikan_Cycle_Price.Cycle_Price" "Mikan_Scale_Step.Scale_Step_W"
 begin
 hide_const (open) Correctness.cost
 

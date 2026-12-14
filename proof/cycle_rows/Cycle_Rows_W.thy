@@ -1,6 +1,6 @@
 section \<open>A minimum-mean negative cycle on packed rows\<close>
 theory Cycle_Rows_W
-  imports "Mikan_Cycle_Find.Cycle_Find_W"
+  imports "Mikan_Cycle_Find.Cycle_Find_W" "Mikan_Cycle_Loop.Cycle_Loop_W" "Mikan_Public_Words.Public_Words"
 begin
 hide_const (open) Correctness.cost
 

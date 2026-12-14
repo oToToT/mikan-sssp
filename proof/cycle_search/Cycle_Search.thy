@@ -1,6 +1,6 @@
 section \<open>Iterative search for a back edge in the critical rows\<close>
 theory Cycle_Search
-  imports "Mikan_Cycle_Loop.Cycle_Loop_W"
+  imports "Mikan_Cycle_Threshold.Cycle_Threshold" "Mikan_Correction_Size.Correction_Size_W"
 begin
 hide_const (open) Correctness.cost
 

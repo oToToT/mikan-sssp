@@ -1,6 +1,6 @@
 section \<open>Word lengths for prices and near-critical costs\<close>
 theory Cycle_Price
-  imports "Mikan_Cycle_Threshold.Cycle_Threshold"
+  imports "Mikan_Cycle_Threshold.Cycle_Threshold" "Mikan_Scaling_Rows.Scaling_Rows"
 begin
 hide_const (open) Correctness.cost
 

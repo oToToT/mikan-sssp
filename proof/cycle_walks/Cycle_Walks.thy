@@ -1,6 +1,6 @@
 section \<open>A negative simple cycle from a failed test on reduced costs\<close>
 theory Cycle_Walks
-  imports "Mikan_Public_Words.Public_Words"
+  imports "Mikan_Batch_Total.Grid_Input"
 begin
 hide_const (open) Correctness.cost
 

@@ -1,6 +1,6 @@
 section \<open>Timed search steps on a dynamic stack and two scratch arrays\<close>
 theory Cycle_Step_W
-  imports "Mikan_Cycle_Search.Cycle_Search"
+  imports "Mikan_Cycle_Search.Cycle_Search" "Mikan_Front_Prepare.Front_Prepare_W"
 begin
 hide_const (open) Correctness.cost
 
