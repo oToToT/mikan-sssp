@@ -1,0 +1,185 @@
+section \<open>Edge lists and answers in word-addressed memory\<close>
+theory Word_Interface
+  imports "Mikan_RAM_Program.Machine_Code" "Mikan_Execution.Read_Witness"
+begin
+hide_const (open) Correctness.cost
+
+type_synonym 'w ram_reply =
+  "('w word \<times> 'w handle_words \<times> 'w handle_words) \<times> 'w word \<times> 'w handle_words"
+
+definition input_handle :: "nat \<Rightarrow> 'w::len2 handle_words" where
+  "input_handle m = (if m=0 then (0,0) else (1,0))"
+
+definition input_store :: "'w::len2 itself \<Rightarrow> arc list \<Rightarrow> 'w word_store" where
+  "input_store TYPE('w) A = \<lparr>
+    allocated = (if A=[] then 0 else 1), frontier = of_nat (length A),
+    starts = (\<lambda>_. 0), slots = (\<lambda>i. if unat i < length A then
+      write_fields ((word_edges A::'w word_edge list) ! unat i) else [])\<rparr>"
+
+definition read_slots ::
+  "'w::len2 word_store \<Rightarrow> 'w handle_words \<Rightarrow> nat \<Rightarrow> 'a::ram_fields list" where
+  "read_slots t p n =
+     map (\<lambda>i. read_fields (slots t (ram_address t p (of_nat i)))) [0..<n]"
+
+definition ram_edges :: "'w::len2 word_store \<Rightarrow> 'w handle_words \<Rightarrow> nat \<Rightarrow> arc list" where
+  "ram_edges t p k = map (\<lambda>(u,v,w). (unat u,unat v,sint w))
+                         (read_slots t p k :: 'w word_edge list)"
+
+definition ram_answer :: "'w::len2 word_store \<Rightarrow> nat \<Rightarrow> 'w ram_reply \<Rightarrow> wpub_result \<times> nat \<times> arc list" where
+  "ram_answer t n r =
+    (case r of ((tag,bs,ds),k,zs) \<Rightarrow>
+     ((unat tag, if unat tag=3 then
+         (map to_bool (read_slots t bs n::1 word list), map sint (read_slots t ds n::'w word list)) else ([],[])),
+           unat k, ram_edges t zs (unat k)))"
+
+lemma input_handle_eq:
+  "word_handle (array_base (word_edges A::'w::len2 word_edge list)) = input_handle (length A)"
+  by (simp add: array_base_def word_edges_def input_handle_def)
+
+lemma pair_equality: "rel_prod (=) (=) = (=)" by (intro ext) (auto simp: prod.rel_eq)
+
+lemma codec_edge:
+  "word_codec TYPE('w::len2) ((=)::'w word_edge \<Rightarrow> _)"
+  by (simp only: pair_equality[symmetric]) (intro pair_codec scalar_codec order_refl)
+
+lemma edge_fields:
+  fixes x :: "'w::len2 word_edge"
+  shows "value_words x = (write_fields x::'w word list)"
+    "length (write_fields x::'w word list) = 3"
+  by (cases x, simp add: write_fields_def field_list_prod_def field_list_word_def)+
+
+lemma input_banks: "banks_fit (input_store TYPE('w::len2) A)"
+  by (simp add: banks_fit_def input_store_def edge_fields(2) bank_count_def)
+
+lemma input_table:
+  assumes bound: "length A < max_snat LENGTH('w::len2)"
+  shows "word_table (heap_blocks (array_memory (word_edges A::'w word_edge list)))
+             (input_store TYPE('w) A)"
+proof (cases "A=[]")
+  case True then show ?thesis using bound
+    by (simp add: input_store_def word_table_def array_memory_def llvm_empty_memory_def
+       ab.ba.empty_memory_def in_heap_def word_edges_def)
+next
+  case False
+  let ?s = "input_store TYPE('w) A"
+  let ?ys = "word_edges A::'w word_edge list"
+  let ?bs = "heap_blocks (array_memory ?ys)"
+  have ne: "?ys\<noteq>[]" and len: "length ?ys=length A" using False by (simp_all add: word_edges_def)
+  have bs: "?bs = [Some (initial_values ?ys)]" by (simp add: array_memory_def ne)
+  have shape: "length ?bs = unat (allocated ?s)" "length ?bs \<le> unat (frontier ?s)"
+    "unat (frontier ?s) < max_snat LENGTH('w)"
+    using False bound small_word[OF bound] unfolding bs by (simp_all add: input_store_def)
+  have one: "k=0 \<and> xs=initial_values ?ys" if "in_heap ?bs k xs" for k xs
+    using that unfolding bs by (auto simp: in_heap_def)
+  show ?thesis
+  proof (rule word_tableI[OF shape])
+    fix k xs assume k: "in_heap ?bs k xs"
+    note loc = conjunct1[OF one[OF k]] conjunct2[OF one[OF k]]
+    show "start_index ?s k + length xs \<le> unat (frontier ?s)"
+      by (simp add: loc input_store_def start_index_def len small_word[OF bound])
+    show "start_index ?s k + length xs \<le> start_index ?s j"
+      if j: "in_heap ?bs j ys" "k<j" for j ys using j one[OF j(1)] by simp
+    show "slots ?s (slot_index ?s k i) = flatten_value (xs!i)" if i: "i<length xs" for i
+    proof -
+      have il: "i<length A" using i by (simp add: loc len)
+      have idx: "unat (of_nat i::'w word) = i" by (rule small_word[OF less_trans[OF il bound]])
+      show ?thesis
+        by (simp add: input_store_def slot_index_def start_index_def loc idx il nth_map
+              len edge_fields(1)[symmetric] value_words_def)
+    qed
+  qed
+qed
+
+lemma read_slots_match:
+  fixes p :: "'a::{llvm_rep,ram_fields} ptr" and t :: "'w::len2 word_store"
+  assumes mem: "stores h t" and rep: "stored_block h p ys"
+    and codec: "word_codec TYPE('w) ((=)::'a \<Rightarrow> _)"
+  shows "read_slots t (word_handle p) (length ys) = ys"
+proof (cases "ys=[]")
+  case True then show ?thesis by (simp add: read_slots_def)
+next
+  case False
+  obtain k where p: "p = PTR (block_root k)" and live: "in_heap (heap_blocks h) k (initial_values ys)"
+    using rep False by (auto simp: stored_block_def in_heap_def)
+  have tab: "word_table (heap_blocks h) t" using mem unfolding stores_def by blast
+  have nth: "read_fields (slots t (ram_address t (word_handle p) (of_nat i))) = ys!i"
+    if i: "i<length ys" for i
+  proof -
+    have ptr: "ram_address t (word_handle p) (of_nat i) = slot_index t k i"
+      by (simp add: p ram_address_def slot_index_def start_index_def of_nat_add)
+    have eq: "slots t (ram_address t (word_handle p) (of_nat i)) = value_words (ys!i)"
+      using table_slot[OF tab live, of i] i by (simp add: ptr value_words_def nth_map)
+    show ?thesis using codec unfolding eq word_codec_def Let_def by metis
+  qed
+  show ?thesis
+    by (rule nth_equalityI) (auto simp: read_slots_def nth_map nth)
+qed
+
+lemma preserved_edges:
+  fixes t :: "'w::len2 word_store"
+  assumes mem: "stores h t"
+    and rep: "stored_block h (array_base (word_edges A)) (word_edges A::'w word_edge list)"
+    and fit: "mag A < max_snat LENGTH('w)"
+  shows "ram_edges t (input_handle (length A)) (length A) = A"
+proof -
+  have len: "length (word_edges A::'w word_edge list)=length A" by (simp add: word_edges_def)
+  have read: "read_slots t (input_handle (length A)) (length A) = (word_edges A::'w word_edge list)"
+    using read_slots_match[OF mem rep codec_edge] by (simp only: input_handle_eq len)
+  show ?thesis
+    unfolding ram_edges_def read
+    using pack_edges[OF fit]
+    by (induction rule: list_rel_induct)
+       (auto simp: sint_rel_def sint.rel_def in_br_conv dest: unpack_index)
+qed
+
+lemma cycle_count:
+  assumes c: "witness_contract n A s (z,k,xs)"
+  shows "length xs = k"
+  using c unfolding witness_contract_def reported_cycle_def by (auto split: if_splits)
+
+lemma suppress_unused:
+  assumes c: "witness_contract n A s ((t,p,q),k,zs)" and tag: "t\<noteq>3"
+  shows "witness_contract n A s ((t,[],[]),k,zs)"
+proof -
+  have small: "t=0 \<or> t=1" using c tag
+    by (auto simp: witness_contract_def public_contract_def wpub_layout_def)
+  then show ?thesis
+    by (elim disjE; use c in \<open>auto simp: witness_contract_def public_contract_def wpub_layout_def
+       wpub_observe_def split: if_splits\<close>)
+qed
+
+lemma read_ram_result:
+  fixes t :: "'w::len2 word_store" and r :: "'w word_reply"
+  assumes mem: "stores h t" and rep: "readable_reply h r" and rel: "reply_rel r u"
+    and c: "witness_contract n A s (read_witness h r)"
+  shows "witness_contract n A s (ram_answer t n u)"
+proof -
+  obtain a bs ds k p where r: "r=((a,bs,ds),k,p)"
+    by (cases r; rename_tac b c d; case_tac b; auto)
+  have u: "u=((a,word_handle bs,word_handle ds),k,word_handle p)"
+    using rel by (auto simp: r handle_rel_def rel_prod_conv)
+  have arrays: "readable_block h bs" "readable_block h ds" "readable_block h p"
+    using rep by (simp_all add: r readable_reply_def)
+  note spec = c[unfolded r read_witness_def prod.case]
+  have len: "length (read_block h p) = unat k"
+    using cycle_count[OF spec] by (simp add: read_edges_def)
+  have edges: "ram_edges t (word_handle p) (unat k) = read_edges h p"
+    using read_slots_match[OF mem arrays(3) codec_edge]
+    by (simp only: len ram_edges_def read_edges_def)
+  show ?thesis
+  proof (cases "unat a = 3")
+    case True
+    then have n: "length (read_block h bs) = n" "length (read_block h ds) = n"
+      using spec by (auto simp: witness_contract_def public_contract_def wpub_layout_def)
+    note marks = read_slots_match[OF mem arrays(1) flag_codec, unfolded n(1)]
+    note dists = read_slots_match[OF mem arrays(2) scalar_codec[OF order_refl], unfolded n(2)]
+    show ?thesis using spec
+      by (simp only: ram_answer_def u prod.case if_P[OF True] marks dists edges)
+  next
+    case False
+    show ?thesis using suppress_unused[OF spec False]
+      by (simp only: ram_answer_def u prod.case if_not_P[OF False] edges)
+  qed
+qed
+
+end

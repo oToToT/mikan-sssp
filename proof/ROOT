@@ -538,3 +538,8 @@ session Mikan_RAM_Program in ram_program = Mikan_Cycle_Entry +
   description "A word-addressed implementation of the timed LLVM solver."
   sessions Mikan_RAM_State
   theories Machine_Code
+
+session Mikan_Word_RAM in word_ram = Mikan_RAM_Program +
+  description "Edge lists and answers in word-addressed memory."
+  sessions Mikan_Execution Mikan_Active_Rate
+  theories Word_Interface
