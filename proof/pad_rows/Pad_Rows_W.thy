@@ -1,6 +1,6 @@
 section \<open>Padded copies of the compact rows\<close>
 theory Pad_Rows_W
-  imports "Mikan_Level_Table.Level_Table_W"
+  imports "Mikan_Split_Node.Split_Node_W"
 begin
 hide_const (open) Correctness.cost
 

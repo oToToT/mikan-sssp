@@ -1,6 +1,6 @@
 section \<open>Allocation and disposal of scratch storage for one correction\<close>
 theory Scratch_Alloc_W
-  imports "Mikan_Region_Solver.Region_Solver" "Mikan_Aligned_Init.Aligned_Init_W"
+  imports "Mikan_Split_Node.Split_Node_W" "Mikan_Aligned_Init.Aligned_Init_W"
 begin
 hide_const (open) Correctness.cost
 

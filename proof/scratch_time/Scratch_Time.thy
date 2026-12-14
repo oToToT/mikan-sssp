@@ -1,6 +1,6 @@
 section \<open>Linear allocation and disposal of all three workspaces\<close>
 theory Scratch_Time
-  imports "Mikan_Scratch_Alloc.Scratch_Alloc_W"
+  imports "Mikan_Scratch_Alloc.Scratch_Alloc_W" "Mikan_Region_Words.Region_Words"
 begin
 hide_const (open) Correctness.cost
 

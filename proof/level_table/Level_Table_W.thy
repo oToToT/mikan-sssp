@@ -1,6 +1,6 @@
 section \<open>Computing the table of bit lengths and the grid size\<close>
 theory Level_Table_W
-  imports "Mikan_Scratch_Time.Scratch_Time"
+  imports "Mikan_Local_Arrays.Cut_Tables" "Mikan_Aligned_Init.Aligned_Init_W"
 begin
 hide_const (open) Correctness.cost
 

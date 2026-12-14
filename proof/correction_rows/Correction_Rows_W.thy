@@ -1,6 +1,6 @@
 section \<open>Constructing the graph views for the local, seeded and signed searches\<close>
 theory Correction_Rows_W
-  imports "Mikan_Correction_Size.Correction_Size_W"
+  imports "Mikan_Correction_Size.Correction_Size_W" "Mikan_Pad_Rows.Pad_Rows_W"
 begin
 hide_const (open) Correctness.cost
 

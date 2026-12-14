@@ -1,6 +1,8 @@
 section \<open>Allocating, running and releasing a complete correction\<close>
 theory Correction_W
-  imports "Mikan_Correction_Rows.Correction_Rows_W"
+  imports "Mikan_Region_Solver.Region_Solver"
+          "Mikan_Scratch_Time.Scratch_Time"
+          "Mikan_Correction_Rows.Correction_Rows_W"
 begin
 hide_const (open) Correctness.cost
 

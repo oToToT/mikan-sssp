@@ -1,6 +1,6 @@
 section \<open>Computing all storage lengths from the compact graph\<close>
 theory Correction_Size_W
-  imports "Mikan_Pad_Rows.Pad_Rows_W"
+  imports "Mikan_Region_Words.Region_Words" "Mikan_Level_Table.Level_Table_W"
 begin
 hide_const (open) Correctness.cost
 
