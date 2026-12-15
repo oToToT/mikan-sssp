@@ -3332,7 +3332,7 @@ with three pieces, the middle one with a halved parameter.
 \draw[->] (r)--(p1); \draw[->] (r)--(p2); \draw[->] (r)--(re);
 \node[font=\footnotesize,anchor=west] at (4.7,2.35) {light outcome};
 \node[nd,minimum width=1.3cm] (h1) at (0.0,0.4) {$19$};
-\node[cp,minimum width=1.3cm] (h2) at (1.9,0.4) {middle $17$};
+\node[cp,minimum width=1.3cm] (h2) at (1.9,-0.9) {middle $17$};
 \node[nd,minimum width=1.3cm] (h3) at (3.8,0.4) {$12$};
 \draw[->] (re)--(h1); \draw[->] (re)--(h2); \draw[->] (re)--(h3);
 \node[font=\footnotesize,anchor=west] at (4.7,1.05) {heavy outcome};
@@ -3362,7 +3362,7 @@ The division uses the \emph{division grid} $(0,D,\gdiv,\Ndiv)$ and the
 \]
 Then $\gdiv\Hdiv=384L$ and $\Hdiv\le\Ndiv$ since $b\le\gdiv$.
 
-A division of $A$ is a tree. A node is a pair $(Q,Q^\circ)$ of a piece
+A division of $A$ is a tree (\cref{fig:division}). A node is a pair $(Q,Q^\circ)$ of a piece
 and its \emph{exact part} $Q^\circ\subseteq Q$, and the root is $(A,A)$.
 The pieces overlap in skins and are what the recursion will solve. The
 exact parts of the leaves partition $A$ and are what the merge will use. A node is a \emph{leaf} if $\vol(Q)\le M/2^\tau$,
@@ -3453,7 +3453,7 @@ is the frontier, its cut tree is the division with the exact parts as
 leaves, and it has one peel half-width, $\eta_{\mathrm{div}}$. So it has two
 merges: one on the union of the exact peels, with the padded leaves
 restricted to it as pieces, and one on $A$, with the exact parts and the
-exact peels as pieces (\cref{fig:pieces}).
+exact peels as pieces (top row of \cref{fig:pieces} in \cref{sec:phases}).
 
 \begin{lemma}[The division chain]
 \label[lemma]{lem:divchain}
@@ -3537,8 +3537,9 @@ together weigh no more than a single level would (\cref{fig:telescope}).
 \end{tikzpicture}
 \caption{One vertex of a division of a set of mass $64$, on its way to a
 leaf of mass $8$, with made-up masses. At each level the local split
-pays for its skins and peels with the bits that its children lose against
-their own node (orange, at most a fixed fraction of each gray bar). The
+pays for its skins and peels (orange, at most a fixed fraction of each
+gray bar) with the bits that its children lose against their own node
+(gray). The
 widths of the gray bars are the bits of the levels, which add up to the bits of the leaf against $A$, so the
 skins and peels of all levels cost no more than those of one cut with
 the same credit.}
@@ -3704,7 +3705,7 @@ multiples of $2^i$.
 \begin{tikzpicture}[x=0.56cm,y=1cm]
 \draw[->] (-0.5,0)--(25.2,0) node[right,font=\footnotesize] {key};
 \foreach \i in {0,...,24} \draw (\i,0.06)--(\i,-0.06);
-\foreach \i in {0,8,16,24} \node[font=\footnotesize,below] at (\i,-0.1) {$\i$};
+\foreach \i in {0,4,...,24} \node[font=\footnotesize,below] at (\i,-0.1) {$\i$};
 % records, marked with the lowest set bit of their key
 \foreach \k/\g in {12/4,16/16,20/4,24/8}{
   \node[draw,fill=Mikan!35,minimum size=4.2mm,inner sep=0pt,font=\scriptsize] at (\k,0.42) {$\g$};
