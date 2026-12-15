@@ -3898,12 +3898,12 @@ in the proofs and in the bill of \cref{sec:cost}.
 \Divide & divide the set $A$, initially the whole region, as in \cref{sec:division}\\
 \Decide & check whether the compact leaves can be afforded\\
 \Batch & if not, carve them out with a batch of wide cuts and divide again\\
-\Solve & solve the pieces of the final division and the wide pads recursively\\
+\Solve & solve the final leaves, or a heavy ending's pieces, and the wide pads\\
 \Mergeph & merge with two chains: one for the division, one for the wide cuts
 \end{tabular}
 \end{center}
 \Cref{fig:onecall} shows the result of the first three phases.
-Throughout, $(S,\Delta)$ is a call of mass $M\ge2^{2\tau}$ that has
+Throughout, except in the paragraph on small calls in \cref{sec:small}, $(S,\Delta)$ is a call of mass $M\ge2^{2\tau}$ that has
 reached its split, and $D=\lfloor\Delta/32\rfloor$.
 
 \begin{figure}[!ht]
@@ -3937,7 +3937,7 @@ reached its split, and $D=\lfloor\Delta/32\rfloor$.
 an inner peel (dark orange) and an outer peel (light orange). What they
 left, the set $A$, is divided on one grid until its leaves are small
 (bottom). A \emph{compact} leaf (green) is the middle piece of a heavy
-cut and may stay large. All peels of the division have the same
+cut and may keep more than $M/2^\tau$ of mass. All peels of the division have the same
 half-width, and so do all peels of each kind at the wide cuts.}
 \label{fig:onecall}
 \end{figure}
@@ -3958,7 +3958,7 @@ and the two chains of the last phase in \cref{sec:divchain,sec:twopeels}.
 \label{alg:split}
 $A\gets S$;\quad no wide cuts yet\;
 \For{attempt $1,\dots,3\lg\tau+1$}{
-  \Divide: divide $A$ by local splits on the division grid until every leaf has mass at most $M/2^\tau$ or is a middle piece\;
+  \Divide: divide $A$ by local splits on the division grid and the thin grid until every leaf has mass at most $M/2^\tau$ or is a middle piece\;
   \Decide: $\Mfat\gets$ exact mass of the fat compact leaves\;
   \If{$2\Mfat\le\vol(A)$ or $\tau\Mfat\le M$}{
     \Solve: children $\gets$ the leaves of the division and the pads of the wide cuts\;
@@ -4011,11 +4011,11 @@ most $4M$ (\cref{lem:batchshrink}).}
 
 The last merge of the division chain scans all of $A$ in each of its
 $O(\Ndiv)$ rounds. The small leaves pay for this, since each earns
-$\tau$ units of credit per unit of mass. The tolerance rule makes sure
-that there is enough of them.
+$\tau$ units of credit per unit of mass. The tolerance rule~\eqref{eq:tolerate} below makes sure
+that they own enough of $A$.
 
 A compact leaf, in contrast, has only halved its diameter parameter,
-which may earn as little as $1/8$ unit of credit per unit of mass,
+and halving may earn as little as $1/8$ unit of credit per unit of mass,
 and the merge on $A$ scans it all the same.
 Whether this can be afforded depends on how much of $A$ the compact
 leaves \emph{own}, that is, on the mass of their exact parts. A compact
@@ -4031,7 +4031,7 @@ and accept the division if
 \end{equation}
 The exact parts are disjoint, so $\Mfat\le\vol(A)$. The distinction
 between a piece and its exact part matters here. A compact leaf that is
-not fat consists mostly of duplicated vertices, and the accounting has
+not fat has at least half of its mass in duplicated vertices, and the accounting has
 already paid for those (\cref{lem:tolerance}). \Cref{fig:tolerate} shows
 the two cases of the rule.
 
@@ -4118,8 +4118,8 @@ then $\tau\MA\le2\Psi_{\sres}+M$.
 If the division is not accepted, more than half of $A$ is owned by fat
 leaves, and each of them is a set of small diameter. Such a set is a
 good place to start a ball: a search that starts from the \emph{whole
-set} is already large, so it needs few blocks (\cref{lem:widedecision}),
-and its core will remove the set. These searches use the \emph{wide
+set} has a large ball from the start, so it needs few blocks (\cref{lem:widedecision}),
+and its core removes what is left of the set's exact part. These searches use the \emph{wide
 grid} $(0,D,\gout,\Nwide)$, with two peels of widths
 \[
   \gout=L^{5/8},\qquad \gin=L^{3/8},\qquad\text{and}\qquad
@@ -4215,7 +4215,7 @@ the in-cores in reverse order, and each peel stands between the two
 sides of its cut. The padded refinement consists of the wide pads and
 the final remainder, with the prices on the final remainder from the
 division chain or from the three merges of a heavy ending. The chain has
-two peel widths,
+two half-widths,
 \[
     \eta_{\mathrm{in}}=\lfloor D\gin/(4\gout\Nwide)\rfloor
     \qquad\text{and}\qquad
@@ -4354,7 +4354,7 @@ to the wide cuts, blue bars to divisions.}
 \subsection{The heavy ending}
 \label{sec:ending}
 
-If both directions are heavy, the call ends with a \emph{heavy ending}.
+If both directions of a wide search are heavy, the call ends with a \emph{heavy ending}.
 It uses the \emph{ending grid} $(D,D,\gend,\Hend)$, with the two widths
 of the wide grid, $\gend=\gout=L^{5/8}$ and $\gin=L^{3/8}$, and
 $\Hend=384L^{3/8}$ blocks. Thus $\gend\Hend=384L$ and
@@ -4363,10 +4363,10 @@ the ending grid, exactly as in the heavy outcome of a local split with
 the seed set in place of the center. The three pieces of $R$ are
 children of the call, the middle one with parameter
 $\lfloor\Delta/2\rfloor$. All earlier wide cuts survive a heavy ending.
-Use the three scans of \cref{sec:thin} to find each thin cut, with
+Use the three-stage rule of \cref{sec:thin} (block, run, shell) to find each thin cut, with
 reference mass $\vol(R)$. The three children form the padded refinement
 for a chain with half-widths $\lfloor D\gin/(4\gend\Hend)\rfloor$ and
-$\lfloor D/(4\Hend)\rfloor$. Both peel widths use the same two cuts and
+$\lfloor D/(4\Hend)\rfloor$. Both half-widths use the same two cuts and
 the same child potentials. Only the peel sets differ.
 
 \begin{lemma}[The middle piece of a heavy ending]
@@ -4375,15 +4375,15 @@ The middle piece of a heavy ending has weak diameter at most
 $16D\le\lfloor\Delta/2\rfloor$.
 \end{lemma}
 \begin{proof}
-Take two vertices $v,v'$ of the middle piece (\cref{fig:middle}). It lies
+Take two vertices $v,v'$ of the middle piece (\cref{fig:middle}). The middle piece lies
 in the out-pad and in the in-pad of the seed set $T$, so there are seeds
 $u,u'\in T$ with a walk from $v$ to $u$ and a walk from $u'$ to $v'$ of
 positive length at most $4D$ each: their labels are at most $2D$,
 and~\PrS{} at most doubles them.
 The two seeds can be different. Both
-belong to the compact leaf $Z$ of the discarded division, and in that
+belong to the compact leaf $Z$ of the current division, and in that
 division every vertex of $Z$ was within distance $4D$ of its center $x$
-in both directions (\cref{lem:localsplit}). So the whole graph contains
+in both directions (\cref{lem:localsplit}(4)). So the whole graph contains
 the walk
 \[
   v\xrightarrow{\ \le4D\ }u\xrightarrow{\ \le4D\ }x
@@ -4392,8 +4392,7 @@ the walk
 of positive length at most $16D\le\lfloor\Delta/2\rfloor$, since
 $D=\lfloor\Delta/32\rfloor$ and $16D$ is an integer. The two middle
 stretches may leave the current remainder, which weak diameter allows.
-Each of the four stretches is twice as long as it would be with exact
-labels, and the grid length $\lfloor\Delta/32\rfloor$ leaves room for
+Each of the four bounds is twice what exact labels give, and the grid length $\lfloor\Delta/32\rfloor$ leaves room for
 this. With exact labels the bound is $8D$.
 \end{proof}
 
@@ -4428,7 +4427,7 @@ a feasible potential on $R$. On any costs they take $O(L^{3/8}M)$ time.
 Write $\mu=\vol(R)$. As in \cref{lem:localsplit}, \cref{lem:thin}
 gives a padded refinement with crossing cost
 $1+\lfloor D/(4\gend\Hend)\rfloor$ and a cut tree with the two
-indicated peel widths. Thus \cref{thm:chain} applies. The two skins
+indicated half-widths. Thus \cref{thm:chain} applies. The two skins
 together weigh at most $\mu/(192L)$, the two outer peels at most
 $2\mu/\Hend$, and the two inner peels at most
 $4\gin\mu/(\gend\Hend)$. As in \cref{lem:widecost}, the pieces of each
@@ -4493,7 +4492,7 @@ merges of each chain supply the prices of the peels.}
 
 \paragraph{Small calls.}
 A call of mass $M<2^{2\tau}$, and every call below it, splits by a
-\emph{division of depth one} in place of \cref{alg:split}: one division
+\emph{division of depth one}, which takes $1$ in place of $\tau$, instead of \cref{alg:split}: one division
 of $S$ with $D=\lfloor\Delta/32\rfloor$ on the division grid and the
 thin grid, with the leaf rule
 $\vol(Q)\le M/2$ in place of $\vol(Q)\le M/2^\tau$, merged at once by
@@ -4502,10 +4501,10 @@ Every leaf has at most half the mass of $S$ or is a middle piece with
 the halved parameter, and \cref{lem:division,lem:lightmass,lem:divchain,lem:divcost}
 hold with $1$ in place of $\tau$, by the same proofs. Small calls are
 kept apart because of the wide cuts: a wide search with two peels needs
-a seed set of mass more than $\gout/8$, and the fat leaves of a call of
+a seed set of mass at least $\gout/8$, and the fat leaves of a call of
 mass at least $2^{2\tau}$ provide one (\cref{sec:wide}).
 The division of depth one reuses the searches, the division and the
-merge of the large calls. The small calls cost little in total, because the spendable potential of a small
+merge of the calls of mass at least $2^{2\tau}$. The small calls cost little in total, because the spendable potential of a small
 region is small (\cref{lem:smallcalls}). For every input that fits in a
 computer the cutoff $2^{2\tau}$ is $256$ units of mass.
 
@@ -4522,7 +4521,7 @@ from $\bits(V)$ by integer arithmetic. Each call recomputes $D$.
 \toprule
 & Symbol & Value\\
 \midrule
-Depth of a division & $\tau$ & largest power of two with $16b\tau^2\le L$\\
+Depth of a division (bits of mass a leaf loses) & $\tau$ & largest power of two with $16b\tau^2\le L$\\
 Size cutoff & & calls of mass below $2^{2\tau}$ are \emph{small calls}\\
 Grid length & $D$ & $\lfloor\Delta/32\rfloor$\\
 Attempts per call & & at most $3\lg\tau+1$\\
