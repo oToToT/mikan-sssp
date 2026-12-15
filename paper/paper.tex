@@ -5660,6 +5660,29 @@ the tradeoff of Li, Mowry and Rao and on the region-growing approach of
 Seymour~\cite{Seymour95}. \Cref{tab:new} lists what we take from
 Duong's paper and what is new here.
 
+\begin{table}[!ht]
+\centering\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{6.2cm}>{\raggedright\arraybackslash}p{5.8cm}@{}}
+\toprule
+Idea & Closest earlier work & What is different here\\
+\midrule
+One merge for many levels of cuts (\cref{thm:chain,lem:divchain}) &
+Duong~\cite{Duong26} bounds the ascents of any refinement tree of padded splits independently of its depth (his Lemma~4.6), and merges a division of $\Theta(\log\log n)$ levels at once (his Lemma~4.11). His staged reconstruction (Lemma~4.13) merges nested sets one after the other. &
+The peel: a band around a cut that is merged first, so that the next merge needs only the crossing cost of the band. Divisions of depth $O(\sqrt{\log n/\log\log n})$, exact parts, and a second peel at wide cuts and heavy endings.\\
+The block test and its count (\cref{lem:goodcut,lem:phases}) &
+Anand~\cite{Anand26}, for layout problems, tests doubling at the ends of equal intervals of radii and averages inside one (his Lemma~3.3 and Corollary~3.5), with a size-sensitive price. Bringmann et~al.~\cite{BringmannFHL25} find one slowly growing layer per scale of volume (their Lemma~4.1). Elkin et~al.~\cite{ElkinHRG22} grow balls deterministically with a preferred radius per vertex. &
+A cut that must be light at its skin and at every band at once, a threshold per block that depends on the mass of the block, the count $O(2^j+jL/\gamma)$ of blocks, and paying for exploration beyond the core with a pad retained by a split with a shared remainder.\\
+Aligned labels and their queue (\cref{lem:labels,lem:alignedqueue}) &
+Radix heaps and multi-level buckets~\cite{AhujaMOT90} group keys by their distance from the current minimum. Thorup~\cite{Thorup99} groups edges by the power of two below their weight. Earliest arrival in a network where waiting never helps is computed by the label-setting algorithm~\cite{Dreyfus69,Dean04}. &
+We found no rule that rounds the arrival over an edge to a multiple of a power of two chosen by the length of the edge. Its purpose is also new: a label with the four properties of \cref{sec:cuts}, not an approximate distance that is reported.\\
+\bottomrule
+\end{tabular}
+\caption{The check for prior art. The middle column cites only sources
+that we read.}
+\label{tab:priorart}
+\end{table}
+
 \paragraph{Queues.}
 The bounds in \cref{tab:algorithms} with an $n\log\log n$ term use
 integer shortest-path searches of the type studied by
@@ -5697,6 +5720,25 @@ What that line of work calls time credits are the charges of
 \cref{sec:verification}. They are unrelated to the credit $\Psi$ of
 \cref{sec:credit}.
 
+\paragraph{Analogies.}
+The role of overlap has a parallel in the alternating Schwarz
+method~\cite[Section~2]{Gander08}. For example, solve the
+one-dimensional Poisson equation with fixed boundary values on $[0,1]$
+by alternating solves on $[0,\tfrac23]$ and $[\tfrac13,1]$. Each solve
+uses the other interval's latest value at the interior endpoint. The
+error on a solved interval is affine and vanishes at its exterior
+endpoint. Thus an error at $\tfrac23$ is halved on its way to
+$\tfrac13$ and halved again on its return. With the wider overlap of
+$[0,\tfrac34]$ and $[\tfrac14,1]$ each factor is $\tfrac13$, so a round
+trip divides the error by $9$ instead of $4$. In a merge the width of
+the peel instead gives a lower bound on the cost of a forced ascent
+(\cref{thm:chain}).
+
+There is also an interpretation of aligned labels as earliest arrival
+times (\cref{lem:labels}). Departures are allowed at every integer
+time. It is the \emph{arrival} that must be a multiple of the grain of
+the edge, and \eqref{eq:aligned} specifies which multiple.
+
 \subsection{A check for prior art}
 \label{sec:priorart}
 
@@ -5704,50 +5746,10 @@ Several ideas of this paper came out of a search assisted by language
 models (\cref{app:found}), and such a search can rediscover published
 ideas without noticing. For each of the three ideas that carry the
 improvement, we therefore asked separate research agents to look for
-earlier work. The comparisons below draw on the closest sources
-identified in that search.
-\Cref{tab:priorart} summarizes the result. A search of this kind cannot
+earlier work. The comparisons in \cref{tab:priorart} draw on the closest sources
+identified in that search. A search of this kind cannot
 prove that nothing earlier exists, and we would be glad to learn of
 earlier work.
-
-\begin{table}[!ht]
-\centering\small
-\renewcommand{\arraystretch}{1.25}
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{6.2cm}>{\raggedright\arraybackslash}p{5.8cm}@{}}
-\toprule
-Idea & Closest earlier work & What is different here\\
-\midrule
-One merge for many levels of cuts (\cref{thm:chain,lem:divchain}) &
-Duong~\cite{Duong26} bounds the ascents of any refinement tree of padded splits independently of its depth (his Lemma~4.6), and merges a division of $\Theta(\log\log n)$ levels at once (his Lemma~4.11). His staged reconstruction (Lemma~4.13) merges nested sets one after the other. &
-The peel: a band around a cut that is merged first, so that the next merge needs only the crossing cost of the band. Divisions of depth $O(\sqrt{\log n/\log\log n})$, exact parts, and a second peel at wide cuts and heavy endings.\\
-The block test and its count (\cref{lem:goodcut,lem:phases}) &
-Anand~\cite{Anand26}, for layout problems, tests doubling at the ends of equal intervals of radii and averages inside one (his Lemma~3.3 and Corollary~3.5), with a size-sensitive price. Bringmann et~al.~\cite{BringmannFHL25} find one slowly growing layer per scale of volume (their Lemma~4.1). Elkin et~al.~\cite{ElkinHRG22} grow balls deterministically with a preferred radius per vertex. &
-A cut that must be light at its skin and at every band at once, a threshold per block that depends on the mass of the block, the count $O(2^j+jL/\gamma)$ of blocks, and paying for exploration beyond the core with a pad retained by a split with a shared remainder.\\
-Aligned labels and their queue (\cref{lem:labels,lem:alignedqueue}) &
-Radix heaps and multi-level buckets~\cite{AhujaMOT90} group keys by their distance from the current minimum. Thorup~\cite{Thorup99} groups edges by the power of two below their weight. Earliest arrival in a network where waiting never helps is computed by the label-setting algorithm~\cite{Dreyfus69,Dean04}. &
-We found no rule that rounds the arrival over an edge to a multiple of a power of two chosen by the length of the edge. Its purpose is also new: a label with the four properties of \cref{sec:cuts}, not an approximate distance that is reported.\\
-\bottomrule
-\end{tabular}
-\caption{The check for prior art. The middle column cites only sources
-that we read.}
-\label{tab:priorart}
-\end{table}
-
-The role of overlap has a parallel in the alternating Schwarz
-method~\cite[Section~2]{Gander08}. For example, solve $-u''=f$ with
-fixed boundary values on $[0,1]$ by alternating solves on $[0,a]$ and
-$[b,1]$, where $0<b<a<1$. Each solve uses the other interval's latest
-value at the interior endpoint. The error on a solved interval is
-affine and vanishes at its exterior endpoint. Thus an error at $a$ is
-multiplied by $b/a$ on its way to $b$ and by $(1-a)/(1-b)$ on its
-return. Moving $b$ to the left increases the overlap and decreases
-the product. In a merge the width of the peel instead gives a lower
-bound on the cost of a forced ascent (\cref{thm:chain}).
-
-There is also an interpretation of aligned labels as earliest arrival
-times (\cref{lem:labels}). Departures are allowed at every integer
-time. It is the \emph{arrival} that must be a multiple of the grain of
-the edge, and \eqref{eq:aligned} specifies which multiple.
 
 \section{Open problems}
 \label{sec:open}
