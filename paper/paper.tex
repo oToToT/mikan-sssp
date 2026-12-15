@@ -1646,12 +1646,12 @@ Thus $L=\Theta(\log V)$ counts how often a mass can double, and
 $b=\Theta(\log\log V)$. Making $L$ a power of two with an exponent
 divisible by eight lets us write the parameters of \cref{sec:call} as
 exact powers $L^{1/8}=2^b$, $L^{1/4}$, $L^{3/8}$, $L^{1/2}$, $L^{5/8}$
-and $L^{3/4}$. The \emph{deficit} of a mass $a\ge1$ relative to a
-reference mass $\mu\ge a$ is
+and $L^{3/4}$. The \emph{deficit} of a positive mass relative to a
+reference mass $\mu$ at least as large is
 \[
-    \delta(a)=\lfloor\lg(\mu/a)\rfloor ,
+    \delta(\cdot)=\lfloor\lg(\mu/\,\cdot\,)\rfloor ,
 \]
-the number of whole bits by which $a$ is smaller than $\mu$. The
+the number of whole bits by which the mass is smaller than $\mu$. The
 reference mass will always be clear from the context. Positive diameter
 parameters are integers and halving rounds down.
 
