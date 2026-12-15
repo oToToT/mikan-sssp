@@ -983,25 +983,27 @@ steps.
 \begin{scope}
 \draw[rounded corners=12pt,thick] (-3.1,-2.35) rectangle (3.1,2.35);
 \node at (2.75,2.0) {$S$};
-\fill[peelout] (0,0) circle (1.95);
-\fill[corefill] (0,0) circle (0.65);
+\fill[corefill] (0,0) circle (1.3);
+\fill[Mikan,opacity=0.5,even odd rule] (0,0) circle (1.95) (0,0) circle (0.65);
+\draw[black!50] (0,0) circle (1.95);
+\draw[black!50] (0,0) circle (0.65);
 \draw[very thick] (0,0) circle (1.3);
 \draw[densely dashed] (0,0) circle (1.42);
 \fill (0,0) circle (1.5pt);
 \end{scope}
 \begin{scope}[xshift=4.0cm,yshift=1.3cm]
 \draw[very thick] (0,0)--(0.7,0);
-\node[right,font=\small] at (0.8,0) {the cut: the core is everything inside it};
+\node[right,font=\small] at (0.8,0) {the cut: the core (gray) is everything inside it};
 \draw[densely dashed] (0,-0.6)--(0.7,-0.6);
 \node[right,font=\small] at (0.8,-0.6) {the skin ends here, one thin shell further out};
-\fill[peelout] (0,-1.4) rectangle (0.7,-1.0);
+\fill[Mikan,opacity=0.5] (0,-1.4) rectangle (0.7,-1.0);
 \node[right,font=\small] at (0.8,-1.2) {the peel: $\gamma$ shells on each side of the cut};
-\node[right,font=\small,align=left] at (-0.1,-2.25) {The skin is solved twice, so it must be thin.\\ The peel is only merged, so it can be thick.};
+\node[right,font=\small,align=left] at (-0.1,-2.25) {The skin is solved twice, so it must be light.\\ The peel is only merged, so it can be thick.};
 \end{scope}
 \end{tikzpicture}
 \caption{A thin skin and a thick peel around one cut. The core is
-everything inside the cut, and gray marks the part of it inside the
-peel.}
+everything inside the cut, and the part of it inside the peel is drawn
+darker.}
 \label{fig:tourband}
 \end{figure}
 
