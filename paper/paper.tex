@@ -6285,7 +6285,7 @@ correctness statement.
 \begin{tikzpicture}[x=1cm,y=1cm,
   lay/.style={draw,rounded corners=2pt,minimum height=7.5mm,minimum width=10.6cm,align=center,font=\small,inner sep=3pt}]
 \node[lay,fill=black!4] (a) at (0,0) {\isa{grid\_public}: signed edge list $\to$ result};
-\node[lay,fill=black!8,minimum width=9.6cm] (b) at (0,-0.95) {\isa{solve\_reachable}: depth-first search, compaction, cheapest parallel edge};
+\node[lay,fill=black!8,minimum width=9.6cm] (b) at (0,-0.95) {\isa{solve\_reachable}: depth-first search, compaction, parallel edges};
 \node[lay,fill=black!12,minimum width=8.6cm] (c) at (0,-1.9) {\isa{solve\_from\_rows}: adjacency rows, residue certificate};
 \node[lay,fill=black!16,minimum width=7.6cm] (d) at (0,-2.85) {\isa{solve\_with\_correction}: scaling, final heap pass};
 \node[lay,fill=Mikan!22,minimum width=6.6cm] (e) at (0,-3.8) {\isa{grid\_solve}: the recursion with the split of \cref{sec:call}};
@@ -6308,7 +6308,7 @@ vector is feasible, and on restricted costs a vector is returned.}
 The proof has to connect the tree used in the analysis to the
 function that computes the answer. Consider one correction on the
 reduced graph. The function \isa{grid\_calls}
-builds the tree with fuel $1+V+4n'$. At a region it takes the split that
+builds the tree with fuel $1+V+4n'$, a bound on its depth. At a region it takes the split that
 \isa{grid\_solve} computes there, lists the requested regions with
 their parameters, and recurses on this list with one unit of fuel less. Requests
 with identical arguments have equal answers, but their costs are
@@ -6326,20 +6326,22 @@ all requested regions. An implementation that exits early on failure
 spends less.
 
 For the explicit constants, write $\operatorname{gf}=\min(2^{4b},16\tau)$
-for \isa{grid\_factor}. The depth satisfies
+for \isa{grid\_factor}. The depth $\tau$ of a division satisfies
 $16b\tau^2\le L<64b\tau^2$ and $4\tau\le\operatorname{gf}\le16\tau$
 (\isa{nested\_balance}, \isa{rate\_bounds}). On an internal node
 the work includes the trial, discarded divisions, searches and
 the actual lists of pieces in the merge chains.
 The theorem \isa{grid\_work\_bound} bounds it by
-$48\,000\,000\operatorname{gf}\Psi$. A large leaf costs $17$ times its mass and a
-small leaf is billed $7\cdot2^{25}\tau L$ times its mass. The theorem
+$48\,000\,000\operatorname{gf}\Psi$. A leaf of the tree that is not a small call, for
+instance one that returns from its trial passes, costs $17$ times its
+mass, and a small call is billed $7\cdot2^{25}\tau L$ times its mass
+for its whole subtree. The theorem
 \isa{grid\_correction\_bill} bounds the sum by
 \[
              \operatorname{bill}(V)=3(48\,000\,000+7\cdot2^{25})V\operatorname{gf} L .
 \]
-In particular these estimates use the shared local remainder and both
-layers at a heavy ending. The scales stop at the first failure, and
+These estimates use the shared local remainder and two peels at a
+heavy ending. The scales stop at the first failure, and
 there are none at the feasibility shortcut. Summed over the scales,
 the work is at most
 \[
@@ -6348,13 +6350,13 @@ the work is at most
 where $\log^+$ is as in \cref{sec:intro-formal}. This combines
 \isa{grid\_input\_rate\_log}, at most $5\log^+(nW)$ scales
 (\isa{log\_rounds}) and $3m'+1\le4m$. This estimate concerns
-ordinary scaling. The witness loop has its own bound below.
+ordinary scaling. The threshold loop of \cref{thm:cycle} has its own bound below.
 
 Two proofs differ in presentation from the arguments of
 \cref{sec:onecut,sec:division,sec:call}. For the
 existence of a cut with two light peels, \isa{nested\_middle} partitions
 the middle $2\gout$ shells into disjoint runs of $4\gin$ shells, whereas
-\cref{lem:goodcut} counts overlapping windows. The reader takes the
+\cref{lem:goodcut} counts overlapping windows. The formal scan takes the
 first passing index. The proof of \isa{merge\_layers\_correct}
 uses induction on a list of any number of peel widths.
 
@@ -6379,8 +6381,8 @@ the vectors have finite support. It bounds the cost componentwise, so
 a bound of $j\chi_\bullet$ permits at most $j\,\lVert\chi_\bullet\rVert $ charges. One
 charge pays for an operation of the indicated kind. Allocating an
 array of $j$ elements costs $j$ allocation charges. Deallocation costs
-one. The vectors differ between subroutines. \Cref{tab:timed} gives
-their sums in the same unit.
+one. The vectors differ between subroutines. \Cref{tab:timed} states
+each bound as a multiple of the sum of its vector.
 
 \begin{table}[!ht]
 \centering\small
@@ -6400,16 +6402,17 @@ Whole correction & \isa{correction\_bound} &
   $(10^9\operatorname{bill}(V)+100\,\mathrm{store}+264)\lVert\chi_{\rm cor}\rVert $\\
 Edge-list program, detection & \isa{entry\_bound}, \isa{public\_time\_log} &
   $2^{91} \Gamma(n,m,W)\lVert\chi_{\rm ent}\rVert $\\
-DFS on critical edges & \isa{find\_bound} &
+DFS on edges with $\hat c(e)<3n'$ & \isa{find\_bound} &
   $100(n'+m'+1)\lVert\chi_{\rm find}\rVert $\\
-Full solver, minimum-mean cycle & \isa{witness\_ram\_llvm} &
+Full solver, minimum-mean cycle & \isa{witness\_ram}, \isa{witness\_instruction\_bound} &
   $2^{95} \Gamma(n,m,W)\lVert\chi_{\rm cyc}\rVert $\\
 \bottomrule
 \end{tabular}
 \caption{Upper bounds in the timed semantics at commit
 \DescribedCommit. Each result bounds an abstract program in the
 refinement calculus. Their LLVM refinements compose by Sepref, and
-\isa{llvm\_costed\_refinement} turns the last into a triple. In order
+\isa{llvm\_costed\_refinement} turns the last into the triple
+\isa{witness\_ram\_llvm}. In order
 the vectors are \isa{Kveb}, \isa{Kvs} applied to \isa{Kveb} (by hand,
 $\lVert\chi_{\rm vs}\rVert =437$), \isa{Kdriver} applied to \isa{Kbuild\_division},
 \isa{Kregion}, \isa{Kcorrection}, \isa{Kentry}, \isa{Kfind} and
@@ -6427,17 +6430,17 @@ queue to a multiset of records. At each extraction the proof chooses
 an abstract heap with the same multiset and the extracted record at
 its root. This handles ties even when a budget interrupts a distance
 layer. The bound includes draining the queue. The result
-\isa{nested\_rank\_prefix} allows the reader to commit a wide cut only
+\isa{nested\_rank\_prefix} allows the program to commit a wide cut only
 on complete layers. The division proof follows the exact and padded
-sets through the depth-first traversal. The driver proof then pays for
-every division, the tolerance decisions and wide cuts, including the
+sets through the depth-first traversal. The proof of the driver, the loop over the attempts of a
+split (\isa{wdriver\_closed}), then pays for every division, the tolerance decisions and wide cuts, including the
 final accepted division or heavy ending.
 
 \paragraph{From the split to a recursive program.}
 The LLVM program gives a call $10^9$ times its quota, rounded down,
 plus $64$ copies of a fixed cost vector. In
 \isa{clock\_split}, the parent pays for its own work and the quotas of
-all children, replacing the flat quota of a small leaf by its detailed
+all children, replacing the flat quota of a small call by its detailed
 bill. For non-negative amounts the sum of the rounded-down quotas of
 the children is at most the rounded-down sum, which leaves room for the integer local work.
 The extra 64 for each request, even an empty one, is included in
@@ -6455,7 +6458,7 @@ recursive solver and releases its temporary storage. Its result is
 the status and potential of \isa{grid\_solve}, including on failure.
 
 \paragraph{From corrections to a public interface.}
-The proof of \isa{compact\_bound} includes the bit loop, its prices,
+The proof of \isa{compact\_bound} includes the scaling loop, its prices,
 the last heap pass and exact rounding. The theorem \isa{entry\_bound}
 includes validation, the first scan below, reachability, compaction,
 the residue certificate and restoration of vertex names. The bound
@@ -6496,8 +6499,8 @@ both arrays have length $n$. The mark at $v$ is set exactly when $v$
 is reachable, and then the signed label at $v$ is its distance.
 
 When the result tag indicates a negative cycle, \isa{wcycle\_entry}
-rebuilds the rows of the reduced graph and runs \cref{thm:cycle}. The theorem
-\isa{threshold\_bound} prices the bit loop with its two probes per bit.
+rebuilds the rows of the reduced graph and runs the threshold construction of
+\cref{thm:cycle}. The theorem \isa{threshold\_bound} prices the threshold loop with its two probes per bit.
 The proof of \isa{find\_bound} bounds an iterative search using
 per-vertex cursors, marks and a stack. The resulting cycle is mapped
 to input triples while the table of original names is still live.
@@ -6518,9 +6521,10 @@ pointers, the final memory and the vector $\chi_{\rm run}$ of charges actually
 incurred. The final memory represents both the answer and the original
 edge list (\isa{witness\_storage}).
 
-There is a detail in obtaining the cost of this execution. The library
-attaches two charges to the input array for a branch and a pointer
-comparison, plus a free charge if the array is nonempty. Write $\chi_{\rm arr}$ for
+There is a detail in obtaining the cost of this execution. The array
+assertion of Isabelle-LLVM attaches two charges to the input array, for
+a branch and a pointer comparison, plus one charge for \texttt{free} if
+the array is nonempty. Write $\chi_{\rm arr}$ for
 this vector and $\chi_{\rm wit}$ for \isa{witness\_credits}. The triple starts with
 $\chi_{\rm wit}+\chi_{\rm arr}$, so it immediately gives $\chi_{\rm run}\le \chi_{\rm wit}+\chi_{\rm arr}$. But the postcondition
 contains the same input array with the same $\chi_{\rm arr}$. Thus $\chi_{\rm run}+\chi_{\rm arr}\le \chi_{\rm wit}+\chi_{\rm arr}$
@@ -6541,8 +6545,9 @@ $\size=n+m+\magn+s+8$ (\isa{ram\_size}), and recall that $\chi_{\rm wit}$ is the
 number $\zeta$, the room per word of input and per charge that a memory
 layout may need. In the address inequality below, $\zeta$ multiplies the
 input size plus the charges. The LLVM program needs no addresses and
-takes $\zeta=0$. The RAM program needs $257$ addresses per row, and
-$\zeta\ge2^{18}$ also bounds its step count. The sum \isa{witness\_room} adds four numbers: the
+takes $\zeta=0$. The RAM program needs $257$ addresses per memory row
+(defined below), and with $\zeta\ge2^{18}$ the same inequality also keeps
+its step count below $2^{\wlen-1}$. The sum \isa{witness\_room} adds four numbers: the
 envelope of the edge-list program, that of the prices in the cycle
 search, the address room $\zeta(\size+\lVert\chi_{\rm wit}\rVert )$ and $s$. The sufficient width
 $\wwidth$ in \isa{witness\_ram\_llvm} has one bit more than this sum
@@ -6566,7 +6571,7 @@ The arithmetic proofs in the refinements check the individual
 operations against their ranges, including shifts and signed rounding.
 For the address estimate the key step is the polynomial majorant
 \isa{witness\_polynomial}, which gives $\lVert\chi_{\rm wit}\rVert \le 2^{122}\,\size^4\lVert\chi_{\rm cyc}\rVert $. On a valid
-input $s<n$ and $\magn\le\max(n,W_{\max})$. In particular the theorem
+input $s<n$ and $\magn\le\max(n,W_{\max})$. Using these, the theorem
 \isa{witness\_width\_log} gives
 \[
   \wwidth \le 240+\bits((\zeta+1)(\lVert\chi_{\rm cyc}\rVert +1))+
@@ -6578,7 +6583,7 @@ better by evaluating the sum itself.
 
 \paragraph{A fixed instance.}
 The lemma \isa{cycle\_total} evaluates $\lVert\chi_{\rm cyc}\rVert =823\,294$ in Isabelle.
-The LLVM program needs no address allowance, so take $\zeta=0$. Let
+The LLVM program needs no address room, so take $\zeta=0$. Let
 $\size<2^{32}$. Each term of the sum grows with $n$, $m$, $\magn$ and $s$, so
 it is at most its value with all four replaced by $2^{32}$. The largest
 term, about $2^{222}$, is the cube of the arithmetic envelope of a
@@ -6604,7 +6609,8 @@ runtime then aborts the process.
 \paragraph{A program with word addresses.}
 LLVM pointers name blocks, and a block may contain tuples of
 integers and pointers. A RAM address names one word. To pass from one
-model to the other, \path{proof/word_ram/Word_Program.ML} traverses
+model to the other, the translator \path{Word_Program.ML} in
+\path{proof/word_ram} traverses
 the definitions reachable from \isa{wcycle\_entry\_impl}. In
 dependency order it defines a second program, which counts its own
 steps, and proves the relation \isa{word\_sim} for every translated
@@ -6626,8 +6632,9 @@ words to words. A nonnull pointer is a pair consisting of a positive
 block number and an offset. The null pointer is $(0,0)$. Reserve
 address $257i$ for the start of block $i$, and addresses
 $257i+1,\ldots,257i+256$ for the fields of element number $i$ in
-the order of allocation. The block and element numbers at a given
-row are unrelated. For example, a read of field $j$ through a pointer
+the order of allocation. These $257$ addresses form \emph{row} $i$,
+which thus holds the start of block $i$ and the fields of element $i$,
+and in general that element belongs to another block. For example, a read of field $j$ through a pointer
 into block $i$ first reads the start of the block at address $257i$,
 adds the offset of the pointer, and then reads field $j$ of the
 resulting row. The translation checks the required
@@ -6662,7 +6669,7 @@ the address and the access to the cell. Loop tests, recursive calls
 and the initialization of each row are counted in the same way.
 
 Calls and branches are charged in the LLVM semantics, and unfolding
-\isa{ram\_while} gives a charged call and branch at each test. Once
+the loop combinator \isa{ram\_while} gives a charged call and branch at each test. Once
 the loops and recursive calls are cut at these instructions, the
 remaining helpers form a fixed acyclic program. Hence the steps
 between two charges are bounded by a program constant, and the
@@ -6674,8 +6681,8 @@ Take $\zeta\ge2^{18}$. Start with arbitrary memory and lay down the
 input triples in the first $m$ rows (\isa{flat\_input}). The theorem
 \isa{word\_step\_execution} gives a successful run, the answer
 decoded from the final words, unchanged input rows, an actual
-charge of at most $2^{95}\lVert\chi_{\rm cyc}\rVert \Gamma(n,m,W)$, which bounds
-$\lVert\chi_{\rm run}\rVert $ by \isa{witness\_execution}, and at most
+charge $\lVert\chi_{\rm run}\rVert \le2^{95}\lVert\chi_{\rm cyc}\rVert \Gamma(n,m,W)$
+(as in \isa{witness\_execution}) and at most
 $2^{18}(\lVert\chi_{\rm run}\rVert +1)$ steps. The final
 element counter $\xi$ is at most $m+\lVert\chi_{\rm run}\rVert $ and the block counter at most
 $\xi$. The address inequality used throughout the run is
@@ -6705,7 +6712,8 @@ number of steps is below $2^{\wlen-1}$ and at most
 \]
 The count includes reading the input and writing the output. The
 program never makes a pass over an array of length $\magn$ or $s$, so
-the count does not grow with the size of the numbers. The
+the count depends on the size of the numbers only through the factor
+$\log^+(nW)$ of $\Gamma$. The
 theorem states the answer a second time with the definitions of the
 Graph Library. There the distances and reachability are those of its
 Bellman--Ford algorithm, and a reported cycle is a closed list of
