@@ -1688,7 +1688,7 @@ $\eta$ & half-width of a peel, in length & $\beta_i$ & mass of the ball of the $
 $\mu,\delta$ & reference mass and deficit of a search & $a,z$ & ball mass at the start, at the end of a block\\
 $h,h^*$ & deficit level of a phase; its threshold & $\npeel$ & number of peels at a cut\\
 $K,K^\circ$ & a pad (recursive child) and its core & $B$ & budget of a trial, in records\\
-$y,y^\circ$ & mass of a pad, of its core & $\qcost,\qdiv$ & queue cost per record: exact, aligned\\
+$y,y^\circ$ & mass of a child such as a pad; of a core & $\qcost,\qdiv$ & queue cost per record: exact, aligned\\
 $d$ & label of a vertex in a search & $\omega,\grain,\oplus$ & edge length, its grain, an aligned step\\
 \midrule
 \multicolumn{4}{@{}l}{\emph{One split and its bill}}\\
@@ -1705,7 +1705,8 @@ $\zeta,\xi$ & address room per word; element counter & & \\
 \bottomrule
 \end{tabular}
 \caption{Notation. The indices $i,j$, primes and hats are local, and
-$g,f$ belong to the residue test of \cref{app:residue}.}
+$g,f$ belong to the residue test of \cref{app:residue}. A superscript
+${}^\circ$ marks the exact part of a set, which for a pad is its core.}
 \label{tab:notation}
 \end{table}
 
@@ -2139,7 +2140,11 @@ $y\le\Phi(y,\Delta)\le\tfrac{143}{128}y$ in the range $\lg y\le L$,
 $\lg\Delta\le3L$ of the algorithm. We say that children \emph{conserve}
 $\Phi$ if their values of $\Phi$ sum to at most that of the parent.
 Two rules produce conserving children. Both will be applied to cuts
-measured against a reference mass.
+measured against a reference mass. A light cut removes a \emph{core}
+$K^\circ$, a ball, from its set and gives the recursion the \emph{pad}
+$K\supseteq K^\circ$, the core together with a thin \emph{skin} around
+it (\cref{fig:tourball}; \cref{sec:cutprovides} gives the exact sets).
+We write $y=\vol(K)$ and $y^\circ=\vol(K^\circ)$.
 
 \begin{lemma}[Conservation]
 \label[lemma]{lem:phi}
