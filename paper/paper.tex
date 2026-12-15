@@ -963,8 +963,8 @@ present the changes in three steps of growing scale, a single cut, a
 division into many levels of cuts, and a whole call, which are also the
 three steps of the formal development in
 \cref{sec:onecut,sec:division,sec:call}. At the end of this section
-\cref{tab:bill-overview} shows where each step moves the cost per
-credit.
+\cref{tab:bill-overview} lists the cost per credit of each part of a
+call.
 
 \subsection{One cut: a thin skin and a thick peel}
 \label{sec:ov-cut}
@@ -1028,7 +1028,7 @@ darker.}
 its number of rounds times the mass it scans. The first merge has many
 rounds on little mass, the second few rounds on all of it. Whether
 this is a gain depends on how many shells the new kind of cut needs,
-which is the subject of the next subsection.
+which is the subject of the rest of this subsection.
 
 \begin{figure}[!ht]
 \centering
@@ -1086,11 +1086,11 @@ region of mass at most $2^L$ cannot grow forever. A count that groups
 the rejected blocks by the value of $\delta$ shows how few there are
 (\cref{lem:phases}). While the ball is much lighter than the region,
 $\delta$ is large, and with peels of about $L^{1/4}$ shells a rejected
-block multiplies the mass of the ball by $2^b$, where $b=(\log_2L)/8$.
+block multiplies the mass of the ball by more than $2^b$, where $b=(\log_2L)/8$.
 At most $L/b$ such blocks fit, and the blocks near the full mass are
 few (\cref{lem:smallgrid}). So a search needs about $L/\log L$ blocks.
 Step~2 of the merge needs a constant number of rounds per block, since
-a block has $4\gamma$ shells and a forced ascent crosses $\gamma$ of
+a block has $4\gamma$ shells and a forced step up crosses $\gamma$ of
 them. Step~1 makes about one round per shell, but only over the peels,
 which are light. This is
 the first saving: about $L/\log L$ rounds on the whole region, where the
@@ -1176,7 +1176,7 @@ however many cuts it crosses on the way. The number of rounds depends
 on the common width of the peels and not on the number of levels.
 
 So Mikan keeps cutting, level after level, until every remaining piece
-has at most a fraction $2^{-\tau}$ of the mass it started with. In the
+has at most a fraction $2^{-\tau}$ of the mass of the region. In the
 example $\tau=2$. We call this repeated cutting a \emph{division} and
 the pieces it ends with its \emph{leaves}. Only then does Mikan solve
 the leaves and merge, once, in the two steps of the previous
@@ -1201,7 +1201,7 @@ several times over within the block where it is cut, because its
 deficit is large, and the search pays for all the mass it visits. We
 pay for the core of the cut directly. The extra mass beyond the core is
 paid by the piece that is cut off: that piece has lost many bits of
-mass, and the block test keeps the extra below a small multiple of its
+mass, and the block test keeps the extra below a small fraction of its
 mass times the bits it lost. Over the whole division these extras add
 up like the skins (\cref{sec:division}).
 
@@ -1213,7 +1213,7 @@ depth of the division.
 
 Mikan avoids it by not measuring exactly (\cref{fig:tourclock}). Think
 of a search as a clock: a vertex is visited at the time that equals its
-distance. Crossing an edge of length $11$ from a vertex visited at time
+distance from the center (in positive length). Crossing an edge of length $11$ from a vertex visited at time
 $7$ would arrive at time $18$. We let it arrive at time $16$ instead,
 the last multiple of $4$ at or before $18$. In general an edge
 arrives only at multiples of its \emph{grain}, the largest power of two
@@ -1372,10 +1372,10 @@ vertices a leaf owns form its \emph{exact part}. Call a compact leaf
   It is also accepted when the fat leaves are tiny compared with the
   whole call.
 \item If they own more than half, each of them is a good place to start
-  a ball (the step \emph{Carve} of \cref{fig:storyboard}). Growing a ball from the \emph{whole leaf} at once starts with
+  a ball (the phase \Batch{} of \cref{fig:storyboard}). Growing a ball from the \emph{whole leaf} at once starts with
   a ball that is already large, so few blocks are needed. Each of these
-  \emph{wide cuts} removes its core, which contains the leaf, and the
-  core becomes a piece of its own. Together the wide cuts remove more
+  \emph{wide cuts} removes its core, which contains the leaf, and its
+  pad becomes a piece of its own. Together the wide cuts remove more
   than a quarter of the region, and the division is repeated on what
   is left. A quarter each time means that the repeats cost only a
   constant factor.
@@ -1389,7 +1389,7 @@ and with them the peels, are very wide. But a very wide peel is expensive to
 price: the merge that prices it needs one round per \emph{shell}, and
 now it scans a lot of mass.
 
-The remedy is the idea of this section applied to itself
+The remedy is the peel of \cref{sec:ov-cut} applied to itself
 (\cref{fig:tourfat}). Put a narrow peel inside the wide one. Three merges
 follow, each with fewer rounds on more mass than the one before: on the
 narrow peels with a round per shell, on the wide peels with a round per
@@ -1419,7 +1419,7 @@ in a region, the algorithm first tries plain Bellman--Ford passes. On a
 region of at most $16$ vertices it makes as many passes as there are
 vertices, which always suffices, and this is where the recursion ends.
 On a larger region it makes two, which suffice when little is wrong.
-Otherwise it runs the five steps of the figure and calls itself on the
+Otherwise it runs the five phases of the figure and calls itself on the
 pieces. Scaling runs this once per bit.
 
 \begin{figure}[!ht]
@@ -1496,7 +1496,7 @@ controlled by one of the ideas above.
 Work of a call & Cost per credit & What keeps it small\\
 \midrule
 Division searches & $O(\tau)$ & The progress of the piece cut off pays for the mass visited beyond each core. Aligned labels give constant time per queue operation (\cref{sec:division})\\
-Merges of a division & $O(L/(b\tau))$ & The leaves pay for a chain of merges shared across levels. Compact leaves are tolerated when they own little (\cref{sec:call})\\
+Merges of a division & $O(L/(b\tau))$ & The leaves pay for a chain of merges shared across levels. Compact leaves are tolerated when they own little (\cref{sec:division,sec:call})\\
 Searches for wide cuts & $O(1)$ & The growth cap and disjoint cores bound the total mass explored (\cref{sec:call})\\
 Merges of the wide cuts & $O(\tau)$ & A second, narrower peel inside the peel of each wide cut (\cref{sec:call})\\
 Merges of a heavy ending & $O(L^{3/8})$ & Two thin cuts with two nested peels each (\cref{sec:ending})\\
@@ -1512,14 +1512,14 @@ factors are omitted. \Cref{sec:cost} proves every line.}
 The largest terms are of order $\sqrt{L/b}$. By \eqref{eq:currency}
 a correction then costs $O(VL\sqrt{L/b})=O(m\,\MikanRate)$, and the
 $O(\log(nW))$ corrections of scaling give \cref{thm:intro}. Keeping the
-growth cap also on local cuts would replace $L/(b\tau)$ by $L/\tau$ in
+growth cap also on the cuts of a division would replace $L/(b\tau)$ by $L/\tau$ in
 this calculation. Without divisions, a call would make a single
 level of cuts and spend $O(L/\log L)$ per credit
 (\cref{thm:simple}). \Cref{app:found} shows how the bound came down as
 these ideas were found, one at a time.
 
-\Cref{tab:new} separates what Mikan takes from earlier work from what
-is new.
+\Cref{tab:new} lists what Mikan takes from earlier work and what is
+new.
 
 \begin{table}[!ht]
 \centering\small
@@ -1532,9 +1532,9 @@ Scaling to restricted costs~\cite{Goldberg95,BringmannCF23}, the recursion on re
 The peel, the cut tree with peels and its crossing cost (\cref{lem:cuttree}), and the chain of merges (\cref{thm:chain})\\
 Local splits with light and heavy outcomes \cite[Lemma~4.9]{Duong26} &
 The block test, which finds a cut that is light at several widths, and its block count (\cref{lem:goodcut,lem:phases})\\
-Paying for duplication by decreases in mass and diameter (the potential $\Phi$), with the size-sensitive allowance of Li, Mowry and Rao~\cite{LiMR26} &
-A shared remainder, paying for growth beyond the core with progress (\cref{lem:searchcost}) and aligned labels with their queue (\cref{lem:labels,lem:alignedqueue})\\
-A division of $\Theta(\log\log n)$ levels of padded cuts merged at once, by a bound on ascents that does not depend on the depth \cite[Lemmas~4.6 and~4.11]{Duong26} &
+Paying for duplication by decreases in mass and diameter (the accounting potential $\Phi$), with the size-sensitive allowance of Li, Mowry and Rao~\cite{LiMR26} &
+Successive cuts of a split that share one remainder, with the growth beyond the core paid by progress (\cref{lem:searchcost}), and aligned labels with their queue (\cref{lem:labels,lem:alignedqueue})\\
+A division of $\Theta(\log\log n)$ levels of padded cuts merged at once, by a bound on steps up that does not depend on the depth \cite[Lemmas~4.6 and~4.11]{Duong26} &
 A division with exact parts that shares one chain of merges with peels across $O(\sqrt{\log n/\log\log n})$ levels, with skins and peels that telescope over the levels (\cref{lem:division,lem:lightmass})\\
 Restarting the division at a large compact set, fewer than $2^\tau$ times &
 The tolerance rule, the wide cuts from whole leaves (\cref{lem:tolerance,lem:batchshrink}) and the second peel\\
