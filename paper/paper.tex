@@ -459,7 +459,8 @@ program in Isabelle-LLVM with Time~\cite{HaslbeckL22}, which models
 programs in LLVM, the intermediate language of the Clang compiler, and
 counts their instructions. It also verifies a translation of the program
 to a RAM with one array of words. Here is the statement in
-mathematical notation. Let $\log^+x=\max(1,\log_2 x)$ and
+mathematical notation. Let $\log^+$ be the base-two logarithm clamped below at one,
+$\log^+(\cdot)=\max(1,\log_2(\cdot))$, and
 let $E$ be the list of input edges. Set
 \[
   \Gamma(n,m,W)=1+n+m+\min(m,n^2)
