@@ -432,12 +432,12 @@ $O(m\,\MikanRate)$.
 \fill[Mikan,opacity=0.5] (0,0.05) rectangle (0.7,0.4);
 \node[anchor=west,font=\small,align=left] at (0.85,0.22) {\textbf{the peel}: a wide band on both sides of the cut.};
 \node[anchor=west,font=\small,align=left] at (0.85,-0.2) {Never solved recursively, so it can be wide.};
-\node[anchor=west,font=\small,align=left] at (0.85,-0.62) {A first merge prices it, with many rounds on little mass.};
+\node[anchor=west,font=\small,align=left] at (0.85,-0.62) {A first merge prices it, with many rounds on a small part.};
 \node[anchor=west,font=\small,align=left] at (0.85,-1.3) {The last merge runs on everything, with few rounds.};
 \end{scope}
 \end{tikzpicture}
-\caption{A cut of Mikan in cross-section. The recursion sees only the
-skin. The merges see the peel, which is never solved recursively, so it
+\caption{A cut of Mikan in cross-section. Of the two margins, the
+recursion sees only the skin. The merges see the peel, which is never solved recursively, so it
 can be wide. The core is everything inside the cut, including the inner
 half of the peel, drawn darker. The wide cuts of \cref{sec:call} have a second,
 narrower peel inside this one (\cref{fig:tourfat}). Cores are gray and
@@ -499,27 +499,6 @@ a separate test of the algorithm.
 \subsection{Organization}
 \label{sec:organization}
 
-\Cref{fig:map} shows the parts of the paper and how they depend on each
-other. \Cref{sec:background} explains the framework that Mikan shares
-with earlier algorithms, with pictures and a small example, and
-\cref{sec:overview} gives an overview of the new ideas and of where the
-logarithmic factors go. With this introduction they form a complete
-account of the ideas, ending on page~\pageref{end:overview}.
-\Cref{sec:framework} states the framework precisely.
-\Cref{sec:onecut,sec:division,sec:call} present the algorithm in three
-steps, a cut, a division and a call, each with its lemmas and its cost,
-and \cref{sec:analysis} proves correctness and the running time,
-including the cycle witnesses of \cref{sec:witness}.
-\Cref{sec:verification} describes the formal proof,
-\cref{sec:implementation} the implementation, \cref{sec:related}
-related work, and \cref{sec:open} open problems. \Cref{app:example}
-works two searches and a whole call by hand, and
-\cref{app:veb,app:residue} add two details of the algorithm.
-\Cref{sec:formaldetail,app:spec} give the formal proof in more detail
-and print its statements, \cref{app:experiments} documents the
-experiments, and \cref{app:found} tells how the result was obtained,
-with the help of AI systems, and who did what.
-
 \begin{figure}[!ht]
 \centering
 \begin{tikzpicture}[x=1cm,y=1cm,
@@ -547,6 +526,27 @@ complete account of the ideas, and each later part can be read after
 them.}
 \label{fig:map}
 \end{figure}
+
+\Cref{fig:map} shows the parts of the paper and how they depend on each
+other. \Cref{sec:background} explains the framework that Mikan shares
+with earlier algorithms, with pictures and a small example, and
+\cref{sec:overview} gives an overview of the new ideas and of where the
+logarithmic factors go. With this introduction they form a complete
+account of the ideas, ending on page~\pageref{end:overview}.
+\Cref{sec:framework} states the framework precisely.
+\Cref{sec:onecut,sec:division,sec:call} present the algorithm in three
+steps, a cut, a division and a call, each with its lemmas and its cost,
+and \cref{sec:analysis} proves correctness and the running time,
+including the cycle witnesses of \cref{sec:witness}.
+\Cref{sec:verification} describes the formal proof,
+\cref{sec:implementation} the implementation, \cref{sec:related}
+related work, and \cref{sec:open} open problems. \Cref{app:example}
+works two searches and a whole call by hand, and
+\cref{app:veb,app:residue} add two details of the algorithm.
+\Cref{sec:formaldetail,app:spec} give the formal proof in more detail
+and print its statements, \cref{app:experiments} documents the
+experiments, and \cref{app:found} tells how the result was obtained,
+with the help of AI systems, and who did what.
 
 \section{Background: prices, scaling, cuts and merges}
 \label{sec:background}
