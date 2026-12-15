@@ -3365,8 +3365,7 @@ Then $\gdiv\Hdiv=384L$ and $\Hdiv\le\Ndiv$ since $b\le\gdiv$.
 A division of $A$ is a tree. A node is a pair $(Q,Q^\circ)$ of a piece
 and its \emph{exact part} $Q^\circ\subseteq Q$, and the root is $(A,A)$.
 The pieces overlap in skins and are what the recursion will solve. The
-exact parts partition $A$ and are what the merge will use
-(\cref{fig:division}). A node is a \emph{leaf} if $\vol(Q)\le M/2^\tau$,
+exact parts of the leaves partition $A$ and are what the merge will use. A node is a \emph{leaf} if $\vol(Q)\le M/2^\tau$,
 or if $Q$ is the marked middle piece of a heavy outcome. At any other
 node run the local split of \cref{sec:localsplit} inside $G[Q]$, with the
 division grid and the thin grid.
@@ -3388,12 +3387,12 @@ the \emph{frontier}. The searches need few blocks:
 
 \begin{lemma}[Blocks of a division search]
 \label[lemma]{lem:divblocks}
-Every search of a division accepts a block or declares its side heavy
+Every search of a division on the division grid accepts a block or declares its side heavy
 within $\Ndiv$ blocks.
 \end{lemma}
 \begin{proof}
-The narrower width than in \cref{lem:smallgrid} needs a slightly
-larger threshold in the same argument. Put $h^*=2^{7b+4}$. While
+The width is narrower than in \cref{lem:smallgrid}, so the same
+argument needs a slightly larger threshold. Put $h^*=2^{7b+4}$. While
 $z\,2^{h^*}<\mu$, a rejected block has
 $z-a>a\,h^*\gdiv/(12L)>a\,2^b$. After at most $1+\lfloor L/b\rfloor$
 blocks either the decision is made or a block starts with mass at
@@ -3420,8 +3419,8 @@ $(Z_1,Z_2,\dots)$.
 \item The exact parts $Z_i^\circ$ partition $A$.
 \item The frontier is a $t$-padded refinement of $A$ for
   $t=1+\lfloor D/(4\gdiv\Ndiv)\rfloor$.
-\item The division is a cut tree on $A$ with the leaves $Z_i^\circ$, and
-  its peels of half-width $\eta_{\mathrm{div}}$ are the exact peels.
+\item The cuts of the division form a cut tree on $A$ whose leaves are
+  the $Z_i^\circ$, in the order of the frontier, and its peels of half-width $\eta_{\mathrm{div}}$ are the exact peels.
 \item The leaves, with their parameters, conserve $\Phi(\vol(A),\Delta)$.
 \item The division has at most $6\tau+1$ levels, and every middle piece,
   in particular every compact leaf, has weak diameter at most
@@ -3493,7 +3492,8 @@ the skins of the split at $Q$ by $\Psi_Q/(12L)$ and its peels by
 $\gdiv\Psi_Q/(6L)$. Trimming a peel and
 intersecting it with an exact part only make it smaller. The excesses of
 the local splits sum to $X_{\sres}$, because the mass of every internal
-node enters the sum once with each sign. It remains to bound the local
+node other than the root enters the sum once with each sign, and that
+of the root once with a minus sign. It remains to bound the local
 credits. Summing \cref{lem:pricing} over the internal nodes telescopes
 to
 \[
@@ -3579,7 +3579,7 @@ half the length. So
    r+\omega/2\;\le\;r\oplus\omega\;\le\;r+\omega ,
    \qquad\text{and}\qquad r\le r'\ \text{implies}\ r\oplus\omega\le r'\oplus\omega .
 \end{equation}
-The \emph{aligned label of a walk} that starts at a seed is obtained by
+The \emph{aligned label of a walk} between a seed and a vertex is obtained by
 starting from zero and applying~\eqref{eq:aligned} edge by edge, in the
 order in which the search traverses the walk. For an in-search this is
 the reverse of the order of the walk. The \emph{aligned label} $d(v)$ is
@@ -3628,8 +3628,8 @@ underestimate distances by a factor of at most two.}
 \label[lemma]{lem:labels}
 Aligned labels have the four properties of labels of \cref{sec:cuts}. An
 aligned search that is interrupted at a key $r$, or that discards every
-proposal above a radius, has settled exactly the vertices of each layer
-below $r$, respectively of each layer up to the radius.
+proposal above a radius, has settled every vertex of each layer below
+$r$, with its label, respectively of each layer up to the radius.
 \end{lemma}
 \begin{proof}
 We argue for an out-search. An in-search is the same on the reversed
@@ -3661,9 +3661,11 @@ edges of length zero. A discarded proposal exceeds the radius, and so
 does the label of every walk through it.
 \end{proof}
 
-Aligned labels are neither symmetric nor additive: the label of a walk
-is not the sum of the labels of its parts. The proofs of this paper
-never use such a property of a search. They use \PrE{} for crossing costs
+Aligned labels are not additive: the label of a walk is not the sum of
+the labels of its parts. It also depends on the direction in which the
+walk is traversed: lengths $3$ then $11$ give $12$ forwards and $11$
+backwards. The proofs of this paper never use such a property of a
+search. They use \PrO{} for the block tests, \PrE{} for crossing costs
 and peels and \PrS{} for diameters.
 A different view of the same labels explains why Dijkstra's algorithm
 still applies. Read the label as a time and an edge as a connection
@@ -3743,8 +3745,8 @@ Let the radius of the search be at most $n'$. Besides the lists and the
 clock, keep a word $\mathit{lowbits}$ that holds the bits $\low(r')$ of
 the keys $r'\ge1$ whose lists are non-empty. At the start of every
 search the clock is zero and $\mathit{lowbits}=0$. The lowest set bit of
-a nonzero word is the word \emph{and} its negation in two's complement:
-one negation and one bitwise \emph{and}.
+a nonzero word $x$ is $x-(x\mathbin{\mathrm{and}}(x-1))$: two subtractions
+and one bitwise \emph{and}.
 
 \emph{Insertion.} The seeds go to the list at zero when the search
 starts. A proposal from the clock $r$ over an edge of length $\omega$
@@ -3792,8 +3794,9 @@ lists and the table take $O(n')$ words, and $\mathit{lowbits}<2(n'+1)$. Record
 slots are reserved as in \cref{lem:queue}.
 \end{proof}
 
-The queue is close in spirit to bucket queues with several
-levels~\cite{Dial69,AhujaMOT90}, with one difference that matters here:
+The queue is close in spirit to bucket queues~\cite{Dial69}, in
+particular those with several levels~\cite{AhujaMOT90}, with one
+difference that matters here:
 the level of a record is fixed by its key and not by the distance of
 its key from the clock, so a record is never moved, and no structure
 over the levels is needed beyond one word. The same queue is checked in
