@@ -3,7 +3,7 @@
 ## Two-grid split
 
 Section 10 of the [paper](../paper/paper.pdf), with the protocol in
-its Section S3, uses the
+its Appendix F, uses the
 [raw measurements](results/paper-splits.csv) from commit `2373e3d76339`.
 These are medians of five dense solves after a warmup on Apple M5, arm64
 macOS, Apple Clang 21. Each input was built once. Each solve began with
@@ -53,12 +53,17 @@ Medians in milliseconds:
 
 The first scan answers the feasible prices and both residue inputs; on the
 other four it uses its budget of 4m edge examinations and the full search
-runs.
+runs. There the verified library is much slower than the C++ reference. On
+the large spoked chain the 256-bit library took 18.6 s, the aligned C++
+reference with its preliminary tests (last column of the first table)
+1.80 s, and Goldberg–Radzik 3.17 ms, about 10 and 5,900 times less. These
+runs were at different commits on the same machine.
 
 ### Reproducing the paper tables
 
-Run `python3 paper/measurements.py --check` to compare the committed tables
-with the CSV. The [harness](../tests/benchmark_practical.cpp) also times
+Run `python3 paper/measurements.py` to check the two CSV files and print
+the tables of the paper from them; the paper build does the same. The
+[harness](../tests/benchmark_practical.cpp) also times
 four Bellman–Ford variants and optionally the
 [SEA 2025 implementation](https://github.com/PaoloLRinaldi/negative_weight_SSSP).
 To repeat the full comparison with Clang, check out commit `2373e3d76339`
@@ -83,55 +88,7 @@ five trials for every pair that completed its warmup. For a quick check
 without the external solver, omit `MIKAN_CASSIS_DIR` and use
 `--paper --quick --only spoked` to inspect the CSV directly.
 
-The remaining sections describe earlier versions and their own protocols.
-
-## Band constructor
-
-These timings in milliseconds predate the switch to batched restarts. The C++ columns use six
-trials with rotated order, the LLVM column five. Every timed answer matched
-the reference. The sections below measured earlier versions.
-
-| Graph | Public C++ | Band | Local split | Forced stages | LLVM |
-|---|---:|---:|---:|---:|---:|
-| DAG, edges grouped by tail | 1.262 | 1.247 | 1.253 | 1.257 | 0.544 |
-| Same DAG, original edge order | 64.199 | 39.016 | 38.747 | 38.996 | 43.126 |
-| Spoked chain | 40.595 | 38.319 | 36.200 | 117.857 | 25.640 |
-| Random graph with feasible prices | 5.627 | 654.424 | 550.425 | 348.530 | 542.627 |
-| Reachable negative cycle | 37.398 | 29.506 | 21.121 | 23.824 | 19.653 |
-| Large spoked chain | 855.567 | 808.360 | 757.479 | 2485.996 | 604.837 |
-
-- **Public C++** used the band constructor after the FIFO certificate. The next three columns skip the certificate.
-- **LLVM** is the verified entry. It runs the local decomposition.
-- The band constructor never merged a band union. Its counters were the same
-  in every trial: 15 and 19 heavy nodes on the two chains, 292 light cuts and
-  7 heavy nodes with feasible prices, 4 light cuts and 1 heavy node on the
-  negative cycle, and none on the DAGs. No outer merge used more than three
-  rounds.
-- At these sizes the band constructor is 6 to 40% slower than the local split
-  on the four graphs that reach scaling. Its advantage is the worst-case bound.
-
-```sh
-for family in ordered dag spoked priced cycle large; do
-  for mode in --sample-cpp --sample-band --sample-local --sample-staged --sample; do
-    build/benchmark_verified_solver "$mode" "$family"
-  done
-done
-```
-
-## Deterministic adaptive C++ solver
-
-Six paired trials per family, alternating configuration order. Each timed sparse answer matched the generated entry. The constructor comparison disables the FIFO certificate in both configurations. The FIFO comparison uses the default short split in both configurations and ran during an Isabelle build. Compare within each pair. All times are median milliseconds.
-
-| Family | Short split | Forced stages | FIFO off | FIFO on |
-|---|---:|---:|---:|---:|
-| Ordered DAG | 1.328 | 1.290 | 1.479 | 1.466 |
-| Original-order DAG | 39.722 | 40.157 | 53.292 | 88.005 |
-| Spoked chain | 38.399 | 121.016 | 50.523 | 54.175 |
-| Feasible prices | 554.720 | 351.373 | 698.380 | 6.685 |
-| Negative cycle | 21.785 | 24.867 | 22.169 | 30.632 |
-| Large spoked chain | 775.086 | 2575.161 | 1750.731 | 1841.178 |
-
-Use `--sample-local`, `--sample-staged` and `--sample-cpp` for the short split alone, the forced first peeling stage, and the public C++ solver with FIFO. On 16,384 vertices the `lattice` and `lattice-odd` inputs differ only in the weight of a positive self-loop. Six paired `--sample-local` trials took 6.19 and 37.68 ms, using zero and seventeen scaling rounds respectively. Appendix D of the paper explains the residue test behind this comparison.
+The next three sections describe earlier versions and their own protocols.
 
 ## The input-order certificate in the dense entry
 
@@ -231,7 +188,7 @@ build/benchmark_staged_queue   # ball search: binary heap against the radix queu
 ```
 
 Ball search on 65,536 vertices and 393,216 edges, binary heap / radix queue,
-in milliseconds: 5.65 / 3.16 for weights below 4, 8.58 / 5.28 below 256 and
-9.99 / 6.63 below 32,768.
-
-The experiment ran while a proof build was running.
+in milliseconds: 4.23 / 2.24 for weights below 4, 6.03 / 3.50 below 256 and
+6.37 / 4.15 below 32,768. These are the medians of three runs of the program
+on an Apple M5 on 16 December 2026, with no build running; each run reports
+the median of nine searches.

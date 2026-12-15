@@ -38,11 +38,11 @@ struct SolverStats {
   std::uint64_t deep_wide_cuts = 0, deep_wide_bands = 0, deep_levels = 0, deep_band_levels = 0;
   // Final merges with two or more wide cuts outward, and inward.
   std::uint64_t deep_out_chains = 0, deep_in_chains = 0;
-  // The split of Mikan (Section 7.5). A rejected division either shrinks the
+  // The split of Mikan (Section 7). A rejected division either shrinks the
   // remainder or ends with two heavy searches from the same seed set.
   std::uint64_t batch_divisions = 0, batch_retries = 0, batch_heavy = 0;
   std::uint64_t batch_tolerated = 0, batch_wide_cuts = 0, batch_skipped = 0;
-  // Wide cuts with two peels (Sections 5.1 and 7.3): merges on the union of the outer
+  // Wide cuts with two peels (Sections 7.3 and 7.4): merges on the union of the outer
   // peels, their largest number of rounds, and cuts whose nonempty inner peel
   // is smaller than the outer one.
   std::uint64_t batch_middle_merges = 0, batch_middle_rounds = 0, batch_nested_peels = 0;

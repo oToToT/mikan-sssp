@@ -11,7 +11,7 @@ namespace mikan::detail {
 
 // An aligned arrival q from time t has q-t < 4*lowbit(q) whenever
 // q > 0. The active word holds exactly the low bits of occupied keys.
-// Key zero uses only its list. See Sections 6.3 and 9.5 of the paper.
+// Key zero uses only its list. See Section 6.3 of the paper.
 class BallAlignedQueue {
   using Index = std::size_t;
   static constexpr Index none = std::numeric_limits<Index>::max();

@@ -1452,7 +1452,7 @@ class Scaling {
     return labels;
   }
 
-  // ---- The deep split (an earlier version; Appendix A of paper/paper.tex) ----
+  // ---- The deep split (an earlier version; Appendix G of paper/paper.tex) ----
   //
   // Mikan pays its long merge for cuts that may gain one bit each. Here a call
   // divides its piece on one grid of radii until every leaf holds at most the
@@ -2394,7 +2394,7 @@ static DirectedGraph deep_fixture(int shape, int prices, V n, std::uint64_t seed
   return input;
 }
 
-// Appendix B runs one complete correction, including its two trial
+// Appendix A runs one complete correction, including its two trial
 // passes. The path edges come first to fix the DFS and center orders.
 static void verify_call_example_for_testing() {
   constexpr V n = 448;
@@ -2419,7 +2419,7 @@ static void verify_call_example_for_testing() {
       s.max_recursion_depth != 1 || s.ordered_merges != 2 ||
       s.band_inner_merges != 1 || s.band_inner_rounds != 1 ||
       s.band_outer_merges != 1 || s.band_outer_rounds != 2)
-    throw std::runtime_error("the correction trace in Appendix B has changed");
+    throw std::runtime_error("the correction trace in Appendix A has changed");
 }
 
 void verify_deep_for_testing() {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Numbers for Appendix B, computed from the paper's definitions.
+"""Numbers for Appendix A, computed from the paper's definitions.
 
 1. The block test (eq:block, eq:cut) on a mass profile, toy parameters.
 2. An aligned search against Dijkstra and all simple paths.
