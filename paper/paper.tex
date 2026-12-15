@@ -155,10 +155,10 @@
   lab/.style={font=\small},
 }
 
-\hypersetup{pdftitle={Mikan: Deterministic Negative-Weight Shortest Paths in O(n + m log\string^(3/2) n log(nW) / sqrt(log log n)) Time},pdfauthor={Yu-Hsun Chiang}}
+\hypersetup{pdftitle={Mikan: Deterministic Negative-Weight Shortest Paths in O(n + m log\string^(3/2) n log(nW) / sqrt(log log n)) Time},pdfauthor={GPT-6.2 Astra, Gemini 4 Neon, Claude Fable 5.2, Yu-Hsun Chiang}}
 \title{Mikan: Deterministic Negative-Weight Shortest Paths\\[.2em]
 in $O\bigl(\MikanBound\bigr)$ Time}
-\author{Astra 6.2, Gemini Neon, Fable 5.2, Yu-Hsun Chiang}
+\author{GPT-6.2 Astra, Gemini 4 Neon, Claude Fable 5.2, Yu-Hsun Chiang}
 \date{December 16, 2026}
 
 \begin{document}
@@ -5354,7 +5354,7 @@ reachability of the specification (\isa{lib\_es}), so agreement on
 reachability is close to true by construction, and the translation
 must be read as well. The time statement also requires reading two
 cost models. The first is the semantics of Isabelle-LLVM with
-Time~\cite{Lammich19,HaslbeckL22}, which the author ported to
+Time~\cite{Lammich19,HaslbeckL22}, which Yu-Hsun Chiang ported to
 Isabelle2026 in a fork pinned as a submodule. The port changes ML calls
 and proof scripts, not the definitions of the semantics or the costs.
 The second is the step count of the RAM program in the theories
@@ -5845,12 +5845,13 @@ realistic sizes?
 
 \section*{Acknowledgment of AI assistance}
 \addcontentsline{toc}{section}{Acknowledgment of AI assistance}
-Claude Code and OpenAI Codex assisted with algorithm design, implementation,
+Claude Code, with Claude Fable 5.2 and Claude Opus 5.5, and OpenAI Codex,
+with GPT-6.2 Astra, assisted with algorithm design, implementation,
 the Isabelle proofs, experiments and preparation of the manuscript.
 Gemini 4 Neon proposed the last improvement of the bound.
-The author is responsible for the results and the text.
+Yu-Hsun Chiang is responsible for the results and the text.
 The project repository is \url{https://github.com/oToToT/mikan-sssp}.
-\Cref{app:roles} describes the roles of the author and of these systems
+\Cref{app:roles} describes the roles of Yu-Hsun Chiang and of these systems
 in more detail.
 The assistants were used to discuss and analyze ideas, several of
 which they first proposed, to write the C++ code and its tests, to write
@@ -7363,14 +7364,17 @@ $O(L/(b\tau))$ merge cost per credit then balance as in
 \subsection{Who did what}
 \label{app:roles}
 
-This work was done by one person with two AI coding assistants, Claude
-Code (Anthropic) and Codex (OpenAI), which were used throughout: to
+This work was done by one person, Yu-Hsun Chiang (below, the author), with
+two AI coding assistants, Claude Code (Anthropic) and Codex (OpenAI), which
+were used throughout: to
 discuss and analyze ideas, to write the C++ code and its tests, to
 write the Isabelle proofs, to run experiments and to write and revise
 this text. The steps that Codex proposed in \cref{tab:roles} came from
-its model GPT-6.2 Astra. A third model, Gemini 4 Neon (Google), proposed the last step of
+its model GPT-6.2 Astra, and Claude Code ran Claude Opus 5.5 and Claude
+Fable 5.2. A third model, Gemini 4 Neon (Google), proposed the last step of
 the bound. Of the 483 commits through \texttt{c9701023a637}, 143 name
-Codex as a co-author and 134 name Claude, with 11 naming both. No commit
+Codex as a co-author and 134 name Claude (116 Claude Opus 5.5 and
+19 Claude Fable 5.2, one of them both), with 11 naming Codex and Claude. No commit
 names Gemini, whose proposal reached the repository through the
 author. Those counts describe commit messages. They cannot establish
 who first proposed an idea. Several steps of the algorithm were first
