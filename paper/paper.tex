@@ -5938,12 +5938,12 @@ $r+\omega$ rounded down to a multiple of the grain~\eqref{eq:aligned}.
   e/.style={->,>=stealth,semithick},
   w/.style={font=\footnotesize,fill=white,inner sep=1pt}]
 \node[v] (s) at (0,0) {$s$};
-\node[v] (a) at (2,1) {$a$};
-\node[v] (b) at (2,-1) {$b$};
-\node[v] (c) at (4.5,1) {$c$};
-\node[v] (d) at (4.5,-1) {$d$};
-\node[v] (e) at (7,0) {$e$};
-\draw[e] (s)--node[w]{3}(a);
+\node[v] (a) at (2,1) {$v_1$};
+\node[v] (b) at (2,-1) {$v_2$};
+\node[v] (c) at (4.5,1) {$v_3$};
+\node[v] (d) at (4.5,-1) {$v_4$};
+\node[v] (e) at (7,0) {$v_5$};
+\draw[e,DarkRed,very thick] (s)--node[w]{3}(a);
 \draw[e] (s)--node[w]{9}(b);
 \draw[e] (a)--node[w]{5}(b);
 \draw[e,DarkRed,very thick] (a)--node[w]{11}(c);
@@ -5957,7 +5957,7 @@ $r+\omega$ rounded down to a multiple of the grain~\eqref{eq:aligned}.
 \end{tikzpicture}
 \caption{A graph for an out-search from $s$. Each vertex is marked
 with its distance and, in bold, its aligned label. The thick edges carry
-the walk $s,a,c,e$ that attains the aligned labels of $c$ and $e$,
+the walk $s,v_1,v_3,v_5$ that attains the aligned labels of $v_3$ and $v_5$,
 although it is not a shortest walk to either.}
 \label{fig:example-aligned}
 \end{figure}
@@ -5969,12 +5969,12 @@ although it is not a shortest walk to either.}
 \toprule
 Settled & Label & Proposals: $r+\omega$, rounded to a multiple of the grain\\
 \midrule
-$s$ & 0 & $a$: $0+3=3$, grain $1$, proposes $3$. \quad $b$: $0+9=9$, grain $4$, proposes $8$.\\
-$a$ & 3 & $b$: $3+5=8$, grain $2$, proposes $8$. \quad $c$: $3+11=14$, grain $4$, proposes $12$.\\
-$b$ & 8 & $c$: $8+6=14$, grain $2$, proposes $14$, not better than $12$. \quad $d$: $8+2=10$, grain $1$, proposes $10$.\\
-$d$ & 10 & $c$: $10+3=13$, not better than $12$. \quad $e$: $10+13=23$, grain $4$, proposes $20$.\\
-$c$ & 12 & $e$: $12+7=19$, grain $2$, proposes $18$.\\
-$e$ & 18 & ---\\
+$s$ & 0 & $v_1$: $0+3=3$, grain $1$, proposes $3$. \quad $v_2$: $0+9=9$, grain $4$, proposes $8$.\\
+$v_1$ & 3 & $v_2$: $3+5=8$, grain $2$, proposes $8$. \quad $v_3$: $3+11=14$, grain $4$, proposes $12$.\\
+$v_2$ & 8 & $v_3$: $8+6=14$, grain $2$, proposes $14$, not better than $12$. \quad $v_4$: $8+2=10$, grain $1$, proposes $10$.\\
+$v_4$ & 10 & $v_3$: $10+3=13$, grain $1$, proposes $13$, not better than $12$. \quad $v_5$: $10+13=23$, grain $4$, proposes $20$.\\
+$v_3$ & 12 & $v_5$: $12+7=19$, grain $2$, proposes $18$.\\
+$v_5$ & 18 & ---\\
 \bottomrule
 \end{tabular}
 \caption{The aligned search on \cref{fig:example-aligned}, in the order
@@ -5986,15 +5986,16 @@ queue.}
 The four properties of \cref{lem:labels} can be read off.
 \emph{Order}: the labels are settled in the order $0,3,8,10,12,18$.
 \emph{Edges}: every edge $(u,v)$ of length $\omega$ has
-$d(v)\le d(u)\oplus\omega\le d(u)+\omega$; for the edge from $d$ to $c$
-this is $12\le13\le13$. \emph{Stretch}: the label $12$ of $c$ is attained
-by the walk $s,a,c$ of length $14\le2\cdot12$, and the label $18$ of $e$
-by the walk $s,a,c,e$ of length $21\le2\cdot18$. The distances, $13$ and
+$d(v)\le d(u)\oplus\omega\le d(u)+\omega$; for the edge from $v_4$ to $v_3$
+this is $12\le13\le13$. \emph{Stretch}: the label $12$ of $v_3$ is attained
+by the walk $s,v_1,v_3$ of length $14\le2\cdot12$, and the label $18$ of $v_5$
+by the walk $s,v_1,v_3,v_5$ of length $21\le2\cdot18$. The distances, $13$ and
 $20$, lie between the label and the length of that walk.
-For \emph{Domains}, remove $a$ and repeat the search. The labels of
-$b$ and $d$ stay at $8$ and $10$. The best proposal for $c$ now comes
-from $d$ and is $13$, and the label of $e$ increases to $20$. The same
-edge from $c$ to $e$ takes $6$ units of time on departure at $12$ and
+For \emph{Domains}, remove $v_1$ and repeat the search. No label
+decreases. The labels of
+$v_2$ and $v_4$ stay at $8$ and $10$. The best proposal for $v_3$ now comes
+from $v_4$ and is $13$, and the label of $v_5$ increases to $20$. The same
+edge from $v_3$ to $v_5$ takes $6$ units of time on departure at $12$ and
 $7$ on departure at $13$. No single additive length for that edge
 represents both traversals.
 

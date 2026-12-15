@@ -52,12 +52,12 @@ def oplus(r, w): return gr(w) * ((r + w) // gr(w))
 assert [gr(w) for w in range(0, 17)] == [1,1,1,1,2,2,2,2,4,4,4,4,4,4,4,4,8]
 
 edges = {  # an out-search from s; non-negative lengths
-    's': [('a', 3), ('b', 9)],
-    'a': [('b', 5), ('c', 11)],
-    'b': [('c', 6), ('d', 2)],
-    'c': [('e', 7)],
-    'd': [('c', 3), ('e', 13)],
-    'e': [],
+    's': [('v1', 3), ('v2', 9)],
+    'v1': [('v2', 5), ('v3', 11)],
+    'v2': [('v3', 6), ('v4', 2)],
+    'v3': [('v5', 7)],
+    'v4': [('v3', 3), ('v5', 13)],
+    'v5': [],
 }
 def search(step, omit=None):
     lab, pq, done, order = {'s': 0}, [(0, 's')], set(), []
@@ -73,8 +73,8 @@ def search(step, omit=None):
     return lab, order
 exact, _ = search(lambda r, w: r + w)
 aligned, order = search(oplus)
-reduced, _ = search(oplus, omit='a')
-assert reduced == {'s': 0, 'b': 8, 'c': 13, 'd': 10, 'e': 20}
+reduced, _ = search(oplus, omit='v1')
+assert reduced == {'s': 0, 'v2': 8, 'v3': 13, 'v4': 10, 'v5': 20}
 assert all(aligned[v] <= reduced[v] for v in reduced)
 print("% aligned search")
 for u, r in order:
