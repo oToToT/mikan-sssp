@@ -5781,7 +5781,7 @@ the problem. Three possible directions are the following.
   below the worst-case limit of \cref{lem:rounds}.
 \item \emph{Fewer blocks.} Paying for excess exploration with the pad
   already removes the local growth cap. The resulting
-  $\Theta(L/\log L)$ blocks match the obstruction of
+  $\Theta(L/b)$ blocks match the obstruction of
   \cref{prop:staircase} for tests that pay for a peel with its own
   core. A rule that pools these payments across many cores could escape
   that particular example.
@@ -5789,7 +5789,7 @@ the problem. Three possible directions are the following.
 For $m\ge n\log\log n$ a gap of
 $\sqrt{\log n}/(\log\log n)^{3/2}$ to the randomized
 bound~\cite{LiMR26} remains. What a randomized algorithm gains is a cut
-that needs no light layer at all, since a random radius is crossed
+that needs no light layer at all, since a walk of length $O(\Delta)$ crosses a random radius
 $O(1)$ times in expectation. We do not know a deterministic substitute,
 and we do not know a lower bound for any natural class of algorithms
 that would separate the two.
@@ -5812,8 +5812,8 @@ the sufficient word width in \cref{sec:verification} can be reduced.
 
 \paragraph{Practice.}
 The parameters of Mikan are far from practical
-(\cref{sec:implementation}): for every graph that fits in a computer
-$b=1$, and the peels are empty below tens of thousands of vertices, those
+(\cref{sec:implementation}): $b=1$ for every graph that fits in a
+computer, and the peels are empty below tens of thousands of vertices, those
 of a division below $3{,}145{,}728$ vertices (\cref{tab:regimes}).
 On several inputs in \cref{tab:practical} label-correcting methods
 are faster by orders of magnitude. Is there a variant of the peel that helps at
