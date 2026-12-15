@@ -2065,8 +2065,9 @@ pass to subsets.
 
 The crossing cost makes leaving a descent expensive, and with
 \cref{lem:short} this bounds the rounds. The result plays the role of Duong's ordered
-merge~\cite[Theorem~3.1]{Duong26} and of his bound on the ascents of a
-walk~\cite[Lemma~4.6]{Duong26}.
+merge~\cite[Theorem~3.1]{Duong26}, with its rounds of Bellman--Ford
+and Dijkstra~\cite[Lemma~2.2]{Duong26}, and of his bound on the ascents
+of a walk~\cite[Lemma~4.6]{Duong26}.
 
 \begin{lemma}[Rounds from crossing cost]
 \label[lemma]{lem:rounds}
@@ -4884,7 +4885,7 @@ weight of a walk of a given length.
 \paragraph{Reading the failed call.}
 The idea of closing a long path by the weak-diameter alternative of the call
 invariant is also used
-by Duong~\cite[Section~5]{Duong26}. Here the path need not be the one
+by Duong~\cite[Lemma~5.2]{Duong26}. Here the path need not be the one
 that produced a label. This lets us reconstruct a cycle without recording
 the history of the recursion or the copy graph.
 
