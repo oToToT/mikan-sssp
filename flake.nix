@@ -32,6 +32,9 @@
         isabelle = pkgs.callPackage ./proof/isabelle.nix { };
         # opt checks and rewrites the exported LLVM text (native/export.sh).
         llvm = pkgs.llvm;
+        # GoogleTest sources for the C++ tests (CMakeLists.txt), which build them
+        # with the project's compiler.
+        googletest = pkgs.gtest.src;
         afp = pkgs.runCommand "afp-2026" { } "ln -s ${afp} $out";
         graph-library = pkgs.runCommand "isabelle-graph-library" { } ''
           cp -r ${graph-library} $out

@@ -115,10 +115,14 @@ a 64-bit host, CMake enables `MIKAN_VERIFIED` by default. This links the
 repository, so building the library does not require Isabelle.
 
 ```sh
+nix build .#googletest -o tools/googletest
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build
-(cd build && ctest --output-on-failure)
+(cd build && ctest -j8 --output-on-failure)
 ```
+
+The tests use GoogleTest, built from `tools/googletest` or else found as an
+installed package. Configure with `-DBUILD_TESTING=OFF` to skip them.
 
 Link your CMake target to `mikan`. This is the graph from Section 2.
 The cheapest path to vertex 3 goes through vertices 2 and 1 and costs

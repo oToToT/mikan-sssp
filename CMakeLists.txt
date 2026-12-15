@@ -75,11 +75,29 @@ if(BUILD_TESTING)
     else()
         target_compile_definitions(mikan PRIVATE MIKAN_TESTING=1)
     endif()
+    # GoogleTest from `nix build .#googletest -o tools/googletest`, compiled
+    # here with the project's compiler, or else an installed package.
+    set(MIKAN_GOOGLETEST_DIR "${CMAKE_CURRENT_SOURCE_DIR}/tools/googletest"
+        CACHE PATH "GoogleTest source tree")
+    if(EXISTS "${MIKAN_GOOGLETEST_DIR}/CMakeLists.txt")
+        set(BUILD_GMOCK OFF CACHE BOOL "" FORCE)
+        set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
+        add_subdirectory("${MIKAN_GOOGLETEST_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/googletest"
+                         EXCLUDE_FROM_ALL)
+    else()
+        find_package(GTest REQUIRED)
+    endif()
+    include(GoogleTest)
+
+    # The main of every GoogleTest executable.
+    add_library(mikan_test_main STATIC tests/test_main.cpp)
+    target_link_libraries(mikan_test_main PUBLIC mikan_reference GTest::gtest)
+
     add_executable(mikan_test tests/mikan_test.cpp)
     target_include_directories(mikan_test PRIVATE src)
-    target_link_libraries(mikan_test PRIVATE mikan_reference)
+    target_link_libraries(mikan_test PRIVATE mikan_test_main)
     mikan_enable_warnings(mikan_test)
-    add_test(NAME mikan_test COMMAND mikan_test)
+    gtest_discover_tests(mikan_test DISCOVERY_TIMEOUT 60)
 
     if(MIKAN_VERIFIED)
         # Against Bellman-Ford and its variants. MIKAN_DUONG_DIR adds a direct
@@ -115,8 +133,8 @@ if(BUILD_TESTING)
         mikan_enable_warnings(benchmark_staged_queue)
 
         add_executable(verified_solver_test tests/verified_solver_test.cpp)
-        target_link_libraries(verified_solver_test PRIVATE mikan_reference)
+        target_link_libraries(verified_solver_test PRIVATE mikan_test_main)
         mikan_enable_warnings(verified_solver_test)
-        add_test(NAME verified_solver_test COMMAND verified_solver_test)
+        gtest_discover_tests(verified_solver_test DISCOVERY_TIMEOUT 60)
     endif()
 endif()

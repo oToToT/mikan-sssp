@@ -3,7 +3,6 @@
 // covers the program; this checks the glue: the 256-bit adapter, the C interface
 // of native/mikan.h, the frees, the class check and the mapping to exceptions.
 #include <cstdint>
-#include <cstdio>
 #include <limits>
 #include <random>
 #include <set>
@@ -14,6 +13,8 @@
 #include "mikan.h"
 #include "mikan/mikan.hpp"
 #include "three_vertex_inputs.hpp"
+
+#include <gtest/gtest.h>
 
 namespace {
 
@@ -105,15 +106,13 @@ mikan::DirectedGraph random_graph(std::mt19937_64 &rng, std::size_t n, std::size
   return g;
 }
 
-} // namespace
-
-int main() {
-  std::size_t inputs = 0;
+TEST(VerifiedSolver, ThreeVertexInputs) {
   for_each_three_vertex_input([&](const mikan::DirectedGraph &graph, mikan::Vertex source) {
     check_against_bellman_ford(graph, source, "three-vertex input");
-    ++inputs;
   });
+}
 
+TEST(VerifiedSolver, RandomGraphs) {
   std::mt19937_64 rng(20261215);
   std::size_t cycles = 0, solved = 0;
   for (int round = 0; round < 400; ++round) {
@@ -128,7 +127,9 @@ int main() {
     ++(reference.status == mikan::SsspStatus::success ? solved : cycles);
   }
   check(cycles > 20 && solved > 20, "test graphs are not varied enough");
+}
 
+TEST(VerifiedSolver, ChainsAndRings) {
   // A long chain with spokes, and a long negative cycle.
   for (std::size_t n : {64u, 1000u}) {
     mikan::DirectedGraph chain(n + 5); // five unreachable vertices
@@ -142,7 +143,9 @@ int main() {
     for (std::size_t v = 0; v < n; ++v) ring.add_edge(v, (v + 1) % n, v + 1 == n ? -1 : 0);
     check_against_bellman_ford(ring, n / 2, "long ring");
   }
+}
 
+TEST(VerifiedSolver, InputClassBoundary) {
   // The boundary of the input class n + m + source + 8 + largest < 2^32, with
   // distances beyond 32 bits.
   mikan::DirectedGraph pair(3);
@@ -173,7 +176,9 @@ int main() {
   check_throws<std::out_of_range>([&] { (void)mikan::shortest_paths(small, 2); }, "invalid source accepted");
   check_throws<std::out_of_range>([&] { (void)mikan::shortest_paths_sparse(small, 2); },
                                   "invalid source accepted");
+}
 
+TEST(VerifiedSolver, CInterface) {
   // The C interface rejects null pointers before it reads the arcs. An empty
   // arc list may be null.
   mikan_result r;
@@ -183,7 +188,5 @@ int main() {
   check(mikan_solve(1, 0, 0, nullptr, &r) == MIKAN_DISTANCES && r.reach[0] && r.distance[0] == 0,
         "empty arc list rejected");
   mikan_result_free(&r);
-
-  std::printf("verified solver: %zu small inputs, %zu solved, %zu negative cycles\n", inputs, solved, cycles);
-  return 0;
 }
+} // namespace

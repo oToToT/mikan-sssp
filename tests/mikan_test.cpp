@@ -5,11 +5,7 @@
 #include "solver_internal.hpp"
 #include "three_vertex_inputs.hpp"
 
-#include <iostream>
-#include <limits>
-#include <random>
-#include <set>
-#include <stdexcept>
+#include <gtest/gtest.h>
 
 namespace mikan::detail {
 void verify_integer_overlap_for_testing();
@@ -19,6 +15,11 @@ void verify_band_for_testing();
 void verify_deep_for_testing();
 void verify_residue_scaling_for_testing();
 }
+
+#include <limits>
+#include <random>
+#include <set>
+#include <stdexcept>
 
 namespace {
 using namespace mikan;
@@ -103,7 +104,7 @@ SolverStats compare(const DirectedGraph &g, Vertex source) {
   return result.stats;
 }
 
-void differential() {
+TEST(Reference, Differential) {
   for_each_three_vertex_input(compare);
   SolverStats band;
   std::mt19937_64 rng(32451);
@@ -148,7 +149,7 @@ void differential() {
         "random inputs missed a band outcome");
 }
 
-void rounding_and_recursion() {
+TEST(Reference, RoundingAndRecursion) {
   constexpr Vertex n = 129;
   DirectedGraph g(n);
   for (Vertex i = n - 1; i > 0; --i) g.add_edge(0, i, 2 * n);
@@ -174,7 +175,7 @@ void rounding_and_recursion() {
   compare(g, 0);
 }
 
-void scaling_benchmark_path() {
+TEST(Reference, ScalingBenchmarkPath) {
   DirectedGraph graph(80);
   for (Vertex i = 1; i < 80; ++i) graph.add_edge(i - 1, i, -1);
   graph.add_edge(0, 2, -1); // force modulus one
@@ -202,7 +203,7 @@ void scaling_benchmark_path() {
   }
 }
 
-void radix_records() {
+TEST(BallQueues, Radix) {
   using Queue = detail::BallRadixQueue;
   std::mt19937 rng(20261207);
   for (std::size_t cap : {0, 1, 15, 16, 255, 256, 65536}) {
@@ -232,7 +233,7 @@ void radix_records() {
   }
 }
 
-void aligned_records() {
+TEST(BallQueues, Aligned) {
   using Queue = detail::BallAlignedQueue;
   // Compare every small arrival with the formula, including the rejected
   // side of the cutoff. These tests do not use the queue's lookup table.
@@ -312,7 +313,7 @@ void aligned_records() {
   }
 }
 
-void veb_records() {
+TEST(BallQueues, Veb) {
   using Queue = detail::BallVebQueue;
   std::mt19937 rng(20261213);
   for (std::size_t cap : {0, 1, 2, 3, 4, 7, 15, 16, 127, 256, 4095, 65536}) {
@@ -339,7 +340,7 @@ void veb_records() {
   }
 }
 
-void baseline_schedules() {
+TEST(BellmanFord, Schedules) {
   constexpr Vertex n = 32;
   DirectedGraph g(n);
   for (Vertex v = n - 1; v > 0; --v) g.add_edge(v - 1, v, -1);
@@ -356,7 +357,7 @@ void baseline_schedules() {
         shuffled.edge_scans == replay.edge_scans, "shuffle seed did not replay");
 }
 
-void bounded_scans() {
+TEST(Reference, BoundedScans) {
   // From source 2, path edges appear in positions 1, 3, 0, 2. The last
   // distance improves on the third pass, so the fallback must certify it.
   DirectedGraph g(5);
@@ -426,7 +427,7 @@ void index_order(Vertex count) {
         rebuilt.begin()[2] == 3 && g.outgoing_edges(1).empty(), "incorrect rebuilt index");
 }
 
-void wide_and_sparse() {
+TEST(Reference, WideAndSparse) {
   DirectedGraph g(4);
   g.add_edge(0, 3, INT64_MAX);
   g.add_edge(3, 2, 1);
@@ -491,7 +492,7 @@ void wide_and_sparse() {
   }
 }
 
-void parallel_witness() {
+TEST(Reference, ParallelWitness) {
   DirectedGraph g(9);
   g.add_edge(7, 7, -100); // Unreachable.
   g.add_edge(0, 3, 9);
@@ -511,30 +512,15 @@ void parallel_witness() {
         result.witness.cycle == std::vector<EdgeId>{cheap, 4},
         "parallel arcs lost their original edge IDs");
 }
-} // namespace
-
-int main() {
-  try {
-    mikan::detail::verify_integer_overlap_for_testing();
-    mikan::detail::verify_cycle_reconstruction_for_testing();
-    mikan::detail::verify_stages_for_testing();
-    mikan::detail::verify_band_for_testing();
-    mikan::detail::verify_deep_for_testing();
-    mikan::detail::verify_residue_scaling_for_testing();
-    scaling_benchmark_path();
-    radix_records();
-    veb_records();
-    aligned_records();
-    baseline_schedules();
-    bounded_scans();
-    index_order(3);
-    index_order(std::numeric_limits<Vertex>::max());
-    differential();
-    rounding_and_recursion();
-    wide_and_sparse();
-    parallel_witness();
-  } catch (const std::exception &e) {
-    std::cerr << e.what() << '\n';
-    return 1;
-  }
+TEST(DirectedGraph, IndexOrder) {
+  index_order(3);
+  index_order(std::numeric_limits<Vertex>::max());
 }
+// The checks inside the reference solver (MIKAN_TESTING in src/mikan.cpp).
+TEST(Internals, IntegerOverlap) { mikan::detail::verify_integer_overlap_for_testing(); }
+TEST(Internals, CycleReconstruction) { mikan::detail::verify_cycle_reconstruction_for_testing(); }
+TEST(Internals, Stages) { mikan::detail::verify_stages_for_testing(); }
+TEST(Internals, Band) { mikan::detail::verify_band_for_testing(); }
+TEST(Internals, Multilevel) { mikan::detail::verify_deep_for_testing(); }
+TEST(Internals, ResidueScaling) { mikan::detail::verify_residue_scaling_for_testing(); }
+} // namespace
