@@ -762,7 +762,7 @@ vertex of the skin is solved twice.
 \draw[-{Stealth[length=4pt]}] (-0.5,0)--++(25:1.0);
 \node at (-0.05,0.42) {\small$r$};
 \draw[-{Stealth[length=4pt]}] (-0.5,0)--++(-40:1.45);
-\node at (0.42,-1.02) {\small$r'$};
+\node at (0.8,-1.12) {\small$r'$};
 \node at (-0.95,0.5) {\small core};
 \node at (-0.5,1.22) {\small skin};
 \end{scope}
@@ -840,7 +840,7 @@ eleven rounds are enough.
 \draw (4.5,0)--(4.5,2.7);
 \node[above] at (1.6,2.7) {\small core};
 \node[above] at (3.85,2.7) {\small skin};
-\node[above] at (6.85,2.7) {\small rest of $S$};
+\node[above] at (6.85,2.7) {\small outside the pad};
 \draw[thick,->] (8.6,2.35) -- (1.3,2.05);
 \draw[very thick,DarkRed,->] (1.3,2.05) -- (6.9,1.65);
 \draw[thick,->] (6.9,1.65) -- (1.9,1.25);
@@ -849,8 +849,8 @@ eleven rounds are enough.
 \fill (8.6,2.35) circle (1.6pt);
 \draw[decorate,decoration={brace,mirror,amplitude=4pt}] (3.2,-0.1)--(4.5,-0.1);
 \node[below,font=\small] at (3.85,-0.25) {thickness $r'-r$};
-\draw[->] (5.4,-0.45)--(8.4,-0.45);
-\node[below,font=\small] at (6.9,-0.5) {distance from the center};
+\draw[->] (5.4,-0.85)--(8.4,-0.85);
+\node[below,font=\small] at (6.9,-0.9) {distance from the center};
 \node[font=\small,text=DarkRed,align=left] at (10.75,1.25) {an outward trip\\ has positive\\ length more\\ than $r'-r$};
 \end{tikzpicture}
 \caption{A walk drawn by its distance from the center of the ball,
@@ -940,8 +940,8 @@ per credit. For Mikan it is $O(\sqrt{L/\log L})$.
 }
 \node[font=\footnotesize,anchor=west,align=left] at (3.2,17.5) {each drop (orange) is progress\\ that the child earns as credit};
 \draw[->,black!60] (3.9,15.9)--(4.06,13.4);
-\node[font=\footnotesize,anchor=west,align=left] at (4.3,12) {a small drop: the diameter\\ was halved, not the mass};
-\draw[->,black!60] (4.3,12.0)--(3.2,14.7);
+\node[font=\footnotesize,anchor=west,align=left] at (1.1,11) {a small drop: the diameter\\ shrank, not the mass};
+\draw[->,black!60] (2.9,12.9)--(3.09,14.5);
 \node[font=\footnotesize,anchor=west] at (6.3,4.5) {at most $L$ in all};
 \end{tikzpicture}
 \caption{One vertex $v$ on its way down the recursion of one
@@ -949,7 +949,7 @@ correction, with made-up numbers. The height is $\log_2$ of the mass
 of the region that holds $v$, plus a small term for its diameter. The
 drops add up to at most $L$, so
 the whole graph, of mass $V$, can earn only $O(VL)$ credits, and a
-correction costs $O(VL)$ times the largest work per credit.}
+correction costs $O(VL)$ times the largest cost per credit.}
 \label{fig:bits}
 \end{figure}
 
