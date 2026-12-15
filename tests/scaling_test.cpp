@@ -1,6 +1,7 @@
 // Tests of the shared core of the reference solver (src/reference/scaling.hpp):
 // checked arithmetic, bit scaling with residues, the ordered merge and the
 // negative-cycle witness of a failed correction.
+#include "reference/band.hpp"
 #include "solver_fixtures.hpp"
 
 #include <gtest/gtest.h>
@@ -10,9 +11,13 @@
 namespace mikan::detail {
 namespace {
 
-// The solver with merges and trials on the input weights.
+// The core without a split, for merges and for trials that fail before one.
 struct TestScaling : Scaling {
   using Scaling::Scaling;
+
+  Labels correct(const Vertices &, std::size_t, unsigned) override {
+    throw std::logic_error("the core tests reach no split");
+  }
 
   Labels merge_on_weights(const Vertices &vertices, const std::vector<Solved> &children, V bound = 0) {
     for (V i = 0; i < cost.size(); ++i) cost[i] = g.edges[i].weight;
@@ -71,7 +76,7 @@ TEST(Scaling, ResidueScaling) {
     input.add_edge(n - 1, n - 1, gap);
     SolverStats stats;
     Graph graph(input, 0);
-    auto answer = Scaling(graph, stats).solve();
+    auto answer = BandSplit(graph, stats).solve();
     const unsigned shift = full - h;
     if (stats.saved_scale_bits != h || stats.integer_scales != (shift <= 1 ? 0 : shift + 1))
       throw std::runtime_error("residue certificate used the wrong number of scales");
@@ -81,7 +86,7 @@ TEST(Scaling, ResidueScaling) {
     input.add_edge(n - 1, n - 1, -gap);
     Graph cyclic(input, 0);
     try {
-      Scaling(cyclic, stats).solve();
+      BandSplit(cyclic, stats).solve();
     } catch (const NegativeCycle &) {
       continue;
     }
@@ -101,7 +106,7 @@ TEST(Scaling, CycleReconstruction) {
   }
   Graph graph(input, 0);
   SolverStats stats;
-  TestScaling instance(graph, stats, 0, Constructor::aligned);
+  TestScaling instance(graph, stats);
   Vertices vertices;
   std::vector<Solved> singletons;
   for (V v = 1; v < n; ++v) {

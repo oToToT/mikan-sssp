@@ -1,5 +1,6 @@
-// Tests of the local split with a peel (src/reference/scaling.hpp).
-// The test class derives from the solver to reach its protected members.
+// Tests of the local split with a peel (src/reference/band.hpp).
+// The test class derives from the split to reach its protected members.
+#include "reference/band.hpp"
 #include "solver_fixtures.hpp"
 
 #include <gtest/gtest.h>
@@ -7,8 +8,8 @@
 namespace mikan::detail {
 namespace {
 
-struct TestBand : Scaling {
-  using Scaling::Scaling;
+struct TestBand : BandSplit {
+  using BandSplit::BandSplit;
 
   // Accessible graph sizes reach bands of positive width only with the actual
   // bit length for L and b = 1. Every parameter choice keeps the merges exact;

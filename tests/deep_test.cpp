@@ -1,5 +1,6 @@
-// Tests of the deep split (src/reference/scaling.hpp).
-// The test class derives from the solver to reach its protected members.
+// Tests of the deep split (src/reference/deep.hpp).
+// The test class derives from the split to reach its protected members.
+#include "reference/deep.hpp"
 #include "solver_fixtures.hpp"
 
 #include <gtest/gtest.h>
@@ -7,9 +8,8 @@
 namespace mikan::detail {
 namespace {
 
-struct TestDeep : Scaling {
-  TestDeep(const Graph &graph, SolverStats &stats, unsigned test_cutoff = 0)
-      : Scaling(graph, stats, test_cutoff, Constructor::deep) {}
+struct TestDeep : DeepSplit {
+  using DeepSplit::DeepSplit;
 
   // Bands of positive width at accessible sizes (the actual bit length for L
   // and b = 1), and the bits of the deep split. Every choice keeps the merges exact.

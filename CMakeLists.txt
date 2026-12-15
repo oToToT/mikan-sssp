@@ -12,9 +12,12 @@ function(mikan_enable_warnings target)
     endif()
 endfunction()
 
-# The hand-written C++ solver: the entry points of mikan::reference in
-# src/mikan.cpp and its modules in src/reference.
-set(mikan_reference_sources src/mikan.cpp src/reference/graph.cpp src/reference/cycle.cpp)
+# The hand-written C++ solver: the entry points of mikan::reference and one
+# module per split in src/reference.
+set(mikan_reference_sources src/mikan.cpp
+    src/reference/graph.cpp src/reference/cycle.cpp src/reference/scaling.cpp
+    src/reference/staged.cpp src/reference/band.cpp src/reference/multilevel.cpp
+    src/reference/deep.cpp src/reference/batch.cpp)
 
 add_library(mikan src/bellman_ford.cpp)
 target_include_directories(mikan PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")

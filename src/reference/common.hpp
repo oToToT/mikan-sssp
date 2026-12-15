@@ -85,6 +85,9 @@ using Cover = std::vector<Piece>;
 // one of the multilevel splits. The reference entry uses batched restarts.
 enum class Constructor { band, adaptive, staged, deep, batch, aligned };
 
+// Radii are fractions of d / radius_divisor.
+constexpr std::size_t radius_divisor = 64;
+
 // floor(value * numerator / denominator), exact whenever numerator times
 // denominator fits in a word. Both depend only on logarithms of the graph size.
 inline std::size_t fraction(std::size_t value, std::size_t numerator, std::size_t denominator) {

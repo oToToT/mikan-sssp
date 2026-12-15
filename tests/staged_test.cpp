@@ -1,5 +1,6 @@
-// Tests of the staged split and the short local split (src/reference/scaling.hpp).
-// The test class derives from the solver to reach its protected members.
+// Tests of the staged split and the short local split (src/reference/staged.hpp).
+// The test class derives from the split to reach its protected members.
+#include "reference/staged.hpp"
 #include "solver_fixtures.hpp"
 
 #include <gtest/gtest.h>
@@ -7,8 +8,8 @@
 namespace mikan::detail {
 namespace {
 
-struct TestStaged : Scaling {
-  using Scaling::Scaling;
+struct TestStaged : StagedSplit {
+  using StagedSplit::StagedSplit;
 
   void check_stages(bool shorten_probe = false) {
     for (V i = 0; i < cost.size(); ++i) cost[i] = g.edges[i].weight;

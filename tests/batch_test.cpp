@@ -1,5 +1,6 @@
-// Tests of the batched split, exact and aligned (src/reference/scaling.hpp).
-// The test class derives from the solver to reach its protected members.
+// Tests of the batched split, exact and aligned (src/reference/batch.hpp).
+// The test class derives from the split to reach its protected members.
+#include "reference/batch.hpp"
 #include "solver_fixtures.hpp"
 
 #include <gtest/gtest.h>
@@ -9,9 +10,8 @@
 namespace mikan::detail {
 namespace {
 
-struct TestBatch : Scaling {
-  TestBatch(const Graph &graph, SolverStats &stats, Constructor chosen = Constructor::batch)
-      : Scaling(graph, stats, 0, chosen) {}
+struct TestBatch : BatchSplit {
+  using BatchSplit::BatchSplit;
 
   void coarse_batch_parameters() {
     // With G >= unit every rejected light block more than doubles the

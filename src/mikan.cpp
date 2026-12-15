@@ -1,24 +1,38 @@
 #include "solver_internal.hpp"
+#include "reference/batch.hpp"
 #include "reference/cycle.hpp"
-#include "reference/scaling.hpp"
+#include "reference/deep.hpp"
+#include "reference/staged.hpp"
 
 #include <algorithm>
-#include <array>
 #include <cstdint>
 #include <deque>
-#include <functional>
 #include <limits>
-#include <map>
-#include <numeric>
 #include <optional>
-#include <queue>
 #include <stdexcept>
-#include <type_traits>
 #include <utility>
 #include <vector>
 
 namespace mikan {
 using namespace detail;
+
+// Bit scaling with the split that the constructor names.
+static std::vector<Wide> solve_scaled(const Graph &graph, SolverStats &stats, unsigned cutoff,
+                                      Constructor constructor) {
+  switch (constructor) {
+  case Constructor::staged:
+  case Constructor::adaptive:
+    return StagedSplit(graph, stats, cutoff, constructor).solve();
+  case Constructor::band:
+    return BandSplit(graph, stats).solve();
+  case Constructor::deep:
+    return DeepSplit(graph, stats, cutoff).solve();
+  case Constructor::batch:
+  case Constructor::aligned:
+    return BatchSplit(graph, stats, constructor).solve();
+  }
+  throw std::logic_error("unknown constructor");
+}
 
 // The budget of the FIFO scan: 4m edge examinations.
 static std::uint64_t queue_budget(const DirectedGraph &graph) {
@@ -52,7 +66,7 @@ static SparseSolverResult compact_distances(const DirectedGraph &input, Vertex s
   if (!values && try_queue) values = graph.queue_distances(queue_budget(input), stats);
   if (!values) {
     try {
-      values = Scaling(graph, stats, cutoff, constructor).solve();
+      values = solve_scaled(graph, stats, cutoff, constructor);
     } catch (NegativeCycle &failure) {
       result.sssp.status = SsspStatus::reachable_negative_cycle;
       result.witness = std::move(failure.witness);
