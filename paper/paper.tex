@@ -5183,20 +5183,27 @@ where $\log^+$ is as in \cref{sec:intro-formal}. \Cref{sec:formalcharge} gives t
 Isabelle-LLVM with Time~\cite{HaslbeckL22} gives a fragment of LLVM a
 semantics in which every executed instruction consumes one charge.
 Programs are first written in an abstract monad whose specifications
-pair a postcondition with a cost bound, and the tool Sepref refines
-them to LLVM code~\cite{Lammich19,HaslbeckL19,HaslbeckL21}. The result
+pair a postcondition with a cost bound, and the tool Sepref translates
+them to LLVM code, together with a proof that the code implements
+them~\cite{Lammich19,HaslbeckL19,HaslbeckL21}. The result
 is a triple of a separation logic in which charges are a resource,
-written $\$$. Write $\mathrm{in}$ for the assertion that the words
-$n,m,s$ and the array at $p$ represent the input, and
-$\mathrm{out}(x,r)$ for the assertion that the returned value $r$
-represents the answer $x$. The theorem \isa{witness\_ram\_llvm} is the
-triple
+written $\$$. Write $\mathrm{input}$ for the assertion that the words
+$n,m,s$ and the array at address \texttt{es} represent the input
+$n,E,s$, and $\mathrm{output}(\mathit{ans},\mathit{ret})$ for the
+assertion that the returned value $\mathit{ret}$ represents the answer
+$\mathit{ans}$. The theorem \isa{witness\_ram\_llvm} is the triple
 \[
-  \bigl\{\$\chi_{\rm wit}*\mathrm{in}\bigr\}\;
-  \texttt{wcycle\_entry\_impl}\ n\ m\ s\ p\;
-  \bigl\{\lambda r.\ \bigl(\exists x.\ \ulcorner\isa{witness\_contract}\ n\ E\ s\ x\urcorner*\mathrm{out}(x,r)\bigr)*\mathrm{in}\bigr\}.
+  \begin{aligned}
+  &\bigl\{\$\chi_{\rm wit}*\mathrm{input}\bigr\}\;
+   \texttt{wcycle\_entry\_impl}\ n\ m\ s\ \texttt{es}\\
+  &\quad\bigl\{\mathit{ret}\mapsto\bigl(\exists\mathit{ans}.\ \ulcorner\isa{witness\_contract}\ n\ E\ s\ \mathit{ans}\urcorner*\mathrm{output}(\mathit{ans},\mathit{ret})\bigr)*\mathrm{input}\bigr\}.
+  \end{aligned}
 \]
-Here $\chi_{\rm wit}$ is a vector of charges indexed by instruction
+That is, started in a state that satisfies the precondition, the
+program terminates in a state that satisfies the postcondition for its
+returned value $\mathit{ret}$. The operator $*$ joins assertions about
+disjoint parts of memory, and $\ulcorner\cdot\urcorner$ encloses a
+plain mathematical fact. Here $\chi_{\rm wit}$ is a vector of charges indexed by instruction
 names, and \isa{witness\_instruction\_bound} bounds the sum of its
 entries by $2^{95}\cdot823\,294\cdot\Gamma(n,m,W)$. The triple
 preserves the input array and gives the caller the result arrays.
