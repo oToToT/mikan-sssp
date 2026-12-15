@@ -2426,7 +2426,7 @@ Note what the lemma does not need. The tree may have any shape and any
 depth, the heights of different nodes may be unrelated, and only the
 common half-width $\eta$ enters the bound. This is why a whole tree of cuts
 can share one merge.
-For padded refinements the same independence of the depth is
+For padded refinements the same independence from the depth is
 Duong's~\cite[Lemma~4.6]{Duong26}, and it is our \cref{lem:padded}.
 What is new in \cref{lem:cuttree} is the peel: the pieces of the low
 and the high side do not overlap at all, and the crossing cost comes
@@ -2545,7 +2545,7 @@ label is a rounded distance, which makes the priority queue of the
 search cheaper (\cref{sec:aligned}). All searches of Mikan are aligned;
 the simple algorithm of \cref{sec:localsplit} uses exact searches.
 Everything in this section holds for both kinds, because it
-uses just four properties of the labels, which are non-negative
+uses just four properties of the labels. Labels are non-negative
 integers. We state them for an
 out-search. For an in-search reverse the edges.
 \begin{description}
@@ -2648,10 +2648,10 @@ $j$, with start mass $a=\beta_j$ and end mass $z=\beta_{j+4\gamma}$.
 \end{itemize}
 The first bound in~\eqref{eq:block}, the \emph{allowance}, says that the ball grows little
 across the block, by an amount that may be larger when the ball is small
-compared with $\mu$. This is the size-sensitive tradeoff of Li, Mowry and
+compared with $\mu$. This is the size-sensitive trade-off of Li, Mowry and
 Rao~\cite{LiMR26} as applied to padding by Duong~\cite{Duong26}, with a
-whole block in place of a single shell. The wide grid retains a
-\emph{growth cap} $z\le2a$ so a search costs only the mass it removes.
+whole block in place of a single shell. The wide grid adds a
+\emph{growth cap} $z\le2a$, so that a search costs only the mass it removes.
 On the local grids progress in mass pays for the excess. Omitting
 the cap there shortens the grid by a factor of order $\log L$.
 
@@ -2761,13 +2761,14 @@ $2^j-1+j\lfloor12\npeel L/\gamma\rfloor$ rejections the mass is at least
 $\mu/2$, and the next block is heavy by either threshold.
 \end{proof}
 
-The same count on a profile that defeats it shows what limits the test.
+Applied to a sequence of ball masses that fails every test, the same
+count shows what limits the test.
 On single shells ($\gamma=1$) the bound is $\Theta(L\log L)$, and
-\cref{app:found} gives a sequence of masses that attains it. This is the
+\cref{lem:lower} in \cref{app:found} gives a sequence of masses that attains it. This is the
 source of the $\log\log n$ factor of the first version in
 \cref{tab:ladder}. With blocks the number of rounds of the last merge is
-the number of \emph{blocks}, and the lemma gives $O(L)$ blocks as soon
-as $\gamma\ge\log L$. Without the growth cap, a search from a small ball
+proportional to the number of \emph{blocks}, and the lemma gives $O(L)$ blocks as soon
+as $\gamma\ge\log L$. Without the growth cap, a search
 needs only $O(L/\log L)$ blocks on either local grid
 (\cref{lem:smallgrid,sec:divide}).
 
@@ -2938,10 +2939,11 @@ including one repeat of both searches at the successful budget to recover
 the cut. Each trial inserts one record per seed and at most one per
 scanned edge. Reading the next vertex can interrupt a trial before its
 edges are scanned, so a trial of budget $B$ handles $O(B)$ records. The
-tests are linear by the cursor argument above, with at most four tests
+tests are linear by the cursor argument above, with $O(1)$ tests
 per settled vertex and $O(\gamma)=O(\vol(T))$ more for $\npeel=2$.
 
-By \cref{lem:splitlayers}(1), whose proof uses only
+On a local grid $8z<\mu$, so $y^\circ<\mu/8$, and by
+\cref{lem:splitlayers}(1), whose proof uses only
 \cref{lem:cutfits}, $y\lg(\mu/y)\ge y^\circ\delta(y^\circ)/2$. Apply
 \cref{lem:goodcut} to
 $z-y^\circ$ to obtain the claimed bound. If both directions are
@@ -2971,8 +2973,9 @@ with a queue of cost $O(1)$ per record (\cref{sec:aligned}).
 The keys of a ball search are integers in $[0,2D]$, and we will have
 $2D\le n'$. We can therefore index a list of records by the key itself.
 For exact labels we keep the set of non-empty indices in a van Emde Boas
-queue~\cite{vEBKZ77}. We give the details for the two operations we
-need, including the cost of stopping a search early.
+queue~\cite{vEBKZ77}. \Cref{app:veb} gives the details of the two operations we
+need, insertion and extraction of the minimum, including the cost of
+draining the queue when a search stops early.
 
 \begin{lemma}[Queue cost of exact searches]
 \label[lemma]{lem:queue}
@@ -3069,7 +3072,7 @@ $4\vol(R)\le3\mu$, finish with $R$ as one last undivided piece.
 
 \emph{Heavy outcome.} If both directions are heavy at a center $x$,
 finish by taking two thin cuts around $x$ in $G[R]$
-(\cref{sec:thin}), with the allowances computed from $\vol(R)$.
+(\cref{sec:thin}), in which the mass of the domain is $\vol(R)$, not $\mu$.
 Write $\OutB,\OutB^\circ$ for the out-pad and its core and
 $\InB,\InB^\circ$ for the in-pad and its core. Replace $R$ by
 \[
@@ -3101,14 +3104,14 @@ Its searches are exact, its block test is~\eqref{eq:block} with
 $\npeel=1$ and without the growth cap, and its plan is the chain of
 \cref{thm:chain} with one peel width: two merges, on the union of the
 peels and on $S$, with the padded cover and the exact parts that the
-split returns. \Cref{alg:potential} with this split is the \emph{simple
-algorithm}. Mikan does not use this split. It shows what one cut
+split returns. \Cref{alg:solve}, with \proc{Potential} (\cref{alg:potential}) using
+this split, is the \emph{simple algorithm}. Mikan does not use this split. It shows what one cut
 achieves on its own, and its parts, the local split and the block test,
 are those of the divisions of \cref{sec:division}.
 
 The rest of this section proves that the simple algorithm is correct
 and runs in time $O(n+m\log^2n\,\log(nW)/\log\log n)$. A search must decide
-before it runs out of blocks, and the short grid needs one observation
+before it runs out of blocks, and the simple grid needs one observation
 beyond \cref{lem:phases}.
 
 \begin{lemma}[Few blocks on the simple grid]
