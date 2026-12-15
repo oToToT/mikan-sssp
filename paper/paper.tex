@@ -126,6 +126,11 @@
 \newcommand{\PrS}{(\emph{Stretch})}
 \newcommand{\PrD}{(\emph{Domains})}
 \newcommand{\grain}{\operatorname{gr}}
+% quantities of the machine model (Section 9), named after their Isabelle counterparts
+\newcommand{\magn}{\operatorname{mag}}
+\newcommand{\size}{\operatorname{size}}
+\newcommand{\wlen}{\operatorname{len}}
+\newcommand{\wwidth}{\operatorname{width}}
 % The five phases of a split, named the same way everywhere.
 \newcommand{\phase}[1]{\textsc{#1}}
 \newcommand{\Divide}{\phase{Divide}}
@@ -184,36 +189,6 @@ and the word width in terms of the original input. It also checks a
 translation to a RAM program using one array of words.
 \end{abstract}
 
-\begin{figure}[!ht]
-\centering
-\begin{tikzpicture}[x=1.0cm,y=0.62cm]
-\foreach \i in {0,1,...,8}{
-  \draw[black!20] (\i,0.3)--(\i,-5.5);
-  \node[font=\footnotesize,below] at (\i,-5.5) {\i};
-}
-\node[font=\small] at (4,-6.6) {power of $\log n$ in the running time, for $m\ge n\log\log n$};
-\foreach \y/\w/\c/\l/\e in {
-  0/8/black!30/{Bernstein, Nanongkai, Wulff-Nilsen 2022}/{$8$},
-  -1/2/black!30/{Bringmann, Cassis, Fischer 2023}/{$2$},
-  -2/1/black!30/{Li, Mowry, Rao 2026}/{$1$, times $\log\log n$},
-  -3/3/LinkBlue!45/{Li 2026}/{$3$},
-  -4/2/LinkBlue!45/{Duong 2026}/{$2$},
-  -5/1.5/Mikan/{\textbf{Mikan}}/{$\tfrac32$, divided by $\sqrt{\log\log n}$}}{
-  \fill[\c] (0,\y+0.32) rectangle (\w,\y-0.32);
-  \draw (0,\y+0.32) rectangle (\w,\y-0.32);
-  \node[font=\footnotesize,anchor=east] at (-0.1,\y) {\l};
-  \node[font=\footnotesize,anchor=west] at (\w+0.08,\y) {\e};
-}
-\draw[decorate,decoration={brace,amplitude=4pt}] (8.75,0.3)--(8.75,-2.3);
-\node[font=\footnotesize,anchor=west] at (8.9,-1.0) {randomized};
-\draw[decorate,decoration={brace,amplitude=4pt}] (8.75,-2.7)--(8.75,-5.3);
-\node[font=\footnotesize,anchor=west] at (8.9,-4.0) {deterministic};
-\end{tikzpicture}
-\caption{Selected bounds from \cref{tab:algorithms}. The bars show the
-exponent of $\log n$ after removing the factor for the weights,
-$\log(nW)$ or $\log W$. The labels give the remaining factors.}
-\label{fig:exponents}
-\end{figure}
 
 \clearpage
 \begingroup
@@ -297,6 +272,52 @@ path covers. Their bound is that of their main theorem, and they remark
 that a weaker kind of cover gives $m\log^5n\,\log(nW)$.}
 \label{tab:algorithms}
 \end{table}
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,
+  dot/.style={circle,draw=black,inner sep=0pt,minimum size=8pt,fill=#1},
+  who/.style={font=\footnotesize,align=center,inner sep=1pt}]
+% The axis: the power of log n per edge and per bit of the weights.
+% x = 3.2(e - 0.5) for e <= 3, and e = 8 sits after a break.
+\draw[thick] (0.3,0)--(9.1,0);
+\draw[thick] (9.7,0)--(11.9,0);
+\foreach \x in {9.1,9.7}{\draw (\x-0.08,-0.15)--(\x+0.08,0.15);}
+\foreach \x/\l in {1.6/{\log n},3.2/{\log^{3/2}n},4.8/{\log^2n},8.0/{\log^3n},11.2/{\log^8n}}{
+  \draw (\x,0.08)--(\x,-0.08);
+  \node[font=\footnotesize,below] at (\x,-0.1) {$\l$};
+}
+\draw[->,black!60] (6.4,-0.85)--(1.0,-0.85);
+\node[font=\footnotesize,text=black!70,anchor=west] at (6.55,-0.85) {fewer logarithms, faster};
+% the two rows
+\node[font=\small,anchor=east] at (0.2,2.7) {randomized};
+\node[font=\small,anchor=east] at (0.2,1.15) {deterministic};
+\draw[black!15] (0.3,2.7)--(11.9,2.7);
+\draw[black!15] (0.3,1.15)--(11.9,1.15);
+% randomized
+\node[dot=black!30] at (11.2,2.7) {};
+\node[who,above] at (11.2,2.85) {Bernstein, Nanongkai,\\Wulff-Nilsen 2022};
+\node[dot=black!30] at (4.8,2.7) {};
+\node[who,above] at (4.8,2.85) {Bringmann, Cassis,\\Fischer 2023};
+\node[dot=black!30] at (1.6,2.7) {};
+\node[who,above] at (1.6,2.85) {Li, Mowry, Rao 2026\\times $\log\log n$};
+% deterministic
+\node[dot=LinkBlue!45] at (11.2,1.15) {};
+\node[who,above] at (11.2,1.3) {Haeupler, Jiang,\\Saranurak 2026};
+\node[dot=LinkBlue!45] at (8.0,1.15) {};
+\node[who,above] at (8.0,1.3) {Li 2026};
+\node[dot=LinkBlue!45] at (4.8,1.15) {};
+\node[who,above] at (4.8,1.3) {Duong 2026};
+\node[dot=Mikan,minimum size=10pt] at (3.2,1.15) {};
+\node[who,below] at (3.2,1.0) {\textbf{Mikan}, divided by\\$\sqrt{\log\log n}$};
+\end{tikzpicture}
+\caption{The bounds of \cref{tab:algorithms} for $m\ge n\log\log n$,
+without constant factors. Each running time has the form $m$ times a
+function of $n$ times $\log(nW)$, or $\log W$ for the first algorithm.
+A dot shows the power of $\log n$ in that function, and its label
+gives any remaining factor. Further left is faster.}
+\label{fig:exponents}
+\end{figure}
 
 For $m\ge n\log\log n$, \cref{thm:intro} saves a factor of
 $\sqrt{\log n\,\log\log n}$ over Duong's bound and leaves a gap of
@@ -416,30 +437,30 @@ figure of the paper.}
 \subsection{A formal proof}
 \label{sec:intro-formal}
 
-The proof in Isabelle/HOL~\cite{NipkowPW02} starts with a 77-line
+The proof in Isabelle/HOL~\cite{NipkowPW02} starts with a 67-line
 specification of shortest paths. It verifies a program in
 Isabelle-LLVM with Time~\cite{HaslbeckL22} and a translation of the
 program to a RAM with one array of words. Here is the statement in
-mathematical notation. Let $\ell(x)=\max(1,\log_2 x)$ and
-let $A$ be the list of input edges. Set
+mathematical notation. Let $\log^+x=\max(1,\log_2 x)$ and
+let $E$ be the list of input edges. Set
 \[
-  R(n,m,W)=1+n+m+\min(m,n^2)
-    \frac{\ell(n)^{3/2}\ell(nW)}{\sqrt{\ell(\ell(n))}} .
+  \Gamma(n,m,W)=1+n+m+\min(m,n^2)
+    \frac{(\log^+n)^{3/2}\log^+(nW)}{\sqrt{\log^+\log^+n}} .
 \]
-The formal definition takes $W=\max(\{1\}\cup\{-w(e):e\in A\})$.
+The formal definition takes $W=\max(\{1\}\cup\{-w(e):e\in E\})$.
 
 \paragraph{Verified guarantee.}
 Give the program the vertex count, edge count, source and an array
-representing $A$. For sufficiently wide words, it terminates and
+representing $E$. For sufficiently wide words, it terminates and
 rejects exactly the malformed inputs. On valid inputs its answer
 satisfies \cref{thm:intro}, including a sized array of original edges
 in the negative case. The sum of the supplied instruction credits is
-at most $2^{95}K R(n,m,W)$ for a fixed finite $K$. The RAM program
+at most $2^{95}\cdot823\,294\cdot\Gamma(n,m,W)$. The RAM program
 reads the edges from consecutive words and writes its answer to
-consecutive words. It takes at most $2^{18}(2+n+m+2^{95}K R(n,m,W))$
+consecutive words. It takes at most $2^{18}(2+n+m+2^{95}\cdot823\,294\cdot\Gamma(n,m,W))$
 steps, counting every evaluation, branch and memory access. For a
-fixed memory layout, $C+9\log_2(n+m+W_{\max}+8)$ bits suffice, rounded
-up, with $C$ independent of the graph.
+fixed memory layout, a constant plus $9\log_2(n+m+W_{\max}+8)$ bits suffice, rounded
+up, with the constant independent of the graph.
 
 The development ends in two theorems, \isa{mikan\_word\_ram} for the
 RAM program and \isa{mikan\_llvm} for the LLVM program. Each states
@@ -1589,6 +1610,11 @@ $Q,Q^\circ$ & node of a division and its exact part & $Z,Z^\circ$ & frontier lea
 $\MA,\Mfat$ & mass of $A$, exact mass of its fat leaves & $\Phi,F$ & accounting potential, its spendable part\\
 $\Psi_i,\Psi$ & credit of child $i$, of all children & $X,Y$ & total mass of skins, of peels\\
 $\cdot_{\sres},\cdot_{\swide}$ & of the division, of the wide cuts & $\alpha$ & cost per unit of credit, divided by $L$\\
+\midrule
+\multicolumn{4}{@{}l}{\emph{The formal statements (\cref{sec:intro-formal,sec:verification})}}\\
+$\Gamma,\log^+$ & growth of the formal bound; $\max(1,\log_2x)$ & $K_\bullet,u$ & a vector of credits; its sum\\
+$\magn,\size$ & largest endpoint or weight; input size & $\wlen,\wwidth$ & word length; sufficient width\\
+$\zeta,\xi$ & address room per word; element counter & & \\
 \bottomrule
 \end{tabular}
 \caption{Notation. The indices $i,j$, primes and hats are local, and
@@ -4884,7 +4910,7 @@ repeat their answers in these terms (\isa{library\_contract}).
 \paragraph{The correctness theorem.}
 \label{sec:formalcorrect}
 The theorem \isa{grid\_public\_correct} in \isa{Grid\_Public} has no
-premises. For every $n,A,s$ the function \isa{grid\_public} returns
+premises. For every $n,E,s$ the function \isa{grid\_public} returns
 a result exactly when \isa{valid\_input} holds, and every
 returned result satisfies the shortest path specification. It uses
 depth-first search, compaction to the reachable vertices with the
@@ -4893,12 +4919,12 @@ the two grids with aligned searches and a final heap-based Dijkstra
 pass (\cref{fig:layers}). Its numbers are unbounded integers.
 
 The function returns only a tag on detecting a negative cycle. The
-public witness program additionally returns $(k,Z)$, with $Z$ an
-array of $k$ input triples. The predicate \isa{cycle\_witness}
-requires that $Z$ be closed, of negative weight, with a reachable
+public witness program additionally returns an array $C$ of $|C|$
+input triples and its length. The predicate \isa{cycle\_witness}
+requires that $C$ be closed, of negative weight, with a reachable
 starting vertex and distinct heads. Thus a self-loop is allowed but
 the empty walk is excluded. The predicate \isa{minimum\_cycle\_mean}
-compares $Z$ by cross multiplication to every reachable closed walk.
+compares $C$ by cross multiplication to every reachable closed walk.
 The proof uses the simple cycle found in the critical rows, then maps
 indices back to the original names. The reverse comparison projects
 any input walk to the compact graph without changing the number of
@@ -4932,10 +4958,10 @@ vector is feasible, and on restricted costs a vector is returned.}
 
 The proof has to connect the tree used in the analysis to the
 function that computes the answer. Consider one correction on the
-compact graph and put $k=1+V+4n'$. The function \isa{grid\_calls}
-builds the tree with fuel $k$. At a region it takes the split that
+compact graph. The function \isa{grid\_calls}
+builds the tree with fuel $1+V+4n'$. At a region it takes the split that
 \isa{grid\_solve} computes there, lists the requested regions with
-their parameters, and recurses on this list with fuel $k-1$. Requests
+their parameters, and recurses on this list with one unit of fuel less. Requests
 with identical arguments have equal answers, but their costs are
 counted with multiplicity. The wide chain takes the already computed
 value on the remainder. It does not request that region again.
@@ -4968,9 +4994,9 @@ layers at a heavy ending. The scales stop at the first failure, and
 there are none at the feasibility shortcut. Summed over the scales,
 the charges are at most
 \[
-       2^{56}\,m\,\ell(n)^{3/2}\ell(nW)/\sqrt{\ell(\ell(n))},
+       2^{56}\,m\,(\log^+n)^{3/2}\log^+(nW)/\sqrt{\log^+\log^+n},
 \]
-where $\ell$ is as in \cref{sec:intro-formal}. This estimate concerns
+where $\log^+$ is as in \cref{sec:intro-formal}. This estimate concerns
 ordinary scaling. The witness loop has its own bound below.
 
 Two proofs differ in presentation from the arguments above. For the
@@ -4986,10 +5012,10 @@ uses induction on a list of any number of peel widths.
 Isabelle-LLVM with Time~\cite{HaslbeckL22} equips a fragment of LLVM
 with a semantics and a refinement calculus
 \cite{Lammich19,HaslbeckL19,HaslbeckL21}. A budget is a vector of
-natural numbers indexed by instruction names. For a fixed vector $K$,
-write $u(K)$ for the sum of its entries. The proof establishes that
+natural numbers indexed by instruction names. For a fixed vector $K_\bullet$,
+write $u(K_\bullet)$ for the sum of its entries. The proof establishes that
 the vectors have finite support. It bounds the cost componentwise, so
-a bound of $tK$ permits at most $t\,u(K)$ instruction credits. One
+a bound of $jK_\bullet$ permits at most $j\,u(K_\bullet)$ instruction credits. One
 credit pays for an operation of the indicated kind. Allocating an
 array of $j$ elements costs $j$ allocation credits. Deallocation costs
 one. The vectors differ between subroutines. \Cref{tab:timed} gives
@@ -5012,11 +5038,11 @@ Recursion on prepared rows & \isa{solver\_bound} &
 Whole correction & \isa{correction\_bound} &
   $(10^9 H(V)+100D_s+264)u(K_{\rm cor})$\\
 Edge-list program, detection & \isa{entry\_bound}, \isa{public\_time\_log} &
-  $2^{91} R(n,m,W)u(K_{\rm ent})$\\
+  $2^{91} \Gamma(n,m,W)u(K_{\rm ent})$\\
 DFS on critical edges & \isa{find\_bound} &
   $100(n'+m'+1)u(K_{\rm find})$\\
 Full solver, minimum-mean cycle & \isa{witness\_ram\_llvm} &
-  $2^{95} R(n,m,W)u(K_{\rm cyc})$\\
+  $2^{95} \Gamma(n,m,W)u(K_{\rm cyc})$\\
 \bottomrule
 \end{tabular}
 \caption{Upper bounds in the timed semantics at commit
@@ -5027,7 +5053,7 @@ LLVM refinement. In order the vectors are
 \isa{Kdriver} applied to \isa{Kbuild\_division}, \isa{Kregion},
 \isa{Kcorrection}, \isa{Kentry}, \isa{Kfind} and \isa{Kcycle\_code}.
 Here $M$ is the call mass, $D_s$ is \isa{storage\_units} on the compact
-rows, bounded by $260(n'+m'+V+1)$, and $R$ is from
+rows, bounded by $260(n'+m'+V+1)$, and $\Gamma$ is from
 \cref{sec:intro-formal}. Each inner result assumes the input layout
 and capacity established by its caller.}
 \label{tab:timed}
@@ -5098,7 +5124,7 @@ of at most $4m$ edges, so in absolute value it is at most $4m$ times the
 largest absolute weight, and \isa{public\_max} adds room for it. The scan pays with the same vector $K_{\rm ent}$
 as the rest of the program, at most $6n+210m+64$ copies
 (\isa{precheck\_time}), so $u(K_{\rm ent})$ and the bound
-$2^{91}R(n,m,W)u(K_{\rm ent})$ do not change. The scan always takes
+$2^{91}\Gamma(n,m,W)u(K_{\rm ent})$ do not change. The scan always takes
 time linear in $n+m$, and on inputs that need few passes it already
 gives the answer.
 
@@ -5123,25 +5149,25 @@ In particular its precondition contains no potential, merge plan,
 precomputed logarithm table or recursion budget supplied by an oracle.
 
 \paragraph{An execution from an edge list.}
-One can also start with $n,A,s$ alone. The definition \isa{witness\_run}
+One can also start with $n,E,s$ alone. The definition \isa{witness\_run}
 encodes each edge as a triple of words and places the triples in one
 block of the LLVM memory. An empty list uses an empty memory and a null
 pointer. The counts and source are words, with $m$ set to the length of
-$A$. The theorem \isa{witness\_succeeds} gives a successful execution of
+$E$. The theorem \isa{witness\_succeeds} gives a successful execution of
 \isa{wcycle\_entry\_impl} on precisely this state. Its hypothesis is the
 width condition below. The result includes the returned words and
-pointers, the final memory and the vector $C$ of charges actually
+pointers, the final memory and the vector $K_{\rm run}$ of charges actually
 incurred. The final memory represents both the answer and the original
 edge list (\isa{witness\_storage}).
 
 There is a detail in obtaining the cost of this execution. The library
 attaches two credits to the input array for a branch and a pointer
-comparison, plus a free credit if the array is nonempty. Write $D$ for
-this vector and $B$ for \isa{witness\_credits}. The triple starts with
-$B+D$, so it immediately gives $C\le B+D$. But the postcondition
-contains the same input array with the same $D$. Thus $C+D\le B+D$
-and $C\le B$ componentwise (\isa{preserved\_run}). In particular
-\isa{witness\_execution} bounds $u(C)$ by the last row of
+comparison, plus a free credit if the array is nonempty. Write $K_{\rm arr}$ for
+this vector and $K_{\rm wit}$ for \isa{witness\_credits}. The triple starts with
+$K_{\rm wit}+K_{\rm arr}$, so it immediately gives $K_{\rm run}\le K_{\rm wit}+K_{\rm arr}$. But the postcondition
+contains the same input array with the same $K_{\rm arr}$. Thus $K_{\rm run}+K_{\rm arr}\le K_{\rm wit}+K_{\rm arr}$
+and $K_{\rm run}\le K_{\rm wit}$ componentwise (\isa{preserved\_run}). In particular
+\isa{witness\_execution} bounds $u(K_{\rm run})$ by the last row of
 \cref{tab:timed}. To read the answer back, the lemma
 \isa{read\_storage} identifies the blocks of the final memory from
 the separation assertions. The theorem \isa{witness\_reply} then
@@ -5150,21 +5176,21 @@ applies the contract to the values read at the returned pointers.
 \subsection{Words, addresses and the cost model}
 \label{sec:gap}
 
-Let $Y$ be the maximum of zero, every endpoint and every absolute
+Let $\magn$ be the maximum of zero, every endpoint and every absolute
 weight in the input, including edges outside the reachable part. Put
-$U=n+m+Y+s+8$, write $T$ for the total credits in
-\isa{witness\_credits} and put $K=u(K_{\rm cyc})$. Fix a natural
-number $d_0$, the room per word of input and per credit that a memory
+$\size=n+m+\magn+s+8$ (\isa{ram\_size}), and recall that $K_{\rm wit}$ is the vector
+\isa{witness\_credits}. Fix a natural
+number $\zeta$, the room per word of input and per credit that a memory
 layout may need. The sum \isa{witness\_room} adds four numbers: the
 envelope of the edge-list program, that of the prices in the cycle
-search, the address room $d_0(U+T)$ and $s$. The sufficient width
-$w_*$ in \isa{witness\_ram\_llvm} has one bit more than this sum
+search, the address room $\zeta(\size+u(K_{\rm wit}))$ and $s$. The sufficient width
+$\wwidth$ in \isa{witness\_ram\_llvm} has one bit more than this sum
 needs, for the sign. Polynomial majorants of the envelopes give
 \[
-        w_*\le204+9\bits(U)+\bits((d_0+1)(K+1))
+        \wwidth\le204+9\bits(\size)+\bits((\zeta+1)(u(K_{\rm cyc})+1))
 \]
 (\isa{witness\_width\_poly}).
-Here the type parameter of the program is a word length $w\ge w_*$.
+Here the type parameter of the program is a word length $\wlen\ge\wwidth$.
 The input consists of natural numbers represented in words with the
 high bit clear and weights represented as signed integers. The
 edge count must equal the array length. Invalid endpoints and sources
@@ -5172,15 +5198,15 @@ are checked by the program. The width condition also covers their
 representation on invalid inputs.
 
 The theorem \isa{witness\_fits} proves that the numerical envelopes
-used by the two programs and $d_0(U+T)$ are strictly below $2^{w-1}$.
+used by the two programs and $\zeta(\size+u(K_{\rm wit}))$ are strictly below $2^{\wlen-1}$.
 The arithmetic proofs in the refinements check the individual
 operations against their ranges, including shifts and signed rounding.
 For the address estimate the key step is the polynomial majorant
-\isa{witness\_polynomial}, which gives $T\le 2^{122}U^4K$. On a valid
-input $s<n$ and $Y\le\max(n,W_{\max})$. In particular the theorem
+\isa{witness\_polynomial}, which gives $u(K_{\rm wit})\le 2^{122}\size^4u(K_{\rm cyc})$. On a valid
+input $s<n$ and $\magn\le\max(n,W_{\max})$. In particular the theorem
 \isa{witness\_width\_log} gives
 \[
-  w_* \le 240+\bits((d_0+1)(K+1))+
+  \wwidth \le 240+\bits((\zeta+1)(u(K_{\rm cyc})+1))+
                   9\log_2(n+m+W_{\max}+8).
 \]
 The constants in these two majorants allow simple polynomial
@@ -5188,23 +5214,23 @@ inequalities. They are quite conservative, and a fixed instance does
 better by evaluating the sum itself.
 
 \paragraph{A fixed instance.}
-The lemma \isa{cycle\_total} evaluates $K=823\,294$ in Isabelle.
-The LLVM program needs no address allowance, so take $d_0=0$. Let
-$U<2^{32}$. Each term of the sum grows with $n$, $m$, $Y$ and $s$, so
+The lemma \isa{cycle\_total} evaluates $u(K_{\rm cyc})=823\,294$ in Isabelle.
+The LLVM program needs no address allowance, so take $\zeta=0$. Let
+$\size<2^{32}$. Each term of the sum grows with $n$, $m$, $\magn$ and $s$, so
 it is at most its value with all four replaced by $2^{32}$. The largest
 term, about $2^{222}$, is the cube of the arithmetic envelope of a
 call, and the envelope of the prices in the cycle search is about
 $2^{171}$. The sum
-stays below $2^{255}$ (\isa{input32\_room}), hence $w_*\le256$
+stays below $2^{255}$ (\isa{input32\_room}), hence $\wwidth\le256$
 (\isa{input32\_width\_bound}). The majorant above would give only
 $204+9\cdot32+20=512$. The theorem \isa{input32\_llvm} instantiates the
 triple at $256$ bits, and \isa{mikan\_library} restates
 \isa{mikan\_llvm} for this instance. The same argument cannot reach
 $128$ bits: the price envelope of the cycle search,
-$256(n+1)^4(Y+2)$, alone exceeds $2^{127}$ on some inputs of the class.
+$256(n+1)^4(\magn+2)$, alone exceeds $2^{127}$ on some inputs of the class.
 On every input of the class, each shortest distance lies strictly between
-$-2^{62}$ and $2^{62}$, since it is at most $(n-1)Y$ in absolute value
-and $n+Y<2^{32}$. The library of \cref{sec:implementation} exports this
+$-2^{62}$ and $2^{62}$, since it is at most $(n-1)\magn$ in absolute value
+and $n+\magn<2^{32}$. The library of \cref{sec:implementation} exports this
 instance. A physical machine with 64-bit addresses may still run out
 of memory.
 
@@ -5263,18 +5289,18 @@ the loops and recursive calls are cut at these instructions, the
 remaining helpers form a fixed acyclic program. Hence the steps
 between two charges are bounded by a program constant, and the
 translation checks the constant $2^{18}$ against every loop body,
-every recursive body and the entry point. A run with charge $t$
-takes at most $2^{18}(t+1)$ steps (\isa{word\_program\_refines}).
+every recursive body and the entry point. A run with charge $j$
+takes at most $2^{18}(j+1)$ steps (\isa{word\_program\_refines}).
 
-Take $d_0\ge2^{18}$. Start with arbitrary memory $f$ and lay down the
+Take $\zeta\ge2^{18}$. Start with arbitrary memory and lay down the
 input triples in the first $m$ rows (\isa{flat\_input}). The theorem
 \isa{word\_step\_execution} gives a successful run, the answer
 decoded from the final words, preservation of the input, the actual
-charge $t=u(C)\le T$ and at most $2^{18}(t+1)$ steps. The final
-element counter $q$ is at most $m+t$ and the block counter at most
-$q$. The address inequality used throughout the run is
+charge $u(K_{\rm run})\le u(K_{\rm wit})$ and at most $2^{18}(u(K_{\rm run})+1)$ steps. The final
+element counter $\xi$ is at most $m+u(K_{\rm run})$ and the block counter at most
+$\xi$. The address inequality used throughout the run is
 \[
-        257(q+1)\le d_0(U+t)<2^{w-1}.
+        257(\xi+1)\le \zeta(\size+u(K_{\rm run}))<2^{\wlen-1}.
 \]
 
 \paragraph{The complete program.}
@@ -5284,20 +5310,20 @@ $3i$, $3i+1$ and $3i+2$ of an otherwise arbitrary memory. It expands
 the triples in place into the rows of the first block, working
 backwards so that source and destination may overlap. Then it runs
 the solver and writes the result to consecutive words starting at
-address $2^{w-1}$. These are a mark and a distance for each vertex,
+address $2^{\wlen-1}$. These are a mark and a distance for each vertex,
 or else the triples of the cycle. The tag and the length of the cycle
 stay in registers.
 
 The theorem \isa{mikan\_word\_ram} in
 \path{proof/main/Mikan_Theorems.thy} is the final statement. For
-$w\ge w_*$ and $d_0\ge2^{18}$ the run succeeds, the output words decode
+$\wlen\ge\wwidth$ and $\zeta\ge2^{18}$ the run succeeds, the output words decode
 to an answer satisfying the contract, the input is preserved, and the
-number of steps is below $2^{w-1}$ and at most
+number of steps is below $2^{\wlen-1}$ and at most
 \[
-        2^{18}\bigl(2+n+m+2^{95}K R(n,m,W)\bigr).
+        2^{18}\bigl(2+n+m+2^{95}u(K_{\rm cyc})\Gamma(n,m,W)\bigr).
 \]
 The count includes reading the input and writing the output. Neither
-$Y$ nor $s$ requires an initialization pass of length $U$. The
+$\magn$ nor $s$ requires an initialization pass of length $\size$. The
 theorem states the answer a second time with the definitions of the
 Graph Library. There the distances and reachability are those of its
 Bellman--Ford algorithm, and a reported cycle is a closed list of
@@ -5308,8 +5334,8 @@ forms of the answer for the LLVM run of \cref{sec:llvm}.
 
 One feature of a machine is absent from the count. The steps are
 those of evaluating the program, and a machine keeps a frame of fixed
-size for each live call. There are at most $t+1$ live calls. For
-$d_0$ at least the size of a frame, the frames fit in the upper half
+size for each live call. There are at most $u(K_{\rm run})+1$ live calls. For
+$\zeta$ at least the size of a frame, the frames fit in the upper half
 of the address space, which the program uses only after the solver
 has returned.
 
@@ -5484,7 +5510,7 @@ inputs. \Cref{app:experiments} has the details.
   \isa{mikan::shortest\_paths\_sparse}, when built with Clang, run the
   $256$-bit instance of the second formal entry point, exported to
   \path{native/generated/mikan_witness.ll} (\isa{mikan\_library}).
-  They accept the inputs with $U<2^{32}$ (\cref{sec:gap}) and reject the others before
+  They accept the inputs with $\size<2^{32}$ (\cref{sec:gap}) and reject the others before
   the solver runs. The C interface \path{native/mikan.h} returns the
   distances as signed 64-bit integers. The glue that checks the input
   class, widens the arcs and narrows the answer is not verified.
@@ -6745,8 +6771,8 @@ applies directly.
 
 \paragraph{What the implementation saves.}
 Write $W'=\max(1,W_-)$ for the negative magnitude bound on compact
-edges. Use the clamped logarithm $\ell$ of \cref{sec:intro-formal}.
-With the residues the ordinary loop has at most $\ell(n'W'/g)+3$ bit
+edges. Use the clamped logarithm $\log^+$ of \cref{sec:intro-formal}.
+With the residues the ordinary loop has at most $\log^+(n'W'/g)+3$ bit
 levels, on a compact graph of volume at most $3m'+1$ with
 $m'\le (n')^2$. The separate threshold loop for a minimum-mean cycle
 starts from scratch, so there $g$ is replaced by one. The formal bound
@@ -6807,7 +6833,7 @@ In \isa{step\_run}, \texttt{SUCC z V t} has a step count
 \texttt{num\_blocks}, \texttt{high\_water} and the function
 \texttt{ram\_cells} from words to words. The brackets
 \texttt{(|} and \texttt{|)} delimit records and record updates.
-The parameter \texttt{b} in the width hypothesis denotes $d_0$.
+The parameter \texttt{b} in the width hypothesis denotes $\zeta$.
 In \isa{mikan\_word\_ram} the store \texttt{u} is the initial memory
 with its registers, \texttt{a} and \texttt{k} are the tag and the
 length of the cycle, \texttt{U} is the number of steps and \texttt{v}
