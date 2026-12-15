@@ -1238,17 +1238,17 @@ this way \emph{aligned labels}, as opposed to \emph{exact labels}.
   \node[draw,fill=Mikan!35,minimum size=3.6mm,inner sep=0pt] at (\k,-0.75) {};
 }
 \node[draw,fill=Mikan!35,minimum size=3.6mm,inner sep=0pt] at (16,-0.75) {};
-\node[font=\footnotesize,anchor=east] at (7.6,-0.75) {waiting arrivals:};
+\node[font=\footnotesize,anchor=east] at (6.9,-0.75) {waiting arrivals:};
 % clock hops
 \foreach \a/\b in {7/12,12/16,16/20,20/24}{
   \draw[->,thick,DarkRed] (\a+0.15,-1.25) to[bend right=40] (\b-0.15,-1.25);
 }
-\node[font=\footnotesize,text=DarkRed,anchor=east] at (7.6,-1.4) {the clock:};
-\node[font=\footnotesize,text=DarkRed,anchor=west] at (9.0,-1.95) {four hops instead of sixteen ticks};
+\node[font=\footnotesize,text=DarkRed,anchor=east] at (6.9,-1.4) {the clock:};
+\node[font=\footnotesize,text=DarkRed,anchor=west] at (9.0,-1.95) {four hops instead of seventeen ticks};
 \end{tikzpicture}
 \caption{A coarse clock. An edge of length $11$ arrives only at
 multiples of $4$, a little early. When all waiting arrivals lie on
-multiples of $4$, the clock of the search can hop from one multiple to
+multiples of $4$, the clock of the search can hop from one waiting arrival to
 the next and never has to look in between.}
 \label{fig:tourclock}
 \end{figure}
@@ -1351,8 +1351,8 @@ division has to scan it.
 \end{scope}
 \end{tikzpicture}
 \caption{A compact leaf (green), and a wide cut around it: the cut
-(thick line), its inner peel (dark orange) and its outer peel (light
-orange). Everything inside the cut is the core
+(thick line), its narrow inner peel (dark orange) inside its wide outer
+peel (light orange). Everything inside the cut is the core
 of the wide cut.}
 \label{fig:tourfat}
 \end{figure}
@@ -1433,6 +1433,7 @@ pieces. Scaling runs this once per bit.
 \foreach \i/\j in {0/1,1/2,2/3,3/4}{\draw[->,thick] (p\i)--(p\j);}
 % 1 divide
 \begin{scope}[xshift=0cm]
+\fill[black!14] (-1.15,-0.9) rectangle (1.15,0.6);
 \draw (-1.15,-0.9) rectangle (1.15,0.6);
 \foreach \x in {-0.55,0.05,0.65}{\draw (\x,-0.9)--(\x,0.6);}
 \draw (-1.15,-0.1)--(-0.55,-0.1); \draw (0.05,-0.3)--(0.65,-0.3); \draw (0.65,0.1)--(1.15,0.1);
@@ -1477,7 +1478,7 @@ pieces. Scaling runs this once per bit.
 \node[font=\scriptsize,align=center,text width=2.75cm,anchor=north] at (13.0,-1.6) {peels first, then everything};
 \end{tikzpicture}
 \caption{One call of Mikan. Green marks compact leaves, gray other
-leaves, and the two oranges the peels of a wide cut. Steps 1 to 3 repeat
+leaves, and the two oranges the peels of a wide cut. Phases 1 to 3 repeat
 until the division is accepted, a logarithmic number of times at most.
 \Cref{alg:split} in \cref{sec:call} gives the call precisely.}
 \label{fig:storyboard}
