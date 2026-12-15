@@ -506,6 +506,53 @@ rho = Delta. Listing the cycle twice in reverse order, by contrast,
 lets every walk shorter than Delta descend. The gap is to interpolate
 between this use of two copies and the component order.
 
+A lower bound matching the component order, and one cover against
+random cuts (14 December, sketches with checks)
+
+Window lemma. Let every edge have c+ <= W and let a cover have
+crossing cost t. Walk greedily, copy by copy, around a closed walk C
+contained in no piece, repeating C as needed. The top copy of a
+vertex fails only after c+ length t, each step lowers this by at most
+W, and a failure happens within W. So for each j < t/W - 1 some
+vertex of C has a non-top copy failing in [jW, (j+1)W). These sets
+use different copies, hence copies >= vol + (t/W - 1) tau_W, where
+tau_W is the least mass meeting every closed walk with edges of
+c+ <= W that lies in no one child. Applied to the first merge whose
+domain contains such walks, every plan certified by the rounds lemma
+does work >= (Delta/W) tau_W for every W (checked exhaustively on
+300 random digraphs with n <= 7 and 1661 layered covers). The loop
+lemma is the case of a short walk repeated, and the rho bound is the
+LP relaxation x_v = W/rho(v). The beta plan above pays
+sum over dyadic W of (Delta/W) vol{beta <= W}. So the two differ by
+the union of these walks against a least set meeting them, plus a
+factor log over W. On the directed cycle this is Delta against 1.
+On the non-backtracking digraph of a d-regular bipartite graph of
+girth g, unit costs, the two sides as children, every feedback set
+holds a (1/2 - 1/d) share, so the beta plan is optimal up to a
+constant there, and the rho bound is low by a factor g(1/2 - 1/d),
+Theta(L) for Ramanujan graphs (checked on the Heawood graph and the
+Tutte 8- and 12-cages). So the split must keep (Delta/W) tau_W of
+its children within polylog of the credit for every W. Small acyclic
+balls do that there. Seymour's directed region growing charges
+y lg(Y/y) like the credit and may do it in general (conjecture).
+
+A grid separates one cover from random cuts. R and U edges cost -1
+or -2 (hidden), L and D edges cost +4: restricted for every hiding,
+Delta = 8(S-1). One zigzag walk (a snake) gets the -2 edges. A rule
+that reads the graph, c+, the signs and the masses and outputs one
+cover with excess eps leaves mean ascents of order min(Delta/t, 1/eps)
+(proved for covers with straight boundary runs of length Theta(S),
+which includes every c+ ball carving; measured 25.7 at S = 480 for
+quarters, about 0.1/eps with pads). Random offsets give at most 8 in
+expectation, 0.17 measured. At Mikan's pad budget eps ~ 1/(12L) the
+gap is Theta(L). In carvings by in- and out-balls an edge of c+ = 0
+is never an ascent, so one-way crossings are short positive edges.
+Plans escape both instances: a 4-fold sparse cover leaves every
+snake without ascents, two-stage peels cost 2.5 to 3 per unit at
+S = 240 and 480, and the non-backtracking digraph has only positive
+costs, so merges that stop early settle it at once. A separation for
+plans would need high-dimensional quotients with slow ball growth.
+
 Skipping an input prefix when asking for a minimum-mean witness
 
 Ordinary scaling already computes the threshold state h = 2 up to
