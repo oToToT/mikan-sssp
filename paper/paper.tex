@@ -1749,7 +1749,7 @@ $\OutB$ or $\InB$, is its core.}
 \KwIn{Edges $E$, vertex count $n$, source $s$.}
 \KwOut{The distance from $s$ to every vertex that $s$ reaches, or \NegCycle.}
 Run a depth-first search from $s$, rename the $n'$ reachable vertices to $0,\dots,n'-1$ with $s\mapsto0$, and keep only the cheapest edge between each ordered pair\;
-$\sigma\gets\bits(n')+1$;\quad compute the endpoint residues $(g,f)$ modulo a divisor of $2^\sigma$ as in \cref{app:residue}\;
+$\sigma\gets\bits(n')+1$;\quad compute a power of two $g$ dividing $2^\sigma$ and residues $f$ modulo $g$ (\cref{app:residue})\;
 $\sigma'\gets\sigma-\lg g$;\quad $w'(e)\gets2^{\sigma'}w(e)$;\quad $W_-\gets\max(\{-w(e):w(e)<0\}\cup\{0\})$\;
 $J\gets0$ if $2^{\sigma'}W_-\le2$, and $J\gets\bits(W_-)+\sigma'$ otherwise;\quad $p\gets0$\;
 \For{$j=J-1$ down to $0$}{
@@ -1766,7 +1766,7 @@ $\tilde\ell(v)\gets\lfloor(\ell(v)+p(v)-p(0))/2^{\sigma'}\rfloor$ for every reac
 \Cref{alg:solve} is the outer loop. It first restricts the graph to the
 vertices that the source reaches and keeps the cheapest of each group of
 parallel edges, which changes no distance and loses no reachable
-negative cycle. On this reduced graph compute a power of two $g$
+negative cycle. On this reduced graph put $\sigma=\bits(n')+1$ and compute a power of two $g$
 dividing $2^\sigma$ and values $f$ with $f(0)=0$ and
 $f(v)-f(u)\equiv w(u,v)\pmod g$ on every edge. One can always take
 $g=1$ and $f=0$. The linear test in \cref{app:residue} takes the
@@ -1778,17 +1778,18 @@ Round $j$ works with the costs
 \[
   c_j(u,v)=\min\bigl(4n'+4,\ \lfloor w'(u,v)/2^j\rfloor+2+p(u)-p(v)\bigr),
 \]
-where $p$ denotes the doubled prices. For $J=0$ we already have
-$w'+2\ge0$. Otherwise the zero prices are feasible at level $J$ since
+where $p$ denotes the doubled prices. Let $W_-$ be the largest $-w(e)$,
+or $0$ if no weight is negative. There are $J=\bits(W_-)+\sigma'$ rounds,
+or none if $2^{\sigma'}W_-\le2$, in which case already $w'+2\ge0$. Otherwise the zero prices are feasible at level $J$ since
 $w'(e)/2^J>-1$. At any later scale,
 feasibility for a capped cost implies feasibility for the uncapped cost
 as well. Thus doubling the prices and halving the scale gives
 $c_j\ge-2$, since $2\lfloor i/2^{j+1}\rfloor\le\lfloor i/2^j\rfloor$ for
 every integer $i$. The cap $4n'+4$ keeps the costs within $O(\log n')$
-bits. The procedure \proc{Potential} then returns a potential that is
+bits. The procedure \proc{Potential} (\cref{sec:recursion}) then returns a potential that is
 feasible for $c_j$, or reports a negative cycle, which ends the whole
-computation. The final Dijkstra pass uses the uncapped lengths. There
-are $J=O(\log(n'W))$ rounds.
+computation. The final Dijkstra pass uses the uncapped lengths. Thus
+$J=O(\log(n'W))$.
 
 The extra $+2$ on every edge is what makes the costs restricted.
 
