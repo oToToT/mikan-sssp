@@ -88,7 +88,7 @@ session Mikan_LLVM_Run in llvm_run = Mikan_Cycle +
 
 session Mikan_RAM_State in ram_state = Mikan_Word_Ops +
   description "One array of words: cells, blocks and the step meter."
-  theories Meter_Arrays
+  theories Word_Sim
 
 session Mikan_Word_RAM in word_ram = Mikan_LLVM_Run +
   description "The word-RAM program, its run and its step count."

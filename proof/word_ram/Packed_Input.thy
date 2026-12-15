@@ -1,6 +1,6 @@
 section \<open>Expanding consecutive input words in place\<close>
 theory Packed_Input
-  imports Metered_Code Word_Interface
+  imports Word_Interface
 begin
 
 text \<open>The caller stores the tail, head and weight of edge i at

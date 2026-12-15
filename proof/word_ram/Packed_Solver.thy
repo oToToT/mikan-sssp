@@ -79,35 +79,29 @@ lemma packed_profile:
   fixes u :: "'w::len2 flat_store"
   assumes w: "witness_width b n A s \<le> LENGTH('w)" and r: "step_rate \<le> b"
     and src: "packed_input A (ram_cells u)"
-  obtains a k U v T z t V where
+  obtains a k U v T where
     "run (packed_solver (of_nat n) (of_nat (length A)) (of_nat s)) u = SUCC (a,k) U v"
     "witness_contract n A s (packed_answer v n a k)"
     "ram_edges v (input_handle (length A)) (length A) = A"
     "unat k \<le> n" "3*n < max_snat LENGTH('w)"
-    "machine_run TYPE('w) n A s (ram_cells u) = SUCC z T t"
-    "step_run TYPE('w) n A s (ram_cells u) = SUCC z V t"
-    "U \<le> 17 + 17 * length A + V + 26*n"
     "U \<le> step_rate * (n + length A + 2 + T)"
     "real T \<le> 2^95 * 823294 * public_growth n (length A) (weight_bound A)"
     "b * (ram_size n A s + T) < max_snat LENGTH('w)"
-proof (rule word_machine_execution[OF w step_rows[OF r], where f="ram_cells u"])
-  fix z T t
-  assume run: "machine_run TYPE('w) n A s (ram_cells u) = SUCC z T t"
+proof (rule word_step_execution[OF w r, where f="ram_cells u"])
+  fix z V t T
+  assume exec: "step_run TYPE('w) n A s (ram_cells u) = SUCC z V t"
     and c: "witness_contract n A s (ram_answer t n z)"
+    and cost: "V \<le> step_rate * (1+T)"
     and time: "real T \<le> 2^95 * 823294 * public_growth n (length A) (weight_bound A)"
     and space: "b * (ram_size n A s + T) < max_snat LENGTH('w)"
   note room = input_output_room[OF r space]
-  obtain V where exec: "step_run TYPE('w) n A s (ram_cells u) = SUCC z V t" "V \<le> step_rate * (1+T)"
-    by (rule costed_steps[OF run step_room(1)[OF r space]])
-  note stable = safe_output_zone[OF w step_rows[OF r] run]
+  note stable = safe_output_zone[OF w r exec]
   obtain a k C v where out: "run (copy_result (of_nat n) z) t = SUCC (a,k) C v"
       "packed_answer v n a k = ram_answer t n z" "same_lower t v" "C \<le> 5 + 26*n" "unat k \<le> n"
     by (rule copy_result_post[OF c _ room(2)], rule stable(1), assumption, rule that, assumption+)
   have contract: "witness_contract n A s (packed_answer v n a k)" by (simp only: out(2) c)
-  have bill: "12+17*length A+V+C \<le> 17+17*length A+V+26*n"
-    by (rule order_trans[OF add_left_mono[OF out(4)]]) (simp add: algebra_simps)
-  show thesis by (rule that[OF packed_compose[OF room(1) src exec(1) out(1)] contract
-       stable(2)[OF out(3)] out(5) room(2) run exec(1) bill interface_bill[OF exec(2) out(4)] time space])
+  show thesis by (rule that[OF packed_compose[OF room(1) src exec out(1)] contract
+       stable(2)[OF out(3)] out(5) room(2) interface_bill[OF cost out(4)] time space])
 qed
 
 lemma total_fits:
@@ -134,7 +128,7 @@ theorem packed_word_ram:
     "real U \<le> 2^18 * (2 + real n + real (length A)
                   + 2^95 * 823294 * public_growth n (length A) (weight_bound A))"
 proof (rule packed_profile[OF w r src])
-  fix a k U v T z t V
+  fix a k U v T
   assume run: "run (packed_solver (of_nat n) (of_nat (length A)) (of_nat s)) u = SUCC (a,k) U v"
     and c: "witness_contract n A s (packed_answer v n a k)"
     and input: "ram_edges v (input_handle (length A)) (length A) = A"

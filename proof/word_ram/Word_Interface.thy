@@ -1,8 +1,19 @@
 section \<open>Edge lists and answers in word-addressed memory\<close>
 theory Word_Interface
-  imports Machine_Code "Mikan_LLVM_Run.Read_Witness"
+  imports "Mikan_RAM_State.Word_Sim" "Mikan_Cycle.Cycle_Entry" "Mikan_LLVM_Run.Read_Witness"
 begin
 hide_const (open) Correctness.cost
+
+lemma flag_codec:
+  "word_codec TYPE('w::len2) ((=)::1 word \<Rightarrow> _)"
+  by (rule scalar_codec) (simp add: Suc_le_eq)
+
+text \<open>The reply of the LLVM program and of the word program: the tag with the arrays of
+  marks and distances, and the length and array of the cycle.\<close>
+
+abbreviation reply_rel where
+  "reply_rel \<equiv> rel_prod (rel_prod (=) (rel_prod handle_rel handle_rel))
+                   (rel_prod (=) handle_rel)"
 
 type_synonym 'w ram_reply =
   "('w word \<times> 'w handle_words \<times> 'w handle_words) \<times> 'w word \<times> 'w handle_words"
@@ -75,8 +86,8 @@ next
   let ?bs = "heap_blocks (array_memory ?ys)"
   have ne: "?ys\<noteq>[]" and len: "length ?ys=length A" using False by (simp_all add: word_edges_def)
   have bs: "?bs = [Some (initial_values ?ys)]" by (simp add: array_memory_def ne)
-  have shape: "length ?bs = unat (allocated ?s)" "length ?bs \<le> unat (frontier ?s)"
-    "unat (frontier ?s) < max_snat LENGTH('w)"
+  have shape: "length ?bs = unat (allocated ?s)" "length ?bs \<le> unat (memory_banks.frontier ?s)"
+    "unat (memory_banks.frontier ?s) < max_snat LENGTH('w)"
     using False bound small_word[OF bound] unfolding bs by (simp_all add: input_store_def)
   have one: "k=0 \<and> xs=initial_values ?ys" if "in_heap ?bs k xs" for k xs
     using that unfolding bs by (auto simp: in_heap_def)
@@ -84,7 +95,7 @@ next
   proof (rule word_tableI[OF shape])
     fix k xs assume k: "in_heap ?bs k xs"
     note loc = conjunct1[OF one[OF k]] conjunct2[OF one[OF k]]
-    show "start_index ?s k + length xs \<le> unat (frontier ?s)"
+    show "start_index ?s k + length xs \<le> unat (memory_banks.frontier ?s)"
       by (simp add: loc input_store_def start_index_def len small_word[OF bound])
     show "start_index ?s k + length xs \<le> start_index ?s j"
       if j: "in_heap ?bs j ys" "k<j" for j ys using j one[OF j(1)] by simp
@@ -107,13 +118,13 @@ proof -
   let ?m = "flat_input TYPE('w) A f"
   let ?v = "\<lambda>i. write_fields ((word_edges A::'w word_edge list)!i)::'w word list"
   let ?f = "f(cell_addr 1 0 := 0)"
-  have top: "unat (frontier ?s) = length A"
+  have top: "unat (memory_banks.frontier ?s) = length A"
     by (simp add: input_store_def small_word[OF rows_index[OF fit]])
   have sizes: "length (?v i) \<le> bank_count" for i by (simp add: edge_fields(2) bank_count_def)
   have room: "unat (0::'w word) + length A \<le> length A" by simp
   show ?thesis unfolding layout_def
   proof (intro conjI allI impI)
-    show "allocated ?s = num_blocks ?m" "frontier ?s = high_water ?m"
+    show "allocated ?s = num_blocks ?m" "memory_banks.frontier ?s = high_water ?m"
       by (simp_all add: input_store_def flat_input_def)
     fix a :: "'w word" assume lo: "0 < unat a" and hi: "unat a \<le> unat (allocated ?s)"
     have pos: "A\<noteq>[]" using lo hi by (auto simp: input_store_def split: if_splits)
@@ -124,7 +135,7 @@ proof -
     show "ram_cells ?m (cell_addr a 0) = starts ?s a"
       by (simp add: eq flat_input_def keep input_store_def)
   next
-    fix a j assume hi: "unat a < unat (frontier ?s)" and j: "j < length (slots ?s a)"
+    fix a j assume hi: "unat a < unat (memory_banks.frontier ?s)" and j: "j < length (slots ?s a)"
     have idx: "unat a < length A" using hi by (simp only: top)
     have row: "slots ?s a = ?v (unat a)" by (simp add: input_store_def idx)
     have offset: "unat a = unat (0::'w word) + unat a" by simp

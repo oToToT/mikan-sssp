@@ -77,12 +77,6 @@ proof (rule ram_relI)
     using parts(6,7) state val by (simp add: ram_nth_def)
 qed
 
-lemma ram_nth_transfer:
-  assumes codec: "word_codec TYPE('w::len2) (R::'a::llvm_rep \<Rightarrow> 'b::ram_fields \<Rightarrow> bool)"
-  shows "rel_fun handle_rel (rel_fun (=) (ram_rel R))
-      (array_nth :: 'a ptr \<Rightarrow> 'w word \<Rightarrow> _) ram_nth"
-  by (rule rel_funI, rule rel_funI) (simp add: ram_nth_direct[OF codec])
-
 lemma ram_upd_direct:
   fixes j :: "'w::len2 word" and p :: "'a::llvm_rep ptr" and q :: "'w handle_words"
   assumes codec: "word_codec TYPE('w) (R::'a \<Rightarrow> 'b::ram_fields \<Rightarrow> bool)"
@@ -120,13 +114,6 @@ proof (rule ram_relI)
       unat (high_water s') \<le> unat (high_water m) + charges c"
     by (simp add: ram_upd_def parts(6,7) hdl ready)
 qed
-
-lemma ram_upd_transfer:
-  assumes codec: "word_codec TYPE('w::len2) (R::'a::llvm_rep \<Rightarrow> 'b::ram_fields \<Rightarrow> bool)"
-    and bound: "field_count TYPE('b) \<le> bank_count"
-  shows "rel_fun handle_rel (rel_fun (=) (rel_fun R (ram_rel handle_rel)))
-      (array_upd :: 'a ptr \<Rightarrow> 'w word \<Rightarrow> _) ram_upd"
-  by (rule rel_funI, rule rel_funI, rule rel_funI) (simp add: ram_upd_direct[OF codec bound])
 
 lemma ram_new_direct:
   fixes n :: "'w::len2 word"
@@ -177,13 +164,6 @@ proof (rule ram_relI)
   qed
 qed
 
-lemma ram_new_transfer:
-  assumes codec: "word_codec TYPE('w::len2) (R::'a::llvm_rep \<Rightarrow> 'b::ram_fields \<Rightarrow> bool)"
-    and bound: "field_count TYPE('b) \<le> bank_count"
-  shows "rel_fun (=) (ram_rel handle_rel)
-       (narray_new TYPE('a) :: 'w word \<Rightarrow> _) (ram_new TYPE('b))"
-  by (rule rel_funI) (simp add: ram_new_direct[OF codec bound])
-
 lemma ram_free_direct:
   assumes ptr: "handle_rel p (q::'w::len2 handle_words)"
   shows "ram_rel (=) (narray_free p) (ram_release q)"
@@ -214,16 +194,5 @@ proof (rule ram_relI)
     show ?thesis by (simp add: ram_release_def valid a(4) ready)
   qed
 qed
-
-lemma ram_free_transfer:
-  "rel_fun handle_rel (ram_rel (=)) narray_free ram_release"
-  by (rule rel_funI, rule ram_free_direct)
-
-lemma ram_newo_transfer:
-  assumes codec: "word_codec TYPE('w::len2) (R::'a::llvm_rep \<Rightarrow> 'b::ram_fields \<Rightarrow> bool)"
-    and bound: "field_count TYPE('b) \<le> bank_count"
-  shows "rel_fun (=) (ram_rel handle_rel)
-       (narrayo_new TYPE('a) :: 'w word \<Rightarrow> _) (ram_new TYPE('b))"
-  by (rule rel_funI, unfold narrayo_new_def) (simp add: ram_new_direct[OF codec bound])
 
 end

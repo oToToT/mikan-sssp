@@ -150,36 +150,4 @@ definition lift1_cost where "lift1_cost f = atom_cost (\<lambda>x. atom_cost (f 
 definition lift2_cost where "lift2_cost f = atom_cost (\<lambda>x. lift1_cost (f x))"
 definition lift3_cost where "lift3_cost f = atom_cost (\<lambda>x. lift2_cost (f x))"
 
-lemma binary_rule:
-  "eval_rel 1 (rel_fun (=) (eval_rel 1 (rel_fun (=) (eval_rel 1 (meter_rel n 0)))))
-       (ram_binary f) (lift2_cost (ram_binary f))"
-  unfolding lift2_cost_def lift1_cost_def by (intro atom_rule rel_funI, hypsubst, rule meter_refl)
-
-lemma read_rule:
-  assumes f: "field_count TYPE('v::ram_fields) \<le> bank_count"
-  shows "eval_rel 1 (rel_fun (=) (eval_rel 1 (rel_fun (=) (eval_rel 1 (meter_rel n 0)))))
-     (ram_nth :: 'w::len2 handle_words \<Rightarrow> 'w word \<Rightarrow> ('w,'v) ram_prog)
-     (lift2_cost measured_read)"
-  unfolding lift2_cost_def lift1_cost_def
-  by (intro atom_rule rel_funI, hypsubst, rule read_meter[OF f])
-
-lemma write_rule:
-  assumes f: "field_count TYPE('v::ram_fields) \<le> bank_count" and sz: "fixed_size TYPE('v)"
-  shows "eval_rel 1 (rel_fun (=) (eval_rel 1 (rel_fun (=) (eval_rel 1
-     (rel_fun (=) (eval_rel 1 (meter_rel n 0)))))))
-     (ram_upd :: 'w::len2 handle_words \<Rightarrow> 'w word \<Rightarrow> 'v \<Rightarrow> _) (lift3_cost measured_write)"
-  unfolding lift3_cost_def lift2_cost_def lift1_cost_def
-  by (intro atom_rule rel_funI, hypsubst, rule write_meter[OF f sz])
-
-lemma new_rule:
-  assumes f: "field_count TYPE('v::ram_fields) \<le> bank_count"
-  shows "eval_rel 1 (rel_fun (=) (eval_rel 1 (meter_rel n 0)))
-     (ram_new TYPE('v)) (lift1_cost (measured_new TYPE('v)))"
-  unfolding lift1_cost_def by (intro atom_rule rel_funI, hypsubst, rule new_meter[OF f])
-
-lemma release_rule:
-  "eval_rel 1 (rel_fun (=) (eval_rel 1 (meter_rel n 0)))
-    ram_release (lift1_cost ram_release)"
-  unfolding lift1_cost_def by (intro atom_rule rel_funI, hypsubst, rule meter_refl)
-
 end

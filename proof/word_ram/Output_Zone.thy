@@ -1,6 +1,6 @@
 section \<open>Reserving the upper half of memory for the result\<close>
 theory Output_Zone
-  imports Step_Bounds
+  imports Word_Run
 begin
 
 text \<open>Once the solver returns, its stack is no longer needed.
@@ -58,14 +58,14 @@ proof -
     using store unfolding stores_def banks_fit_def by blast
   have tgt: "layout s v"
   proof (unfold layout_def, intro conjI allI impI)
-    show "allocated s = num_blocks v" "frontier s = high_water v"
+    show "allocated s = num_blocks v" "memory_banks.frontier s = high_water v"
       using layout_regs[OF L] eq by (simp_all add: same_lower_def)
     fix a :: "'w word" assume lo: "0<unat a" and hi: "unat a \<le> unat (allocated s)"
     have row: "unat a \<le> unat (high_water t)" using hi blocks layout_regs[OF L] by simp
     show "ram_cells v (cell_addr a 0) = starts s a"
       by (subst lower_field[OF eq fit row zero_le]) (use L lo hi in \<open>unfold layout_def, blast\<close>)
   next
-    fix a :: "'w word" and j :: nat assume hi: "unat a < unat (frontier s)" and j: "j<length (slots s a)"
+    fix a :: "'w word" and j :: nat assume hi: "unat a < unat (memory_banks.frontier s)" and j: "j<length (slots s a)"
     have row: "unat a \<le> unat (high_water t)" using hi by (simp add: layout_regs[OF L])
     have col: "Suc j \<le> bank_count" by (rule order_trans[OF _ sz[of a]]) (use j in simp)
     show "ram_cells v (cell_addr a (Suc j)) = slots s a ! j"
@@ -74,10 +74,10 @@ proof -
   show ?thesis using store tgt unfolding materializes_def by blast
 qed
 
-lemma machine_blocks:
-  assumes w: "witness_width b n A s \<le> LENGTH('w::len2)" and pos: "row_stride \<le> b"
-    and run: "machine_run TYPE('w) n A s f = SUCC r T t"
-  obtains h x where "materializes h t" "readable_reply h x" "reply_rel x r"
+lemma step_blocks:
+  assumes w: "witness_width b n A s \<le> LENGTH('w::len2)" and r: "step_rate \<le> b"
+    and run: "step_run TYPE('w) n A s f = SUCC z V t"
+  obtains h x where "materializes h t" "readable_reply h x" "reply_rel x z"
     "witness_contract n A s (read_witness h x)"
     "stored_block h (array_base (word_edges A)) (word_edges A::'w word_edge list)"
 proof (rule witness_reply[OF w])
@@ -87,27 +87,27 @@ proof (rule witness_reply[OF w])
     and input: "stored_block h (array_base (word_edges A)) (word_edges A::'w word_edge list)"
     and wf: "wfR2 c"
     and space: "b * (ram_size n A s + charges c) < max_snat LENGTH('w)"
-  obtain u v where out: "machine_run TYPE('w) n A s f = SUCC u (charges c) v"
+  obtain u W v where out: "step_run TYPE('w) n A s f = SUCC u W v"
       "reply_rel p u" "materializes h v"
-    by (rule machine_simulation[OF w pos ok wf space]) (rule that, assumption+)
-  have eq: "u=r" "v=t" using out(1) run by simp_all
+    by (rule word_simulation[OF w r ok wf space]) (rule that, assumption+)
+  have eq: "u=z" "v=t" using out(1) run by simp_all
   show thesis by (rule that[OF out(3)[unfolded eq] rep out(2)[unfolded eq] answer input])
 qed
 
 lemma safe_output_zone:
-  assumes w: "witness_width b n A s \<le> LENGTH('w::len2)" and pos: "row_stride \<le> b"
-    and run: "machine_run TYPE('w) n A s f = SUCC r T t" and eq: "same_lower t v"
-  shows "reply_arrays v n r = reply_arrays t n r"
+  assumes w: "witness_width b n A s \<le> LENGTH('w::len2)" and r: "step_rate \<le> b"
+    and run: "step_run TYPE('w) n A s f = SUCC z V t" and eq: "same_lower t v"
+  shows "reply_arrays v n z = reply_arrays t n z"
     "ram_edges v (input_handle (length A)) (length A) = A"
 proof -
-  obtain h x where block: "materializes h t" "readable_reply h x" "reply_rel x r"
+  obtain h x where block: "materializes h t" "readable_reply h x" "reply_rel x z"
       "witness_contract n A s (read_witness h x)"
       "stored_block h (array_base (word_edges A)) (word_edges A::'w word_edge list)"
-    by (rule machine_blocks[OF w pos run])
+    by (rule step_blocks[OF w r run])
   have fit: "rows_fit TYPE('w) (unat (high_water t))"
-    by (rule word_machine_execution[OF w pos, where f=f]) (use run in auto)
+    by (rule word_step_execution[OF w r, where f=f]) (use run in auto)
   note after = lower_store[OF eq fit block(1)]
-  show "reply_arrays v n r = reply_arrays t n r"
+  show "reply_arrays v n z = reply_arrays t n z"
     by (simp only: arrays_from_blocks[OF after block(2-4)] arrays_from_blocks[OF block(1-4)])
   show "ram_edges v (input_handle (length A)) (length A) = A"
     by (rule preserved_edges[OF after block(5) witness_inputs(4)[OF w]])
