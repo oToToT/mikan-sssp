@@ -1714,7 +1714,7 @@ $\gamma$ & peel width, in shells & $N,H$ & number of blocks of a grid, of a thin
 $\rho$ & starting radius of a grid & $\gin$ & inner peel width, in shells\\
 $\eta$ & half-width of a peel, in length & $\beta_i$ & mass of the ball of the $i$th radius\\
 $\mu,\delta$ & reference mass and deficit of a search & $a,z$ & ball mass at the start, at the end of a block\\
-$h,h^*$ & deficit level of a phase; its threshold & $\npeel$ & number of peels at a cut\\
+$h,h^*$ & deficit level of an epoch; its threshold & $\npeel$ & number of peels at a cut\\
 $K,K^\circ$ & a child, such as a pad; the core of a pad & $B$ & search budget, in mass\\
 $y,y^\circ$ & mass of a child such as a pad; of a core & $\qcost,\qdiv$ & queue cost per record: exact, aligned\\
 $d$ & label of a vertex in a search & $\omega,\grain,\oplus$ & edge length, its grain, an aligned step\\
@@ -2744,24 +2744,24 @@ Duong~\cite{Duong26} for single shells (\cref{fig:phases}).
 \fill[DarkRed] (11.4,5.0) circle (2pt);
 \node[font=\footnotesize,text=DarkRed,anchor=west,fill=white,inner sep=1.5pt] at (11.6,5.0) {heavy};
 \draw[decorate,decoration={brace,mirror,amplitude=4pt}] (0.05,-0.35)--(1.4,-0.35);
-\node[below,font=\footnotesize,align=center] at (0.72,-0.55) {deficit $\ge4$:\\ phases $h\ge4$};
+\node[below,font=\footnotesize,align=center] at (0.72,-0.55) {deficit $\ge4$:\\ epochs $h\ge4$};
 \draw[decorate,decoration={brace,mirror,amplitude=4pt}] (1.5,-0.35)--(5.4,-0.35);
-\node[below,font=\footnotesize,align=center] at (3.45,-0.55) {phase $h=2$:\\ two doublings};
+\node[below,font=\footnotesize,align=center] at (3.45,-0.55) {epoch $h=2$:\\ two doublings};
 \draw[decorate,decoration={brace,mirror,amplitude=4pt}] (5.5,-0.35)--(11.4,-0.35);
-\node[below,font=\footnotesize,align=center] at (8.45,-0.55) {phase $h=1$:\\ one doubling, slower};
+\node[below,font=\footnotesize,align=center] at (8.45,-0.55) {epoch $h=1$:\\ one doubling, slower};
 \node[font=\footnotesize,anchor=west,align=left,fill=white,inner sep=2pt] at (8.6,3.0) {a rejected block at deficit $\ge h$\\ adds more than a fraction $h\gamma/(12\npeel L)$,\\ so a doubling takes about\\ $12\npeel L/(h\gamma)$ blocks};
 \end{tikzpicture}
 \caption{The worst case of the block count, drawn for a search that
-rejects every block. Phase $h$ lasts while the deficit is at least $h$
+rejects every block. Epoch $h$ lasts while the deficit is at least $h$
 and doubles the mass $h$ times. As the deficit falls, each doubling takes
-more blocks. Every phase takes about $12\npeel L/\gamma$ blocks, and
-there are logarithmically many phases. As in the proof of
+more blocks. Every epoch takes about $12\npeel L/\gamma$ blocks, and
+there are logarithmically many epochs. As in the proof of
 \cref{lem:phases}, the count runs up to mass $\mu/2$. The heavy tests
 $8z\ge\mu$ and $4z>\mu$ stop a real search earlier.}
 \label{fig:phases}
 \end{figure}
 
-\begin{lemma}[Phase count]
+\begin{lemma}[Epoch count]
 \label[lemma]{lem:phases}
 Let $j\ge0$ and suppose that a block of the search starts with mass
 at least $\mu/2^{2^j}$. Then, counting from that block, the search
@@ -2772,7 +2772,7 @@ accepts a block or declares its side heavy within
 blocks. This holds with or without the growth cap in~\eqref{eq:block}.
 \end{lemma}
 \begin{proof}
-Run phases with $h=2^{j-1},2^{j-2},\dots,1$. Phase $h$ starts at a mass
+Run epochs with $h=2^{j-1},2^{j-2},\dots,1$. Epoch $h$ starts at a mass
 of at least $\mu/2^{2h}$ and lasts until the end mass of a block reaches
 $\mu/2^h$. Before the crossing block, every end mass has deficit at least $h$. A rejected block of start mass $a$ therefore more than doubles the
 mass, or adds more than $a\,h\gamma/(12\npeel L)$. So any
@@ -2780,7 +2780,7 @@ $1+\lfloor12\npeel L/(h\gamma)\rfloor$ consecutive rejections at least
 double the mass: if none of them doubles it alone, each adds more than
 the stated fraction of the mass at the start of the group. Hence at most
 $h+\lfloor12\npeel L/\gamma\rfloor$ rejections give $h$ doublings and end
-the phase. Summing over the phases, after at most
+the epoch. Summing over the epochs, after at most
 $2^j-1+j\lfloor12\npeel L/\gamma\rfloor$ rejections the mass is at least
 $\mu/2$, and the next block is heavy by either threshold.
 \end{proof}
@@ -5318,7 +5318,7 @@ A search stopped by its budget has certified only the layers below the one it st
 Blocks are tested on completed layers only (\cref{sec:searchcost}).\\
 The growth cap &
 Paying for a wide search with the core it removes needs $z\le2a$. On the grids of an earlier version this followed from the first bound in~\eqref{eq:block}. &
-The wide grid tests the cap explicitly. In local searches progress in mass pays for the excess. The phase count covers both (\cref{lem:phases}).\\
+The wide grid tests the cap explicitly. In local searches progress in mass pays for the excess. The epoch count covers both (\cref{lem:phases}).\\
 The size cutoff &
 Computing $2^{2\tau}$ by a shift can overflow a machine word. &
 The cutoff compares bit lengths.\\
@@ -7075,7 +7075,7 @@ the bound, blue the formal work, gray other events.}
 kind of algorithm. It produced a C++ solver with
 one merge per split in the style of Duong~\cite{Duong26}, comparisons
 with Bellman--Ford, and then a formal proof of that solver. Two features of every later version come from
-this phase. A pass that changes no label certifies feasibility, so
+this period. A pass that changes no label certifies feasibility, so
 a returned price vector is feasible regardless of the round limit. A
 fixed limit gives the proof one further obligation, to show that the
 merge cannot fail on restricted costs.
@@ -7139,13 +7139,13 @@ sequence of masses, starting at $2^{L/2}$, on which $L(\lg L-3)$
 consecutive shell tests are neither light nor heavy.
 \end{proposition}
 \begin{proof}
-Run phases with $h=L/4,L/8,\dots,4$. A phase starts at mass
+Run epochs with $h=L/4,L/8,\dots,4$. An epoch starts at mass
 $\mu/2^{2h}$ and doubles the mass $h$ times, each doubling from $a$ to
 $2a$ in $L/h$ equal increments of $ah/L$. During a doubling the mass is
 at most $2a$ and its deficit at most $2h$, so the test permits a gain of
-at most $(2a)(2h)/(24L)=ah/(6L)<ah/L$ and fails. The phase ends at
-$\mu/2^h\le\mu/16$, below the heavy threshold. Each phase has $L$
-increments, and there are $\lg L-3$ phases.
+at most $(2a)(2h)/(24L)=ah/(6L)<ah/L$ and fails. The epoch ends at
+$\mu/2^h\le\mu/16$, below the heavy threshold. Each epoch has $L$
+increments, and there are $\lg L-3$ epochs.
 \end{proof}
 
 Thus an analysis that allows a constant number of rounds per shell
