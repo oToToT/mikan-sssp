@@ -3,7 +3,7 @@
 ## Two-grid split
 
 Section 10 of the [paper](../paper/paper.pdf), with the protocol in
-Section S3 of its [supplement](../paper/supplement.pdf), uses the
+its Section S3, uses the
 [raw measurements](results/paper-splits.csv) from commit `2373e3d76339`.
 These are medians of five dense solves after a warmup on Apple M5, arm64
 macOS, Apple Clang 21. Each input was built once. Each solve began with

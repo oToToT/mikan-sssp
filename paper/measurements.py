@@ -12,7 +12,6 @@ import sys
 HERE = Path(__file__).resolve().parent
 INPUT = HERE.parent / "docs/results/paper-splits.csv"
 LIBRARY = HERE.parent / "docs/results/library-times.csv"
-OUTPUT = HERE / "measurements.tex"
 FAMILIES = {
     "dag": "Acyclic",
     "spoked": "Spoked chain",
@@ -106,18 +105,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("csv", type=Path, nargs="?", default=INPUT)
     parser.add_argument("--library", type=Path, default=LIBRARY)
-    modes = parser.add_mutually_exclusive_group()
-    modes.add_argument("--check", action="store_true")
-    modes.add_argument("--write", action="store_true")
     args = parser.parse_args()
-    tables = "\n".join(render(checked_rows(args.csv), checked_library(args.library))) + "\n"
-    if args.check:
-        if not OUTPUT.exists() or OUTPUT.read_text() != tables:
-            sys.exit("Stale measurements. Run python3 paper/measurements.py --write")
-    elif args.write:
-        OUTPUT.write_text(tables)
-    else:
-        print(tables, end="")
+    print("\n".join(render(checked_rows(args.csv), checked_library(args.library))), end="\n")
 
 
 if __name__ == "__main__":

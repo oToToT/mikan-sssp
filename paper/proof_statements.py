@@ -10,7 +10,6 @@ import textwrap
 
 PAPER = Path(__file__).resolve().parent
 PROOF = PAPER.parent / "proof"
-OUTPUT = PAPER / "proof-statements.tex"
 
 # Print whole declarations up to the start of the proof. A change to the
 # structure of a declaration or a new symbol requires an explicit review.
@@ -136,19 +135,8 @@ def render():
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--check", action="store_true", help="fail on stale statements")
-    mode.add_argument("--write", action="store_true", help="refresh the printed statements")
-    args = parser.parse_args()
-    body = "\n".join(render()) + "\n"
-    if args.check:
-        if not OUTPUT.exists() or OUTPUT.read_text(encoding="utf-8") != body:
-            sys.exit("Stale proof excerpts. Run python3 paper/proof_statements.py --write")
-    elif args.write:
-        OUTPUT.write_text(body, encoding="utf-8")
-    else:
-        sys.stdout.write(body)
+    argparse.ArgumentParser(description=__doc__).parse_args()
+    sys.stdout.write("\n".join(render()) + "\n")
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@
 
 **Deterministic single-source shortest paths with integer weights that may be negative**
 
-[Paper (PDF)](paper/paper.pdf) · [Supplement](paper/supplement.pdf) · [What is proved](#what-is-proved) · [Isabelle proofs](proof/README.md) · [C++17 quick start](#quick-start) · [Verified native library](native/README.md) · [Measurements](docs/performance.md)
+[Paper (PDF)](paper/paper.pdf) · [What is proved](#what-is-proved) · [Isabelle proofs](proof/README.md) · [C++17 quick start](#quick-start) · [Verified native library](native/README.md) · [Measurements](docs/performance.md)
 
 Mikan computes distances from a source in a directed multigraph, marking
 unreachable vertices. If a negative cycle is reachable, the algorithm can
