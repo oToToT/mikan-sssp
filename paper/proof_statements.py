@@ -23,6 +23,9 @@ EXCERPTS = [
     ("cycle/Public_Rate", ["public_growth"]),
     ("scaling/Public_Output", ["wpub_project", "wpub_observe"]),
     ("input/Front_Restore_W", ["wpub_layout"]),
+    ("input/Public_Input", ["public_max"]),
+    ("scaling/Scaling_Rows", ["scale_max"]),
+    ("cycle/Cycle_Price", ["cycle_limit"]),
     ("cycle/Public_Words", [
         "ram_size", "entry_units", "public_contract",
     ]),
@@ -65,11 +68,11 @@ EXCERPTS = [
     ]),
     ("word_ram/Word_Code", ["costed_call", "word_program_refines"]),
     ("word_ram/Word_Run", ["step_run", "word_step_execution"]),
-    ("word_ram/Packed_Input", ["packed_input"]),
+    ("word_ram/Packed_Input", ["consecutive", "packed_input"]),
     ("word_ram/Packed_Output", ["packed_arrays", "packed_answer"]),
     ("word_ram/Packed_Solver", ["packed_solver"]),
     ("graph_library/Library_Agreement", [
-        "walk_verts", "library_answer", "graph_answer", "graph_answer_iff",
+        "lib_es", "lib_vs", "walk_verts", "library_answer", "graph_answer", "graph_answer_iff",
         "closed_in_library", "library_cycle",
     ]),
     ("main/Mikan_Theorems", ["library_contract", "mikan_word_ram", "mikan_llvm", "mikan_library"]),

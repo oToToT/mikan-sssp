@@ -162,7 +162,8 @@ in $O\bigl(\MikanBound\bigr)$ Time}
 \noindent
 We give a deterministic algorithm for the single-source shortest path
 problem on a directed graph with $n$ vertices, $m$ edges and integer
-weights at least $-W$. It runs in $O(\MikanBound)$ time and either
+weights at least $-W$. It runs in time
+$O(n+m\log^{3/2}n\,\log(nW)/\sqrt{\log\log n})$ and either
 returns the distances from the source or returns a reachable negative
 cycle. Within the same bound the cycle can be chosen to have minimum
 mean among all reachable cycles. Compared with Duong's deterministic bound the saving is a
@@ -181,12 +182,15 @@ at every width at once, a whole tree of such cuts shares one chain of
 merges, and every search measures rounded distances, which lets its
 priority queue run in constant time per edge.
 
-We formalize the edge-list algorithm in Isabelle/HOL and refine it
-to Isabelle-LLVM with time. The proof covers input validation, the
-recursive solver, the final distance computation and the return of
-distances or a minimum-mean negative cycle. It bounds the instruction cost
-and the word width in terms of the original input. It also checks a
-translation to a RAM program using one array of words.
+We verify the algorithm in the proof assistant Isabelle/HOL. The
+proof covers input validation, the recursive solver, the final distance
+computation and the return of distances or a minimum-mean negative
+cycle. It refines the algorithm to a program in Isabelle-LLVM with
+Time, proves the running time of our main theorem for that program with
+explicit constants, and bounds the word width. It also checks a
+translation to a RAM program that uses one array of words. Printing and
+compiling the LLVM code, and the code that calls it, are outside the
+proof.
 \end{abstract}
 
 
@@ -204,7 +208,8 @@ translation to a RAM program using one array of words.
 
 A road network has no negative distances, but many graphs do have
 negative weights: a trade that earns money, a chemical reaction that
-releases energy, a constraint $x_v-x_u\le w$ with $w<0$. The
+releases energy, a constraint that one unknown exceed another by at
+most a negative amount. The
 \emph{single-source shortest path problem} asks, for a directed graph
 with integer edge weights and a source $s$, for the least total weight
 of a walk from $s$ to each vertex. If $s$ reaches a cycle of negative
@@ -265,8 +270,11 @@ Duong~\cite{Duong26} & 2026 & $(m+n\log\log n)\log^2n\,\log(nW)$ & deterministic
 \end{tabular}
 \caption{Bounds for integer weights, omitting $O(\cdot)$ and an additive
 $n$. All algorithms compute exact distances when there is no negative
-cycle. Mikan and Duong's algorithm can both return a reachable
-negative cycle as a witness. Haeupler,
+cycle. Bringmann, Cassis and Fischer, Li, Haeupler, Jiang and
+Saranurak, and Duong state that their algorithms otherwise find a
+negative cycle, and Bringmann, Cassis and Fischer also compute the
+minimum cycle mean in the same time. Mikan returns a reachable negative
+cycle of minimum mean. Haeupler,
 Jiang and Saranurak~\cite{HaeuplerJS26} take a different route, through
 path covers. Their bound is that of their main theorem, and they remark
 that a weaker kind of cover gives $m\log^5n\,\log(nW)$.}
@@ -289,6 +297,7 @@ that a weaker kind of cover gives $m\log^5n\,\log(nW)$.}
 }
 \draw[->,black!60] (6.4,-0.85)--(1.0,-0.85);
 \node[font=\footnotesize,text=black!70,anchor=west] at (6.55,-0.85) {fewer logarithms, faster};
+\node[font=\footnotesize,text=black!70] at (6.1,-1.4) {each dot: running time $=m\cdot{}$(the factor on the axis)${}\cdot\log(nW)$};
 % the two rows
 \node[font=\small,anchor=east] at (0.2,2.7) {randomized};
 \node[font=\small,anchor=east] at (0.2,1.15) {deterministic};
@@ -300,7 +309,8 @@ that a weaker kind of cover gives $m\log^5n\,\log(nW)$.}
 \node[dot=black!30] at (4.8,2.7) {};
 \node[who,above] at (4.8,2.85) {Bringmann, Cassis,\\Fischer 2023};
 \node[dot=black!30] at (1.6,2.7) {};
-\node[who,above] at (1.6,2.85) {Li, Mowry, Rao 2026\\times $\log\log n$};
+\node[who,above] at (1.6,2.85) {Li, Mowry, Rao 2026};
+\node[font=\footnotesize,anchor=west,text=black!70] at (1.78,2.45) {$\times\log\log n$};
 % deterministic
 \node[dot=LinkBlue!45] at (11.2,1.15) {};
 \node[who,above] at (11.2,1.3) {Haeupler, Jiang,\\Saranurak 2026};
@@ -309,13 +319,17 @@ that a weaker kind of cover gives $m\log^5n\,\log(nW)$.}
 \node[dot=LinkBlue!45] at (4.8,1.15) {};
 \node[who,above] at (4.8,1.3) {Duong 2026};
 \node[dot=Mikan,minimum size=10pt] at (3.2,1.15) {};
-\node[who,below] at (3.2,1.0) {\textbf{Mikan}, divided by\\$\sqrt{\log\log n}$};
+\node[who,above] at (3.2,1.32) {\textbf{Mikan}};
+\node[font=\footnotesize,below,text=black!70] at (3.2,0.98) {$\div\sqrt{\log\log n}$};
 \end{tikzpicture}
 \caption{The bounds of \cref{tab:algorithms} for $m\ge n\log\log n$,
-without constant factors. Each running time has the form $m$ times a
-function of $n$ times $\log(nW)$, or $\log W$ for the first algorithm.
-A dot shows the power of $\log n$ in that function, and its label
-gives any remaining factor. Further left is faster.}
+so that the terms $n\log\log n$ of the table vanish, without constant
+factors. Each running time is $m$ times a function of $n$ times
+$\log(nW)$, or times $\log W$ for Bernstein, Nanongkai and Wulff-Nilsen.
+A dot shows the power of $\log n$ in that function, and a gray tag
+gives any remaining factor. Further left is faster. The bounds of
+Bellman, Ford and Moore and of Goldberg are not polylogarithmic and are
+not shown.}
 \label{fig:exponents}
 \end{figure}
 
@@ -346,8 +360,9 @@ So one wants cuts that are expensive to cross the wrong way. The
 standard tool is a margin: the two pieces overlap in a layer around the
 cut, and a wrong-way crossing has to traverse the whole layer. But the
 layer belongs to both pieces and is solved twice by the recursion, so it
-must contain few vertices, and a layer with few vertices is thin and
-cheap to cross. This trade-off between the rounds of a merge and the
+must contain few vertices. To be sure that some candidate layer is
+that light, one must offer many candidates within a limited range, so
+each candidate is thin and cheap to cross. This trade-off between the rounds of a merge and the
 overlap of the recursion accounts for the factor $\log^2n$ of the best
 deterministic bound~\cite{Duong26}.
 
@@ -384,15 +399,10 @@ sections of the paper.
   wide peel, which is priced with the help of a second, narrower peel
   inside it.
 \end{description}
-On a local cut both directions use one remainder. Each ball gets
-to charge the work beyond its core to the decrease in mass of a
-child that the algorithm keeps. This lets the ball grow by many
-bits in one block, reducing the number of blocks to
-$O(\log n/\log\log n)$. When the small leaves have lost $\tau$ bits,
-they can pay for the final merge at a rate of
-$O(\log n/(\tau\log\log n))$ per bit. Balancing this with the searches
-over $O(\tau)$ levels gives a correction cost of $O(m\,\MikanRate)$
-for $m\ge1$.
+\Cref{sec:background,sec:overview} explain these terms with
+pictures, and \cref{sec:ov-bill} shows how the three ideas together
+bring the cost of one correction down from about $m\log^2n$ to
+$O(m\,\MikanRate)$.
 
 \begin{figure}[!ht]
 \centering
@@ -428,7 +438,8 @@ for $m\ge1$.
 \caption{A cut of Mikan in cross-section. The recursion sees only the
 skin. The merges see the peels, which are never solved recursively, so
 they can be wide. The core is everything inside the cut, including the
-inner halves of the peels. Most cuts have one peel. This one, a wide cut of
+inner halves of the peels; gray marks the part of the core inside the
+peels. Most cuts have one peel. This one, a wide cut of
 \cref{sec:call}, has two. Cores are gray and peels orange in every
 figure of the paper.}
 \label{fig:cut}
@@ -437,17 +448,21 @@ figure of the paper.}
 \subsection{A formal proof}
 \label{sec:intro-formal}
 
-The proof in Isabelle/HOL~\cite{NipkowPW02} starts with a 67-line
-specification of shortest paths. It verifies a program in
-Isabelle-LLVM with Time~\cite{HaslbeckL22} and a translation of the
-program to a RAM with one array of words. Here is the statement in
+Isabelle/HOL~\cite{NipkowPW02} is a proof assistant, a program that
+checks every step of a proof against a small trusted kernel. Our proof
+starts with a 67-line specification of shortest paths. It verifies a
+program in Isabelle-LLVM with Time~\cite{HaslbeckL22}, which models
+programs in LLVM, the intermediate language of the Clang compiler, and
+counts their instructions. It also verifies a translation of the program
+to a RAM with one array of words. Here is the statement in
 mathematical notation. Let $\log^+x=\max(1,\log_2 x)$ and
 let $E$ be the list of input edges. Set
 \[
   \Gamma(n,m,W)=1+n+m+\min(m,n^2)
     \frac{(\log^+n)^{3/2}\log^+(nW)}{\sqrt{\log^+\log^+n}} .
 \]
-The formal definition takes $W=\max(\{1\}\cup\{-w(e):e\in E\})$.
+The formal definition takes $W=\max(\{1\}\cup\{-w(e):e\in E\})$. The
+factor $\min(m,n^2)$ appears because parallel edges are merged first.
 
 \paragraph{Verified guarantee.}
 Give the program the vertex count, edge count, source and an array
@@ -458,27 +473,35 @@ in the negative case. The sum of the supplied instruction credits is
 at most $2^{95}\cdot823\,294\cdot\Gamma(n,m,W)$. The RAM program
 reads the edges from consecutive words and writes its answer to
 consecutive words. It takes at most $2^{18}(2+n+m+2^{95}\cdot823\,294\cdot\Gamma(n,m,W))$
-steps, counting every evaluation, branch and memory access. For a
-fixed memory layout, a constant plus $9\log_2(n+m+W_{\max}+8)$ bits suffice, rounded
-up, with the constant independent of the graph.
+steps, counting every evaluation, branch and memory access, but not
+the frames of the call stack, which are bounded on paper
+(\cref{sec:gap}). On valid inputs, words of a constant plus
+$9\log_2(n+m+W_{\max}+8)$ bits suffice, rounded up, with the constant
+independent of the graph. The constants are large because the proofs
+never optimize them. The theorem carries the asymptotic statement and
+does not predict running times.
 
 The development ends in two theorems, \isa{mikan\_word\_ram} for the
 RAM program and \isa{mikan\_llvm} for the LLVM program. Each states
 its answer twice, once by the specification and once in the terms of
 the Isabelle Graph Library~\cite{IsabelleGraphLibrary}. The theorem
-\isa{witness\_ram\_llvm} describes the LLVM output, and
+\isa{witness\_ram\_llvm} is the separation-logic triple of the LLVM
+program, and
 \isa{mikan\_library} fixes its words at 256 bits for every input of
 size below $2^{32}$ in the sense of \cref{sec:gap}. For the bounds on its charges and word width see
 \isa{witness\_instruction\_bound} and \isa{witness\_width\_log}.
 \Cref{app:spec} prints the declarations from the theories. \Cref{sec:verification} explains
-the units of cost and the scope of the checks. The C++ implementation is a separate test of the algorithm.
+the units of cost and the scope of the checks. A reader must trust
+Isabelle's kernel, the specification, the two cost models and the steps
+after the proof that \cref{sec:scope} lists. The C++ implementation is
+a separate test of the algorithm.
 
 \subsection{How this result was obtained}
 \label{sec:obtained}
 
 This work started in July 2026 as an implementation and a formal proof
-of a known kind of algorithm. The bound improved in a few days of
-December 2026, in seven steps, each of which was proposed, tested in
+of a known kind of algorithm. The bound improved within a week of
+December 2026, in eight steps, each of which was proposed, tested in
 code and proved on paper or in Isabelle before the next. AI systems,
 Claude Code and OpenAI Codex, took part in all of it: in the search for
 the algorithm, in its implementation, in the formal proofs and in the
@@ -612,6 +635,7 @@ negative cycle stays negative, and without negative cycles cheapest
 walks exist and their costs are feasible prices.
 
 \subsection{Scaling: one bit at a time}
+\label{sec:bg-scaling}
 
 Because any feasible prices will do, we can build them gradually, a
 technique called \emph{scaling}~\cite{Goldberg95}. First multiply every
@@ -654,7 +678,8 @@ one, in two ways.
 \item \emph{Every edge costs at least $-2$.} Before the step every edge
   cost, adjustment included, was non-negative. Doubling the prices and
   halving the unit doubles that cost, takes away $2$ because the
-  adjustment is added only once, and adds the new bit.
+  adjustment is added only once, and adds the new bit: an old cost
+  $c\ge0$ becomes $2c-2$ plus a bit, which is at least $-2$.
 \item \emph{If the input has no negative cycle, every walk that returns
   to its start costs at least its number of edges.} Such a \emph{closed
   walk} has non-negative weight. Rounding down loses less than one per
@@ -673,7 +698,9 @@ Suppose that in a region one can get from any vertex to any other with
 positive length at most $\Delta$. We say that the region has
 \emph{diameter} at most $\Delta$. A correction only needs cheapest walks
 that may start anywhere for free, as if from an extra source joined to
-every vertex at cost zero. Such a walk costs at most zero, since the
+every vertex at cost zero. Their costs are feasible prices for the same
+reason that distances are, and they exist at every vertex, even where
+$s$ reaches nothing. Such a walk costs at most zero, since the
 empty walk is one of them. Close it up by a walk back to its start of
 positive length at most $\Delta$. The closed walk costs at most
 $\Delta$, so by the second property it has at most $\Delta$ edges. And
@@ -688,7 +715,8 @@ To find prices for a region $S$, the algorithm splits it into pieces,
 finds prices for the pieces by calling itself, and merges them. A split
 grows a \emph{ball} around some vertex, its \emph{center}. The out-ball
 of radius $r$ contains all vertices that the center reaches with
-positive length at most $r$. An in-ball is the same with all edges
+positive length at most $r$. Dijkstra's algorithm from the center, with
+the positive parts of the costs as edge lengths, finds it. An in-ball is the same with all edges
 reversed. Mikan grows balls in both directions, and the pictures show
 one.
 
@@ -777,9 +805,10 @@ it can stay in the copy of the rest, which contains everything but the
 core, until it enters the core again. So between two forced steps up
 the walk travels from the core to the outside of the pad, and such a
 trip has to cross the whole skin: its positive length is more than
-$r'-r$ (\cref{fig:tourcross}). The budget is $2\Delta$. If the skin has
-thickness $r'-r=3$ and $2\Delta=40$, each trip costs at least $4$,
-since costs are whole numbers. So there are at most ten trips, and
+$r'-r$ (\cref{fig:tourcross}). A cheapest walk has positive length at
+most $2\Delta$, as we saw in \cref{sec:bg-scaling}. If the skin has
+thickness $r'-r=3$ and $2\Delta=40$, each trip has positive length at
+least $4$, since costs are whole numbers. So there are at most ten trips, and
 eleven rounds are enough.
 
 \begin{figure}[!ht]
@@ -803,7 +832,7 @@ eleven rounds are enough.
 \node[below,font=\small] at (3.85,-0.25) {thickness $r'-r$};
 \draw[->] (5.4,-0.45)--(8.4,-0.45);
 \node[below,font=\small] at (6.9,-0.5) {distance from the center};
-\node[font=\small,text=DarkRed,align=left] at (10.75,1.25) {an outward\\ trip costs\\ more than $r'-r$};
+\node[font=\small,text=DarkRed,align=left] at (10.75,1.25) {an outward trip\\ has positive\\ length more\\ than $r'-r$};
 \end{tikzpicture}
 \caption{A walk drawn by its distance from the center of the ball,
 starting at the dot. Trips into the core cost no round. Each of the two outward trips (red)
@@ -827,25 +856,34 @@ is the number of times a mass can double.
 A layer can have small mass even when it is thick, but how thick can
 it be? Divide a range of radii into thin \emph{shells}. A ball of mass
 $a$ in a region of mass $\mu$ can still double
-$\delta=\log_2(\mu/a)$ times, at most $L$. Call a shell around it
+$\delta=\log_2(\mu/a)$ times, at most $L$. We call $\delta$ its
+\emph{deficit}. Call a shell around it
 \emph{light} if it adds at most about a fraction $\delta/L$ of $a$.
 With this yardstick the duplication stays bounded over the whole
-recursion. A ball that meets no light shell grows by such a fraction
-with every shell, and it would outgrow the region after about
-$L\log L$ shells. (A more careful construction, due to Duong, gets by
-with about $L$.) So at least about $L$ shells must be on offer, each of
-them thin, since the range of radii is fixed. With the skin as the only
+recursion: on its way down, a vertex sits in pieces that lose
+$\delta_1,\delta_2,\ldots$ bits of mass with $\sum_i\delta_i\le L$, so
+its copies multiply by at most about $\prod_i(1+\delta_i/L)\le e$. A
+ball that meets no light shell grows by such a fraction with every
+shell. While the deficit is $\delta$, one doubling takes about
+$L/\delta$ shells, so the ball would outgrow the region after about
+$L/L+L/(L-1)+\cdots+L/1\approx L\ln L$ shells. (Duong also keeps about
+$L\log L$ shells, but spreads their rounds over the $\Theta(\log L)$
+levels of a division, \cref{sec:ov-division}.) So at least about $L$
+shells must be on offer, each of them thin, since all radii lie in a
+fixed range below the diameter of the region. With the skin as the only
 layer a merge then needs at least about $L$ rounds on the whole region.
 This is the classical trade-off.
 
 How much work does this trade-off cost? Each time a piece is at most
 half as massive as the region it was cut from, it has made one
-\emph{bit} of progress. Following Duong~\cite{Duong26}, a halving of the
-diameter counts as a fraction of a bit. A unit of mass can make only
+\emph{bit} of progress. Some pieces shrink in diameter rather than in
+mass (\cref{sec:ov-call}), so, as in Duong's analysis~\cite{Duong26},
+which follows Fischer et al.~\cite{FischerHLRS25}, a halving of the
+diameter also counts as progress. We count it as $1/8$ of a bit. A unit of mass can make only
 about $L$ bits of progress on its way down the recursion
 (\cref{fig:bits}), so one correction has about $VL$ units of progress to
 spend. We call a unit of progress a \emph{credit}: a child of mass $y$
-in a region of mass $M$ earns about $y\lg(M/y)$ credits. The analysis
+in a region of mass $M$ earns about $y\log_2(M/y)$ credits. The analysis
 charges the work of every call to the credits that its children earn.
 The skins are counted twice, but an accounting function due to Duong
 shows that light skins do not inflate the total
@@ -855,11 +893,15 @@ shows that light skins do not inflate the total
    \text{time of one correction}\;=\;O(VL)\times
    \max_{\text{large splits}}\;\frac{\text{work of the call outside its children}}{\text{credits earned by its children}} .
 \end{equation}
-Here we are counting the splitting calls above a size cutoff.
-We charge the smaller subtrees and terminal calls separately.
-We call the ratio the \emph{cost per credit}. With one merge per cut it
-is about $L$, the number of rounds of the merge on the whole region,
-and one correction costs about $VL^2$, that is,
+Here we count the splitting calls above a size cutoff, because the
+deep divisions of \cref{sec:division} need a large enough mass. The
+smaller subtrees and the terminal calls are charged separately
+(\cref{sec:interface}). We call the ratio the \emph{cost per credit}.
+With one merge per cut it is about $L$: the merge makes about $L$
+rounds over the whole mass $M$ of the region, while every child has at
+most $7/8$ of the mass or half the diameter of the region, so together
+the children earn a constant times $M$ credits. One correction then
+costs about $VL^2$, that is,
 $m\log^2n$. Everything in the rest of this paper is about this one
 number. For Mikan it is $O(\sqrt{L/\log L})$.
 
@@ -875,18 +917,17 @@ number. For Mikan it is $O(\sqrt{L/\log L})$.
   \draw[very thick] (\x,\a)--(\x+1,\a)--(\x+1,\b);
 }
 \node[font=\footnotesize,anchor=west,align=left] at (3.2,17.5) {each drop (orange) is progress\\ that the child earns as credit};
-\draw[->,black!60] (3.3,15.8)--(3.1,14.9);
+\draw[->,black!60] (3.9,15.9)--(4.06,13.4);
 \node[font=\footnotesize,anchor=west,align=left] at (4.3,12) {a small drop: the diameter\\ was halved, not the mass};
 \draw[->,black!60] (4.3,12.0)--(3.2,14.7);
 \node[font=\footnotesize,anchor=west] at (6.3,4.5) {at most $L$ in all};
 \end{tikzpicture}
 \caption{One vertex $v$ on its way down the recursion of one
-correction, with made-up numbers. The height is $\lg$ of the mass of
-the region that holds $v$, plus a small term for its diameter. The
+correction, with made-up numbers. The height is $\log_2$ of the mass
+of the region that holds $v$, plus a small term for its diameter. The
 drops add up to at most $L$, so
-the whole graph, of mass $V$, can earn only $O(VL)$ credits. If every
-call spends at most $\alpha$ units of work per credit that its children
-earn, the correction costs $O(\alpha VL)$.}
+the whole graph, of mass $V$, can earn only $O(VL)$ credits, and a
+correction costs $O(VL)$ times the largest work per credit.}
 \label{fig:bits}
 \end{figure}
 
@@ -936,7 +977,9 @@ steps.
 \node[right,font=\small,align=left] at (-0.1,-2.25) {The skin is solved twice, so it must be thin.\\ The peel is only merged, so it can be thick.};
 \end{scope}
 \end{tikzpicture}
-\caption{A thin skin and a thick peel around one cut.}
+\caption{A thin skin and a thick peel around one cut. The core is
+everything inside the cut, and gray marks the part of it inside the
+peel.}
 \label{fig:tourband}
 \end{figure}
 
@@ -951,9 +994,9 @@ steps.
   has prices from the recursion, as part of the pad. So has the
   outside, as part of the rest. The peel has them from step~1. The core
   and the outside do not overlap at all, and the peel overlaps both. A
-  walk that is forced up now has to travel outward either from inside
-  the peel to beyond the cut, or from inside the cut to beyond the
-  peel. Either way it crosses half the peel, $\gamma$ shells at once.
+  walk that is forced up now has to travel outward either from the
+  inner edge of the peel out to the cut, or from the cut out to the
+  outer edge of the peel. Either way it crosses half the peel, $\gamma$ shells at once.
   So this merge needs only about one round per $\gamma$ shells.
 \end{enumerate}
 
@@ -1019,10 +1062,13 @@ region of mass at most $2^L$ cannot grow forever. A count that groups
 the rejected blocks by the value of $\delta$ shows how few there are
 (\cref{lem:phases}). While the ball is much lighter than the region,
 $\delta$ is large, and with peels of about $L^{1/4}$ shells a rejected
-block multiplies the mass of the ball by $2^b$ with $b=\Theta(\log L)$.
+block multiplies the mass of the ball by $2^b$, where $b=(\log_2L)/8$.
 At most $L/b$ such blocks fit, and the blocks near the full mass are
 few (\cref{lem:smallgrid}). So a search needs about $L/\log L$ blocks.
-Step~2 of the merge needs a constant number of rounds per block. This is
+Step~2 of the merge needs a constant number of rounds per block, since
+a block has $4\gamma$ shells and a forced ascent crosses $\gamma$ of
+them. Step~1 makes about one round per shell, but only over the peels,
+which are light. This is
 the first saving: about $L/\log L$ rounds on the whole region, where the
 classical cut needs $L$ or more.
 
@@ -1121,16 +1167,17 @@ the searches, which are repeated at every level, and the compact
 leaves of \cref{sec:ov-call}.
 
 \paragraph{Searches at every level.}
-Each level of a division looks for cuts over roughly the same total
-mass. A small ball can still grow several times over within an accepted
-block because its deficit $\delta$ is large. We want those large jumps
-on rejected blocks to keep the grid short. How do we pay for them
-when the block is accepted? We charge the core once, and the excess
-to the progress of its padded child. The block test bounds that
-excess by a small multiple of the child's mass times its deficit.
-All the children count, since both directions work inside the same
-remainder and every cut removes its core. Over the entire division
-the excesses telescope with the same potential as the skins.
+Each level of a division searches for cuts over roughly the whole mass
+of the region, so a division of depth $\tau$ costs about $\tau$
+searches per unit of mass. This is affordable only if a search costs
+about the mass that it cuts off. A small ball, however, may still grow
+several times over within the block where it is cut, because its
+deficit is large, and the search pays for all the mass it visits. We
+pay for the core of the cut directly. The extra mass beyond the core is
+paid by the piece that is cut off: that piece has lost many bits of
+mass, and the block test keeps the extra below a small multiple of its
+mass times the bits it lost. Over the whole division these extras add
+up like the skins (\cref{sec:division}).
 
 One cost is left. Growing a ball means taking the nearest unvisited
 vertex from a priority queue again and again. A van Emde Boas queue
@@ -1142,9 +1189,9 @@ Mikan avoids it by not measuring exactly (\cref{fig:tourclock}). Think
 of a search as a clock: a vertex is visited at the time that equals its
 distance. Crossing an edge of length $11$ from a vertex visited at time
 $7$ would arrive at time $18$. We let it arrive at time $16$ instead,
-the last multiple of $4$ before $18$. In general an edge arrives only
-at multiples of its \emph{grain}, a power of two that is at most half
-its length. Long edges get a coarse grain and short edges a fine one,
+the last multiple of $4$ at or before $18$. In general an edge
+arrives only at multiples of its \emph{grain}, the largest power of two
+that is at most half its length, but at least $1$. Long edges get a coarse grain and short edges a fine one,
 and edges of length at most $3$ are exact.
 
 \begin{figure}[!ht]
@@ -1166,7 +1213,7 @@ and edges of length at most $3$ are exact.
 \node[draw,fill=Mikan!35,minimum size=3.6mm,inner sep=0pt] at (16,-0.75) {};
 \node[font=\footnotesize,anchor=east] at (7.6,-0.75) {waiting arrivals:};
 % clock hops
-\foreach \a/\b in {8/12,12/16,16/20,20/24}{
+\foreach \a/\b in {7/12,12/16,16/20,20/24}{
   \draw[->,thick,DarkRed] (\a+0.15,-1.25) to[bend right=40] (\b-0.15,-1.25);
 }
 \node[font=\footnotesize,text=DarkRed,anchor=east] at (7.6,-1.4) {the clock:};
@@ -1188,7 +1235,8 @@ cross, and the pieces are at most twice as wide as they were meant to
 be, which the algorithm allows for. Second, why is the queue now cheap?
 Every waiting arrival is a multiple of its own grain, so the lowest set
 bit of the arrival is at least that grain, and the arrival lies less
-than four of its grains ahead of the clock. One word records the lowest
+than four of its grains ahead of the clock, since the grain is more than
+a quarter of the length. One word records the lowest
 set bits of all waiting arrivals. Its lowest bit divides every waiting
 arrival, and the next arrival is among the next four multiples of it. The queue
 takes a constant number of steps per edge, with no clever data
@@ -1197,12 +1245,14 @@ structure at all.
 \paragraph{How deep?}
 A deeper division makes the leaves smaller, which pays for the merge
 on the whole region, but every level costs another round of searches
-over the same mass (\cref{fig:balance}). Put $b=(\lg L)/8$. The last
-merge scans the region once per block, about $L/b$ times. For leaves
-that earn $\tau$ bits per unit of mass, the cost per credit is about
-$L/(b\tau)$. A van Emde Boas queue gives a search term $b\tau$, so
-the two terms meet at $\sqrt L$. Aligned labels reduce the search
-term to $\tau$. The two terms now meet at $\sqrt{L/b}$.
+over the same mass (\cref{fig:balance}). Recall $b=(\log_2L)/8$, so
+that $\log\log n$ is about $8b$. The last merge scans the region once
+per block, about $L/b$ times. For leaves that earn $\tau$ bits per unit
+of mass, the cost per credit is about $L/(b\tau)$. A van Emde Boas
+queue takes time $O(b)$ per operation, which gives a search term
+$b\tau$, so the two terms meet at $\sqrt L$. Aligned labels reduce the
+search term to $\tau$. The two terms now meet at $\sqrt{L/b}$, for
+$\tau$ of order $\sqrt{L/b}$.
 
 \begin{figure}[!ht]
 \centering
@@ -1217,7 +1267,7 @@ term to $\tau$. The two terms now meet at $\sqrt{L/b}$.
 \node[font=\footnotesize,text=Leaf!70!black,anchor=west] at (8.0,1.45) {$\tau$ for aligned labels};
 \fill (3.005,1.863) circle (2pt);
 \draw[densely dotted] (3.005,0)--(3.005,1.863)--(0,1.863);
-\node[font=\footnotesize,below] at (3.005,0) {$\sqrt L/b$};
+\node[font=\footnotesize,below] at (3.005,0) {$L^{1/2}/b$};
 \node[font=\footnotesize,left] at (0,1.863) {$\sqrt L$};
 \fill (7.303,0.767) circle (2pt);
 \draw[densely dotted] (7.303,0)--(7.303,0.767)--(0,0.767);
@@ -1253,7 +1303,7 @@ division has to scan it.
 \foreach \x in {0,0.55,1.1,1.65,2.2}{\node[leafbox,minimum width=5mm] at (\x+0.25,0.6) {};}
 \node[leafbox,minimum width=28mm,fill=Leaf!30] at (4.15,0.6) {small diameter};
 \foreach \x in {5.6,6.15}{\node[leafbox,minimum width=5mm] at (\x+0.25,0.6) {};}
-\node[font=\footnotesize,anchor=west,align=left] at (-0.1,-0.35) {If compact leaves own at most half of the region: go on.\\ If they own more than half: they are a good place to cut.};
+\node[font=\footnotesize,anchor=west,align=left] at (-0.1,-0.35) {If fat compact leaves own at most half of the region: go on.\\ If they own more than half: they are a good place to cut.};
 \end{scope}
 \begin{scope}[xshift=11.0cm,yshift=0.45cm]
 \draw[rounded corners=10pt,thick] (-2.6,-1.5) rectangle (2.6,1.5);
@@ -1282,11 +1332,13 @@ vertices a leaf owns form its \emph{exact part}. Call a compact leaf
 \emph{fat} if it owns more than half of its own mass. The
 \emph{tolerance rule} asks how much of the region the fat leaves own.
 \begin{itemize}
-\item If they own at most half of it, the other half consists of small
-  leaves, and those have made enough progress to pay for scanning
-  everything. The division is accepted.
+\item If they own at most half of it, the other half is owned by
+  small leaves and by compact leaves that are not fat. The small leaves
+  have made enough progress to pay for scanning everything, and a
+  compact leaf that is not fat consists mostly of duplicated vertices,
+  which the skins have already paid for. The division is accepted.
 \item If they own more than half, each of them is a good place to start
-  a ball. Growing a ball from the \emph{whole leaf} at once starts with
+  a ball (the step \emph{Carve} of \cref{fig:storyboard}). Growing a ball from the \emph{whole leaf} at once starts with
   a ball that is already large, so few blocks are needed. Each of these
   \emph{wide cuts} removes its core, which contains the leaf, and the
   core becomes a piece of its own. Together the wide cuts remove more
@@ -1307,8 +1359,19 @@ follow, each with fewer rounds on more mass than the one before: on the
 narrow peels with a round per shell, on the wide peels with a round per
 narrow peel, and on everything with a round per wide peel. The block
 test finds a cut that is light at all three widths, at the price of
-accepting only blocks that are twice as flat. Wide cuts and the two thin cuts at a heavy ending use two peels.
-Cuts inside a division keep one.
+accepting only blocks that are twice as flat. Cuts inside a division
+keep one peel.
+
+Two more devices appear in the bill below. The searches for wide cuts
+accept a block only if the ball at most doubles across it, a
+\emph{growth cap}, so that such a search costs only the mass it cuts
+off. And a center may sit in the middle of a large part of the region,
+with heavy balls in both directions already at small radius. Then no
+light cut need exist. Instead two \emph{thin cuts}, light only in
+absolute terms, cut out a middle piece of half the diameter. Inside a
+division this is the heavy outcome of a local split. When it happens to
+a search for a wide cut, the call ends this way, in a \emph{heavy
+ending}, and its two thin cuts also use two peels.
 
 \subsection{The whole algorithm, and where the factors go}
 \label{sec:ov-bill}
@@ -1394,7 +1457,7 @@ controlled by one of the ideas above.
 \toprule
 Work of a call & Cost per credit & What keeps it small\\
 \midrule
-Division searches & $O(\tau)$ & A common remainder lets us charge exploration beyond each core to the progress of the corresponding pad. Aligned labels give constant time per queue operation (\cref{sec:division})\\
+Division searches & $O(\tau)$ & The mass visited beyond each core is charged to the progress of the piece it cuts off. Aligned labels give constant time per queue operation (\cref{sec:division})\\
 Merges of a division & $O(L/(b\tau))$ & The leaves pay for a chain of merges shared across levels. Compact leaves are tolerated when they own little (\cref{sec:call})\\
 Searches for wide cuts & $O(1)$ & The growth cap and disjoint cores bound the total mass explored (\cref{sec:call})\\
 Merges of the wide cuts & $O(\tau)$ & A second, narrower peel inside the peel of each wide cut (\cref{sec:call})\\
@@ -1408,8 +1471,10 @@ factors are omitted. \Cref{sec:cost} proves every line.}
 \label{tab:bill-overview}
 \end{table}
 
-The largest terms are of order $\sqrt{L/b}$. Keeping the growth
-cap also on local cuts would replace $L/(b\tau)$ by $L/\tau$ in
+The largest terms are of order $\sqrt{L/b}$. By \eqref{eq:currency}
+a correction then costs $O(VL\sqrt{L/b})=O(m\,\MikanRate)$, and the
+$O(\log(nW))$ corrections of scaling give \cref{thm:intro}. Keeping the
+growth cap also on local cuts would replace $L/(b\tau)$ by $L/\tau$ in
 this calculation. Without divisions, a call would make a single
 level of cuts and spend $O(L/\log L)$ per credit
 (\cref{thm:simple}). \Cref{app:found} shows how the bound came down as
@@ -1425,13 +1490,13 @@ is new.
 \toprule
 From Duong~\cite{Duong26} and the work it builds on & New in this paper\\
 \midrule
-Scaling to restricted costs~\cite{Goldberg95,BringmannCF23}, the recursion on regions, and the merge by rounds of Dijkstra's algorithm and Bellman--Ford passes (his Lemma~4.6, our \cref{lem:rounds}) &
+Scaling to restricted costs~\cite{Goldberg95,BringmannCF23}, the recursion on regions, and the merge by rounds of Dijkstra's algorithm and Bellman--Ford passes (\cite[Theorem~3.1 and Lemma~2.2]{Duong26}, our \cref{lem:rounds}) &
 The peel, the cut tree with peels and its crossing cost (\cref{lem:cuttree}), and the chain of merges (\cref{thm:chain})\\
-Local splits with light and heavy outcomes (his Lemma~4.9) &
+Local splits with light and heavy outcomes \cite[Lemma~4.9]{Duong26} &
 The block test, which finds a cut that is light at several widths, and its block count (\cref{lem:goodcut,lem:phases})\\
 Paying for duplication by decreases in mass and diameter (the potential $\Phi$), with the size-sensitive allowance of Li, Mowry and Rao~\cite{LiMR26} &
 A shared remainder, the charge for growth beyond the core (\cref{lem:searchcost}) and aligned labels with their queue (\cref{lem:labels,lem:alignedqueue})\\
-A division of $\Theta(\log\log n)$ levels of padded cuts merged at once, by a bound on ascents that does not depend on the depth (his Lemmas~4.6 and~4.11) &
+A division of $\Theta(\log\log n)$ levels of padded cuts merged at once, by a bound on ascents that does not depend on the depth \cite[Lemmas~4.6 and~4.11]{Duong26} &
 A division with exact parts that shares one chain of merges with peels across $O(\sqrt{\log n/\log\log n})$ levels, with skins and peels that telescope over the levels (\cref{lem:division,lem:lightmass})\\
 Restarting the division at a large compact set, fewer than $2^\tau$ times &
 The tolerance rule, the wide cuts from whole leaves (\cref{lem:tolerance,lem:batchshrink}) and the second peel\\
@@ -1530,22 +1595,24 @@ all $u,v\in S$ some walk from $u$ to $v$ in the whole graph has positive
 length at most $\Delta$.
 \end{definition}
 
-Restricted graphs in this sense go back to Bringmann, Cassis and
-Fischer~\cite{BringmannCF23}. Both properties pass to subsets. Costs
+The diameter is \emph{weak} because the connecting walk may leave $S$.
+Restricted costs are a variant of the restricted graphs of Bringmann,
+Cassis and Fischer~\cite{BringmannCF23}, which have weights at least
+$-1$. Both properties pass to subsets. Costs
 that are restricted on $G$ are restricted on $G[S]$, and a subset of a
 set of weak diameter at most $\Delta$ has weak diameter at most $\Delta$.
 
 The algorithm works on the part of the graph that the source reaches,
-the \emph{compact graph}, with $n'$ vertices and, after parallel edges
+the \emph{reduced graph}, with $n'$ vertices and, after parallel edges
 are merged, $m'\le m$ edges. A vertex $v$ has \emph{mass}
 $\vol(v)=1+\deg^+(v)+\deg^-(v)$, and the \emph{volume} $\vol(S)$ of a set
 $S$ is the total mass of its vertices. Scanning the vertices of $S$ with
 their incident edges takes time proportional to $\vol(S)$, which is why
-we measure all work in mass. The whole compact graph has volume
+we measure all work in mass. The whole reduced graph has volume
 \[
    V=n'+2m'\le3m'+1 .
 \]
-All volumes count incidences in the compact graph, even when a search
+All volumes count incidences in the reduced graph, even when a search
 runs on a subset.
 
 We write $\bits(i)$ for the number of binary digits of an integer
@@ -1579,13 +1646,14 @@ throughout the paper. The parameters of the algorithm are collected in
 \begin{tabular}{@{}ll@{\qquad}ll@{}}
 \toprule
 \multicolumn{4}{@{}l}{\emph{The problem and the scaling loop}}\\
-$n,m$ & input vertices and edges & $n',m'$ & compact vertices and edges\\
+$n,m$ & input vertices and edges & $n',m'$ & vertices and edges of the reduced graph\\
 $G,E$ & graph and its list of edges & $s;\ u,v;\ e$ & source; vertices; an edge\\
 $w,W$ & weights, all at least $-W$ & $w',\sigma'$ & weights scaled by $2^{\sigma'}$\\
 $c,c^+$ & costs and their positive part & $p,\varphi$ & prices and a potential\\
 $\pi,C$ & a walk and a closed walk & $\ell$ & distance labels\\
 $J$ & number of scales & $\vol$ & mass of a vertex, volume of a set\\
-$V$ & volume of the compact graph & $L,b$ & $L=2^{8b}\ge\bits(V)$\\
+$W_-,W_{\max}$ & largest $-w$, largest $|w|$ & $J_*,\Lambda,\psi$ & cycle search: top level, scale, shift\\
+$V$ & volume of the reduced graph & $L,b$ & $L=2^{8b}\ge\bits(V)$\\
 \midrule
 \multicolumn{4}{@{}l}{\emph{Covers and merges}}\\
 $S,\Delta$ & region and diameter parameter of a call & $M,M_0$ & mass of a call, of a small call\\
@@ -1596,10 +1664,11 @@ $o,q$ & offsets and number of copies in a merge & $\hgt,\theta$ & height and thr
 \multicolumn{4}{@{}l}{\emph{Balls and cuts}}\\
 $x;\ r$ & center of a ball; a radius or label & $T$ & seed set of a search\\
 $D$ & length of a grid of radii & $k$ & number of shells of a grid\\
-$\gamma$ & peel width, in shells & $N,H$ & blocks of a light, of a heavy grid\\
+$\gamma$ & peel width, in shells & $N,H$ & blocks of a light, of a thin-cut grid\\
+$\rho$ & starting radius of a grid & $\gin$ & inner peel width, in shells\\
 $\eta$ & half-width of a peel, in length & $\beta_i$ & mass of the ball of the $i$th radius\\
 $\mu,\delta$ & reference mass and deficit of a search & $a,z$ & ball mass at the start, at the end of a block\\
-$h$ & deficit level of a phase & $\npeel$ & number of peels at a wide cut\\
+$h,h^*$ & deficit level of a phase; its threshold & $\npeel$ & number of peels at a cut\\
 $K,K^\circ$ & a pad (recursive child) and its core & $B$ & budget of a trial, in records\\
 $y,y^\circ$ & mass of a pad, of its core & $\qcost,\qdiv$ & queue cost per record: exact, aligned\\
 $d$ & label of a vertex in a search & $\omega,\grain,\oplus$ & edge length, its grain, an aligned step\\
@@ -1612,8 +1681,8 @@ $\Psi_i,\Psi$ & credit of child $i$, of all children & $X,Y$ & total mass of ski
 $\cdot_{\sres},\cdot_{\swide}$ & of the division, of the wide cuts & $\alpha$ & cost per unit of credit, divided by $L$\\
 \midrule
 \multicolumn{4}{@{}l}{\emph{The formal statements (\cref{sec:intro-formal,sec:verification})}}\\
-$\Gamma,\log^+$ & growth of the formal bound; $\max(1,\log_2x)$ & $K_\bullet,u$ & a vector of credits; its sum\\
-$\magn,\size$ & largest endpoint or weight; input size & $\wlen,\wwidth$ & word length; sufficient width\\
+$\Gamma,\log^+$ & formal growth; $\max(1,\log_2x)$ & $\chi_\bullet,\lVert\cdot\rVert$ & a vector of credits; its sum\\
+$\magn,\size$ & largest endpoint or $|w|$; input size & $\wlen,\wwidth$ & word length; sufficient width\\
 $\zeta,\xi$ & address room per word; element counter & & \\
 \bottomrule
 \end{tabular}
@@ -1641,14 +1710,14 @@ $J\gets0$ if $2^{\sigma'}W_-\le2$, and $J\gets\bits(W_-)+\sigma'$ otherwise;\qua
   $p\gets p+\varphi$\;
 }
 $\ell\gets$ the distances from $0$ under the lengths $w'(u,v)+2+p(u)-p(v)\ge0$, by Dijkstra's algorithm\;
-$b_v\gets\lfloor(\ell(v)+p(v)-p(0))/2^{\sigma'}\rfloor$ for every reachable $v$\;
-\Return $\mathit{dist}(v)=b_v-((b_v-f(v))\bmod g)$ for every reachable $v$\;
+$\tilde\ell(v)\gets\lfloor(\ell(v)+p(v)-p(0))/2^{\sigma'}\rfloor$ for every reachable $v$\;
+\Return $\mathit{dist}(v)=\tilde\ell(v)-((\tilde\ell(v)-f(v))\bmod g)$ for every reachable $v$\;
 \end{algorithm}
 
 \Cref{alg:solve} is the outer loop. It first restricts the graph to the
 vertices that the source reaches and keeps the cheapest of each group of
 parallel edges, which changes no distance and loses no reachable
-negative cycle. On this compact graph compute a power of two $g$
+negative cycle. On this reduced graph compute a power of two $g$
 dividing $2^\sigma$ and values $f$ with $f(0)=0$ and
 $f(v)-f(u)\equiv w(u,v)\pmod g$ on every edge. One can always take
 $g=1$ and $f=0$. The linear test in \cref{app:residue} takes the
@@ -1676,7 +1745,7 @@ The extra $+2$ on every edge is what makes the costs restricted.
 
 \begin{lemma}[Scaling gives restricted costs]
 \label[lemma]{lem:restricted}
-If the compact graph has no negative cycle, then the costs $c_j$ of every
+If the reduced graph has no negative cycle, then the costs $c_j$ of every
 scaling round are restricted.
 \end{lemma}
 \begin{proof}
@@ -1701,7 +1770,7 @@ the exact distances.
 \begin{lemma}[Recovery]
 \label[lemma]{lem:recover}
 If all reduced lengths $w'(u,v)+2+p(u)-p(v)$ are non-negative, then the
-compact graph has no negative cycle. With the labels $\ell$ of the final
+reduced graph has no negative cycle. With the labels $\ell$ of the final
 Dijkstra pass, the final rounding in \cref{alg:solve} gives the
 distance from the source to each reachable vertex.
 \end{lemma}
@@ -1715,8 +1784,8 @@ $\pi_1$. Let $\pi^*$ be a simple walk that minimizes $w$. Then
 $w'(\pi_1)\le w'(\pi^*)+2|\pi^*|<w'(\pi^*)+2^\sigma$, and since $w'(\pi_1)-w'(\pi^*)$ is a multiple of $2^\sigma$,
 $\pi_1$ minimizes $w$ as well. Finally
 $\ell(v)+p(v)-p(0)=2^{\sigma'} w(\pi_1)+2|\pi_1|$ with
-$0\le2|\pi_1|<2^{\sigma'}g$. Thus $w(\pi_1)\le b_v<w(\pi_1)+g$.
-The unique integer in $(b_v-g,b_v]$ congruent to $f(v)$ modulo $g$ is
+$0\le2|\pi_1|<2^{\sigma'}g$. Thus $w(\pi_1)\le \tilde\ell(v)<w(\pi_1)+g$.
+The unique integer in $(\tilde\ell(v)-g,\tilde\ell(v)]$ congruent to $f(v)$ modulo $g$ is
 $w(\pi_1)$, as returned.
 \end{proof}
 
@@ -1886,7 +1955,8 @@ follows all descents at once. Each ascent costs one more round.}
 
 A walk in $G[U]$ is a \emph{descent} if its vertices can be given
 non-increasing colors, each vertex lying in the piece of its color
-(\cref{fig:lanes}). Every copy walk projects to a descent. Conversely,
+(\cref{fig:lanes}). A step up of \cref{sec:bg-merge} is an
+\emph{ascent}, a step to a larger color. Every copy walk projects to a descent. Conversely,
 start at the largest available color and take the largest allowable
 color at each step. Inductively the greedy color is at least the color
 in any non-increasing assignment to the same prefix, so the greedy rule
@@ -1935,8 +2005,9 @@ edges, and the same estimate applies. Both alternatives of the invariant
 pass to subsets.
 \end{proof}
 
-The second fact is that leaving a descent is expensive. It is our
-counterpart of Duong's bound on the ascents of a
+The second fact is that leaving a descent is expensive. Together
+with the first it plays the role of Duong's ordered
+merge~\cite[Theorem~3.1]{Duong26} and of his bound on the ascents of a
 walk~\cite[Lemma~4.6]{Duong26}.
 
 \begin{lemma}[Rounds from crossing cost]
@@ -2002,9 +2073,11 @@ the gaps after squeezing has size two.
 \end{proof}
 
 Every merge squeezes its pieces first. Sorting by bucket takes time
-linear in the number of copies when all pieces that take their prices
-from one source are sorted together: sort the source once and append each
-vertex to the lists of the pieces that contain it.
+linear in the number of copies plus the total size of the sources when
+all pieces that take their prices from one source are sorted together:
+sort the source once and append each vertex to the lists of the pieces
+that contain it. The sources are children of the call, so their total
+size is at most the mass of the call plus its skins.
 
 
 \paragraph{Padded covers.}
@@ -2059,7 +2132,8 @@ Let $S$ have mass $\mu\le2^L$ and let $\lg\Delta\le3L$.
   $y\le y^\circ+y^\circ\,\delta(y^\circ)/(24L)$, where the deficit is
   relative to $\mu$. Then the pads and the remainder, all with parameter
   $\Delta$, conserve $\Phi(\mu,\Delta)$.
-\item \emph{A heavy cut.} Let three children have total mass at most
+\item \emph{A heavy cut.} Let $\Delta\ge2$, and let three children,
+  subsets of $S$ that cover $S$, have total mass at most
   $\mu+\mu/(192L)$. If the two outer children have mass at most $7\mu/8$
   each and parameter $\Delta$, and the middle child has parameter
   $\lfloor\Delta/2\rfloor$, then they conserve $\Phi(\mu,\Delta)$.
@@ -2105,12 +2179,13 @@ then
 \[
   \sum_i\Psi_i\;\le\;\tfrac{143}{128}\Bigl(F(M,\Delta)-\sum_iF(y_i,\Delta_i)\Bigr).
 \]
-If moreover each child has at most $7/8$ of
-its mass or at most half its parameter, then $M\le8\sum_i\Psi_i$.
+If moreover each child has at most $7/8$ of the parent's mass or at
+most half the parent's parameter, then $M\le8\sum_i\Psi_i$.
 \end{lemma}
 \begin{proof}
 Write $\bar\Phi(y,\Delta)=\Phi(y,\Delta)/y$ for the potential per unit of
-mass, omit empty children, and set $X=\sum_iy_i-M\ge0$. Expanding the
+mass, omit empty children, and let $X=\sum_iy_i-M\ge0$ be the mass
+of the duplicates, that is, of the skins. Expanding the
 product gives
 \[
  \sum_i\Psi_i\le12L\sum_iy_i\bigl(\bar\Phi(M,\Delta)-\bar\Phi(y_i,\Delta_i)\bigr)
@@ -2147,8 +2222,8 @@ to $O(VL)$ units of credit.}
 
 \begin{corollary}[Tree budget]
 \label[corollary]{cor:tree}
-Consider a tree of calls on the compact graph in which the children of
-every call conserve $\Phi$. If every internal call spends at most
+Consider a tree of calls on the reduced graph in which the children of
+every call cover it and conserve $\Phi$. If every internal call spends at most
 $\alpha L\sum_i\Psi_i$ and every leaf of mass $M'$ spends at most
 $\alpha LM'$, then the whole tree spends at most $3\alpha VL^2$.
 \end{corollary}
@@ -2350,6 +2425,15 @@ $\eta_j\le\eta_{j+1}$, so no vertex of a peel is lost in the
 intersection. The leaves have feasible prices by restriction.
 \Cref{lem:cuttree,lem:rounds} give the limit.
 \end{proof}
+
+The theorem and its proof remain valid if, for each $j$, the peels of
+half-width $\eta_j$ are replaced by larger sets, each containing its
+peel and contained in $U_{j+1}$, with $U_j$ now their union.
+\Cref{lem:cuttree} applies to every subset of $A$, and enlarging the
+pieces of an ordered cover while keeping their order keeps every
+descent a descent, so it cannot increase the number of rounds that a
+walk needs. The plans below merge such enlarged peels: the peels
+recorded at the cuts.
 
 \begin{figure}[!ht]
 \centering
@@ -2604,9 +2688,9 @@ there are logarithmically many phases.}
 
 \begin{lemma}[Phase count]
 \label[lemma]{lem:phases}
-Let $j\ge0$ and suppose the first ball of the search has mass at least
-$\mu/2^{2^j}$. Then the search accepts a block or declares its side heavy
-within
+Let $j\ge0$ and suppose that a block of the search starts with mass
+at least $\mu/2^{2^j}$. Then, counting from that block, the search
+accepts a block or declares its side heavy within
 \[
     2^j+j\,\lfloor12\npeel L/\gamma\rfloor
 \]
@@ -2701,28 +2785,29 @@ radius $D$, length $D$, width $\gamma$ and $H$ blocks, where
 \label{eq:thin}
       \gamma H\ge384L .
 \end{equation}
-Use an inner width $g$ equal to $\gamma$ for one peel. For two
-peels take $4g\mid\gamma$. Choose the first block that gains at most
-$\mu/H$. When $g<\gamma$, partition its middle half into
-$r=\gamma/(2g)$ consecutive runs of $4g$ shells and choose the first
-run gaining at most $\mu/(Hr)$. When $g=\gamma$, put $r=1$ and take
-the entire block as the run. In the middle half of the chosen run,
-take the first shell gaining at most $\mu/(2gHr)$.
+For two peels take an inner width $\gin$ with $4\gin\mid\gamma$, and
+for one peel put $\gin=\gamma$. Choose the first block that gains at
+most $\mu/H$. For two peels, partition its middle half into
+$\gamma/(2\gin)$ consecutive runs of $4\gin$ shells and choose the
+first run gaining at most $2\gin\mu/(\gamma H)$. For one peel, take the
+entire block as the run. In the middle half of the chosen run, take the
+first shell gaining at most $\mu/(\gamma H)$ for two peels and at most
+$\mu/(2\gamma H)$ for one.
 
 \begin{lemma}[Thin cuts]
 \label[lemma]{lem:thin}
 This rule finds a cut satisfying parts~(1) and~(2) of
 \cref{lem:cutfits}. Its skin has mass at most $\mu/(384L)$, and at most
-$\mu/(768L)$ for one peel. Its peels of half-widths $\eta(g)$ and
-$\eta(\gamma)$ have mass at most $\mu/(Hr)$ and $\mu/H$, respectively.
+$\mu/(768L)$ for one peel. Its peel of half-width $\eta(\gamma)$ has
+mass at most $\mu/H$, and for two peels its inner peel of half-width
+$\eta(\gin)$ has mass at most $2\gin\mu/(\gamma H)$.
 \end{lemma}
 \begin{proof}
 The blocks gain at most $\mu$ together. The runs gain at most the
-growth of their block, and the $2g$ candidate shells gain at most
-the growth of their run. Averaging at each step proves existence,
-including when the integer allowance rounds down to zero.
-Now $2gr\ge\gamma$, with equality for two peels and a factor of two
-to spare for one. The middle index is at least $g$ shells from either
+growth of their block, and the $2\gin$ candidate shells gain at
+most the growth of their run. Averaging at each step proves existence,
+and the skin bounds follow from~\eqref{eq:thin}. The middle index is at
+least $\gin$ shells from either
 end of the run and at least $\gamma$ shells from either end of the
 block. The containment argument of \cref{lem:cutfits} bounds both
 peels. Its padding and height arguments use only the radii.
@@ -2776,7 +2861,7 @@ $\beta_i$, $\beta_{i+1}$ and $\beta_{i+\gin}$. Keep one cursor for each
 and test the $2\gamma$ middle indices of the accepted block in order.
 The cursors only move forwards, so this costs $O(\gamma)$ and constant
 time per record of the search. Mikan uses two peels only in searches from a seed set
-$T$ with $\gamma<8\vol(T)$ (\cref{sec:wide}), and every budget is
+$T$ with $\gamma\le8\vol(T)$ (\cref{sec:wide}), and every budget is
 at least $\vol(T)$, so the scan is paid for by the budget.
 
 \begin{lemma}[Cost of a search]
@@ -2786,9 +2871,9 @@ end mass $z$. For $\npeel=2$ assume $\gamma\le8\vol(T)$. The searches
 in both directions, including all interrupted trials and the choice
 of the cut index, settle mass $O(z)$ and perform $O(z)$ queue
 operations and tests. On the wide grid $z\le2y^\circ$. On a local grid
-the pad of mass $y$ earns credit $\psi=y\lg(\mu/y)$ and
+the pad of mass $y$ earns credit $y\lg(\mu/y)$ and
 \[
-   z-y^\circ\le \frac{\gamma}{6L}\,\psi .
+   z-y^\circ\le \frac{\gamma}{6L}\,y\lg\frac{\mu}{y} .
 \]
 When both directions are heavy, the trials and the two thin cuts
 use $O(\vol(R))$ records and tests.
@@ -2807,7 +2892,7 @@ per settled vertex and $O(\gamma)=O(\vol(T))$ more for $\npeel=2$.
 By \cref{lem:cutfits} we have
 $y^\circ\le y\le25y^\circ/24$, and $y^\circ\le\mu/4$.
 Thus $\lg(\mu/y)\ge\delta(y^\circ)/2$ and
-$\psi\ge y^\circ\delta(y^\circ)/2$. Apply \cref{lem:goodcut} to
+$y\lg(\mu/y)\ge y^\circ\delta(y^\circ)/2$. Apply \cref{lem:goodcut} to
 $z-y^\circ$ to obtain the claimed charge. If both directions are
 heavy, the budgets sum to $O(\vol(R))$ and the two thin cuts use
 complete searches. At each of the three stages of a thin cut the
@@ -3027,16 +3112,16 @@ the stated order, including any changes of direction. Every light
 pad has mass below $\mu/8$. By \cref{lem:phi}(1) the pads and $R$
 conserve $\Phi$. If the split stops here, $\vol(R)\le3\mu/4$.
 
-At a heavy ending put $u=\vol(R)$. Both balls of radius $D$ inside
-$R$ have mass at least $\mu/8\ge u/8$. The thin cuts start at $D$,
-so both cores have at least this mass. Thus the two outer children
-have mass at most $7u/8$. The out-cut gives the $t$-padded cover
+At a heavy ending both balls of radius $D$ inside $R$ have mass at
+least $\mu/8\ge\vol(R)/8$. The thin cuts start at $D$, so both cores
+have at least this mass. Thus the two outer children have mass at most
+$7\vol(R)/8$. The out-cut gives the $t$-padded cover
 $(\OutB,\,R\setminus\OutB^\circ)$ of $R$. The in-cut, restricted to
 $\OutB$, divides its first piece into
 $(\OutB\setminus\InB^\circ,\,\OutB\cap\InB)$. In the exact partition
 it divides $\OutB^\circ$. These refinements use $H\le N'$, so both
 kinds of cut also have the claimed peel width. The sum of the three
-masses is at most $u+u/(384L)$ by the one-peel case of
+masses is at most $\vol(R)+\vol(R)/(384L)$ by the one-peel case of
 \cref{lem:thin}. Apply \cref{lem:phi}(2) to $R$ and combine with
 the light steps. Finally the middle piece lies in both pads, whose
 radii are at most $2D$. Property~\PrS{} gives the distance bounds.
@@ -3080,7 +3165,8 @@ trial passes makes at most $16$ passes over its region.
 \begin{theorem}[A first algorithm]
 \label{thm:simple}
 The simple algorithm solves the single-source shortest path problem
-deterministically, with the output of \cref{thm:intro}, in time
+deterministically, returning the distances or a reachable negative
+cycle, in time
 \[
    O\Bigl(n+\frac{m\log^2n\,\log(nW)}{\log\log n}\Bigr).
 \]
@@ -3090,8 +3176,10 @@ deterministically, with the output of \cref{thm:intro}, in time
 split, in order, form a $t$-padded refinement of $S$, and its cuts form a
 cut tree on $S$ whose leaves are the exact parts, in the same order. Take
 the half-width $\lfloor D/(4N')\rfloor$ with $N'=\max\{\Nsm,\Hsm\}$.
-By \cref{lem:localsplit}(2) its peels lie inside the recorded peels, so the two merges of the plan are those of
-\cref{thm:chain} with $\npeel=1$, and they return feasible potentials.
+By \cref{lem:localsplit}(2) its peels lie inside the recorded peels,
+so the two merges of the plan are those of \cref{thm:chain} with
+$\npeel=1$ and enlarged peels, as allowed after its proof, and they
+return feasible potentials.
 A child other than the middle piece is a subset of $S$ and inherits the
 call invariant. The middle piece has weak diameter at most
 $4D\le\lfloor\Delta/2\rfloor$ by \cref{lem:localsplit}(4), with exact
@@ -3103,8 +3191,10 @@ after it give correctness.
 \emph{Time.} By \cref{lem:simplecall} and $b\Nsm\le87L$
 (\cref{lem:smallgrid}) every call spends $O(L/b)$ per unit of credit of
 its children, or $O(1)$ per unit of its mass. By \cref{cor:tree} with
-$\alpha=O(1/b)$ one correction costs $O(VL^2/b)$. Here $V=O(m)$, and
-$L^2/b$, which grows with $V$, is $O(\log^2n/\log\log n)$. There are
+$\alpha=O(1/b)$ one correction costs $O(VL^2/b)$. Here $V=O(m)$,
+since every reachable vertex but the source has an entering edge, and
+$\log V=O(\log n)$, since $m'\le(n')^2$ after parallel edges are merged.
+So $L^2/b$, which grows with $V$, is $O(\log^2n/\log\log n)$. There are
 $O(\log(nW))$ corrections. The machine model, the steps outside the
 corrections (compaction and the final run of Dijkstra's algorithm) and
 the corrections that report a negative cycle are as in the proof of
@@ -3133,8 +3223,16 @@ merges and why the skins and peels of all its levels together are
 light (\cref{sec:divchain}), the aligned labels that make its searches
 cheap (\cref{sec:aligned}), and its cost (\cref{sec:divcost}). How a
 call chooses $A$, and what it does with leaves that stay large, is the
-subject of \cref{sec:call}. The depth $\tau$ is a parameter here. Mikan
+subject of \cref{sec:call}. Smaller calls use a division of depth one
+(\cref{sec:small}). The depth $\tau$ is a parameter here. Mikan
 uses the largest power of two satisfying $16b\tau^2\le L$.
+
+Recall from \cref{sec:onecut} what one local split does. It grows balls
+from centers in both directions on a light grid. A ball that finds a
+light block is cut there: its pad becomes a child, its core leaves the
+remainder, and the next center is taken from the remainder. If both
+directions turn heavy, two thin cuts on a second grid end the split
+with three pieces, the middle one with a halved parameter.
 
 \begin{figure}[!ht]
 \centering
@@ -3153,16 +3251,17 @@ uses the largest power of two satisfying $16b\tau^2\le L$.
 \node[nd,minimum width=1.3cm] (h3) at (3.8,0.4) {$12$};
 \draw[->] (re)--(h1); \draw[->] (re)--(h2); \draw[->] (re)--(h3);
 \node[font=\footnotesize,anchor=west] at (4.7,1.05) {heavy outcome};
-\foreach \x/\m/\p [count=\c] in {-4.4/4/p1,-3.5/5/p1,-2.4/5/p2,-1.5/6/p2,-0.45/8/h1,0.45/8/h1,3.35/6/h3,4.25/7/h3}{
-  \node[sm,minimum width=0.75cm] (lf\c) at (\x,-0.9) {$\m$};
+\foreach \x/\m/\p [count=\c] in {-4.5/4/p1,-3.7/5/p1,-2.7/5/p2,-1.9/6/p2,-0.85/7/h1,-0.1/7/h1,0.65/6/h1,3.35/6/h3,4.25/7/h3}{
+  \node[sm,minimum width=0.65cm] (lf\c) at (\x,-0.9) {$\m$};
   \draw[->] (\p)--(lf\c);
 }
 \draw[decorate,decoration={brace,mirror,amplitude=5pt}] (-4.7,-1.35)--(4.7,-1.35);
 \node[font=\small,below] at (0,-1.5) {the frontier: small leaves (gray, mass at most $M/2^\tau=8$) and one compact leaf (green)};
 \end{tikzpicture}
-\caption{A division with $M=64$ and $\tau=3$, with made-up masses. The
-numbers are the masses of the padded pieces, so the children of a node
-can sum to more than the node. The middle piece of the heavy outcome is
+\caption{A division with $M=64$ and $\tau=3$, with made-up masses
+that show the shape of the tree but ignore the bounds on the masses of
+pads and skins. The numbers are the masses of the padded pieces, so the
+children of a node cover it and can sum to more than the node. The middle piece of the heavy outcome is
 a leaf although it is larger than $M/2^\tau$.}
 \label{fig:division}
 \end{figure}
@@ -3201,20 +3300,27 @@ The division uses the \emph{division grid} $(0,D,\gdiv,\Ndiv)$ and the
    \Ndiv=\lfloor384L/b\rfloor.
 \]
 Then $\gdiv\Hdiv=384L$ and $\Hdiv\le\Ndiv$ since $b\le\gdiv$.
+\begin{lemma}[Blocks of a division search]
+\label[lemma]{lem:divblocks}
+Every search of a division accepts a block or declares its side heavy
+within $\Ndiv$ blocks.
+\end{lemma}
+\begin{proof}
 The narrower width than in \cref{lem:smallgrid} needs a slightly
-larger threshold in the same argument. Put $x=2^b$ and
-$h^*=16x^7=2^{7b+4}$. While $z\,2^{h^*}<\mu$, a rejected block
-has $z-a>a\,h^*\gdiv/(12L)>a x$. After at most
-$1+\lfloor L/b\rfloor$ blocks either the decision is made or the
-ball has mass at least $\mu/2^{h^*}$. By \cref{lem:phases} we
-therefore need at most
+larger threshold in the same argument. Put $h^*=2^{7b+4}$. While
+$z\,2^{h^*}<\mu$, a rejected block has
+$z-a>a\,h^*\gdiv/(12L)>a\,2^b$. After at most $1+\lfloor L/b\rfloor$
+blocks either the decision is made or a block starts with mass at
+least $\mu/2^{h^*}$. From that block on, \cref{lem:phases} applies, so
+we need at most
 \[
-  1+\lfloor L/b\rfloor+16x^7+(7b+4)\lfloor12L/\gdiv\rfloor
+  1+\lfloor L/b\rfloor+2^{7b+4}+(7b+4)\lfloor12L/\gdiv\rfloor
 \]
 blocks in all. Multiply by $b$. The first two terms together give
 at most $2L$, the third at most $16L$, and the last at most $132L$
-since $b(7b+4)\le11x^2$. Thus $\Ndiv$ suffices, also when $h^*>L$
-and the first regime is empty.
+since $b(7b+4)\le11\cdot4^b$. Thus $\Ndiv$ suffices, also when
+$h^*>L$ and the first regime is empty.
+\end{proof}
 
 A leaf $Z$ is \emph{small} if $\vol(Z)\le M/2^\tau$ and \emph{compact}
 otherwise. Every compact leaf is a middle piece, so it has a halved
@@ -3241,13 +3347,14 @@ At a node $(Q,Q^\circ)$ the exact parts of the local split partition $Q$, so
 their intersections with $Q^\circ$ partition $Q^\circ$. A vertex that is
 duplicated in a skin can therefore occur in several pieces and still has
 a unique exact leaf. This is~(1). Claims (2) to (4) hold for one local
-split by \cref{lem:localsplit}, with $N'=\Ndiv$, and compose down the
-tree: a padded refinement of a piece of a padded refinement is one, the
+split by \cref{lem:localsplit}, with $N'=\Ndiv$, since every search
+decides within $\Ndiv$ blocks (\cref{lem:divblocks}), and compose down
+the tree: a padded refinement of a piece of a padded refinement is one, the
 node sets $Q^\circ$ with the heights restricted to them form a cut tree,
 and conservation telescopes. For~(5), a child that is not a middle piece
-has at most $7/8$ of the mass of its node, and $(8/7)^6>2$, so after
-$6\tau$ levels every piece that is still being divided has mass at most
-$M/2^\tau$. A compact leaf is a middle piece, and by
+has at most $7/8$ of the mass of its node, and $(8/7)^6>2$, so every
+piece at depth $6\tau$ that is not a middle piece has mass at most
+$M/2^\tau$ and is therefore a leaf. A compact leaf is a middle piece, and by
 \cref{lem:localsplit}(4) any two of its vertices are joined by a walk
 through the center of positive length at most $4D+4D$. With exact
 searches the bound is $4D$.
@@ -3278,9 +3385,10 @@ single half-width $\eta_{\mathrm{div}}$.
 The merges scan the peels of all levels, so their cost depends on how
 much the skins and peels of all $O(\tau)$ levels weigh together.
 Measure them against the credit of the leaves. Let $\Psi_{\sres}$ be
-the credit of the leaves of the division relative to the call
-$(M,\Delta)$ (in \cref{sec:cost}, of whichever pieces replace the final
-remainder), let $\MA=\vol(A)$, let $X_{\sres}$ be the mass of the
+the credit, relative to the call $(M,\Delta)$, of the children that
+come from $A$: here the leaves of the division, and in
+\cref{sec:cost} also the three pieces of a heavy ending
+(\cref{sec:ending}) when they replace it. Let $\MA=\vol(A)$, let $X_{\sres}$ be the mass of the
 padded leaves minus $\MA$, and let $Y_{\sres}$ be the mass of the exact
 peels, counting overlapping copies separately.
 
@@ -3487,22 +3595,23 @@ fact in our setting.
 Keep one list of records per key, as before, and a clock that holds the
 current key. What a queue has to do is to move the clock to the next
 non-empty list. With aligned labels this takes a constant number of
-steps (\cref{fig:alignedqueue}). For a key $q\ge1$ write $\low(q)$ for
-its lowest set bit, the largest power of two that divides $q$. A record
-that is inserted while the clock is at $t$, over an edge of length
-$\omega$, has the key $q=t\oplus\omega$. This key is a multiple of
-$\grain(\omega)$, so $\low(q)\ge\grain(\omega)$, and
-$q\le t+\omega<t+4\grain(\omega)$ by the choice of the grain. Hence,
-if $q\ge1$,
+steps (\cref{fig:alignedqueue}). For a key $r'\ge1$ write $\low(r')$
+for its lowest set bit, the largest power of two that divides $r'$. A
+record that is inserted while the clock is at $r$, over an edge of
+length $\omega$, has the key $r'=r\oplus\omega$. This key is a multiple
+of $\grain(\omega)$, so $\low(r')\ge\grain(\omega)$, and
+$r'\le r+\omega<r+4\grain(\omega)$ by the choice of the grain. Hence,
+if $r'\ge1$,
 \begin{equation}
 \label{eq:window}
-   0\;\le\;q-t\;<\;4\low(q)
+   0\;\le\;r'-r\;<\;4\low(r')
 \end{equation}
 when the record is inserted, and this stays true while the clock
-advances towards $q$. One machine word holds the bits $\low(q)$ of all
-waiting keys. Its lowest bit $a$ divides every waiting key, and a
-waiting key with the low bit $a$ is less than $4a$ ahead of the clock,
-so the next non-empty list is at one of the next four multiples of $a$.
+advances towards $r'$. One machine word holds the bits $\low(r')$ of
+all waiting keys. Its lowest bit $2^i$ divides every waiting key, and a
+waiting key with the low bit $2^i$ is less than $4\cdot2^i$ ahead of
+the clock, so the next non-empty list is at one of the next four
+multiples of $2^i$.
 
 \begin{figure}[!ht]
 \centering
@@ -3531,7 +3640,7 @@ in the word & $0$ & $0$ & $\mathbf1$ & $\mathbf1$ & $\mathbf1$
 \end{tikzpicture}
 \caption{The queue of an aligned search. Each box is a waiting record,
 marked with the lowest set bit of its key. One machine word holds these
-bits. Every waiting key $q$ is less than $4\low(q)$ ahead of the clock,
+bits. Every waiting key $r'$ is less than $4\low(r')$ ahead of the clock,
 so the next key is among four multiples of the lowest bit of the word.}
 \label{fig:alignedqueue}
 \end{figure}
@@ -3547,52 +3656,55 @@ position of a bit.
 \end{lemma}
 \begin{proof}
 Let the radius of the search be at most $n'$. Besides the lists and the
-clock, keep a word $\alpha$ that holds the bits $\low(q)$ of the keys
-$q\ge1$ whose lists are non-empty. At the start of every search the
-clock is zero and $\alpha=0$. The lowest set bit of a word $x\ge1$ is
-$x$ \emph{and} $-x$ in two's complement: one negation and one bitwise
-\emph{and}.
+clock, keep a word $\mathit{lowbits}$ that holds the bits $\low(r')$ of
+the keys $r'\ge1$ whose lists are non-empty. At the start of every
+search the clock is zero and $\mathit{lowbits}=0$. The lowest set bit of
+a nonzero word is the word \emph{and} its negation in two's complement:
+one negation and one bitwise \emph{and}.
 
 \emph{Insertion.} The seeds go to the list at zero when the search
-starts. A proposal from the clock $t$ over an edge of length $\omega$
-has the key $q=t\oplus\omega\ge t$ by~\eqref{eq:alignedstep}. If $q$
+starts. A proposal from the clock $r$ over an edge of length $\omega$
+has the key $r'=r\oplus\omega\ge r$ by~\eqref{eq:alignedstep}. If $r'$
 exceeds the radius, drop it. Otherwise put the record in the list of
-$q$ and, if $q\ge1$, set the bit $\low(q)$ in $\alpha$. The key
+$r'$ and, if $r'\ge1$, set the bit $\low(r')$ in $\mathit{lowbits}$. The key
 satisfies~\eqref{eq:window}, as shown above. The clock moves only
 during an extraction, which passes no waiting key, as shown next, and
 every new key is at least the clock. So, by induction over the
-operations, \eqref{eq:window} holds for every waiting key $q\ge1$
+operations, \eqref{eq:window} holds for every waiting key $r'\ge1$
 whenever an operation begins.
 
 \emph{Extraction.} If the list at the clock is non-empty, take a record
-from it. Otherwise, if $\alpha=0$, the queue is empty, because the key
-zero can hold records only while the clock is zero. Otherwise let $a$ be
-the lowest set bit of $\alpha$. Every waiting key has a low bit of at
-least $a$, so it is a multiple of $a$, and some waiting key $q$ has
-$\low(q)=a$, so $q<t+4a$ by~\eqref{eq:window}. Round the clock down to a
-multiple $t'$ of $a$, which is more than $t-a$, and advance it by $a$
+from it. Otherwise, if $\mathit{lowbits}=0$, the queue is empty,
+because the key zero can hold records only while the clock is zero.
+Otherwise let $2^i$ be the lowest set bit of $\mathit{lowbits}$. Every
+waiting key has a low bit of at least $2^i$, so it is a multiple of
+$2^i$, and some waiting key $r'$ has $\low(r')=2^i$, so
+$r'<r+4\cdot2^i$ by~\eqref{eq:window}. Round the clock down to a
+multiple of $2^i$, which is more than $r-2^i$, and advance it by $2^i$
 until the list at the clock is non-empty. No waiting key is passed, and
-since $q<t'+5a$ the clock reaches $q$, or a smaller key, within four
-advances.
+since $r'$ is less than the rounded clock plus $5\cdot2^i$, the clock
+reaches $r'$, or a smaller key, within four advances.
 
 \emph{Keeping the word exact.} When a record is taken and the list at
-its key $q\ge1$ becomes empty, the clock is at $q$. By~\eqref{eq:window}
-any other waiting key with the low bit $a=\low(q)$ is an odd multiple
-of $a$ in the open interval from $q$ to $q+4a$, that is, $q+2a$. Clear
-the bit $a$ in $\alpha$ unless $q+2a$ is within the radius and its list
-is non-empty. So every insertion and every extraction takes a constant
+its key $r'\ge1$ becomes empty, the clock is at $r'$.
+By~\eqref{eq:window} any other waiting key with the low bit
+$2^i=\low(r')$ is an odd multiple of $2^i$ in the open interval from
+$r'$ to $r'+4\cdot2^i$, that is, $r'+2^{i+1}$. Clear the bit $2^i$ in
+$\mathit{lowbits}$ unless $r'+2^{i+1}$ is within the radius and its
+list is non-empty. So every insertion and every extraction takes a constant
 number of steps in the worst case.
 
 \emph{Interruption and reuse.} When a search stops early, extract the
 remaining records as above, at $O(1)$ each, and reset the clock to zero.
-Then $\alpha=0$ again. Nothing proportional to $n'$ is done per search.
+Then $\mathit{lowbits}=0$ again. Nothing proportional to $n'$ is done
+per search.
 
 \emph{Grains.} An edge whose length exceeds twice the distance from the
 clock to the radius is dropped before its grain is needed,
 by~\eqref{eq:alignedstep}. So grains are needed for lengths up to
 $2n'$. Tabulate them once, by $\grain(\omega)=1$ for $\omega\le3$ and
 $\grain(\omega)=2\grain(\lfloor\omega/2\rfloor)$ for $\omega\ge4$. The
-lists and the table take $O(n')$ words, and $\alpha<2(n'+1)$. Record
+lists and the table take $O(n')$ words, and $\mathit{lowbits}<2(n'+1)$. Record
 slots are reserved as in \cref{lem:queue}.
 \end{proof}
 
@@ -3606,16 +3718,18 @@ Isabelle-LLVM (\cref{sec:llvm}).
 \subsection{What a division costs}
 \label{sec:divcost}
 
-Every merge of a call uses the limit $\lceil2\Delta/\text{width}\rceil$
-of \cref{thm:chain}. Since $D=\lfloor\Delta/32\rfloor$, we have
+Every merge of a call uses the limit of \cref{thm:chain}:
+$\lceil2\Delta/t\rceil$ for a padded cover and $\lceil2\Delta/(\eta+1)\rceil$
+for a peel width $\eta$. Since $D=\lfloor\Delta/32\rfloor$, we have
 $\Delta\le64D$ when $D\ge1$, and therefore, for a grid with $k=4\gamma N$
 shells and a half-width $\eta(\gamma')$,
 \begin{equation}
 \label{eq:roundbounds}
   \Bigl\lceil\frac{2\Delta}{1+\lfloor D/k\rfloor}\Bigr\rceil\le512\,\gamma N
   \qquad\text{and}\qquad
-  \Bigl\lceil\frac{2\Delta}{1+\eta(\gamma')}\Bigr\rceil\le512\,\gamma N/\gamma' .
+  \Bigl\lceil\frac{2\Delta}{1+\eta(\gamma')}\Bigr\rceil\le512\,\gamma N/\gamma' ,
 \end{equation}
+the second for $\gamma'$ dividing $\gamma$.
 For $D=0$ both limits are $2\Delta<64$. We write $\qdiv$ for the queue
 cost per record of an aligned search: $\qdiv=O(1)$
 (\cref{lem:alignedqueue}).
@@ -3645,8 +3759,9 @@ also gives
 This bound uses no credit from future recursive calls. We may thus
 discard the entire division and still pay for every search. Keeping
 the exact parts and clipping the peels requires a constant number of
-membership tests per occurrence. Empty rows cost constant time per
-cut, and every light step removes a center.
+membership tests per occurrence. Each cut adds a constant amount of
+work even when its lists are empty, and every light step removes a
+center.
 
 \emph{The chain.} Its first merge runs on the union of the exact peels.
 Its pieces are the padded leaves restricted to this union: one copy of
@@ -3666,8 +3781,11 @@ merge, with $O(\gdiv\Ndiv)$ rounds, costs no more than the second.
 Two terms decide the depth. With $\qdiv=O(1)$ the searches cost
 $O(\tau+\gdiv)$ per unit of mass of the call. If every leaf loses
 $\tau$ bits, then $\MA\le\Psi_{\sres}/\tau$ and the last merge
-costs $O(L/(b\tau))$ per credit. The terms balance at
-$\tau=\Theta(\sqrt{L/b})$ (\cref{fig:balance}), where $\gdiv=O(\tau)$.
+costs $O(L/(b\tau))$ per credit. The credit of a call is only
+guaranteed to be at least an eighth of its mass (\cref{lem:pricing}),
+so in the worst case the searches cost $O(\tau)$ per credit as well.
+The terms balance at $\tau=\Theta(\sqrt{L/b})$ (\cref{fig:balance}),
+where $\gdiv=O(\tau)$.
 Compact leaves can earn much less, and the next section shows how
 a call keeps them from spoiling this balance.
 
@@ -3690,7 +3808,7 @@ in the proofs and in the bill of \cref{sec:cost}.
 \begin{tabular}{@{}ll@{}}
 \Divide & divide the set $A$, initially the whole region, as in \cref{sec:division}\\
 \Decide & check whether the compact leaves can be afforded\\
-\Batch & if not, remove them with a batch of wide cuts and divide again\\
+\Batch & if not, carve them out with a batch of wide cuts and divide again\\
 \Solve & solve the pieces of the final division and the wide pads recursively\\
 \Mergeph & merge with two chains: one for the division, one for the wide cuts
 \end{tabular}
@@ -3744,8 +3862,8 @@ $\tau$ units of credit per unit of mass. The tolerance rule makes sure
 that there is enough of them.
 
 A compact leaf, in contrast, has only halved its diameter parameter,
-which earns a constant amount of credit per unit of mass, and the merge
-on $A$ scans it all the same.
+which may earn as little as $1/8$ unit of credit per unit of mass,
+and the merge on $A$ scans it all the same.
 Whether this can be afforded depends on how much of $A$ the compact
 leaves \emph{own}, that is, on the mass of their exact parts. A compact
 leaf $Z$ is \emph{fat} if its exact part holds more than half its mass,
@@ -3789,7 +3907,7 @@ the two cases of the rule.
 \node[font=\footnotesize] at (4.9,0.35) {fat: $60\%$};
 \draw[densely dashed,DarkRed,thick] (3.5,-0.12)--(3.5,0.82);
 \node[font=\footnotesize,text=DarkRed,above] at (3.5,0.78) {half};
-\node[font=\footnotesize,anchor=west,align=left] at (0,-0.55) {Wide cuts around the fat leaves remove at least\\ half of their exact mass: more than $30\%$ of $A$.};
+\node[font=\footnotesize,anchor=west,align=left] at (0,-0.55) {Wide cuts around the fat leaves remove at least\\ half of their exact mass: at least $30\%$ of $A$.};
 \end{scope}
 \end{tikzpicture}
 \caption{The tolerance rule~\eqref{eq:tolerate}, drawn by the share of
@@ -4149,29 +4267,29 @@ seeds.}
 \label{fig:middle}
 \end{figure}
 
-\begin{lemma}[Cost of a heavy ending]
+\begin{lemma}[The chain of a heavy ending]
 \label[lemma]{lem:endcost}
 On restricted costs under the call invariant, the three merges of
 a heavy ending, given feasible potentials on its three pieces, return
 a feasible potential on $R$. On any costs they take $O(L^{3/8}M)$ time.
 \end{lemma}
 \begin{proof}
-Write $G=\gend$, $g=\gin$, $H=\Hend$ and $\mu=\vol(R)$. As in
-\cref{lem:localsplit}, \cref{lem:thin} gives a padded refinement
-with crossing cost $1+\lfloor D/(4GH)\rfloor$ and a cut tree with
-the two indicated peel widths. Thus \cref{thm:chain} applies.
-The two skins together weigh at most $\mu/(192L)$, the two outer
-peels at most $2\mu/H$, and the two inner peels at most
-$2\mu/(Hr)$, where $r=G/(2g)$. As in \cref{lem:widecost}, the pieces
-of each merge weigh at most the mass of its domain plus the copies
-from the preceding layer. The limits in~\eqref{eq:roundbounds} give
+Write $\mu=\vol(R)$. As in \cref{lem:localsplit}, \cref{lem:thin}
+gives a padded refinement with crossing cost
+$1+\lfloor D/(4\gend\Hend)\rfloor$ and a cut tree with the two
+indicated peel widths. Thus \cref{thm:chain} applies. The two skins
+together weigh at most $\mu/(192L)$, the two outer peels at most
+$2\mu/\Hend$, and the two inner peels at most
+$4\gin\mu/(\gend\Hend)$. As in \cref{lem:widecost}, the pieces of each
+merge weigh at most the mass of its domain plus the copies from the
+preceding layer. The limits in~\eqref{eq:roundbounds} give
 \begin{align*}
- &O\Bigl(GH\Bigl(\frac{\mu}{Hr}+\frac{\mu}{L}\Bigr)
-   +\frac{GH}{g}\Bigl(\frac{\mu}{H}+\frac{\mu}{Hr}\Bigr)
-   +H\Bigl(\mu+\frac{\mu}{H}\Bigr)\Bigr)\\
- &\hspace{2em}=O\bigl((g+G/g+H)\mu\bigr)=O(L^{3/8}M),
+ &O\Bigl(\gend\Hend\Bigl(\frac{\gin\mu}{\gend\Hend}+\frac{\mu}{L}\Bigr)
+   +\frac{\gend\Hend}{\gin}\Bigl(\frac{\mu}{\Hend}+\frac{\gin\mu}{\gend\Hend}\Bigr)
+   +\Hend\Bigl(\mu+\frac{\mu}{\Hend}\Bigr)\Bigr)\\
+ &\hspace{2em}=O\bigl((\gin+\gend/\gin+\Hend)\mu\bigr)=O(L^{3/8}M),
 \end{align*}
-since $GH=384L$ and $G/g=L^{1/4}$.
+since $\gend\Hend=384L$ and $\gend/\gin=L^{1/4}$.
 \end{proof}
 
 \subsection{The split of a call}
@@ -4180,7 +4298,8 @@ since $GH=384L$ and $G/g=L^{1/4}$.
 \Cref{alg:split} gives the procedure and \cref{fig:flow} its control
 flow. The split keeps a set $A\subseteq S$, initially $S$, and a list of
 wide cuts, initially empty. Each \emph{attempt} divides $A$ and then
-either finishes or shrinks $A$.
+either finishes or shrinks $A$. By \cref{lem:batchshrink} the last
+attempt always finishes.
 
 \begin{algorithm}[t]
 \caption{\proc{Split}$(S,\Delta)$ for a call of mass $M\ge2^{2\tau}$}
@@ -4239,17 +4358,18 @@ most $4M$ (\cref{lem:batchshrink}).}
 The children of the call are solved by \proc{Potential}: the pads of all
 wide cuts with parameter $\Delta$, and either the leaves of the accepted
 division, each with the parameter the division gave it, or the three
-pieces of the heavy ending. Discarded divisions leave no children.
+pieces of the heavy ending. Discarded divisions leave no children,
+and empty children are dropped.
 
 \paragraph{\Mergeph.}
 The plan has two chains in the sense of \cref{thm:chain}
 (\cref{fig:pieces}). The first computes prices on $A$: the division
 chain of \cref{sec:divchain}, or after a heavy ending the three merges of
 \cref{lem:endcost} on $R$. The second is the wide chain on $S$
-(\cref{sec:twopeels}). Every merge uses the limit
-$\lceil2\Delta/\text{width}\rceil$ that \cref{thm:chain} prescribes,
-squeezes its pieces first (\cref{lem:squeeze}), and is skipped if its
-domain is empty.
+(\cref{sec:twopeels}). If there are no wide cuts, then $A=S$, the
+wide chain is empty, and the call returns the prices on $A$. Every merge
+uses the limit that \cref{thm:chain} prescribes, squeezes its pieces
+first (\cref{lem:squeeze}), and is skipped if its domain is empty.
 
 \begin{figure}[!ht]
 \centering
@@ -4279,11 +4399,11 @@ merges of each chain supply the prices of the peels.}
 \end{figure}
 
 \paragraph{Small calls.}
-A call of mass $\mu<2^{2\tau}$, and every call below it, splits by a
+A call of mass $M<2^{2\tau}$, and every call below it, splits by a
 \emph{division of depth one} in place of \cref{alg:split}: one division
 of $S$ with $D=\lfloor\Delta/32\rfloor$ on the division grid and the
 thin grid, with the leaf rule
-$\vol(Q)\le\mu/2$ in place of $\vol(Q)\le M/2^\tau$, merged at once by
+$\vol(Q)\le M/2$ in place of $\vol(Q)\le M/2^\tau$, merged at once by
 the division chain. It keeps every compact leaf and makes no wide cuts.
 Every leaf has at most half the mass of $S$ or is a middle piece with
 the halved parameter, and \cref{lem:division,lem:lightmass,lem:divchain,lem:divcost}
@@ -4334,8 +4454,10 @@ use two peels. The local grids use one and suffice for small calls.}
 \label{tab:params}
 \end{table}
 
-The choices satisfy a few relations, which are all that the analysis
-uses.
+The choices satisfy the following main relations. The analysis also
+uses $\gout\le L$, $4\gin\mid\gout=\gend$, $\Hdiv\le\Ndiv$,
+$b\gdiv\le L$, $\tau\ge2$ and the block count of
+\cref{lem:divblocks}.
 \begin{equation}
 \label{eq:relations}
 \begin{aligned}
@@ -4371,8 +4493,9 @@ holds.
 \begin{lemma}[The children of a call]
 \label[lemma]{lem:children}
 The children of a split conserve $\Phi(M,\Delta)$. Each has at most
-$7/8$ of the mass of $S$ or at most half its parameter. On restricted
-costs under the call invariant, each satisfies the call invariant.
+$7/8$ of the mass of $S$ or at most half its parameter. If $(S,\Delta)$
+satisfies the call invariant, so does every child. This uses only the
+positive parts of the costs.
 \end{lemma}
 \begin{proof}
 For a small call there are no wide cuts, and the claims are those of
@@ -4502,7 +4625,7 @@ union, listing the leaves in the order of the cut tree and squeezing
 (\cref{lem:squeeze}) take time linear in the mass of the pieces
 involved, and are covered by one round of the corresponding merge. An
 empty domain needs no merge, and a merge with round limit $\lambda$
-makes at most $\lambda+1$ rounds (\cref{lem:rounds}). The two trial
+makes at most $\lambda+1$ rounds (\cref{alg:potential}). The two trial
 passes of the call cost $O(M)$.
 
 \emph{Total.} By~\eqref{eq:relations}, $\gdiv\le\tau$,
@@ -4518,24 +4641,24 @@ Let a call of mass $M_0<2^{2\tau}$ have a parent of mass at least
 $2^{2\tau}$, or be the root. Its whole subtree costs $O(M_0\,\tau L/b)$.
 \end{lemma}
 \begin{proof}
-Every call of the subtree is small. A small call of mass $\mu$ that
-returns from its trial passes costs $O(\mu)$. One that splits costs
+Every call of the subtree is small. A small call of mass $M$ that
+returns from its trial passes costs $O(M)$. One that splits costs
 $O(L\Psi/b)$ outside its recursive calls, where $\Psi$ is the credit of
-its children. Its division has $A=S$ and $\MA=\mu$, and $\mu\le8\Psi$
+its children. Its division has $A=S$ and $\MA=M$, and $M\le8\Psi$
 by \cref{lem:pricing}, since the leaves cover $S$, conserve $\Phi$ and
 each has at most half the mass or half the parameter. By
 \cref{lem:divcost} with $1$ in place of $\tau$ and $\qdiv=O(1)$, its
-searches cost $O((1+\gdiv)\mu)$ and its chain costs
-$O((\sqrt L\,\Psi+L\mu)/b)$. Both are $O(L\Psi/b)$ since
+searches cost $O((1+\gdiv)M)$ and its chain costs
+$O((\sqrt L\,\Psi+LM)/b)$. Both are $O(L\Psi/b)$ since
 $b\gdiv\le L$. Preparation is covered by the searches and merges,
-and the trial passes cost $O(\mu)$.
+and the trial passes cost $O(M)$.
 After capping, the subtree root has parameter at most $4|S|\le4M_0$.
 Its spendable potential is at most
 $F(M_0,4M_0)=O(M_0(1+\lg M_0))=O(M_0\tau)$ when $M_0>0$.
 The telescoping argument of \cref{cor:tree} bounds the credits of
 the subtree by $O(M_0\tau)$ and the mass of its leaves by $O(M_0)$.
-This gives the claim. Empty pieces need only a marker in the parent's
-list, paid for when writing the cut.
+This gives the claim. Noting that a piece is empty takes constant
+time, paid for when writing the cut.
 \end{proof}
 
 \begin{theorem}[Mikan]
@@ -4561,8 +4684,8 @@ By \cref{lem:children} the children of each internal node conserve
 $\Phi$. By \cref{lem:bill} a splitting call spends $O(\tau)$ per
 unit of credit of its children, including small children, and a
 call that returns from its trial passes spends $O(1)$ per unit of
-mass. By \cref{lem:pricing} the credits sum to $O(VL)$, so the
-large calls cost $O(VL\tau)$ in all.
+mass. By the telescoping of \cref{cor:tree} the credits sum to
+$O(VL)$, so the large calls cost $O(VL\tau)$ in all.
 
 The first small calls, including the root if small, form an antichain.
 Their masses sum to at most $\Phi(V,4n')\le\tfrac{143}{128}V$.
@@ -4570,7 +4693,7 @@ Their subtrees thus cost $O(V\tau L/b)$ by \cref{lem:smallcalls}.
 This proves the correction bound $O(VL^{3/2}/\sqrt b)$.
 
 If $m=0$ the answer is written in $O(n)$ time. Otherwise
-$V\le3m'+1=O(m)$ and $\bits(V)=O(\log n)$ since the compact graph has
+$V\le3m'+1=O(m)$ and $\bits(V)=O(\log n)$ since the reduced graph has
 at most $n^2$ edges. Hence $L=O(\log n)$. The function
 $x^{3/2}/\sqrt{\lg x}$ increases for $x\ge2$, so even when the
 reachable part is small we have
@@ -4632,7 +4755,7 @@ edges. The C++ solver reads the labels of the first failed call. This
 takes linear extra time and can also give a path from the source. The
 verified LLVM solver uses only the interface of a correction. Its
 second pass finds a cycle of \emph{minimum mean}, without knowing which
-call failed. Both procedures start from the compact graph. A retained
+call failed. Both procedures start from the reduced graph. A retained
 edge has a representative in the input, and replacing parallel edges
 by the cheapest one preserves reachability and can only lower the
 weight of a walk of a given length.
@@ -4667,7 +4790,7 @@ label. Its prefix gives a candidate at $u$ in the same projection, and
 the offsets cancel. A walk with no edges cannot improve the initial
 key of a copy.
 
-Stop on reaching zero or repeating a vertex. In the latter case the
+Stop at a vertex whose label is zero, or on repeating a vertex. In the latter case the
 repeated part gives a simple cycle of cost at most zero. In the former
 case, reading the edges forward gives a simple path $P$ of cost at most
 the final label at the starting vertex, hence $c(P)<0$. A simple path
@@ -4687,12 +4810,13 @@ crossing argument of \cref{lem:rounds} gives
 \]
 The alternative $2(|S|-1)\le\Delta$ is impossible. The diameter
 alternative therefore gives a return walk of positive length at most
-$\Delta<|P|$. These geometric properties still hold at a failure.
+$\Delta<|P|$. These geometric properties still hold at a failure,
+by \cref{lem:children}.
 The cuts, padding and diameters use only $\pos c$, and the earlier
 pieces returned feasible prices.
 
 In either path case find a return path by Dial's algorithm on $\pos c$
-in the \emph{whole} compact graph, stopping at distance $|P|$. The
+in the \emph{whole} reduced graph, stopping at distance $|P|$. The
 resulting closed walk costs less than its edge count. Erase simple
 cycles from it with a stack recording the position of each live vertex.
 At least one erased cycle $C$ satisfies $c(C)<|C|$. This also holds
@@ -4723,62 +4847,63 @@ among all reachable non-empty closed walks can be returned in the
 time and word size of \cref{thm:main}.
 \end{theorem}
 \begin{proof}
-Write $N=n'$, $a=2+3\bits(N)$, $B=2^a>3N^3$ and
-$J_*=\bits(\max(1,W_-))+a$. At level $j$ put
+Write $\Lambda=2^{2+3\bits(n')}>3(n')^3$ and
+$J_*=\bits(\max(1,W_-))+2+3\bits(n')$. At level $j$ put
 \[
- q_j(e)=\left\lfloor B w(e)/2^j\right\rfloor,\qquad
- r(u,v)=q_j(u,v)+h+p(u)-p(v).
+ w_j(e)=\left\lfloor \Lambda w(e)/2^j\right\rfloor,\qquad
+ \hat c(u,v)=w_j(u,v)+\psi+p(u)-p(v).
 \]
-Start at $J_*$ with $p=0$ and $h=2$. Every $q_{J_*}$ is at least $-1$.
-At the end of each level maintain the following two properties.
+Start at $J_*$ with $p=0$ and $\psi=2$. Every $w_{J_*}(e)$ is at least
+$-1$. At the end of each level maintain the following two properties.
 \begin{enumerate}
-\item $h\ge0$ and $r\ge0$ on all edges.
-\item Either $h\le2$ or some simple cycle has mean under $r$ less
-  than three.
+\item $\psi\ge0$ and $\hat c\ge0$ on all edges.
+\item Either $\psi\le2$ or some simple cycle has mean under $\hat c$
+  less than three.
 \end{enumerate}
 
-To move down one level, double $h$ and $p$. The new $r$ is twice the
-old $r$ plus a bit in $\{0,1\}$ on each edge. Now make two attempts,
-skipping an attempt if $h\le2$. Call \proc{Potential} on all vertices
-with parameter $4N$ and costs
+To move down one level, double $\psi$ and $p$. The new $\hat c$ is twice
+the old $\hat c$ plus a bit in $\{0,1\}$ on each edge. Now make two
+attempts, skipping an attempt if $\psi\le2$. Call \proc{Potential} on
+all vertices with parameter $4n'$ and costs
 \[
-                 c(e)=\min(4N+4,r(e)-2).
+                 c(e)=\min(4n'+4,\hat c(e)-2).
 \]
-On success add the returned potential to $p$ and decrease $h$ by two.
-On failure keep both unchanged and treat the failure as the result of
-this probe only.
+On success add the returned potential to $p$ and decrease $\psi$ by
+two. On failure keep both unchanged and treat the failure as the
+result of this probe only.
 
-The first property is preserved by feasibility and $c\le r-2$. For the
-second, a failed attempt implies by \cref{thm:never} that $c$ is not
-restricted, since $c\ge-2$. Splitting a violating closed walk into
+The first property is preserved by feasibility and $c\le\hat c-2$. For
+the second, a failed attempt implies by \cref{thm:never} that $c$ is
+not restricted, since $c\ge-2$. Splitting a violating closed walk into
 simple cycles gives one with $c(C)<|C|$. It uses no capped edge by the
-cap estimate in \cref{lem:restricted}, so its mean under $r$ is below
-three. A later success only lowers that mean. If both attempts succeed,
-a cycle previously below three was below seven after doubling and is
-again below three. If instead the old $h$ was at most two, one success
-already restores $h\le2$.
+cap estimate in \cref{lem:restricted}, so its mean under $\hat c$ is
+below three. A later success only lowers that mean. If both attempts
+succeed, a cycle previously below three was below seven after doubling
+and is again below three. If instead the old $\psi$ was at most two,
+one success already restores $\psi\le2$.
 
-At level zero, sum $r\ge0$ around any simple negative cycle. Its
-integer weight is at most $-1$, so $hN\ge B$ and $h>3N$. The second
-property now supplies a cycle of total reduced cost less than $3N$.
-Consequently the edges with $r(e)<3N$ contain a cycle. Find a simple
-one by depth-first search, taking the stack segment closed by a back
-edge. The test is equivalent to $c(e)<3N-2$, so capped costs suffice.
-Every cycle found this way has mean in
+At level zero, sum $\hat c\ge0$ around any simple negative cycle. Its
+integer weight is at most $-1$, so $\psi n'\ge\Lambda$ and
+$\psi>3n'$. The second property now supplies a cycle of total reduced
+cost less than $3n'$. Consequently the edges with $\hat c(e)<3n'$
+contain a cycle. Find a simple one by depth-first search, taking the
+stack segment closed by a back edge. The test is equivalent to
+$c(e)<3n'-2$, so capped costs suffice. Every cycle found this way has
+mean in
 \[
-             \left[-\frac hB,\ \frac{3N-h}{B}\right).
+             \left[-\frac{\psi}{\Lambda},\ \frac{3n'-\psi}{\Lambda}\right).
 \]
 The lower bound holds for every cycle. The interval is negative and
-has length $3N/B<1/N^2$. Distinct means of simple cycles differ by at
-least $1/N^2$, by cross multiplication. Hence the cycle found has
+has length $3n'/\Lambda<1/(n')^2$. Distinct means of simple cycles
+differ by at least $1/(n')^2$, by cross multiplication. Hence the cycle found has
 minimum mean. Every closed walk splits into simple cycles and its mean
 is a weighted average of their means. Restoring the original edges
 preserves the optimum by the observation at the start of this subsection.
 
 There are $O(\log(nW))$ levels. Each has at most two ordinary
 corrections on costs at least $-2$, plus linear work. Each successful
-attempt adds prices of magnitude at most $2N$. Doubling gives
-$h=O(2^{J_*})$ and $|p(v)|=O(N2^{J_*})$, with $2^{J_*}=O(N^3W)$.
+attempt adds prices of magnitude at most $2n'$. Doubling gives
+$\psi=O(2^{J_*})$ and $|p(v)|=O(n'2^{J_*})$, with $2^{J_*}=O((n')^3W)$.
 Thus the time and word bounds follow from \cref{thm:main}.
 \end{proof}
 
@@ -4793,9 +4918,14 @@ adding $O(m)$ edges after an $O(n+m)$ scan.
 \section{A machine-checked proof}
 \label{sec:verification}
 
-We describe the development at commit \texttt{cbbea5b3e77b} of the
-repository. \Cref{app:spec} prints the specification and the principal
-statements directly from the Isabelle theories. We distinguish a
+We describe the proof development at commit \texttt{f8ad127c63db} of
+the repository, and the native export of \cref{sec:implementation} at
+commit \texttt{1035e5b10bc5}. \Cref{app:spec} prints the specification
+and the principal statements directly from the Isabelle theories. A
+reader interested only in what is verified can read
+\cref{sec:levels,sec:spec}, the table of \cref{sec:llvm} and
+\cref{sec:gap}. \Cref{sec:formalcorrect,sec:formalcharge} relate the formal statements
+to the arguments of \cref{sec:onecut,sec:division,sec:call,sec:cost}. We distinguish a
 \emph{credit} of recursive progress (\cref{lem:pricing}) from an
 \emph{instruction credit} in the cost semantics.
 
@@ -4890,7 +5020,9 @@ Isabelle constant & Meaning\\
 \bottomrule
 \end{tabular}
 \end{minipage}
-\caption{The whole specification, \isa{spec/SSSP\_Spec.thy}.}
+\caption{The whole specification, \isa{spec/SSSP\_Spec.thy}, in
+words. Its definition \isa{correct\_distance\_label} is folded into the
+last row.}
 \label{fig:spec}
 \end{figure}
 
@@ -4927,7 +5059,7 @@ the empty walk is excluded. The predicate \isa{minimum\_cycle\_mean}
 compares $C$ by cross multiplication to every reachable closed walk.
 The proof uses the simple cycle found in the critical rows, then maps
 indices back to the original names. The reverse comparison projects
-any input walk to the compact graph without changing the number of
+any input walk to the reduced graph without changing the number of
 edges (\isa{mean\_project}). In the other cases the witness array
 has length zero.
 
@@ -4958,7 +5090,7 @@ vector is feasible, and on restricted costs a vector is returned.}
 
 The proof has to connect the tree used in the analysis to the
 function that computes the answer. Consider one correction on the
-compact graph. The function \isa{grid\_calls}
+reduced graph. The function \isa{grid\_calls}
 builds the tree with fuel $1+V+4n'$. At a region it takes the split that
 \isa{grid\_solve} computes there, lists the requested regions with
 their parameters, and recurses on this list with one unit of fuel less. Requests
@@ -4976,30 +5108,33 @@ a call is the sum of the charges in its subtree. By
 all requested regions. An implementation that exits early on failure
 spends less.
 
-For the explicit constants, write $r=\min(2^{4b},16\tau)$ for
-\isa{grid\_factor}. The depth satisfies
-$16b\tau^2\le L<64b\tau^2$ and $4\tau\le r\le16\tau$
+For the explicit constants, write $\operatorname{gf}=\min(2^{4b},16\tau)$
+for \isa{grid\_factor}. The depth satisfies
+$16b\tau^2\le L<64b\tau^2$ and $4\tau\le\operatorname{gf}\le16\tau$
 (\isa{nested\_balance}, \isa{rate\_bounds}). On an internal node
 the charge includes the trial, discarded divisions, searches and
 the actual lists of pieces in the merge chains.
 The theorem \isa{grid\_work\_bound} bounds it by
-$48\,000\,000\,r\Psi$. A large leaf costs $17$ times its mass and a
+$48\,000\,000\operatorname{gf}\Psi$. A large leaf costs $17$ times its mass and a
 small leaf is charged $7\cdot2^{25}\tau L$ times its mass. The theorem
 \isa{grid\_correction\_bill} bounds the sum by
 \[
-             H(V)=3(48\,000\,000+7\cdot2^{25})V r L .
+             \operatorname{bill}(V)=3(48\,000\,000+7\cdot2^{25})V\operatorname{gf} L .
 \]
 In particular these estimates use the shared local remainder and both
 layers at a heavy ending. The scales stop at the first failure, and
 there are none at the feasibility shortcut. Summed over the scales,
 the charges are at most
 \[
-       2^{56}\,m\,(\log^+n)^{3/2}\log^+(nW)/\sqrt{\log^+\log^+n},
+       2^{57}\,m\,(\log^+n)^{3/2}\log^+(nW)/\sqrt{\log^+\log^+n},
 \]
-where $\log^+$ is as in \cref{sec:intro-formal}. This estimate concerns
+where $\log^+$ is as in \cref{sec:intro-formal}. This combines
+\isa{grid\_input\_rate\_log}, at most $5\log^+(nW)$ scales
+(\isa{log\_rounds}) and $3m'+1\le4m$. This estimate concerns
 ordinary scaling. The witness loop has its own bound below.
 
-Two proofs differ in presentation from the arguments above. For the
+Two proofs differ in presentation from the arguments of
+\cref{sec:onecut,sec:division,sec:call}. For the
 existence of a cut with two light peels, \isa{nested\_middle} partitions
 the middle $2\gout$ shells into disjoint runs of $4\gin$ shells, whereas
 \cref{lem:goodcut} counts overlapping windows. The reader takes the
@@ -5011,11 +5146,20 @@ uses induction on a list of any number of peel widths.
 
 Isabelle-LLVM with Time~\cite{HaslbeckL22} equips a fragment of LLVM
 with a semantics and a refinement calculus
-\cite{Lammich19,HaslbeckL19,HaslbeckL21}. A budget is a vector of
-natural numbers indexed by instruction names. For a fixed vector $K_\bullet$,
-write $u(K_\bullet)$ for the sum of its entries. The proof establishes that
+\cite{Lammich19,HaslbeckL19,HaslbeckL21}. Programs are first written as
+abstract programs in the nondeterminism-and-resources monad NREST, whose
+specifications $\mathrm{SPECT}(\ldots)$ pair a postcondition with a
+cost bound. The tool Sepref refines such a program to LLVM code
+(theorems \isa{hn\_refine}), and the result is a triple of a separation
+logic (\isa{llvm\_htriple}) in which time is a resource: the
+precondition supplies credits, written $\$$, and every executed
+instruction consumes one. The logic is affine, so a postcondition may
+leave unreachable blocks and unused credits behind, written
+\texttt{GC}. A budget is a vector of natural numbers indexed by
+instruction names. For a fixed vector $\chi_\bullet$,
+write $\lVert\chi_\bullet\rVert $ for the sum of its entries. The proof establishes that
 the vectors have finite support. It bounds the cost componentwise, so
-a bound of $jK_\bullet$ permits at most $j\,u(K_\bullet)$ instruction credits. One
+a bound of $j\chi_\bullet$ permits at most $j\,\lVert\chi_\bullet\rVert $ instruction credits. One
 credit pays for an operation of the indicated kind. Allocating an
 array of $j$ elements costs $j$ allocation credits. Deallocation costs
 one. The vectors differ between subroutines. \Cref{tab:timed} gives
@@ -5029,32 +5173,32 @@ their sums in the same unit.
 Operation & Formal result & Instruction credits, at most\\
 \midrule
 Aligned insert, delete minimum &
-  \isa{waqpush\_spec}, \isa{waqpop\_cost} & $64u(K_{\rm veb})$, $42u(K_{\rm veb})$\\
-Aligned ball, budget $B$ & \isa{wvsball\_spec} & $210\,197(B+1)$\\
+  \isa{waqpush\_spec}, \isa{waqpop\_cost} & $64\lVert\chi_{\rm veb}\rVert $, $42\lVert\chi_{\rm veb}\rVert $\\
+Aligned ball, budget $B$ & \isa{wvsball\_spec} & $481(B+1)\lVert\chi_{\rm vs}\rVert $\\
 All attempts of a large split & \isa{wdriver\_closed} &
-  $80\,000\,000\,\tau M u(K_{\rm drv})$\\
+  $80\,000\,000\,\tau M \lVert\chi_{\rm drv}\rVert $\\
 Recursion on prepared rows & \isa{solver\_bound} &
-  $(10^9 H(V)+64)u(K_{\rm reg})$\\
+  $(10^9\operatorname{bill}(V)+64)\lVert\chi_{\rm reg}\rVert $\\
 Whole correction & \isa{correction\_bound} &
-  $(10^9 H(V)+100D_s+264)u(K_{\rm cor})$\\
+  $(10^9\operatorname{bill}(V)+100\operatorname{store}+264)\lVert\chi_{\rm cor}\rVert $\\
 Edge-list program, detection & \isa{entry\_bound}, \isa{public\_time\_log} &
-  $2^{91} \Gamma(n,m,W)u(K_{\rm ent})$\\
+  $2^{91} \Gamma(n,m,W)\lVert\chi_{\rm ent}\rVert $\\
 DFS on critical edges & \isa{find\_bound} &
-  $100(n'+m'+1)u(K_{\rm find})$\\
+  $100(n'+m'+1)\lVert\chi_{\rm find}\rVert $\\
 Full solver, minimum-mean cycle & \isa{witness\_ram\_llvm} &
-  $2^{95} \Gamma(n,m,W)u(K_{\rm cyc})$\\
+  $2^{95} \Gamma(n,m,W)\lVert\chi_{\rm cyc}\rVert $\\
 \bottomrule
 \end{tabular}
 \caption{Upper bounds in the timed semantics at commit
-\texttt{f8ad127c63db}. Each result but the last bounds an abstract
-program, and \isa{llvm\_costed\_refinement} carries the bound to its
-LLVM refinement. In order the vectors are
-\isa{Kveb}, $481$ copies of \isa{Kvs} applied to \isa{Kveb},
-\isa{Kdriver} applied to \isa{Kbuild\_division}, \isa{Kregion},
-\isa{Kcorrection}, \isa{Kentry}, \isa{Kfind} and \isa{Kcycle\_code}.
-Here $M$ is the call mass, $D_s$ is \isa{storage\_units} on the compact
-rows, bounded by $260(n'+m'+V+1)$, and $\Gamma$ is from
-\cref{sec:intro-formal}. Each inner result assumes the input layout
+\texttt{f8ad127c63db}. Each result bounds an abstract program in the
+refinement calculus. Their LLVM refinements compose by Sepref, and
+\isa{llvm\_costed\_refinement} turns the last into a triple. In order
+the vectors are \isa{Kveb}, \isa{Kvs} applied to \isa{Kveb} (by hand,
+$\lVert\chi_{\rm vs}\rVert =437$), \isa{Kdriver} applied to \isa{Kbuild\_division},
+\isa{Kregion}, \isa{Kcorrection}, \isa{Kentry}, \isa{Kfind} and
+\isa{Kcycle\_code}. Here $M$ is the call mass, $\operatorname{store}$
+is \isa{storage\_units} on the rows of the reduced graph, bounded by
+$260(n'+m'+V+1)$, and $\Gamma$ is from \cref{sec:intro-formal}. Each inner result assumes the input layout
 and capacity established by its caller.}
 \label{tab:timed}
 \end{table}
@@ -5073,13 +5217,13 @@ every division, the tolerance decisions and wide cuts, including the
 final accepted division or heavy ending.
 
 \paragraph{From the split to a recursive program.}
-The budget of a call with remaining charge $a$ is
-$10^9\lfloor a\rfloor+64$ copies of a fixed vector. In
+The budget of a call is $10^9$ times its remaining charge, rounded
+down, plus $64$, in copies of a fixed vector. In
 \isa{clock\_split}, the parent pays for its own work and the sum of
 the remaining charges of all children, replacing the allowance of a
-small leaf by its detailed bill. The inequality
-$\sum_i\lfloor a_i\rfloor\le\lfloor\sum_i a_i\rfloor$ for
-non-negative charges leaves room for the integer local work.
+small leaf by its detailed bill. For non-negative charges the sum of
+the rounded-down charges of the children is at most the rounded-down
+sum, which leaves room for the integer local work.
 The extra 64 for each request, even an empty one, is included in
 the hypothesis on local work in \isa{clock\_pay}.
 The timed split discharges it, and \isa{pay\_recursion} uses induction
@@ -5088,8 +5232,8 @@ for the proof. The program calls itself recursively. Its LLVM
 refinement is \isa{wregion\_hnr}. The root has enough fuel because
 mass plus incoming parameter decreases strictly down every branch.
 
-The theorem \isa{clock\_root} now bounds the recursive budget by
-$10^9 H(V)+64$. The theorem \isa{correction\_bound} starts with the
+By \isa{clock\_root} the recursive budget is at most
+$10^9\operatorname{bill}(V)+64$. The theorem \isa{correction\_bound} starts with the
 packed edge rows. It allocates the tables and work arrays, runs the
 recursive solver and releases its temporary storage. Its result is
 the status and potential of \isa{grid\_solve}, including on failure.
@@ -5121,10 +5265,10 @@ at its end, so no reachable cycle is negative. A correct answer is
 unique (\isa{correct\_unique}), so the early answer is the answer of
 the full search (\isa{entry\_checked}). A label is the weight of a walk
 of at most $4m$ edges, so in absolute value it is at most $4m$ times the
-largest absolute weight, and \isa{public\_max} adds room for it. The scan pays with the same vector $K_{\rm ent}$
+largest absolute weight, and \isa{public\_max} adds room for it. The scan pays with the same vector $\chi_{\rm ent}$
 as the rest of the program, at most $6n+210m+64$ copies
-(\isa{precheck\_time}), so $u(K_{\rm ent})$ and the bound
-$2^{91}\Gamma(n,m,W)u(K_{\rm ent})$ do not change. The scan always takes
+(\isa{entry\_checked}), so $\lVert\chi_{\rm ent}\rVert $ and the bound
+$2^{91}\Gamma(n,m,W)\lVert\chi_{\rm ent}\rVert $ do not change. The scan always takes
 time linear in $n+m$, and on inputs that need few passes it already
 gives the answer.
 
@@ -5136,15 +5280,24 @@ both arrays have length $n$. The mark at $v$ is set exactly when $v$
 is reachable, and then the signed label at $v$ is its distance.
 
 When the result tag indicates a negative cycle, \isa{wcycle\_entry}
-rebuilds the compact rows and runs \cref{thm:cycle}. The theorem
+rebuilds the rows of the reduced graph and runs \cref{thm:cycle}. The theorem
 \isa{threshold\_bound} prices the bit loop with its two probes per bit.
 The proof of \isa{find\_bound} bounds an iterative search using
 per-vertex cursors, marks and a stack. The resulting cycle is mapped
 to input triples while the table of original names is still live.
 The final pair \isa{witness\_ram\_llvm} and
 \isa{witness\_instruction\_bound} gives a separation-logic triple
-and a bound on the sum of the very same vector of credits. The triple
-preserves the input array and gives the caller the result arrays.
+and a bound on the sum of the very same vector of credits. Writing
+$\mathrm{in}$ for the assertion that the words $n,m,s$ and the array at
+$p$ represent the input and $\mathrm{out}(x,r)$ for the assertion that
+the returned value $r$ represents the answer $x$, the triple reads
+\[
+  \bigl\{\$\chi_{\rm wit}*\mathrm{in}\bigr\}\;
+  \texttt{wcycle\_entry\_impl}\ n\ m\ s\ p\;
+  \bigl\{\lambda r.\ \bigl(\exists x.\ \ulcorner\isa{witness\_contract}\ n\ E\ s\ x\urcorner*\mathrm{out}(x,r)\bigr)*\mathrm{in}\bigr\}.
+\]
+The triple preserves the input array and gives the caller the result
+arrays. Freedom from leaks is not part of it.
 In particular its precondition contains no potential, merge plan,
 precomputed logarithm table or recursion budget supplied by an oracle.
 
@@ -5156,18 +5309,18 @@ pointer. The counts and source are words, with $m$ set to the length of
 $E$. The theorem \isa{witness\_succeeds} gives a successful execution of
 \isa{wcycle\_entry\_impl} on precisely this state. Its hypothesis is the
 width condition below. The result includes the returned words and
-pointers, the final memory and the vector $K_{\rm run}$ of charges actually
+pointers, the final memory and the vector $\chi_{\rm run}$ of charges actually
 incurred. The final memory represents both the answer and the original
 edge list (\isa{witness\_storage}).
 
 There is a detail in obtaining the cost of this execution. The library
 attaches two credits to the input array for a branch and a pointer
-comparison, plus a free credit if the array is nonempty. Write $K_{\rm arr}$ for
-this vector and $K_{\rm wit}$ for \isa{witness\_credits}. The triple starts with
-$K_{\rm wit}+K_{\rm arr}$, so it immediately gives $K_{\rm run}\le K_{\rm wit}+K_{\rm arr}$. But the postcondition
-contains the same input array with the same $K_{\rm arr}$. Thus $K_{\rm run}+K_{\rm arr}\le K_{\rm wit}+K_{\rm arr}$
-and $K_{\rm run}\le K_{\rm wit}$ componentwise (\isa{preserved\_run}). In particular
-\isa{witness\_execution} bounds $u(K_{\rm run})$ by the last row of
+comparison, plus a free credit if the array is nonempty. Write $\chi_{\rm arr}$ for
+this vector and $\chi_{\rm wit}$ for \isa{witness\_credits}. The triple starts with
+$\chi_{\rm wit}+\chi_{\rm arr}$, so it immediately gives $\chi_{\rm run}\le \chi_{\rm wit}+\chi_{\rm arr}$. But the postcondition
+contains the same input array with the same $\chi_{\rm arr}$. Thus $\chi_{\rm run}+\chi_{\rm arr}\le \chi_{\rm wit}+\chi_{\rm arr}$
+and $\chi_{\rm run}\le \chi_{\rm wit}$ componentwise (\isa{preserved\_run}). In particular
+\isa{witness\_execution} bounds $\lVert\chi_{\rm run}\rVert $ by the last row of
 \cref{tab:timed}. To read the answer back, the lemma
 \isa{read\_storage} identifies the blocks of the final memory from
 the separation assertions. The theorem \isa{witness\_reply} then
@@ -5178,16 +5331,22 @@ applies the contract to the values read at the returned pointers.
 
 Let $\magn$ be the maximum of zero, every endpoint and every absolute
 weight in the input, including edges outside the reachable part. Put
-$\size=n+m+\magn+s+8$ (\isa{ram\_size}), and recall that $K_{\rm wit}$ is the vector
+$\size=n+m+\magn+s+8$ (\isa{ram\_size}), and recall that $\chi_{\rm wit}$ is the vector
 \isa{witness\_credits}. Fix a natural
 number $\zeta$, the room per word of input and per credit that a memory
-layout may need. The sum \isa{witness\_room} adds four numbers: the
+layout may need. In the address inequality below, $\zeta$ multiplies the
+input size plus the credits. The LLVM program needs no addresses and
+takes $\zeta=0$. The RAM program needs $257$ addresses per row, and
+$\zeta\ge2^{18}$ also bounds its step count and leaves room for its call
+frames. The sum \isa{witness\_room} adds four numbers: the
 envelope of the edge-list program, that of the prices in the cycle
-search, the address room $\zeta(\size+u(K_{\rm wit}))$ and $s$. The sufficient width
+search, the address room $\zeta(\size+\lVert\chi_{\rm wit}\rVert )$ and $s$. The sufficient width
 $\wwidth$ in \isa{witness\_ram\_llvm} has one bit more than this sum
-needs, for the sign. Polynomial majorants of the envelopes give
+needs, for the sign. For $\zeta>0$ the sum involves the credits, so it
+is easier to check the following bound, from polynomial majorants of
+the envelopes:
 \[
-        \wwidth\le204+9\bits(\size)+\bits((\zeta+1)(u(K_{\rm cyc})+1))
+        \wwidth\le204+9\bits(\size)+\bits((\zeta+1)(\lVert\chi_{\rm cyc}\rVert +1))
 \]
 (\isa{witness\_width\_poly}).
 Here the type parameter of the program is a word length $\wlen\ge\wwidth$.
@@ -5198,15 +5357,15 @@ are checked by the program. The width condition also covers their
 representation on invalid inputs.
 
 The theorem \isa{witness\_fits} proves that the numerical envelopes
-used by the two programs and $\zeta(\size+u(K_{\rm wit}))$ are strictly below $2^{\wlen-1}$.
+used by the two programs and $\zeta(\size+\lVert\chi_{\rm wit}\rVert )$ are strictly below $2^{\wlen-1}$.
 The arithmetic proofs in the refinements check the individual
 operations against their ranges, including shifts and signed rounding.
 For the address estimate the key step is the polynomial majorant
-\isa{witness\_polynomial}, which gives $u(K_{\rm wit})\le 2^{122}\size^4u(K_{\rm cyc})$. On a valid
+\isa{witness\_polynomial}, which gives $\lVert\chi_{\rm wit}\rVert \le 2^{122}\size^4\lVert\chi_{\rm cyc}\rVert $. On a valid
 input $s<n$ and $\magn\le\max(n,W_{\max})$. In particular the theorem
 \isa{witness\_width\_log} gives
 \[
-  \wwidth \le 240+\bits((\zeta+1)(u(K_{\rm cyc})+1))+
+  \wwidth \le 240+\bits((\zeta+1)(\lVert\chi_{\rm cyc}\rVert +1))+
                   9\log_2(n+m+W_{\max}+8).
 \]
 The constants in these two majorants allow simple polynomial
@@ -5214,15 +5373,15 @@ inequalities. They are quite conservative, and a fixed instance does
 better by evaluating the sum itself.
 
 \paragraph{A fixed instance.}
-The lemma \isa{cycle\_total} evaluates $u(K_{\rm cyc})=823\,294$ in Isabelle.
+The lemma \isa{cycle\_total} evaluates $\lVert\chi_{\rm cyc}\rVert =823\,294$ in Isabelle.
 The LLVM program needs no address allowance, so take $\zeta=0$. Let
 $\size<2^{32}$. Each term of the sum grows with $n$, $m$, $\magn$ and $s$, so
 it is at most its value with all four replaced by $2^{32}$. The largest
 term, about $2^{222}$, is the cube of the arithmetic envelope of a
 call, and the envelope of the prices in the cycle search is about
-$2^{171}$. The sum
-stays below $2^{255}$ (\isa{input32\_room}), hence $\wwidth\le256$
-(\isa{input32\_width\_bound}). The majorant above would give only
+$2^{171}$. We prove the round bound $2^{255}$ for the sum
+(\isa{input32\_room}), hence $\wwidth\le256$
+(\isa{input32\_width\_bound}), and use $256$ bits, four 64-bit limbs. The majorant above would give only
 $204+9\cdot32+20=512$. The theorem \isa{input32\_llvm} instantiates the
 triple at $256$ bits, and \isa{mikan\_library} restates
 \isa{mikan\_llvm} for this instance. The same argument cannot reach
@@ -5230,18 +5389,25 @@ $128$ bits: the price envelope of the cycle search,
 $256(n+1)^4(\magn+2)$, alone exceeds $2^{127}$ on some inputs of the class.
 On every input of the class, each shortest distance lies strictly between
 $-2^{62}$ and $2^{62}$, since it is at most $(n-1)\magn$ in absolute value
-and $n+\magn<2^{32}$. The library of \cref{sec:implementation} exports this
-instance. A physical machine with 64-bit addresses may still run out
-of memory.
+and $n+\magn<2^{32}$. This is an argument on paper, used by the
+unverified narrowing to 64 bits in \cref{sec:implementation}, which
+also checks it. The library there exports this instance. A physical
+machine with 64-bit addresses may still run out of memory, and the C
+runtime then aborts the process.
 
 \paragraph{A program with word addresses.}
-LLVM pointers name blocks, and a block may contain products of
+LLVM pointers name blocks, and a block may contain tuples of
 integers and pointers. A RAM address names one word. To pass from one
 model to the other, \path{proof/word_ram/Word_Program.ML} traverses
 the definitions reachable from \isa{wcycle\_entry\_impl}. In
 dependency order it defines a second program, which counts its own
-steps, and proves the relation \isa{word\_sim} between the two at
-every step. A helper used at two types can give rise to two
+steps, and proves the relation \isa{word\_sim} for every translated
+definition. Informally, \isa{word\_sim} says that whenever the LLVM
+definition succeeds on a memory that the RAM store represents, with
+fewer charges than the word size permits and enough room for the new
+rows, the RAM definition succeeds with a related result, a store that
+represents the final memory and at most $2^{18}$ steps per charge plus
+a constant. A helper used at two types can give rise to two
 definitions. The translation uses theorems for word arithmetic, array
 operations, sequencing, branches, calls and loops. For a recursive
 definition it proves that the body is monotone in its recursive
@@ -5255,9 +5421,10 @@ block number and an offset. The null pointer is $(0,0)$. Reserve
 address $257i$ for the start of block $i$, and addresses
 $257i+1,\ldots,257i+256$ for the fields of element number $i$ in
 the order of allocation. The block and element numbers at a given
-row are unrelated. For example, to fetch field $j$ of element $k$
-at the pointer $(i,d)$, first read $a$ at address $257i$ and then
-read address $257(a+d+k)+j$. The translation checks the required
+row are unrelated. For example, a read of field $j$ through a pointer
+into block $i$ first reads the start of the block at address $257i$,
+adds the offset of the pointer, and then reads field $j$ of the
+resulting row. The translation checks the required
 field counts against $256$ at allocations and updates.
 
 The proof keeps a table relating live blocks to disjoint intervals of
@@ -5295,12 +5462,14 @@ takes at most $2^{18}(j+1)$ steps (\isa{word\_program\_refines}).
 Take $\zeta\ge2^{18}$. Start with arbitrary memory and lay down the
 input triples in the first $m$ rows (\isa{flat\_input}). The theorem
 \isa{word\_step\_execution} gives a successful run, the answer
-decoded from the final words, preservation of the input, the actual
-charge $u(K_{\rm run})\le u(K_{\rm wit})$ and at most $2^{18}(u(K_{\rm run})+1)$ steps. The final
-element counter $\xi$ is at most $m+u(K_{\rm run})$ and the block counter at most
+decoded from the final words, preservation of the input, an actual
+charge of at most $2^{95}\lVert\chi_{\rm cyc}\rVert \Gamma(n,m,W)$, which bounds
+$\lVert\chi_{\rm run}\rVert $ by \isa{witness\_execution}, and at most
+$2^{18}(\lVert\chi_{\rm run}\rVert +1)$ steps. The final
+element counter $\xi$ is at most $m+\lVert\chi_{\rm run}\rVert $ and the block counter at most
 $\xi$. The address inequality used throughout the run is
 \[
-        257(\xi+1)\le \zeta(\size+u(K_{\rm run}))<2^{\wlen-1}.
+        257(\xi+1)\le \zeta(\size+\lVert\chi_{\rm run}\rVert )<2^{\wlen-1}.
 \]
 
 \paragraph{The complete program.}
@@ -5320,10 +5489,11 @@ $\wlen\ge\wwidth$ and $\zeta\ge2^{18}$ the run succeeds, the output words decode
 to an answer satisfying the contract, the input is preserved, and the
 number of steps is below $2^{\wlen-1}$ and at most
 \[
-        2^{18}\bigl(2+n+m+2^{95}u(K_{\rm cyc})\Gamma(n,m,W)\bigr).
+        2^{18}\bigl(2+n+m+2^{95}\lVert\chi_{\rm cyc}\rVert \Gamma(n,m,W)\bigr).
 \]
-The count includes reading the input and writing the output. Neither
-$\magn$ nor $s$ requires an initialization pass of length $\size$. The
+The count includes reading the input and writing the output. The
+program never makes a pass over an array of length $\magn$ or $s$, so
+the count does not grow with the size of the numbers. The
 theorem states the answer a second time with the definitions of the
 Graph Library. There the distances and reachability are those of its
 Bellman--Ford algorithm, and a reported cycle is a closed list of
@@ -5334,7 +5504,7 @@ forms of the answer for the LLVM run of \cref{sec:llvm}.
 
 One feature of a machine is absent from the count. The steps are
 those of evaluating the program, and a machine keeps a frame of fixed
-size for each live call. There are at most $u(K_{\rm run})+1$ live calls. For
+size for each live call. There are at most $\lVert\chi_{\rm run}\rVert +1$ live calls. For
 $\zeta$ at least the size of a frame, the frames fit in the upper half
 of the address space, which the program uses only after the solver
 has returned.
@@ -5437,28 +5607,52 @@ The names can be searched without a locale prefix.}
 \end{table}
 
 \paragraph{Scope of the checks.}
+\label{sec:scope}
 A reader must trust Isabelle's kernel and check that the specification
 in \cref{app:spec} expresses the intended problem. Agreement with the
 Graph Library is an additional check on distances, on detection and on
-the reported cycle as a closed walk of negative weight. The time statement also requires reading the semantics of
-Isabelle-LLVM with Time~\cite{Lammich19,HaslbeckL22} as ported to
-Isabelle2026 in this repository. In particular the credits are a
-mathematical cost model. They do not predict processor cycles.
+the reported cycle as a closed walk of negative weight. The translation
+to the library keeps the edges whose tail the source reaches by the
+reachability of the specification (\isa{lib\_es}), so agreement on
+reachability is close to true by construction, and the translation
+must be read as well. The time statement also requires reading two
+cost models. The first is the semantics of Isabelle-LLVM with
+Time~\cite{Lammich19,HaslbeckL22}, which the author ported to
+Isabelle2026 in a fork pinned as a submodule. The port changes ML calls
+and proof scripts, not the definitions of the semantics or the costs.
+The second is the step count of the RAM program in the theories
+\isa{Costed\_Eval}, \isa{Meter\_Arrays}, \isa{Meter\_Control},
+\isa{RAM\_Arithmetic} and \isa{Single\_Memory}. The translator
+\path{Word_Program.ML} adds the RAM program as definitions, and the
+kernel checks the simulation theorem about it. That the program uses
+only the metered primitives is a property of the translator, visible in
+the generated definitions. In particular the credits are a mathematical
+cost model. They do not predict processor cycles.
 
 The top theories use \isa{Thm\_Deps.all\_oracles} to reject dependencies
 on proof oracles, including admitted proofs. This test alone would
 allow new axioms. A separate source inspection found no new axiom
 declarations in the project theories.
 
-Isabelle checks the single-array layout, the charge bound and the
-count of steps, including control and the transfer of words. The
-frames of the calls in \cref{sec:gap} are accounted for on paper.
-Printing LLVM text, native
-compilation, the C++ implementation and the command-line adapters
-are outside the checked proof.
+Relative to these models, Isabelle checks the single-array layout,
+the charge bound and the count of steps, including control and the
+transfer of words. The frames of the calls in \cref{sec:gap} and the
+range of the distances returned through 64 bits are argued on paper.
+Outside the checked proof are the export, which replaces conditional
+code equations by the underlying definitions, shares helpers as
+functions and guards every native allocation (the theory
+\isa{Mikan\_Alloc\_Width} proves only the arithmetic of the guard);
+the printing of LLVM text; the hand-written adapter
+\path{native/mikan_abi.ll} and the glue in \path{native/mikan_lib.c};
+the C runtime, which aborts when memory runs out; the compiler and the
+linker, including the lowering of $256$-bit arithmetic; the memory and
+stack limits of the host; and the C++ implementation.
+\Cref{sec:refereeing} discusses how much to trust the paper proofs.
 
 \paragraph{Reproduction.}
-The development at the commit above contains 24 sessions with
+The build needs Git and Nix. It pins Isabelle2026, the AFP, the Graph
+Library and the fork of Isabelle-LLVM with Time. The development at the
+commit above contains 24 sessions with
 347 theories and $90\,286$ lines of theory source, excluding libraries.
 The translation to the RAM takes another 310 lines of Isabelle/ML.
 Run \path{proof/setup.sh} to obtain the pinned dependencies and
@@ -5503,9 +5697,10 @@ inputs. \Cref{app:experiments} has the details.
   \path{native/link_cli.sh}. The command line program for the $256$-bit
   instance prints the distances or a list of original arc triples. The tests in
   \path{native/check_cli.py} check the decision and distances by
-  Bellman--Ford. For a cycle of $k$ edges and total weight $z$, they
-  also check that $kw(e)-z$ admits no reachable negative cycle,
-  which certifies the reported mean.
+  Bellman--Ford. For a reported cycle they also check that the
+  weights $w(e)$ times the length of the cycle minus its total weight
+  admit no reachable negative cycle, which certifies the reported
+  mean.
 \item[The library entry points] \isa{mikan::shortest\_paths} and
   \isa{mikan::shortest\_paths\_sparse}, when built with Clang, run the
   $256$-bit instance of the second formal entry point, exported to
@@ -5513,7 +5708,8 @@ inputs. \Cref{app:experiments} has the details.
   They accept the inputs with $\size<2^{32}$ (\cref{sec:gap}) and reject the others before
   the solver runs. The C interface \path{native/mikan.h} returns the
   distances as signed 64-bit integers. The glue that checks the input
-  class, widens the arcs and narrows the answer is not verified.
+  class, widens the arcs and narrows the answer is not verified. When
+  memory runs out the C runtime aborts the process.
 \end{description}
 
 The public reference entry tries up to three relaxation passes in
@@ -5928,8 +6124,8 @@ in one piece. It was not. This appendix records how it developed: the
 versions that came before it and the bounds they gave, two small facts
 that steered the design, the ideas that did not work, and who did what.
 The sources are the notes kept during the work and the history of the
-repository through \texttt{c29021b7bc13}, spanning 23 July to
-14 December 2026. Dates are those of commits or notes.
+repository through \texttt{f0f96b87da8f}, spanning 23 July to
+15 December 2026. Dates are those of commits or notes.
 
 \Cref{fig:journey} shows the whole story in one picture: the exponent
 of $\log n$ in the time per scale, against the date on which each
@@ -6345,7 +6541,7 @@ Aligned labels and queue & A note of 13 Dec, with a proof and an implementation.
 Shared remainder and shorter grid & The change is recorded on 14 Dec in \texttt{982492a}, \texttt{75f5758} and \texttt{8636023}. & C++ tests, Isabelle and the accounting in \cref{sec:divcost}.\\
 Cycle witnesses & The failed-call and threshold constructions were added with Codex on 14 Dec. See \cref{sec:witness} for earlier related work. & Tests of the first and a timed Isabelle proof of the second.\\
 Isabelle proofs & Written by both assistants under the author's direction & The Isabelle kernel\\
-This text & Written with both assistants. Claude Code reorganized it on 14 Dec. Codex updated the proofs, verification report, examples and experiments. & Checks described below. No peer review.\\
+This text & Written with both assistants. Claude Code reorganized it on 14 Dec and added the first scan and the 256-bit library on 15 Dec. Codex updated the proofs, verification report, examples and experiments. & Checks described below. No peer review.\\
 \bottomrule
 \end{tabular}
 \caption{Origins of the main steps, as far as the commits and notes
@@ -6367,14 +6563,16 @@ others. It does not matter who or what wrote a proof that the kernel
 accepts.
 
 \emph{What only the paper proves should be read as a manuscript that
-has not been refereed.} For \cref{thm:main} this is the constant-factor
-accounting for the charged RAM operations (\cref{sec:gap}). For
+has not been refereed.} For \cref{thm:main} this is only the bound on
+the call frames of the RAM program and the range of the distances
+returned through 64 bits (\cref{sec:gap}). \Cref{sec:scope} lists what
+lies outside the checked proof. For
 \cref{thm:simple} it is in addition the simple grid and its cost
 (\cref{lem:smallgrid,lem:simplecall}). During the work, new arguments
 were given to a fresh instance of a model with the instruction to find
 errors, without the conclusions of the session that produced them. Such
 a pass found gaps several times, and they were repaired.
-For the present revision Codex compared the statements
+For the revision of 14 December, Codex compared the statements
 in \cref{app:spec} with their theory sources, checked the arithmetic
 of the parameter choices, and ran the example of
 \cref{sec:example-call} against the C++ code and a separate computation
@@ -6382,6 +6580,11 @@ of the closures. This caught, among other things, the distinction
 between the width used in selecting a thin cut and the smaller width
 used when merging the peels of a division (\cref{tab:regimes}).
 These are checks by an assistant involved in writing the revision.
+For the revision of 15 December, four fresh instances of Claude read
+the paper, one as an undergraduate student, one as a verification
+researcher and two as experts on graph algorithms, and the second also
+compared \cref{sec:verification,sec:implementation} with the theory
+sources. The session that wrote the revision applied their findings.
 We have no record of a separate referee report on this revision.
 
 \emph{Tests check the implementation, not the bound.} The test suite
@@ -6403,7 +6606,8 @@ division and merge rounds.
 
 \subsection{Finding a cut}
 
-Take $L=4$, a grid with peel width $\gamma=2$, so that a block has
+Take $L=4$ for illustration (the algorithm itself has $L\ge256$), a
+grid with peel width $\gamma=2$, so that a block has
 $4\gamma=8$ shells, one peel ($\npeel=1$), and the reference mass
 $\mu=1024$. The deficit is $\delta(x)=\lfloor\lg(1024/x)\rfloor$, which is
 $3$ for every mass $x$ from $65$ to $128$. In words, the block test
@@ -6584,8 +6788,9 @@ and the light radii are $r_i=\lfloor56i/104\rfloor$.
 The first block ends at $r_8=4$. From $0$ the outward ball through
 this radius is $\{0,3,4\}$ of mass $15$, the inward ball
 $\{0,1,2\}$ of mass $14$. Neither fits the budgets $5$ and $10$.
-At budget $20$ the outward search finishes the block. It is light
-since $8\cdot15<1352$. Its growth $15-5=10$ is below the allowance
+At budget $20$ both searches finish the block, and both are light. A
+local split then takes the out-search (see after \cref{lem:searchcost}).
+It is light since $8\cdot15<1352$. Its growth $15-5=10$ is below the allowance
 $5\cdot2\cdot\delta(15)=60$. Since $r_2=r_3=1$, the very first
 candidate has empty skin. Its core and pad are both $\{0\}$.
 The peel of half-width $1$ takes labels in $(0,2]$, exactly
@@ -6621,7 +6826,8 @@ round. In the last cover insert the priced peel between $\{0\}$ and
 $\{1\}$. The other pieces keep their numerical order. The crossing
 costs guaranteed by the grid are $1$ and $2$, giving limits
 $3584$ and $1792$ before the size cap. Starting again at zero,
-the whole-region merge uses two rounds.
+the whole-region merge uses two rounds. There are no wide cuts, so
+there is no wide chain.
 
 \begin{center}\small
 \begin{tabular}{@{}lrrrrrl@{}}
@@ -6698,12 +6904,12 @@ lowered when the weights have a hidden common structure, and both the
 formal solver and the C++ solver include the test described here. Let
 $n'$ be the number of reachable vertices and $\sigma=\bits(n')+1$, as in
 \cref{alg:solve}. Let $g$ be the largest power of two that divides
-$2^\sigma$ and admits a map $f$ on the vertices of the compact graph with
+$2^\sigma$ and admits a map $f$ on the vertices of the reduced graph with
 \[
        f(s)=0,\qquad f(v)\equiv f(u)+w(u,v)\pmod g
-       \quad\text{on every compact edge.}
+       \quad\text{on every reduced edge.}
 \]
-Then the weights of any two walks in the compact graph with the
+Then the weights of any two walks in the reduced graph with the
 same endpoints differ by a multiple of $g$. Individual edges may have
 odd weights even when $g$ is large (\cref{fig:residue}).
 
@@ -6738,7 +6944,7 @@ solved by one run of Dijkstra's algorithm in $O(n+(m+n')\log n')$ time.
 
 \begin{proof}
 Choose a directed spanning tree from the source and compute its path
-sums $f_0(v)$ modulo $2^\sigma$. Initialize $g=2^\sigma$. For each compact edge
+sums $f_0(v)$ modulo $2^\sigma$. Initialize $g=2^\sigma$. For each reduced edge
 $(u,v)$, halve $g$ until $f_0(u)+w(u,v)-f_0(v)$ vanishes modulo $g$.
 Any admissible map must agree with the tree sums modulo its modulus.
 Conversely, the tree sums work for the final $g$, since halving $g$
@@ -6759,7 +6965,8 @@ cycle of weight at most $-g$ with at most $n'$ edges, whose transformed
 weight is at most $-2^\sigma+2n'<0$, a contradiction.
 
 Every walk from $s$ to $v$ has its weight in $f(v)+g\mathbb Z$. Two
-simple paths of different weights differ by at least $g$, while their
+simple paths of different weights differ by at least $g$, so their
+scaled weights differ by at least $2^{\sigma'}g=2^\sigma$, while their
 perturbations differ by less than $2n'<2^\sigma$, so a shortest
 transformed path also minimizes the original weight. With $\ell(v)$ the
 transformed distance label and
@@ -6773,7 +6980,7 @@ applies directly.
 Write $W'=\max(1,W_-)$ for the negative magnitude bound on compact
 edges. Use the clamped logarithm $\log^+$ of \cref{sec:intro-formal}.
 With the residues the ordinary loop has at most $\log^+(n'W'/g)+3$ bit
-levels, on a compact graph of volume at most $3m'+1$ with
+levels, on a reduced graph of volume at most $3m'+1$ with
 $m'\le (n')^2$. The separate threshold loop for a minimum-mean cycle
 starts from scratch, so there $g$ is replaced by one. The formal bound
 of \cref{sec:verification} is stated in the input parameters $n$, $m$
@@ -6816,13 +7023,16 @@ following \texttt{text} or \texttt{section} is prose. In the final
 lifting rule \texttt{**} separates heap resources, \texttt{\$} supplies a
 budget and \texttt{\^{}} embeds a proposition as an assertion.
 
-The context of \isa{grid\_correction\_bill} fixes the compact rows and
+The context of \isa{grid\_correction\_bill} fixes the rows of the reduced graph and
 costs at least $-2$ on all edges. The public results in
-\isa{Cycle\_Words} require no compact graph from the caller. In
+\isa{Cycle\_Words} require no reduced graph from the caller. In
 particular, the graph passed to \isa{wcycle\_entry} is the original
 list, with all parallel edges.
 The declaration of \isa{witness\_ram\_llvm} applies the last rule in
-the listings to the synthesized implementation and its time bound.
+the listings to the synthesized implementation and its time bound;
+\cref{sec:llvm} writes out the resulting triple. The width hypotheses
+are satisfiable: \isa{witness\_width\_log} and
+\isa{input32\_width\_bound} bound the width.
 In the execution statements \texttt{word\_edge} is a triple of words
 and \texttt{*\_a} pairs two representation assertions. The result
 \texttt{SUCC r c h} of \texttt{run} means termination with return
@@ -6833,7 +7043,10 @@ In \isa{step\_run}, \texttt{SUCC z V t} has a step count
 \texttt{num\_blocks}, \texttt{high\_water} and the function
 \texttt{ram\_cells} from words to words. The brackets
 \texttt{(|} and \texttt{|)} delimit records and record updates.
-The parameter \texttt{b} in the width hypothesis denotes $\zeta$.
+The parameter \texttt{b} in the width hypothesis denotes $\zeta$. In
+the listings \texttt{V} is a vertex set and \texttt{volume} a volume,
+unlike $V$ in the text, and \texttt{mag} is the class function behind
+$\magn$.
 In \isa{mikan\_word\_ram} the store \texttt{u} is the initial memory
 with its registers, \texttt{a} and \texttt{k} are the tag and the
 length of the cycle, \texttt{U} is the number of steps and \texttt{v}

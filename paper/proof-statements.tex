@@ -132,6 +132,29 @@ definition wpub_layout :: "nat => wpub_result => bool" where
      (fst z = 3 --> length (fst (snd z)) = n & length (snd (snd z)) = n)"
 \end{verbatim}
 }
+\par\medskip\noindent{\small\path{proof/input/Public_Input.thy}}\par\nobreak
+{\scriptsize
+\begin{verbatim}
+definition public_max :: "nat => nat => nat => nat" where
+  "public_max n m Y = 4 * ((m+1) * (Y+1)) + scale_max n m (n + 2 * m) (Suc Y) + 8*(n+m+Y+8)"
+\end{verbatim}
+}
+\par\medskip\noindent{\small\path{proof/scaling/Scaling_Rows.thy}}\par\nobreak
+{\scriptsize
+\begin{verbatim}
+definition scale_max :: "nat => nat => nat => nat => nat" where
+  "scale_max n m v Y = (calc_limit (scale_base n m v) (band_levels v) + 8)^3 +
+      (2 * (2*((4*n+4)+5*n+4) + m + 2^78 * Suc v ^ 3 + 1) + 1) +
+      8 * (n+8) * (price_bound n Y + 4) + 2 * (m+2)"
+\end{verbatim}
+}
+\par\medskip\noindent{\small\path{proof/cycle/Cycle_Price.thy}}\par\nobreak
+{\scriptsize
+\begin{verbatim}
+definition cycle_limit :: "nat => nat => nat" where
+  "cycle_limit n Y = 256 * (n+1) * (n+1) * (n+1) * (n+1) * (Y+1)"
+\end{verbatim}
+}
 \par\medskip\noindent{\small\path{proof/cycle/Public_Words.thy}}\par\nobreak
 {\scriptsize
 \begin{verbatim}
@@ -558,6 +581,9 @@ theorem word_step_execution:
 \par\medskip\noindent{\small\path{proof/word_ram/Packed_Input.thy}}\par\nobreak
 {\scriptsize
 \begin{verbatim}
+definition consecutive :: "('w::len word => 'w word) => 'w word => 'w word list" where
+  "consecutive f i = (let p = 3*i in [f p, f (p+1), f (p+2)])"
+
 definition packed_input :: "arc list => ('w::len2 word => 'w word) => bool" where
   "packed_input A f <-> (ALL i<length A. consecutive f (of_nat i) =
     write_fields ((word_edges A::'w word_edge list)!i))"
@@ -590,6 +616,12 @@ definition packed_solver ::
 \par\medskip\noindent{\small\path{proof/graph_library/Library_Agreement.thy}}\par\nobreak
 {\scriptsize
 \begin{verbatim}
+definition lib_es :: "arc list => nat => (nat * nat) list" where
+  "lib_es es s = remdups (map arc_ends (filter (%(a, _, _). SSSP_Spec.reachable es s a) es))"
+
+definition lib_vs :: "arc list => nat => nat list" where
+  "lib_vs es s = remdups (concat (map (%(a, b). [a, b]) (lib_es es s)))"
+
 definition walk_verts :: "nat => arc list => nat list" where
   "walk_verts u p = u # map (%(_, b, _). b) p"
 
