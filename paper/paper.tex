@@ -153,7 +153,7 @@
 \title{Mikan: Deterministic Negative-Weight Shortest Paths\\[.2em]
 in $O\bigl(\MikanBound\bigr)$ Time}
 \author{Yu-Hsun Chiang}
-\date{December 15, 2026}
+\date{December 16, 2026}
 
 \begin{document}
 \maketitle
@@ -470,8 +470,8 @@ in the negative case. The number of its \emph{charges}, the units of
 the cost model, is at most $2^{95}\cdot823\,294\cdot\Gamma(n,m,W)$. The RAM program
 reads the edges from consecutive words and writes its answer to
 consecutive words. It takes at most $2^{18}(2+n+m+2^{95}\cdot823\,294\cdot\Gamma(n,m,W))$
-steps, counting every evaluation, branch and memory access, but not
-the frames of the call stack, which are bounded on paper
+steps, counting every evaluation, branch and memory access. As in the
+LLVM semantics, a call is one step and the RAM model has no call stack
 (\cref{sec:words}). On valid inputs, words of a constant plus
 $9\log_2(n+m+W_{\max}+8)$ bits suffice, rounded up, with the constant
 independent of the graph. The constants are large because the proofs
@@ -4968,7 +4968,7 @@ adding $O(m)$ edges after an $O(n+m)$ scan.
 \section{A machine-checked proof}
 \label{sec:verification}
 
-We describe the proof development at commit \texttt{f8ad127c63db} of
+We describe the proof development at commit \texttt{1bdb2718a31a} of
 the repository, and the native export of \cref{sec:implementation} at
 commit \texttt{1035e5b10bc5}. This section says what is proved and what
 must be trusted. \Cref{sec:formaldetail} explains how the proof is
@@ -5179,10 +5179,9 @@ $\size=n+m+\magn+s+8$. If $\size<2^{32}$, then $256$ bits suffice
 (\isa{input32\_width\_bound}), and \isa{mikan\_library} restates the
 final theorem at that width. This is the instance that the library of
 \cref{sec:implementation} exports. On these inputs each distance lies
-strictly between $-2^{62}$ and $2^{62}$, since it is at most
-$(n-1)\magn$ in absolute value and $n+\magn<2^{32}$. This argument on
-paper justifies the narrowing to 64 bits in the library, which also
-checks it.
+strictly between $-2^{62}$ and $2^{62}$ (\isa{input32\_distance}),
+and \isa{mikan\_library} states this range. The library therefore
+returns the distances as signed 64-bit integers.
 
 \paragraph{A RAM with one array of words.}
 LLVM pointers name blocks, while a RAM address names one word. The
@@ -5200,12 +5199,12 @@ writes the answer to consecutive words and takes at most
         2^{18}\bigl(2+n+m+2^{95}\cdot823\,294\cdot\Gamma(n,m,W)\bigr)
 \]
 steps. It states the answer a second time in the terms of the Graph
-Library, and \isa{mikan\_llvm} does the same for the LLVM program. The
-count leaves out the frames of the call stack. There is at most one
-more live call than charges, so for a large enough address room the
-frames fit in the upper half of the address space, which the program
-uses only after the solver has returned. This is argued on paper.
-\Cref{sec:gap} gives the layout and the cost model.
+Library, and \isa{mikan\_llvm} does the same for the LLVM program.
+Like the LLVM semantics, the RAM model has no call stack. A call costs
+one step, and what it passes and returns are values of the program,
+not words of memory. A compiled program keeps a frame for each live
+call, and laying out these frames is part of compilation, which lies
+outside the proof. \Cref{sec:gap} gives the layout and the cost model.
 
 \subsection{What formalization changed}
 \label{sec:changed}
@@ -5287,8 +5286,8 @@ declarations in the project theories.
 
 Relative to these models, Isabelle checks the single-array layout,
 the charge bound and the count of steps, including control and the
-transfer of words. The frames of the calls in \cref{sec:words} and the
-range of the distances returned through 64 bits are argued on paper.
+transfer of words, and the range of the distances that the library
+returns through 64 bits.
 Outside the checked proof are the export, which replaces conditional
 code equations by the underlying definitions, shares helpers as
 functions and guards every native allocation (the theory
@@ -5296,15 +5295,16 @@ functions and guards every native allocation (the theory
 the printing of LLVM text; the hand-written adapter
 \path{native/mikan_abi.ll} and the glue in \path{native/mikan_lib.c};
 the C runtime, which aborts when memory runs out; the compiler and the
-linker, including the lowering of $256$-bit arithmetic; the memory and
-stack limits of the host; and the C++ implementation.
+linker, including the lowering of $256$-bit arithmetic and the frames
+of calls; the memory and stack limits of the host; and the C++
+implementation.
 \Cref{sec:refereeing} discusses how much to trust the paper proofs.
 
 \paragraph{Reproduction.}
 The build needs Git and Nix. It pins Isabelle2026, the AFP, the Graph
 Library and the fork of Isabelle-LLVM with Time. The development at the
 commit above contains 24 sessions with
-347 theories and $90\,286$ lines of theory source, excluding libraries.
+348 theories and $90\,400$ lines of theory source, excluding libraries.
 The translation to the RAM takes another 310 lines of Isabelle/ML.
 Run \path{proof/setup.sh} to obtain the pinned dependencies and
 \path{proof/build.sh} to build all sessions. An incremental build reuses
@@ -5743,6 +5743,7 @@ realistic sizes?
 \addcontentsline{toc}{section}{Acknowledgment of AI assistance}
 Claude Code and OpenAI Codex assisted with algorithm design, implementation,
 the Isabelle proofs, experiments and preparation of the manuscript.
+Gemini 4 Neon proposed the last improvement of the bound.
 The author is responsible for the results and the text.
 The project repository is \url{https://github.com/oToToT/mikan-sssp}.
 \Cref{app:roles} describes the roles of the author and of these systems
@@ -5755,9 +5756,9 @@ figures. Every theorem quoted in \cref{sec:verification} is checked by
 the Isabelle kernel, whoever wrote its proof, in the state of the
 development described there. \Cref{sec:trust} describes the
 scope of these checks.
-The comparisons in \cref{sec:priorart} and the checks described in
-\cref{sec:refereeing} have different scopes. The formal proof cannot
-establish priority.
+The formal proof shows that the results are correct, not that they
+are new. For that we rely on the search for earlier work in
+\cref{sec:priorart}.
 
 \renewcommand*{\bibfont}{\small\linespread{.94}\selectfont}
 \setlength{\bibitemsep}{1pt plus .3pt minus .4pt}
@@ -6314,7 +6315,7 @@ Full solver, minimum-mean cycle & \isa{witness\_ram\_llvm} &
 \bottomrule
 \end{tabular}
 \caption{Upper bounds in the timed semantics at commit
-\texttt{f8ad127c63db}. Each result bounds an abstract program in the
+\texttt{1bdb2718a31a}. Each result bounds an abstract program in the
 refinement calculus. Their LLVM refinements compose by Sepref, and
 \isa{llvm\_costed\_refinement} turns the last into a triple. In order
 the vectors are \isa{Kveb}, \isa{Kvs} applied to \isa{Kveb} (by hand,
@@ -6449,8 +6450,7 @@ number $\zeta$, the room per word of input and per charge that a memory
 layout may need. In the address inequality below, $\zeta$ multiplies the
 input size plus the charges. The LLVM program needs no addresses and
 takes $\zeta=0$. The RAM program needs $257$ addresses per row, and
-$\zeta\ge2^{18}$ also bounds its step count and leaves room for its call
-frames. The sum \isa{witness\_room} adds four numbers: the
+$\zeta\ge2^{18}$ also bounds its step count. The sum \isa{witness\_room} adds four numbers: the
 envelope of the edge-list program, that of the prices in the cycle
 search, the address room $\zeta(\size+\lVert\chi_{\rm wit}\rVert )$ and $s$. The sufficient width
 $\wwidth$ in \isa{witness\_ram\_llvm} has one bit more than this sum
@@ -6500,10 +6500,12 @@ triple at $256$ bits, and \isa{mikan\_library} restates
 $128$ bits: the price envelope of the cycle search,
 $256(n+1)^4(\magn+2)$, alone exceeds $2^{127}$ on some inputs of the class.
 On every input of the class, each shortest distance lies strictly between
-$-2^{62}$ and $2^{62}$, since it is at most $(n-1)\magn$ in absolute value
-and $n+\magn<2^{32}$. This is an argument on paper, used by the
-unverified narrowing to 64 bits in \cref{sec:implementation}, which
-also checks it. The library there exports this instance. A physical
+$-2^{62}$ and $2^{62}$ (\isa{input32\_distance}). A shortest distance is
+the weight of a walk with fewer than $n$ edges, so its magnitude is at
+most $(n-1)\magn$ (\isa{distance\_mag}), and this product is below
+$2^{62}$ because $n+\magn<2^{32}$. The narrowing to 64 bits in
+\cref{sec:implementation} relies on this range and also checks it. The
+library there exports this instance. A physical
 machine with 64-bit addresses may still run out of memory, and the C
 runtime then aborts the process.
 
@@ -6614,12 +6616,10 @@ notion of a minimum mean, so that part is stated only by
 \isa{minimum\_cycle\_mean}. The theorem \isa{mikan\_llvm} gives both
 forms of the answer for the LLVM run of \cref{sec:llvm}.
 
-One feature of a machine is absent from the count. The steps are
-those of evaluating the program, and a machine keeps a frame of fixed
-size for each live call. There are at most $\lVert\chi_{\rm run}\rVert +1$ live calls. For
-$\zeta$ at least the size of a frame, the frames fit in the upper half
-of the address space, which the program uses only after the solver
-has returned.
+The steps are those of evaluating the program. As in the LLVM
+semantics, a call costs a step and keeps no frame in memory, so the
+model has no call stack. The frames that a compiled program keeps for
+its live calls belong to compilation (\cref{sec:scope}).
 
 \subsection{Where to start reading the theories}
 \label{sec:proofmap}
@@ -6662,6 +6662,8 @@ Timed result (\cref{thm:intro}) &
 \isa{witness\_ram\_llvm}, \isa{witness\_instruction\_bound}, \isa{witness\_fits}, \isa{witness\_width\_log}\\
 Word width (\cref{sec:gap}) &
 \isa{witness\_room}, \isa{witness\_width\_poly}, \isa{input32\_room}, \isa{input32\_width\_bound}\\
+Distances in 64 bits (\cref{sec:gap}) &
+\isa{distance\_mag}, \isa{input32\_distance}, \isa{witness\_distance\_range}\\
 Execution (\cref{sec:gap}) &
 \isa{witness\_reply}, \isa{word\_program\_refines}, \isa{word\_step\_execution}, \isa{mikan\_word\_ram}, \isa{mikan\_library}\\
 \bottomrule
@@ -6826,10 +6828,11 @@ answer. We have not repeated these comparisons for the current solver.
 This work started in July 2026 as an implementation and a formal proof
 of a known kind of algorithm. The bound improved within a week of
 December 2026, in eight steps, each of which was proposed, tested in
-code and proved on paper or in Isabelle before the next. AI systems,
-Claude Code and OpenAI Codex, took part in all of it: in the search for
-the algorithm, in its implementation, in the formal proofs and in the
-writing. Two risks are specific to work done this way, and we addressed
+code and proved on paper or in Isabelle before the next. Two AI coding
+assistants, Claude Code and OpenAI Codex, took part in all of it: in the
+search for the algorithm, in its implementation, in the formal proofs
+and in the writing. A third model, Gemini 4 Neon, proposed the last
+step. Two risks are specific to work done this way, and we addressed
 both. Ideas proposed by a language model may already be in the
 literature, so for every new idea of this paper we searched for prior
 work and report the result in \cref{sec:priorart}. And a long proof
@@ -7230,14 +7233,16 @@ This work was done by one person with two AI coding assistants, Claude
 Code (Anthropic) and Codex (OpenAI), which were used throughout: to
 discuss and analyze ideas, to write the C++ code and its tests, to
 write the Isabelle proofs, to run experiments and to write and revise
-this text. Of the 395 commits through \texttt{c29021b7bc13}, 143 name
-Codex as a co-author and 106 name Claude, with 11 naming both. Those
-counts describe commit messages. They cannot establish who first
-proposed an idea. Several
-steps of the algorithm were first proposed by an assistant, others by
-the author, and for some the record does not say. \Cref{tab:roles}
-gives what the record shows. Where it is silent the table says so
-instead of guessing.
+this text. The steps that Codex proposed in \cref{tab:roles} came from
+its model GPT-6.2 Astra. A third model, Gemini 4 Neon (Google), proposed the last step of
+the bound. Of the 395 commits through \texttt{c29021b7bc13}, 143 name
+Codex as a co-author and 106 name Claude, with 11 naming both. No commit
+names Gemini, whose proposal reached the repository through the
+author. Those counts describe commit messages. They cannot establish
+who first proposed an idea. Several steps of the algorithm were first
+proposed by an assistant and others by the author. \Cref{tab:roles}
+gives the commits and notes, and the author's account where they do
+not name the source.
 
 \begin{table}[!ht]
 \centering\small
@@ -7251,20 +7256,20 @@ Round limit from positive length & Arose in a proof session with Claude Code on 
 Barrier estimate and most of \cref{tab:dead} & Analyses by Claude Code, 7--8 Dec, at the author's request. A second, independently briefed instance reached the same verdict. & Not checked beyond those sessions\\
 Chain of merges on bands & Proposed by Claude Code, 8 Dec, with a simulation & Superseded\\
 Cut trees with peels & Session with Claude Code, 9 Dec & Isabelle (\cref{lem:cuttree})\\
-Two merges and the block test & The note of 9 Dec, incorporated into the paper in \texttt{4d3ada4}. The record does not identify who proposed the test. & Isabelle (earlier version)\\
+Two merges and the block test & Proposed by Codex with GPT-6.2 Astra in the note of 9 Dec, incorporated into the paper in \texttt{4d3ada4} & Isabelle (earlier version)\\
 Division sharing two merges & Proposed by Claude Code on 11 Dec, worked out on 12 Dec at the author's request & Tests, an AI referee, later Isabelle (earlier version)\\
 Tolerance rule and batches & Sketch by a Claude Code subagent on 13 Dec, with a prototype and an adversarial AI referee & Isabelle, in commits co-authored by Codex\\
-Growth cap and separate grids & Notes of 13 Dec in \texttt{46e252b} and \texttt{1c922e3}, both co-authored by Codex. & Calculation in \texttt{116b80f}, then the C++ tests and Isabelle.\\
-Second peel & A note supplied on 13 Dec. Its origin is unrecorded. & Claude Code wrote a proof and C++ code. The nested cuts and merges are checked in Isabelle.\\
-Aligned labels and queue & A note of 13 Dec, with a proof and an implementation. Its origin is unrecorded. & Tests against a multiset and Bellman--Ford. The current queue is checked in Isabelle.\\
-Shared remainder and shorter grid & The change is recorded on 14 Dec in \texttt{982492a}, \texttt{75f5758} and \texttt{8636023}. & C++ tests, Isabelle and the accounting in \cref{sec:divcost}.\\
+Growth cap and separate grids & Proposed by Codex with GPT-6.2 Astra in notes of 13 Dec, \texttt{46e252b} and \texttt{1c922e3} & Calculation in \texttt{116b80f}, then the C++ tests and Isabelle.\\
+Second peel & Proposed by Codex with GPT-6.2 Astra in a note of 13 Dec & Claude Code wrote a proof and C++ code. The nested cuts and merges are checked in Isabelle.\\
+Aligned labels and queue & Proposed by Codex with GPT-6.2 Astra in a note of 13 Dec, with a proof and an implementation & Tests against a multiset and Bellman--Ford. The current queue is checked in Isabelle.\\
+Shared remainder and shorter grid & Proposed by Gemini 4 Neon on 14 Dec, recorded in \texttt{982492a}, \texttt{75f5758} and \texttt{8636023} & C++ tests, Isabelle and the accounting in \cref{sec:divcost}.\\
 Cycle witnesses & The failed-call and threshold constructions were added with Codex on 14 Dec. See \cref{sec:witness} for earlier related work. & Tests of the first and a timed Isabelle proof of the second.\\
 Isabelle proofs & Written by both assistants under the author's direction & The Isabelle kernel\\
-This text & Written with both assistants. Claude Code reorganized it on 14 Dec and added the first scan and the 256-bit library on 15 Dec. Codex updated the proofs, verification report, examples and experiments. & Checks described below. No peer review.\\
+This text & Written with both assistants. Claude Code reorganized it on 14 Dec, added the first scan and the 256-bit library on 15 Dec, and on 16 Dec proved the range of the returned distances. Codex updated the proofs, verification report, examples and experiments. & Checks described below. No peer review.\\
 \bottomrule
 \end{tabular}
-\caption{Origins of the main steps, as far as the commits and notes
-record them.}
+\caption{Origins of the main steps, from the commits and notes and,
+where these do not name the source, from the author's account.}
 \label{tab:roles}
 \end{table}
 
@@ -7283,12 +7288,11 @@ definitions written by others. It does not matter who or what wrote a proof that
 accepts.
 
 \emph{What only the paper proves should be read as a manuscript that
-has not been refereed.} For \cref{thm:main} this is only the bound on
-the call frames of the RAM program and the range of the distances
-returned through 64 bits (\cref{sec:words}). \Cref{sec:scope} lists what
-lies outside the checked proof. For
-\cref{thm:simple} it is in addition the simple grid and its cost
-(\cref{lem:smallgrid,lem:simplecall}). During the work, new arguments
+has not been refereed.} For \cref{thm:main,thm:cycle} the
+formal theorems cover the whole statement in the two cost models, and
+\cref{sec:scope} lists what lies outside them. The results proved only
+on paper are named there. For \cref{thm:simple} they are the simple
+grid and its cost (\cref{lem:smallgrid,lem:simplecall}). During the work, new arguments
 were given to a fresh instance of a model with the instruction to find
 errors, without the conclusions of the session that produced them. Such
 a pass found gaps several times, and they were repaired.

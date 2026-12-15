@@ -44,6 +44,7 @@ EXCERPTS = [
         "cycle_total", "input32", "input32_room", "input32_width_bound", "input32_width",
         "cycle_abi", "cycle_abi_apply", "input32_llvm",
     ]),
+    ("main/Distance_Range", ["distance_mag", "input32_distance"]),
     ("word_ops/Array_Memory", [
         "array_base", "array_memory", "array_deposit", "memory_holds", "preserved_run",
     ]),
