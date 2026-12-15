@@ -3987,7 +3987,7 @@ $A\gets S$;\quad no wide cuts yet\;
   ph/.style={draw,rounded corners=3pt,minimum height=10mm,minimum width=2.5cm,align=center,font=\small,fill=black!6},
   dec/.style={draw,diamond,aspect=2.2,align=center,font=\small,inner sep=1.5pt,fill=Mikan!18}]
 \node[ph] (div) at (0,0) {\Divide\\ $A$ to its frontier};
-\node[dec] (ok) at (4.0,0) {\Decide:\\ few fat leaves?};
+\node[dec] (ok) at (4.0,0) {\Decide:\\ fat mass small?};
 \node[ph] (sol) at (8.3,0) {\Solve\\ leaves and pads};
 \node[ph] (mer) at (12.0,0) {\Mergeph\\ two chains};
 \node[ph,fill=Mikan!18] (cut) at (4.0,-2.3) {\Batch: wide cuts\\ around the fat leaves};
@@ -4000,7 +4000,7 @@ $A\gets S$;\quad no wide cuts yet\;
 \draw[->] (hv)--node[right,font=\footnotesize,align=left]{yes: heavy\\ ending}(sol);
 \draw[->] (hv.south) |- ++(0,-0.55) -| node[pos=0.25,below,font=\footnotesize]{no: $A$ has lost more than a quarter of its mass} (div.south);
 \end{tikzpicture}
-\caption{The control flow of a split. The loop on the left is taken at
+\caption{The control flow of a split. The loop back to \Divide{} is taken at
 most $3\lg\tau$ times, and the divisions it discards have total mass at
 most $4M$ (\cref{lem:batchshrink}).}
 \label{fig:flow}
@@ -4044,7 +4044,7 @@ the two cases of the rule.
 \fill[Leaf!30] (3.7,0) rectangle (7.0,0.7);
 \draw (0,0) rectangle (7.0,0.7);
 \draw (3.7,0)--(3.7,0.7);
-\node[font=\footnotesize] at (1.85,0.35) {small leaves, other parts};
+\node[font=\footnotesize] at (1.7,0.35) {small leaves, other parts};
 \node[font=\footnotesize] at (5.35,0.35) {fat: $47\%$};
 \draw[densely dashed,DarkRed,thick] (3.5,-0.12)--(3.5,0.82);
 \node[font=\footnotesize,text=DarkRed,above] at (3.5,0.78) {half};
@@ -4199,7 +4199,7 @@ disjoint, so at least $\Mfat/2>\vol(A)/4$ has left $A$ by the end of the
 batch. The padded sets $Z$ need not be disjoint, which is why the rule
 counts exact parts. Since $(3/4)^3<1/2$, after $3\lg\tau$ batches the
 mass is at most $M/\tau$, and then $\tau\Mfat\le M$ forces acceptance.
-The masses form a geometric series with ratio $3/4$.
+The masses form a geometric series with ratio $3/4$ (\cref{fig:shrink}).
 \end{proof}
 
 \subsection{A peel inside a peel}
@@ -4346,8 +4346,8 @@ $\gout^2\le\gin L$, and by $\gout\le L$.
 \caption{The parameters of a call on a ruler of exponents of $L$,
 omitting constants and powers of $b$. The ending grid
 (\cref{sec:ending}) has the peel widths of the wide grid. Each bar joins two parameters whose product,
-or whose balance, is fixed by one line of the bill. Orange bars belong
-to the wide cuts, blue bars to divisions.}
+or whose balance, is fixed by one line of the bill (\cref{tab:bill}). Orange bars belong
+to the wide cuts, blue bars to divisions, and the gray bar is the balance of \cref{sec:divcost}.}
 \label{fig:ruler}
 \end{figure}
 
@@ -4399,11 +4399,11 @@ this. With exact labels the bound is $8D$.
 \begin{figure}[!ht]
 \centering
 \begin{tikzpicture}[x=1cm,y=1cm]
-\draw[rounded corners=14pt,fill=Leaf!18] (-2.1,-1.0) rectangle (2.1,1.0);
-\node[font=\footnotesize,anchor=north] at (0,-1.02) {the compact leaf $Z$ of the discarded division, which contains the seeds};
+\draw[rounded corners=14pt,fill=Leaf!18] (-2.4,-1.0) rectangle (2.4,1.0);
+\node[font=\footnotesize,anchor=north] at (0,-1.02) {the compact leaf $Z$ of the current division, which contains the seeds};
 \node[vx] (x) at (0,0) {$x$};
-\node[vx] (u) at (-1.5,0.3) {$u$};
-\node[vx] (up) at (1.5,-0.3) {$u'$};
+\node[vx] (u) at (-1.8,0.3) {$u$};
+\node[vx] (up) at (1.8,-0.3) {$u'$};
 \node[vx] (v) at (-4.2,0.3) {$v$};
 \node[vx] (vp) at (4.2,-0.3) {$v'$};
 \draw[->,thick] (v)--node[above,font=\footnotesize]{$\le4D$}(u);
@@ -4470,7 +4470,7 @@ first (\cref{lem:squeeze}), and is skipped if its domain is empty.
 \foreach \x/\l in {0.5/{$Z_1^\circ$},2.1/{$Z_2^\circ$},3.7/{$Z_3^\circ$},5.3/{$Z_4^\circ$},6.9/{$Z_5^\circ$}}{
   \node[leafbox,minimum width=10mm] at (\x,2.6) {\l};
 }
-\foreach \x in {1.3,2.9,4.5,6.1}{\node[peelbox,minimum width=4mm,fill=peelin] at (\x,2.6) {};}
+\foreach \x in {1.3,2.9,4.5,6.1}{\node[peelbox,minimum width=4mm] at (\x,2.6) {};}
 \node[font=\small,anchor=west] at (7.7,2.6) {$\longrightarrow$ prices on $A$};
 \node[font=\small,anchor=west] at (-0.3,1.55) {\textbf{Wide chain, last merge}: wide cores at both ends, the remainder in the middle};
 \node[leafbox,minimum width=11mm] at (0.55,0.8) {$K_1^\circ$};
