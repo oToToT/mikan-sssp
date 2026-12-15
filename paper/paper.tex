@@ -4121,11 +4121,11 @@ good place to start a ball: a search that starts from the \emph{whole
 set} has a large ball from the start, so it needs few blocks (\cref{lem:widedecision}),
 and its core removes what is left of the set's exact part. These searches use the \emph{wide
 grid} $(0,D,\gout,\Nwide)$, with two peels of widths
+$\gout=L^{5/8}$ and $\gin=L^{3/8}$, and with
 \[
-  \gout=L^{5/8},\qquad \gin=L^{3/8},\qquad\text{and}\qquad
   \Nwide=2\tau+(\lg\tau+1)\lfloor24L/\gout\rfloor\le97\,L^{1/2}
 \]
-blocks. The block count is short because a wide search starts from a
+blocks (\cref{sec:params}). The block count is small because a wide search starts from a
 large set.
 
 Let $R\gets A$ and treat the fat
@@ -4546,10 +4546,7 @@ use two peels. The local grids use one and suffice for small calls.}
 \label{tab:params}
 \end{table}
 
-The choices satisfy the following main relations. The analysis also
-uses $\gout\le L$, $4\gin\mid\gout=\gend$, $\Hdiv\le\Ndiv$,
-$b\gdiv\le L$, $\tau\ge2$ and the block count of
-\cref{lem:divblocks}.
+The choices satisfy the following main relations.
 \begin{equation}
 \label{eq:relations}
 \begin{aligned}
@@ -4561,10 +4558,13 @@ $b\gdiv\le L$, $\tau\ge2$ and the block count of
 Maximality gives the bounds on $\tau^2$. Since $16b\le2^{4b}$,
 $\gdiv$ itself is an eligible power of two. Hence
 $5b\le 2^{2b}+1\le\tau+1$, giving the last bound.
-For the block count, $\lg\tau+1\le4b$, so the second term is at
+For $\Nwide$, $\lg\tau+1\le4b$, so its second term is at
 most $96bL^{3/8}$. This is at most $96\sqrt L$ by $b\le2^b$, and
-is also $O(\tau)$ since $b^{3/2}/2^b$ is bounded. Indeed its square
+$2\tau\le\sqrt L/2$, so $\Nwide\le97\sqrt L$. The second term is also $O(\tau)$ since $b^{3/2}/2^b$ is bounded. Indeed its square
 decreases from $b=2$ onwards. In particular $L^{3/8}=O(\tau)$.
+The analysis also uses $\gout\le L$, $4\gin\mid\gout=\gend$, $\Hdiv\le\Ndiv$,
+$b\gdiv\le L$, $\tau\gdiv^2\le L/4$ (as $\tau\le\sqrt L/4$) and the block count of
+\cref{lem:divblocks}.
 
 \section{Correctness and running time}
 \label{sec:analysis}
