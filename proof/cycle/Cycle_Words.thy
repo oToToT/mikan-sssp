@@ -67,8 +67,17 @@ definition witness_space where
   "witness_space b n A s =
      b * (ram_size n A s + Sum_any (the_acost (witness_credits n A s)))"
 
+text \<open>The words must hold four numbers: the envelope of the public search, the prices
+  and thresholds of the cycle search, the address space of the run and the source. The
+  width is one more bit than their sum needs, for the sign. \<open>witness_width_poly\<close> bounds
+  it by a polynomial in the input size.\<close>
+
+definition witness_room where
+  "witness_room b n A s = public_max n (length A) (mag A) + 8*(cycle_limit n (Suc (mag A))+4) +
+     witness_space b n A s + s"
+
 definition witness_width where
-  "witness_width b n A s = 202 + 9 * bits (ram_size n A s) + bits (Suc b * Suc cycle_units)"
+  "witness_width b n A s = Suc (bits (witness_room b n A s))"
 
 lemma witness_space_poly:
   fixes b u X T :: nat
@@ -86,48 +95,66 @@ proof -
   finally show ?thesis .
 qed
 
+lemma room_fits:
+  assumes width: "witness_width b n A s \<le> LENGTH('l::len2)"
+  shows "witness_room b n A s < max_snat LENGTH('l)"
+proof -
+  have "bits (witness_room b n A s) \<le> LENGTH('l) - 1" using width unfolding witness_width_def by arith
+  then have "(2::nat)^bits (witness_room b n A s) \<le> 2^(LENGTH('l) - 1)" by (rule power_increasing) simp
+  then show ?thesis using less_two_power_bits[of "witness_room b n A s"] unfolding max_snat_def by linarith
+qed
+
 theorem witness_fits:
   assumes width: "witness_width b n A s \<le> LENGTH('l::len2)"
   shows "public_max n (length A) (mag A) < max_snat LENGTH('l)"
     "8*(cycle_limit n (Suc (mag A))+4) < max_snat LENGTH('l)"
     "witness_space b n A s < max_snat LENGTH('l)"
     "s < max_snat LENGTH('l)"
+  using room_fits[OF width] unfolding witness_room_def by linarith+
+
+lemma witness_width_poly:
+  "witness_width b n A s \<le> 204 + 9 * bits (ram_size n A s) + bits (Suc b * Suc cycle_units)"
 proof -
   let ?u = "ram_size n A s"
   let ?c = "Suc b * Suc cycle_units" and ?P = "2^200 * ?u^9"
-  have aux: "200 + bits ?u * 9 + bits ?c < LENGTH('l)-1"
-    using width unfolding witness_width_def by arith
-  have "2^200 * ?u^9 * ?c \<le> 2^200 * (2^bits ?u)^9 * 2^bits ?c"
-    by (intro mult_le_mono power_mono order_refl less_imp_le[OF less_two_power_bits]) simp
-  also have "\<dots> = 2 ^ (200 + bits ?u * 9 + bits ?c)"
-    by (simp only: power_add power_mult)
-  also have "\<dots> < max_snat LENGTH('l)" using aux by (simp add: max_snat_def)
-  finally have limit: "?P * ?c < max_snat LENGTH('l)" .
+  let ?k = "202 + bits ?u * 9 + bits ?c"
   have c: "1 \<le> ?c" by simp
   have u: "?P \<le> ?P * ?c" using mult_le_mono2[OF c, of ?P] by (simp only: mult_1_right)
-  have p: "?P < max_snat LENGTH('l)" by (rule le_less_trans[OF u limit])
-  show "public_max n (length A) (mag A) < max_snat LENGTH('l)"
-    by (rule le_less_trans[OF _ p], unfold ram_size_def, rule ram_polynomial)
-  show "8*(cycle_limit n (Suc (mag A))+4) < max_snat LENGTH('l)"
-    by (rule le_less_trans[OF cycle_numeric_bound p])
-  show "witness_space b n A s < max_snat LENGTH('l)"
-    unfolding witness_space_def witness_credits_def sum_credits_mult
-    by (rule le_less_trans[OF witness_space_poly[OF witness_polynomial size_pos] limit])
   have i: "?u^1 \<le> ?u^9" by (rule power_increasing) (simp, rule size_pos)
-  have "s \<le> ?u" by (simp add: ram_size_def)
-  also have "\<dots> \<le> ?P" by (rule order_trans[OF i[unfolded power_one_right]]) simp
-  finally show "s < max_snat LENGTH('l)" by (rule le_less_trans[OF _ p])
+  have s: "s \<le> ?P"
+  proof -
+    have "s \<le> ?u" by (simp add: ram_size_def)
+    also have "\<dots> \<le> ?u^9" using i by simp
+    also have "\<dots> \<le> ?P" by simp
+    finally show ?thesis .
+  qed
+  have p: "public_max n (length A) (mag A) \<le> ?P" by (unfold ram_size_def, rule ram_polynomial)
+  have w: "witness_space b n A s \<le> ?P * ?c"
+    unfolding witness_space_def witness_credits_def sum_credits_mult
+    by (rule witness_space_poly[OF witness_polynomial size_pos])
+  have room: "witness_room b n A s \<le> 4 * (?P * ?c)"
+    unfolding witness_room_def using p cycle_numeric_bound[of n A s] w s u by linarith
+  have "4 * (?P * ?c) \<le> 4 * (2^200 * (2^bits ?u)^9 * 2^bits ?c)"
+    by (intro mult_le_mono power_mono order_refl less_imp_le[OF less_two_power_bits]) simp
+  also have "\<dots> = 2 ^ ?k"
+    by (simp only: power_add power_mult) simp
+  finally have le: "witness_room b n A s \<le> 2 ^ ?k" using room by simp
+  have "(2::nat) ^ ?k < 2 ^ Suc ?k" by (rule power_strict_increasing) simp_all
+  then have "witness_room b n A s < 2 ^ Suc ?k" by (rule le_less_trans[OF le])
+  then have "bits (witness_room b n A s) \<le> Suc ?k" by (rule bits_le_of_less)
+  then show ?thesis unfolding witness_width_def by simp
 qed
 
 lemma witness_width_log:
   fixes Y :: nat
   assumes ok: "valid_input n A s" and w: "\<And>u v z. (u,v,z)\<in>set A \<Longrightarrow> \<bar>z\<bar> \<le> int Y"
-  shows "real (witness_width b n A s) \<le> 238 + real (bits (Suc b * Suc cycle_units)) +
+  shows "real (witness_width b n A s) \<le> 240 + real (bits (Suc b * Suc cycle_units)) +
      9 * log 2 (real (n + length A + Y + 8))"
 proof -
   have "real (ram_width b n A s) \<le> 238 + real (bits (Suc b * Suc entry_units)) +
      9 * log 2 (real (n + length A + Y + 8))" by (rule width_log[OF ok], erule w)
-  then show ?thesis unfolding ram_width_def witness_width_def by (simp only: of_nat_add; linarith)
+  then show ?thesis using of_nat_mono[OF witness_width_poly[of b n A s], where 'a=real]
+    unfolding ram_width_def by (simp only: of_nat_add of_nat_mult of_nat_numeral; linarith)
 qed
 
 definition witness_contract where

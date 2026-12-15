@@ -156,7 +156,7 @@ definition public_growth :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarro
 lemma total_time_arithmetic:
   fixes n m t :: nat and z :: real
   assumes a: "real t \<le> 2^90 * (1+z)" and z: "0 \<le> z"
-  shows "real (3 * m + 2 + (33*n + 37 * m + 27 + t + 1)) \<le>
+  shows "real (3 * m + 2 + ((6 * n + 210 * m + 64) + ((33*n + 37 * m + 27 + t) + 1) + 1)) \<le>
     2^91 * (1 + real n + real m + z)"
   using a z by (simp add: distrib_left; linarith)
 
@@ -177,7 +177,8 @@ proof -
     show ?thesis unfolding search_cost_def
       by (simp only: True if_True d option.case prod.case rev_rev_ident unbounded_compaction.inside_log[OF c(1)])
   qed
-  then show ?thesis unfolding public_time_def public_growth_def by (rule total_time_arithmetic[OF _ z])
+  then show ?thesis unfolding public_time_def public_growth_def precheck_time_def
+    by (rule total_time_arithmetic[OF _ z])
 qed
 
 ML_val \<open>if null (Thm_Deps.all_oracles @{thms grid_public_correct})

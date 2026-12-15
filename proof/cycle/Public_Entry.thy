@@ -20,6 +20,42 @@ lemma wfR2_Kentry: "wfR2 Kentry"
 lemmas entry_if = acost_le_trans_nat[OF Kpub_rest_parts(7) entry_parts(7)]
 lemmas entry_new = narray_new_K[OF acost_le_trans_nat[OF Kpub_rest_parts(5) entry_parts(7)]]
 
+text \<open>The pre-check uses only operations that the rest of the search already pays for, so it
+  is charged in the same unit @{const Kentry} and the unit count does not change.\<close>
+
+lemma Kentry_qc: "qc_cost Kentry"
+proof -
+  have c5: "Kpub_cert \<le> 5 *m Kpub_cert"
+    by (rule costmult_mono_left[of 1 5 Kpub_cert, unfolded costmult_one]) simp
+  have c2: "Kpub_prep_component \<le> 2 *m Kpub_prep_component"
+    by (rule costmult_mono_left[of 1 2 Kpub_prep_component, unfolded costmult_one]) simp
+  have cert: "Kpub_cert \<le> Kentry"
+    by (rule acost_le_trans_nat[OF c5 acost_le_trans_nat[OF core_parts(6) entry_parts(1)]])
+  have trim: "Kcert_trim \<le> Kentry" by (rule acost_le_trans_nat[OF Kpub_cert_parts(5) cert])
+  have rest: "Kpub_rest \<le> Kentry" by (rule entry_parts(7))
+  have prep: "Kpub_prep_component \<le> Kentry"
+    by (rule acost_le_trans_nat[OF c2[folded Kpub_prep_def] entry_parts(3)])
+  show ?thesis
+  proof (rule qc_cost.intro)
+    show "wfR2 Kentry" by (rule wfR2_Kentry)
+    show "mop_array_nth_cost \<le> Kentry" by (rule acost_le_trans_nat[OF Kpub_rest_parts(1) rest])
+    show "mop_array_upd_cost \<le> Kentry" by (rule acost_le_trans_nat[OF Kpub_rest_parts(2) rest])
+    show "cost ''icmp_slt'' 1 \<le> Kentry" by (rule acost_le_trans_nat[OF Kpub_cert_parts(4) cert])
+    show "cost ''add'' 1 \<le> Kentry" by (rule acost_le_trans_nat[OF Kcert_trim_parts(4) trim])
+    show "cost ''sub'' 1 \<le> Kentry" by (rule acost_le_trans_nat[OF Kcert_trim_parts(5) trim])
+    show "cost ''and'' 1 \<le> Kentry" by (rule acost_le_trans_nat[OF Kcert_trim_parts(6) trim])
+    show "cost ''if'' 1 \<le> Kentry" by (rule acost_le_trans_nat[OF Kpub_rest_parts(7) rest])
+    show "cost ''call'' 1 \<le> Kentry" by (rule acost_le_trans_nat[OF Kcert_trim_parts(2) trim])
+    show "for_it_cost \<le> Kentry" by (rule acost_le_trans_nat[OF Kpub_rest_parts(3) rest])
+    show "for_exit_cost \<le> Kentry" by (rule acost_le_trans_nat[OF Kpub_rest_parts(4) rest])
+    show "cost'_narray_new 1 \<le> Kentry" by (rule acost_le_trans_nat[OF Kpub_rest_parts(5) rest])
+    show "2 *m Kpub_bucket \<le> Kentry" by (rule acost_le_trans_nat[OF Kpub_prep_components(1) prep])
+    show "Kdown_free \<le> Kentry" by (rule entry_parts(5))
+  qed
+qed
+
+interpretation entry_qc: qc_cost Kentry by (rule Kentry_qc)
+
 context unbounded_compaction
 begin
 
@@ -54,7 +90,8 @@ definition search_cost :: "nat \<Rightarrow> arc list \<Rightarrow> nat \<Righta
     else 0)"
 
 definition public_time where
-  "public_time n A s = 3*length A + 2 + (33*n + 37*length A + 27 + search_cost n A s + 1)"
+  "public_time n A s = 3*length A + 2 +
+     (precheck_time n (length A) + ((33*n + 37*length A + 27 + search_cost n A s) + 1) + 1)"
 
 lemma entry_room:
   assumes "public_max n m Y < max_snat LENGTH('l::len2)"
@@ -138,6 +175,48 @@ proof -
     using H(10) count by linarith
 qed
 
+text \<open>When the pre-check succeeds, its labels are correct, and a correct answer is unique, so
+  they are the answer of the full search.\<close>
+
+theorem entry_checked:
+  assumes fit: "public_max n (length A) (mag A) < max_snat LENGTH('l::len2)"
+    and V: "valid_input n A s"
+  shows "wpub_entry_checked TYPE('l) n (length A) s A \<le>
+    SPECT (emb (\<lambda>z. wpub_observe z = grid_public n A s \<and> wpub_layout n z)
+      (lift_acost ((precheck_time n (length A) +
+        ((33*n + 37*length A + 27 + search_cost n A s) + 1)) *m Kentry)))"
+proof -
+  have pc: "4 * ((length A + 1) * (mag A + 1)) \<le> public_max n (length A) (mag A)"
+    unfolding public_max_def add.assoc by (rule le_add1)
+  note room = entry_room[OF fit]
+  note P = entry_qc.precheck_spec[OF V refl room(3) le_less_trans[OF pc fit]]
+  show ?thesis unfolding wpub_entry_checked_def mop_free_def nres_bind_left_identity
+    apply (rule spec_bindK[OF P])
+    subgoal premises Q for x
+    proof -
+      obtain hit mk lab where x: "x = (hit,mk,lab)" by (cases x) blast
+      have L: "length mk = n" "length lab = n"
+        and C: "hit \<Longrightarrow> correct_shortest_paths n A s (Distances (scan_labels mk lab))"
+        using Q unfolding x qc_post_def prod.case by blast+
+      have hit: "wpub_observe (3,mk,lab) = grid_public n A s \<and> wpub_layout n (3,mk,lab)" if h: hit
+      proof
+        obtain r where g: "grid_public n A s = Some r" using grid_public_correct(1) V by blast
+        have "r = Distances (scan_labels mk lab)"
+          by (rule correct_unique[OF grid_public_correct(2)[OF g] C[OF h]])
+        then show "wpub_observe (3,mk,lab) = grid_public n A s"
+          by (simp add: g wpub_observe_def wpub_project_def scan_labels_def)
+        show "wpub_layout n (3,mk,lab)" by (simp add: wpub_layout_def L)
+      qed
+      show ?thesis unfolding x prod.case
+        apply (rule spec_assertK[OF room(4)])
+        apply (rule mif_K[OF _ _ entry_if])
+        subgoal by (rule spec_retK, rule hit)
+        subgoal by (rule entry_valid[OF fit V])
+        done
+    qed
+    done
+qed
+
 theorem entry_bound:
   assumes fit: "public_max n (length A) (mag A) < max_snat LENGTH('l::len2)"
   shows "wpub_entry TYPE('l) n (length A) s A \<le>
@@ -148,8 +227,8 @@ proof -
   show ?thesis unfolding wpub_entry_def public_time_def
     apply (rule spec_bindK[OF P], hypsubst)
     apply (rule mif_K[OF _ _ entry_if])
-    subgoal by (rule entry_valid[OF fit], assumption)
-    subgoal by (rule spec_moreK[OF entry_reject], assumption, simp)
+    subgoal by (rule entry_checked[OF fit], assumption)
+    subgoal by (rule spec_moreK[OF entry_reject], assumption, simp add: precheck_time_def)
     done
 qed
 

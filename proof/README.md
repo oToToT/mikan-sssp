@@ -25,7 +25,7 @@ and clamped below by one.
 * `mikan_llvm` runs the Isabelle-LLVM program `wcycle_entry_impl` on the
   edge list in one block of LLVM memory. It charges at most
   $2^{95}\cdot 823294\cdot R$ instructions.
-* `mikan_library` is `mikan_llvm` at 512-bit words for every input with
+* `mikan_library` is `mikan_llvm` at 256-bit words for every input with
   $n+m+s+8+Y<2^{32}$, where $Y$ is the largest endpoint or absolute
   weight. The [native library](../native/README.md) exports this instance.
 
@@ -50,8 +50,15 @@ Each theorem states the answer twice.
 
 The first two need a sufficient word length, `witness_width b n A s`.
 It is at most $C+9\log_2(n+m+s+Y+8)$ for a constant $C$
-(`witness_width_log`). `input32_width` bounds it by 512 for the inputs
-of `mikan_library`.
+(`witness_width_log`). `input32_width` bounds it by 256 for the inputs
+of `mikan_library`: there the numbers it must hold stay below $2^{255}$
+(`input32_room`).
+
+The public program first runs a FIFO label-correcting scan with a budget of
+$4m$ edge examinations and returns its labels when the queue empties.
+`scan_certificate` in [Queue_Certificate](cycle/Queue_Certificate.thy)
+proves such labels correct, and `entry_checked` in
+[Public_Entry](cycle/Public_Entry.thy) charges the scan to the same bound.
 
 ## Sessions
 
@@ -63,7 +70,7 @@ of `mikan_library`.
 | `math`, `scaling_model`, `band`, `grid_model` | The solver as functions on unbounded integers. `grid_public_correct` proves the answers and `grid_correction_bill` bounds the work of the recursion |
 | `counted` | The same steps as programs that count operations |
 | `word_ops`, `reader`, `ball_search`, `merge`, `layers`, `local`, `division`, `batch`, `call`, `correction`, `scaling`, `input`, `cycle` | Timed refinements in Isabelle-LLVM, from one search up to the public program. `witness_ram_llvm` and `witness_instruction_bound` are the results |
-| `llvm_run` | A run started from an edge list (`witness_execution`) and the 512-bit instance (`input32_llvm`) |
+| `llvm_run` | A run started from an edge list (`witness_execution`) and the 256-bit instance (`input32_llvm`) |
 | `ram_state`, `word_ram` | The translation to a counted program on one array of words (`word_program_refines`), its run on an edge list (`word_step_execution`) and the input and output in consecutive words (`packed_word_ram`) |
 | `main` | The theorems |
 

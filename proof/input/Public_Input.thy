@@ -4,8 +4,12 @@ theory Public_Input
 begin
 hide_const (open) Correctness.cost
 
+text \<open>The envelope of the public search. The first term holds the labels of the
+  pre-check, which examines at most 4m arcs, so a label is the weight of a walk of at
+  most 4m arcs. The second covers a scaling run, the third the arrays.\<close>
+
 definition public_max :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat" where
-  "public_max n m Y = scale_max n m (n + 2 * m) (Suc Y) + 8*(n+m+Y+8)"
+  "public_max n m Y = 4 * ((m+1) * (Y+1)) + scale_max n m (n + 2 * m) (Suc Y) + 8*(n+m+Y+8)"
 
 lemma weight_mag: "z \<in> set (weights A) \<Longrightarrow> mag z \<le> mag A"
 proof -
@@ -30,8 +34,22 @@ qed simp_all
 lemma scale_max_mono:
   assumes a: "p \<le> n" "q \<le> m" "v \<le> w"
   shows "scale_max p q v Y \<le> scale_max n m w Y"
-  unfolding scale_max_def price_bound_def
-  by (intro add_mono mult_mono power_mono; use a in auto)
+proof -
+  have c: "(calc_limit (scale_base p q v) (band_levels v) + 8)^3 \<le>
+      (calc_limit (scale_base n m w) (band_levels w) + 8)^3"
+    by (rule power_mono, rule add_right_mono, rule calc_limit_mono[OF scale_base_mono[OF a]
+        band_levels_mono[OF a(3)]]) simp
+  have s: "2^78 * Suc v ^ 3 \<le> (2::nat)^78 * Suc w ^ 3"
+    by (rule mult_le_mono2, rule power_mono) (use a in simp_all)
+  have p: "8 * (p+8) * (price_bound p Y + 4) \<le> 8 * (n+8) * (price_bound n Y + 4)"
+    unfolding price_bound_def by (intro mult_le_mono add_right_mono order_refl) (use a in simp_all)
+  have k: "2*((4*p+4)+5*p+4) + q \<le> 2*((4*n+4)+5*n+4) + m" using a by simp
+  have r: "2 * (2*((4*p+4)+5*p+4) + q + 2^78 * Suc v ^ 3 + 1) + 1 \<le>
+      2 * (2*((4*n+4)+5*n+4) + m + 2^78 * Suc w ^ 3 + 1) + 1"
+    by (intro add_mono mult_le_mono2 order_refl k s)
+  have e: "2 * (q+2) \<le> 2 * (m+2)" using a by simp
+  show ?thesis unfolding scale_max_def by (intro add_mono c r p e)
+qed
 
 context unbounded_compaction
 begin

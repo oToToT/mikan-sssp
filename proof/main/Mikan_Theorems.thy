@@ -6,7 +6,7 @@ begin
 text \<open>Everything else in the project serves the two theorems at the end of this theory.
   \<open>mikan_word_ram\<close> runs the solver on a word RAM with one array of words and counts every
   step. \<open>mikan_llvm\<close> runs the Isabelle-LLVM program that the native library exports, and
-  \<open>mikan_library\<close> fixes its width at 512 bits.
+  \<open>mikan_library\<close> fixes its width at 256 bits.
 
   Each states its answer twice. \<open>witness_contract\<close> uses the definitions of \<open>SSSP_Spec\<close>,
   which a reader checks by eye. \<open>library_contract\<close> says the same about distances and
@@ -87,15 +87,15 @@ theorem mikan_llvm:
     "real (Sum_any (the_acost c)) \<le> 2^95 * 823294 * public_growth n (length A) (weight_bound A)"
   by (rule witness_execution[OF w]) (rule that, assumption+, erule witness_library, assumption+)
 
-text \<open>The instance that the native library exports: 512-bit words, for every input whose
+text \<open>The instance that the native library exports: 256-bit words, for every input whose
   size \<open>ram_size\<close> is below 2^32.\<close>
 
 corollary mikan_library:
   assumes "input32 n A s"
   obtains r x c h where
-    "witness_run TYPE(512) n A s = SUCC r c h"
+    "witness_run TYPE(256) n A s = SUCC r c h"
     "witness_contract n A s x" "library_contract n A s x"
-    "witness_storage TYPE(512) A x r h"
+    "witness_storage TYPE(256) A x r h"
     "real (Sum_any (the_acost c)) \<le> 2^95 * 823294 * public_growth n (length A) (weight_bound A)"
   by (rule mikan_llvm[OF input32_width[OF assms]]) (rule that)
 

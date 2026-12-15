@@ -66,19 +66,107 @@ lemma shift_fits:
 definition price_bound :: "nat \<Rightarrow> nat \<Rightarrow> nat" where
   "price_bound n Y = 32 * (n+4) * (n+4) * (Y+1)"
 
+text \<open>The envelope for one scaling run. Its first term covers the regional solver
+  (\<open>solver_max\<close> with the cost bound \<open>4n+4\<close> of a correction), its second the
+  prices and the final Dijkstra, its last the arc counters. It is monotone in every
+  argument and only quadratic in the size, with the level count \<open>band_levels v\<close>
+  as a separate factor.\<close>
+
+definition scale_base :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat" where
+  "scale_base n m v = v + band_levels v + 1 + 8*n + m + (4*n+4)"
+
 definition scale_max :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat" where
-  "scale_max n m v Y = 2^88 * (512*(n+m+v+(4*n+4)+1))^9 +
+  "scale_max n m v Y = (calc_limit (scale_base n m v) (band_levels v) + 8)^3 +
+      (2 * (2*((4*n+4)+5*n+4) + m + 2^78 * Suc v ^ 3 + 1) + 1) +
       8 * (n+8) * (price_bound n Y + 4) + 2 * (m+2)"
+
+lemma band_levels_mono:
+  assumes "v \<le> w"
+  shows "band_levels v \<le> band_levels w"
+proof -
+  have b: "band_bits v \<le> band_bits w" unfolding band_bits_def
+    by (simp only: Suc_le_mono, intro div_le_mono diff_le_mono bits_mono assms)
+  show ?thesis unfolding band_levels_def by (intro power_mono power_increasing b) simp_all
+qed
+
+lemma band_levels_small:
+  assumes "v < 2^256"
+  shows "band_levels v = 256"
+proof -
+  have a: "bits v \<le> 256" by (rule bits_le_of_less[OF assms])
+  have b: "bits (bits v - 1) \<le> 8" by (rule bits_le_of_less) (use a in simp)
+  have "bits (bits v - 1) - 1 < 8" using b by linarith
+  then have c: "(bits (bits v - 1) - 1) div 8 = 0" by (rule div_less)
+  show ?thesis unfolding band_levels_def band_bits_def c by simp
+qed
+
+lemma scale_base_mono:
+  assumes "p \<le> n" "q \<le> m" "v \<le> w"
+  shows "scale_base p q v \<le> scale_base n m w"
+  unfolding scale_base_def using assms band_levels_mono[OF assms(3)] by simp
 
 lemma correction_fits:
   assumes "Z \<le> 4*n+4"
   shows "solver_max n m v Z \<le> scale_max n m v Y"
 proof -
-  have "solver_base n m v Z \<le> 512 * (n+m+v+(4*n+4)+1)"
-    by (rule order_trans[OF solver_base_polynomial], rule mult_le_mono2) (use assms in arith)
-  then have "solver_max n m v Z \<le> 2^88 * (512*(n+m+v+(4*n+4)+1))^9"
-    by (intro order_trans[OF solver_polynomial] mult_le_mono2 power_mono) auto
-  then show ?thesis unfolding scale_max_def by linarith
+  have u: "solver_base n m v Z \<le> scale_base n m v"
+    unfolding solver_base_def scale_base_def using assms by (simp add: max_def)
+  have c: "(calc_limit (solver_base n m v Z) (band_levels v) + 8)^3 \<le>
+      (calc_limit (scale_base n m v) (band_levels v) + 8)^3"
+    by (rule power_mono, rule add_right_mono, rule calc_limit_mono[OF u order_refl]) simp
+  have t: "scale_time v \<le> 2^78 * Suc v ^ 3" by (rule scale_time_polynomial)
+  have r: "2 * solver_credit n m v Z + 1 \<le> 2 * (2*((4*n+4)+5*n+4) + m + 2^78 * Suc v ^ 3 + 1) + 1"
+    unfolding solver_credit_def using assms t by simp
+  show ?thesis unfolding solver_max_def scale_max_def using c r by linarith
+qed
+
+lemma scale_polynomial:
+  "scale_max n m v Y \<le> 2^133 * (n+m+v+(4*n+4)+1)^9 + 8 * (n+8) * (price_bound n Y + 4) + 2 * (m+2)"
+proof -
+  let ?s = "n+m+v+(4*n+4)+1"
+  let ?b = "scale_base n m v"
+  have L: "band_levels v \<le> 256 * Suc v"
+    by (rule order_trans[OF band_levels_le], rule mult_le_mono2, simp add: bits_le)
+  have sb: "?b \<le> 257 * ?s" using L unfolding scale_base_def by simp
+  have p: "1 \<le> ?b" "band_levels v \<le> ?b" unfolding scale_base_def by simp_all
+  have s1: "1 \<le> ?s" by simp
+  have b3: "?b*(?b*?b) \<le> 257^3 * ?s^3"
+  proof -
+    have "?b^3 \<le> (257 * ?s)^3" by (rule power_mono[OF sb]) simp
+    then show ?thesis by (simp only: power_mult_distrib power3_eq_cube mult.assoc)
+  qed
+  have a: "calc_limit ?b (band_levels v) + 8 \<le> 1000008 * 257^3 * ?s^3"
+    using order_trans[OF calc_cubic[OF p] mult_le_mono2[OF b3]] by (simp only: mult.assoc)
+  have cube: "(calc_limit ?b (band_levels v) + 8)^3 \<le> (1000008 * 257^3)^3 * ?s^9"
+  proof -
+    have "(calc_limit ?b (band_levels v) + 8)^3 \<le> (1000008 * 257^3 * ?s^3)^3"
+      by (rule power_mono[OF a]) simp
+    also have "\<dots> = (1000008 * 257^3)^3 * ?s^9"
+      by (simp only: power_mult_distrib power_mult[symmetric]) simp
+    finally show ?thesis .
+  qed
+  have k0: "(1000008 * 257^3)^3 \<le> (2::nat)^132" by simp
+  have b: "?s^3 \<le> ?s^9" "?s \<le> ?s^9" "1 \<le> ?s^9"
+    by (rule power_increasing, simp, rule s1, rule self_le_power, rule s1, simp, rule one_le_power[OF s1])
+  have s: "Suc v ^ 3 \<le> ?s^9" by (rule order_trans[OF power_mono b(1)]) simp_all
+  have r: "2 * (2*((4*n+4)+5*n+4) + m + 2^78 * Suc v ^ 3 + 1) + 1 \<le> 2^80 * ?s^9"
+  proof -
+    have x0: "2*((4*n+4)+5*n+4) + m + 1 \<le> 32 * ?s" by simp
+    have x: "2*((4*n+4)+5*n+4) + m + 1 \<le> 32 * ?s^9"
+      using x0 mult_le_mono2[OF b(2), of 32] by (rule order_trans)
+    have y: "2^78 * Suc v ^ 3 \<le> 2^78 * ?s^9" by (rule mult_le_mono2[OF s])
+    have e: "(2::nat)^80 = 2 * 2 * 2^78" by simp
+    have "2 * (2*((4*n+4)+5*n+4) + m + 2^78 * Suc v ^ 3 + 1) + 1 \<le>
+        2 * (32 * ?s^9) + 2 * (2^78 * ?s^9) + ?s^9"
+      using x y b(3) unfolding distrib_left by linarith
+    also have "\<dots> \<le> 2^80 * ?s^9" unfolding e by simp
+    finally show ?thesis .
+  qed
+  have c: "(calc_limit ?b (band_levels v) + 8)^3 \<le> 2^132 * ?s^9"
+    by (rule order_trans[OF cube mult_le_mono1[OF k0]])
+  have k: "2^132 * ?s^9 + 2^80 * ?s^9 \<le> 2^133 * ?s^9"
+    unfolding distrib_right[symmetric] by (rule mult_le_mono1) simp
+  show ?thesis unfolding scale_max_def using c r k by linarith
 qed
 
 lemma price_room:

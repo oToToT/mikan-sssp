@@ -1,4 +1,4 @@
-section \<open>A 512-bit entry point for inputs below 2^32 with explicit credit constants\<close>
+section \<open>A 256-bit entry point for inputs below 2^32 with explicit credit constants\<close>
 theory Witness_ABI
   imports "Mikan_Cycle.Cycle_Words"
 begin
@@ -71,27 +71,70 @@ lemma cycle_total: "cycle_units = 823294"
 ML_val \<open>if null (Thm_Deps.all_oracles @{thms cycle_total})
   then () else error "Oracle in the instruction vector sums"\<close>
 
-text \<open>The native library runs the program on 512-bit words. Its inputs are those whose
+text \<open>The native library runs the program on 256-bit words. Its inputs are those whose
   vertex count, edge count, source, largest endpoint and largest absolute weight sum to
   less than 2^32 - 8. No room is reserved for the layout of the array (b = 0): the
-  program addresses its memory through LLVM pointers.\<close>
+  program addresses its memory through LLVM pointers. On these inputs the level count
+  is 256, the regional solver's numbers stay below about 2^225 and the cycle search's
+  prices below about 2^171 (\<open>input32_room\<close>).\<close>
 
 definition input32 :: "nat \<Rightarrow> arc list \<Rightarrow> nat \<Rightarrow> bool" where
   "input32 n A s \<longleftrightarrow> ram_size n A s < 2^32"
 
+lemma input32_room:
+  assumes size: "input32 n A s"
+  shows "witness_room 0 n A s < 2^255"
+proof -
+  let ?X = "(2::nat)^32"
+  let ?m = "length A" and ?Y = "mag A"
+  have U: "n + ?m + ?Y + s + 8 < ?X" using size unfolding input32_def ram_size_def .
+  have n: "n \<le> ?X" "?m \<le> ?X" "?Y \<le> ?X" "s \<le> ?X" "n + 2 * ?m + 1 \<le> 3 * ?X" using U by linarith+
+  have v: "n + 2 * ?m < 2^256" using n(5) by simp
+  have L: "band_levels (n + 2 * ?m) = 256" by (rule band_levels_small[OF v])
+  have sb: "scale_base n ?m (n + 2 * ?m) \<le> 16 * ?X"
+  proof -
+    have x: "(300::nat) \<le> ?X" by simp
+    show ?thesis unfolding scale_base_def L using U x by linarith
+  qed
+  have c: "(calc_limit (scale_base n ?m (n + 2 * ?m)) 256 + 8)^3 \<le> (calc_limit (16 * ?X) 256 + 8)^3"
+    by (rule power_mono, rule add_right_mono, rule calc_limit_mono[OF sb order_refl]) simp
+  have t: "Suc (n + 2 * ?m) ^ 3 \<le> (3 * ?X)^3"
+    by (rule power_mono) (use n(5) in simp_all)
+  have k: "2*((4*n+4)+5*n+4) + ?m \<le> 2*((4*?X+4)+5*?X+4) + ?X" using n by simp
+  have r: "2 * (2*((4*n+4)+5*n+4) + ?m + 2^78 * Suc (n + 2 * ?m) ^ 3 + 1) + 1 \<le>
+      2 * (2*((4*?X+4)+5*?X+4) + ?X + 2^78 * (3 * ?X)^3 + 1) + 1"
+    by (intro add_mono mult_le_mono2 order_refl k t)
+  have p: "8 * (n+8) * (price_bound n (Suc ?Y) + 4) \<le> 8 * (?X+8) * (price_bound ?X (Suc ?X) + 4)"
+    unfolding price_bound_def by (intro mult_le_mono add_right_mono order_refl) (use n in simp_all)
+  have y: "8 * (cycle_limit n (Suc ?Y) + 4) \<le> 8 * (cycle_limit ?X (Suc ?X) + 4)"
+    unfolding cycle_limit_def by (intro mult_le_mono add_right_mono order_refl) (use n in simp_all)
+  have q: "4 * ((?m+1) * (?Y+1)) \<le> 4 * ((?X+1) * (?X+1))"
+    by (intro mult_le_mono2 mult_le_mono) (use n in simp_all)
+  have e: "2 * (?m+2) \<le> 2 * (?X+2)" "8*(n+?m+?Y+8) \<le> 8*(?X+?X+?X+8)" using n by simp_all
+  have room: "witness_room 0 n A s \<le> 4 * ((?X+1) * (?X+1)) + ((calc_limit (16 * ?X) 256 + 8)^3 +
+      (2 * (2*((4*?X+4)+5*?X+4) + ?X + 2^78 * (3 * ?X)^3 + 1) + 1) +
+      8 * (?X+8) * (price_bound ?X (Suc ?X) + 4) + 2 * (?X+2)) + 8*(?X+?X+?X+8) +
+      8 * (cycle_limit ?X (Suc ?X) + 4) + ?X"
+    using c r p y q e n(4) unfolding witness_room_def public_max_def scale_max_def L witness_space_def mult_zero_left
+    by linarith
+  have big: "4 * ((?X+1) * (?X+1)) + ((calc_limit (16 * ?X) 256 + 8)^3 +
+      (2 * (2*((4*?X+4)+5*?X+4) + ?X + 2^78 * (3 * ?X)^3 + 1) + 1) +
+      8 * (?X+8) * (price_bound ?X (Suc ?X) + 4) + 2 * (?X+2)) + 8*(?X+?X+?X+8) +
+      8 * (cycle_limit ?X (Suc ?X) + 4) + ?X < 2^255"
+    by (simp add: price_bound_def cycle_limit_def)
+  show ?thesis by (rule le_less_trans[OF room big])
+qed
+
 lemma input32_width_bound:
   assumes size: "input32 n A s"
-  shows "witness_width 0 n A s \<le> 510"
+  shows "witness_width 0 n A s \<le> 256"
 proof -
-  have u: "bits (ram_size n A s) \<le> 32"
-    by (rule bits_le_of_less) (use size in \<open>simp add: input32_def\<close>)
-  have k: "bits (Suc 0 * Suc cycle_units) \<le> 20"
-    by (rule bits_le_of_less) (simp only: cycle_total; simp)
-  show ?thesis using u k unfolding witness_width_def by linarith
+  have "bits (witness_room 0 n A s) \<le> 255" by (rule bits_le_of_less[OF input32_room[OF size]])
+  then show ?thesis unfolding witness_width_def by simp
 qed
 
 lemma input32_width:
-  "input32 n A s \<Longrightarrow> witness_width 0 n A s \<le> LENGTH(512)"
+  "input32 n A s \<Longrightarrow> witness_width 0 n A s \<le> LENGTH(256)"
   by (rule order_trans[OF input32_width_bound]) simp_all
 
 definition cycle_abi where
@@ -107,10 +150,10 @@ lemmas input32_llvm = witness_ram_llvm[OF input32_width,
 ML_val \<open>
   val th = @{thm input32_llvm}
   val command = Thm.concl_of th |> HOLogic.dest_Trueprop |> dest_comb |> fst |> dest_comb |> snd
-  val _ = if Term.head_of command = @{term "cycle_abi :: (512 word \<times> 512 word \<times> 512 word \<times>
-     (512 word \<times> 512 word \<times> 512 word) ptr) \<Rightarrow> _"}
+  val _ = if Term.head_of command = @{term "cycle_abi :: (256 word \<times> 256 word \<times> 256 word \<times>
+     (256 word \<times> 256 word \<times> 256 word) ptr) \<Rightarrow> _"}
     andalso null (Thm_Deps.all_oracles @{thms input32_llvm witness_instruction_bound})
-    then () else error "Unexpected ABI or oracle dependency in the 512-bit entry"
+    then () else error "Unexpected ABI or oracle dependency in the 256-bit entry"
 \<close>
 
 end

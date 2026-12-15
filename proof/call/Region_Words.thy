@@ -6,56 +6,131 @@ hide_const (open) Correctness.cost
 
 text \<open>All bounds count a constant number of words per integer. The larger
   envelope also covers intermediate products, array end addresses and the
-  timestamps of cleared queues. It is independent of the recursion depth.\<close>
+  timestamps of cleared queues. It is independent of the recursion depth.
 
-abbreviation "calc_limit (u::nat) \<equiv> 1000000 * (u*(u*u))"
+  The grid parameters are at most a constant times \<open>L\<close> or \<open>L\<^sup>2\<close>, where \<open>L\<close>
+  is the number of band levels. \<open>L\<close> is at least 256 and grows like the
+  logarithm of the volume: it equals 256 below \<open>2\<^sup>2\<^sup>5\<^sup>6\<close>. So the envelope is
+  quadratic in the size \<open>u\<close>, with \<open>L\<^sup>2\<close> as a separate factor. The only
+  quadratic term in \<open>u\<close> comes from \<open>bconst\<close>.\<close>
+
+abbreviation "calc_limit (u::nat) (L::nat) \<equiv> 4*((u+1)*(u+1)) + 4096*((u+1)*(L*L))"
 
 lemma fit_three:
-  fixes u :: nat
-  assumes p: "1\<le>u" and a: "a\<le>u" and b: "b\<le>385*u" and D: "D\<le>u"
-  shows "4*a*Suc b \<le> 1544*(u*u)"
-        "D*(4*a*Suc b) \<le> 1544*(u*(u*u))" "4*a*b \<le> 1544*(u*u)"
+  fixes u L :: nat
+  assumes p: "1\<le>L" and a: "a\<le>L" and b: "b\<le>385*L" and D: "D\<le>u"
+  shows "4*a*Suc b \<le> 1544*(L*L)"
+        "D*(4*a*Suc b) \<le> 1544*(u*(L*L))" "4*a*b \<le> 1544*(L*L)"
 proof -
-  have sb: "Suc b \<le> 386*u" using b p by arith
-  have "4*a*Suc b \<le> (4*u)*(386*u)"
+  have sb: "Suc b \<le> 386*L" using b p by arith
+  have "4*a*Suc b \<le> (4*L)*(386*L)"
     by (rule mult_le_mono[OF mult_le_mono2[OF a] sb])
-  also have "\<dots> = 1544*(u*u)" by (simp add: mult_ac)
-  finally show m: "4*a*Suc b \<le> 1544*(u*u)" .
-  have "D*(4*a*Suc b) \<le> u*(1544*(u*u))" by (rule mult_le_mono[OF D m])
-  then show "D*(4*a*Suc b) \<le> 1544*(u*(u*u))" by (simp only: mult.left_commute)
-  show "4*a*b \<le> 1544*(u*u)" by (rule order_trans[OF _ m], simp)
+  also have "\<dots> = 1544*(L*L)" by (simp add: mult_ac)
+  finally show m: "4*a*Suc b \<le> 1544*(L*L)" .
+  have "D*(4*a*Suc b) \<le> u*(1544*(L*L))" by (rule mult_le_mono[OF D m])
+  then show "D*(4*a*Suc b) \<le> 1544*(u*(L*L))" by (simp only: mult.left_commute)
+  show "4*a*b \<le> 1544*(L*L)" by (rule order_trans[OF _ m], simp)
 qed
 
 lemma calc_grows:
-  fixes u :: nat
+  fixes u L :: nat
   assumes u: "1 \<le> u"
-  shows "u \<le> u*u" "u*u \<le> u*(u*u)" "u \<le> calc_limit u"
+  shows "u \<le> u*u" "u*u \<le> u*(u*u)" "u \<le> calc_limit u L"
 proof -
   show a: "u \<le> u*u" using mult_le_mono1[OF u, of u] by simp
   show b: "u*u \<le> u*(u*u)" by (rule mult_le_mono2[OF a])
-  show "u \<le> calc_limit u" using a b by linarith
+  have "u \<le> (u+1)*(u+1)" by (simp add: algebra_simps)
+  then show "u \<le> calc_limit u L" by linarith
+qed
+
+text \<open>Facts about the envelope that the proofs below combine by linear arithmetic.\<close>
+
+lemma calc_parts:
+  fixes u L x :: nat
+  assumes L: "256 \<le> L" and uL: "L \<le> u"
+  shows "u+1 \<le> (u+1)*(u+1)" "4*((u+1)*(u+1)) \<le> calc_limit u L"
+    "x \<le> 4095 \<Longrightarrow> x*(u*(L*L)) + u \<le> calc_limit u L"
+    "x \<le> 1048576 \<Longrightarrow> x*(L*L) \<le> 4096*((u+1)*(L*L))"
+    "x \<le> 4096 \<Longrightarrow> x*(L*L) \<le> calc_limit u L"
+proof -
+  show "u+1 \<le> (u+1)*(u+1)" by (rule le_square)
+  show "4*((u+1)*(u+1)) \<le> calc_limit u L" by simp
+  have LL: "1 \<le> L*L" using L by simp
+  have uLL: "u \<le> u*(L*L)" using mult_le_mono2[OF LL, of u] by simp
+  have big: "256*(L*L) \<le> (u+1)*(L*L)" using L uL by (intro mult_le_mono1) simp
+  show "x*(L*L) \<le> 4096*((u+1)*(L*L))" if x: "x \<le> 1048576"
+  proof -
+    have "x*(L*L) \<le> 1048576*(L*L)" by (rule mult_le_mono1[OF x])
+    also have "\<dots> = 4096*(256*(L*L))" by simp
+    also have "\<dots> \<le> 4096*((u+1)*(L*L))" by (rule mult_le_mono2[OF big])
+    finally show ?thesis .
+  qed
+  show "x*(L*L) \<le> calc_limit u L" if x: "x \<le> 4096"
+  proof -
+    have a: "x*(L*L) \<le> 4096*(L*L)" by (rule mult_le_mono1[OF x])
+    have b: "L*L \<le> (u+1)*(L*L)" using mult_le_mono1[of 1 "u+1" "L*L"] by simp
+    show ?thesis using a b by linarith
+  qed
+  show "x*(u*(L*L)) + u \<le> calc_limit u L" if x: "x \<le> 4095"
+  proof -
+    have a: "x*(u*(L*L)) \<le> 4095*(u*(L*L))" by (rule mult_le_mono1[OF x])
+    have b: "u*(L*L) \<le> (u+1)*(L*L)" by (rule mult_le_mono1) simp
+    show ?thesis using a b uLL by linarith
+  qed
+qed
+
+lemma calc_limit_mono:
+  fixes u v L M :: nat
+  assumes "u \<le> v" "L \<le> M"
+  shows "calc_limit u L \<le> calc_limit v M"
+  using assms by (intro add_mono mult_le_mono2 mult_le_mono) simp_all
+
+lemma calc_cubic:
+  fixes u L :: nat
+  assumes u: "1 \<le> u" and uL: "L \<le> u"
+  shows "calc_limit u L + 8 \<le> 1000008 * (u*(u*u))"
+proof -
+  have a: "u+1 \<le> 2*u" using u by simp
+  have s: "(u+1)*(u+1) \<le> (2*u)*(2*u)" by (rule mult_le_mono[OF a a])
+  have t: "(u+1)*(L*L) \<le> (2*u)*(u*u)" by (intro mult_le_mono a uL)
+  have c: "u*u \<le> u*(u*u)" "1 \<le> u*(u*u)" using u by (simp_all add: mult_le_mono2)
+  have e: "(2*u)*(2*u) = 4*(u*u)" "(2*u)*(u*u) = 2*(u*(u*u))" by simp_all
+  show ?thesis using s t c unfolding e by linarith
 qed
 
 context band_ram
 begin
 
+lemma levels_low: "256 \<le> L"
+proof -
+  have t: "2 \<le> (2::nat)^b" using b_pos by (cases b) simp_all
+  have "(2::nat)^8 \<le> (2^b)^8" by (rule power_mono[OF t]) simp
+  then show ?thesis unfolding L_band by simp
+qed
+
 lemma band_envelope:
   assumes big: "1\<le>u" "Suc Tm\<le>u" "N\<le>u" "\<And>out. length (to out)\<le>u"
       "mag cst \<le> u" "L \<le> u" "d \<le> u" "RK.K \<le> u" "2^w \<le> u"
-  shows "bconst (calc_limit u)"
+  shows "bconst (calc_limit u L)"
 proof -
   have D: "D \<le> u" using D_upper big(7) by arith
-  have n: "B.bN\<le>385*u" "B.bH\<le>385*u"
+  have L1: "1 \<le> L" using levels_low by simp
+  have n: "B.bN\<le>385*L" "B.bH\<le>385*L"
     using B.bill_params(1,7) mult_le_mono1[OF b_pos, of B.bN]
-          mult_le_mono1[OF b_pos, of B.bH] big(6) by linarith+
-  have g: "B.bG\<le>u" by (rule order_trans[OF B.bill_params(4) big(6)])
-  note b = fit_three[OF big(1) g n(1) D]
-  note h = fit_three[OF big(1) g n(2) D]
+          mult_le_mono1[OF b_pos, of B.bH] by linarith+
+  have g: "B.bG\<le>L" by (rule B.bill_params(4))
+  note b = fit_three[OF L1 g n(1) D]
+  note h = fit_three[OF L1 g n(2) D]
+  note c = calc_parts[OF levels_low big(6)]
   have lw: "B.lw\<le>D" unfolding B.lw_def by simp
-  have t: "4*(Tm+1)*(Tm+1) \<le> 4*(u*u)"
+  have t: "4*(Tm+1)*(Tm+1) \<le> 4*((u+1)*(u+1))"
     unfolding mult.assoc using big(2) by (intro mult_le_mono) simp_all
+  have LL: "L \<le> L*L" using L1 by simp
+  have rest: "512*B.bH + 512*B.bN \<le> 394240*(L*L)" using n LL by linarith
+  have mix: "394240*(L*L) + 128*(1544*(L*L)) + 128*(1544*(L*L)) \<le> 4096*((u+1)*(L*L))"
+    using c(4)[of 789504] by simp
   show ?thesis unfolding bconst_def B.hS_def B.bS_def
-    using big(1,3,5,7,8,9) D n b h lw t calc_grows[OF big(1)]
+    using big(1,3,5,7,8,9) D n b h lw t c(1) c(3)[of 1544] c(5)[of 1544] rest mix
     apply (intro conjI)
     subgoal by linarith
     subgoal by linarith
@@ -66,24 +141,29 @@ qed
 
 lemma grid_envelope:
   assumes big: "1\<le>u" "L \<le> u" "d \<le> u"
-  shows "4 * Gr.G0 * Suc Gr.N0 \<le> calc_limit u" "D * (4 * Gr.G0 * Suc Gr.N0) + cap_peel \<le> calc_limit u"
-    "4*Gr.Go*Suc Gr.J2 \<le> calc_limit u" "D*(4*Gr.Go*Suc Gr.J2) \<le> calc_limit u"
-    "48*Gr.L \<le> calc_limit u" "1736*Gr.L*Gr.G0 \<le> calc_limit u"
+  shows "4 * Gr.G0 * Suc Gr.N0 \<le> calc_limit u L" "D * (4 * Gr.G0 * Suc Gr.N0) + cap_peel \<le> calc_limit u L"
+    "4*Gr.Go*Suc Gr.J2 \<le> calc_limit u L" "D*(4*Gr.Go*Suc Gr.J2) \<le> calc_limit u L"
+    "48*Gr.L \<le> calc_limit u L" "1736*Gr.L*Gr.G0 \<le> calc_limit u L"
 proof -
   have D: "D \<le> u" using D_upper big(3) by arith
-  have l: "Gr.L\<le>u" using big(2) by (simp only: L_band)
-  have z: "Gr.G0\<le>u" "Gr.G1\<le>u" "Gr.Go\<le>u"
-    by (rule order_trans[OF _ l], rule power_increasing, simp_all)+
-  have g: "Gr.N0\<le>385*u" "Gr.J2\<le>385*u"
+  have l: "Gr.L = L" by (simp only: L_band)
+  have L1: "1 \<le> L" using levels_low by simp
+  have z: "Gr.G0\<le>L" "Gr.G1\<le>L" "Gr.Go\<le>L"
+    by (rule order_trans[OF _ eq_imp_le[OF l]], rule power_increasing, simp_all)+
+  have g: "Gr.N0\<le>385*L" "Gr.J2\<le>385*L"
     using Gr.local_count Gr.nested_count l z(2) by linarith+
-  have peel: "cap_peel \<le> u*u" by (rule order_trans[OF div_le_dividend mult_le_mono[OF D z(1)]])
-  have size: "1736*Gr.L*Gr.G0 \<le> 1736*(u*u)"
-    unfolding mult.assoc by (intro mult_le_mono[OF order_refl] mult_le_mono[OF l z(1)])
-  show "4 * Gr.G0 * Suc Gr.N0 \<le> calc_limit u" "D * (4 * Gr.G0 * Suc Gr.N0) + cap_peel \<le> calc_limit u"
-    "4*Gr.Go*Suc Gr.J2 \<le> calc_limit u" "D*(4*Gr.Go*Suc Gr.J2) \<le> calc_limit u"
-    "48*Gr.L \<le> calc_limit u" "1736*Gr.L*Gr.G0 \<le> calc_limit u"
-    using calc_grows[OF big(1)] l peel size fit_three[OF big(1) z(1) g(1) D]
-      fit_three[OF big(1) z(3) g(2) D] by linarith+
+  note c = calc_parts[OF levels_low big(2)]
+  have sq: "L \<le> L*L" by (rule le_square)
+  have peel: "cap_peel \<le> u*(L*L)"
+    by (rule order_trans[OF div_le_dividend mult_le_mono[OF D order_trans[OF z(1) sq]]])
+  have size: "1736*Gr.L*Gr.G0 \<le> 1736*(L*L)"
+    unfolding mult.assoc l by (intro mult_le_mono[OF order_refl] mult_le_mono[OF order_refl z(1)])
+  have LL: "48*Gr.L \<le> 48*(L*L)" unfolding l using sq by simp
+  show "4 * Gr.G0 * Suc Gr.N0 \<le> calc_limit u L" "D * (4 * Gr.G0 * Suc Gr.N0) + cap_peel \<le> calc_limit u L"
+    "4*Gr.Go*Suc Gr.J2 \<le> calc_limit u L" "D*(4*Gr.Go*Suc Gr.J2) \<le> calc_limit u L"
+    "48*Gr.L \<le> calc_limit u L" "1736*Gr.L*Gr.G0 \<le> calc_limit u L"
+    using c(3)[of 1545] c(5)[of 1544] c(5)[of 1736] c(5)[of 48] peel size LL
+      fit_three[OF L1 z(1) g(1) D] fit_three[OF L1 z(3) g(2) D] by linarith+
 qed
 
 end
@@ -93,12 +173,12 @@ definition solver_base :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow>
 definition solver_credit :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat" where
   "solver_credit N m v Z = 2*(Z+5*N+4) + m + scale_time v + 1"
 definition solver_max :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat" where
-  "solver_max N m v Z = (calc_limit (solver_base N m v Z) + 8)^3 +
+  "solver_max N m v Z = (calc_limit (solver_base N m v Z) (band_levels v) + 8)^3 +
      2 * solver_credit N m v Z + 1"
 
 lemma solver_ceiling:
   assumes "solver_max N m v Z < max_snat LENGTH('l::len2)"
-  defines "H \<equiv> calc_limit (solver_base N m v Z)"
+  defines "H \<equiv> calc_limit (solver_base N m v Z) (band_levels v)"
   shows "(H+8)*(H+8)*(H+8) < max_snat LENGTH('l)" "H < max_snat LENGTH('l)"
     "2 * solver_credit N m v Z + 1 < max_snat LENGTH('l)"
 proof -
@@ -120,7 +200,7 @@ abbreviation "level_cache \<equiv> btab_dp (Suc level_cap)"
 abbreviation "rank_bits \<equiv> bits (4*N)"
 abbreviation "rank_table \<equiv> level_table 1 (2^rank_bits)"
 abbreviation "work_base c \<equiv> solver_base N row_capacity volume (mag (costs c))"
-abbreviation "work_limit c \<equiv> calc_limit (work_base c)"
+abbreviation "work_limit c \<equiv> calc_limit (work_base c) bandL"
 abbreviation "work_credit c \<equiv> solver_credit N row_capacity volume (mag (costs c))"
 abbreviation "work_max c \<equiv> solver_max N row_capacity volume (mag (costs c))"
 
@@ -187,11 +267,18 @@ qed
 lemma grid_room:
   "1736*((2::nat)^bandb)^8*((2::nat)^bandb)^2 < max_snat LENGTH('l)"
 proof -
-  have l: "((2::nat)^bandb)^8 \<le> work_base c" using work_base_bound(6) by (simp only: band_levels_def)
-  have g: "((2::nat)^bandb)^2 \<le> work_base c" by (rule order_trans[OF _ l], rule power_increasing) simp_all
-  have a: "1736*((2::nat)^bandb)^8*((2::nat)^bandb)^2 \<le> 1736*(work_base c * work_base c)"
-    unfolding mult.assoc by (rule mult_le_mono2[OF mult_le_mono[OF l g]])
-  show ?thesis using a calc_grows(2)[OF work_base_bound(1)[of c]] solver_ceiling(2)[OF fit] by linarith
+  have l: "((2::nat)^bandb)^8 = bandL" by (simp only: band_levels_def)
+  have g: "((2::nat)^bandb)^2 \<le> bandL" unfolding l[symmetric] by (rule power_increasing) simp_all
+  have a: "1736*((2::nat)^bandb)^8*((2::nat)^bandb)^2 \<le> 1736*(bandL*bandL)"
+    unfolding mult.assoc l by (rule mult_le_mono2[OF mult_le_mono2[OF g]])
+  have L0: "256 \<le> bandL"
+  proof -
+    have "8 \<le> 8*bandb" using band_levels_bound(2)[of volume] by simp
+    then have "(2::nat)^8 \<le> 2^(8*bandb)" by (rule power_increasing) simp
+    then show ?thesis by (simp add: band_levels_pow)
+  qed
+  have k: "1736 * (bandL*bandL) \<le> work_limit c" by (rule calc_parts(5)[OF L0 work_base_bound(6)[of c]]) simp
+  show ?thesis using a k solver_ceiling(2)[OF fit] by linarith
 qed
 
 end
@@ -208,14 +295,14 @@ lemma solver_polynomial:
   "solver_max N m v Z \<le> 2^88 * (solver_base N m v Z)^9"
 proof -
   let ?u = "solver_base N m v Z"
-  have p: "1 \<le> ?u" "Suc v \<le> ?u" "8*N+m+Z \<le> ?u" unfolding solver_base_def
-    using max.cobounded1[of v "band_levels v"] by arith+
+  have p: "1 \<le> ?u" "Suc v \<le> ?u" "8*N+m+Z \<le> ?u" "band_levels v \<le> ?u" unfolding solver_base_def
+    using max.cobounded1[of v "band_levels v"] max.cobounded2[of v "band_levels v"] by arith+
   have a: "1 \<le> ?u^3" by (rule one_le_power[OF p(1)])
   have b: "?u^3 \<le> ?u^9" "?u \<le> ?u^9"
     by (rule power_increasing, simp, rule p(1), rule self_le_power, rule p(1), simp)
-  have upper: "calc_limit ?u+8 \<le> 1000008 * ?u^3"
-    using a unfolding power3_eq_cube mult.assoc by linarith
-  have cube: "(calc_limit ?u+8)^3 \<le> 1000008^3 * ?u^9"
+  have upper: "calc_limit ?u (band_levels v)+8 \<le> 1000008 * ?u^3"
+    using calc_cubic[OF p(1,4)] unfolding power3_eq_cube mult.assoc .
+  have cube: "(calc_limit ?u (band_levels v)+8)^3 \<le> 1000008^3 * ?u^9"
     using power_mono[OF upper, of 3] by (simp add: power_mult_distrib power_mult[symmetric])
   have scale: "scale_time v \<le> 2^78 * ?u^9"
     by (rule order_trans[OF scale_time_polynomial], rule mult_le_mono2,

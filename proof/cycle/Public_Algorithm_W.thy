@@ -1,6 +1,6 @@
 section \<open>The full edge-list program with separate buffers for all live arrays\<close>
 theory Public_Algorithm_W
-  imports "Mikan_Scaling.Compact_Solver_W" "Mikan_Input.Front_Volume_W"
+  imports Public_Precheck_W
 begin
 hide_const (open) Correctness.cost
 
@@ -71,19 +71,40 @@ definition wpub_entry_valid :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> 
      mop_free C;
      wpub_restore TY n mk cid z }"
 
+text \<open>The pre-check runs first. When its queue empties within its budget, its labels are
+  the answer (tag 3); otherwise its arrays are freed and the full search runs.\<close>
+
+definition wpub_entry_checked :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow>
+    arc list \<Rightarrow> (wpub_result,ecost) nrest" where
+  "wpub_entry_checked TY n m s A = doN {
+     (hit,mk,lab) \<leftarrow> wpub_precheck TY n m s A;
+     ASSERT (3 < max_snat LENGTH('l));
+     MIf hit (RETURN (3,mk,lab)) (doN {
+       mop_free mk;
+       mop_free lab;
+       wpub_entry_valid TY n m s A }) }"
+
 definition wpub_entry :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow>
     arc list \<Rightarrow> (wpub_result,ecost) nrest" where
   "wpub_entry TY n m s A = doN {
      ok \<leftarrow> wpub_input TY n m s A;
-     MIf ok (wpub_entry_valid TY n m s A) (wpub_rejected TY) }"
+     MIf ok (wpub_entry_checked TY n m s A) (wpub_rejected TY) }"
 
-sepref_register "wpub_entry_valid TYPE('l::len2)" "wpub_entry TYPE('l::len2)"
+sepref_register "wpub_entry_valid TYPE('l::len2)" "wpub_entry_checked TYPE('l::len2)"
+  "wpub_entry TYPE('l::len2)"
 
 sepref_def wpub_entry_valid_impl is "uncurry3 (PR_CONST (wpub_entry_valid TYPE('l::len2)))"
   :: "(snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a
       (wpub_arcs_assn TYPE('l))\<^sup>k \<rightarrow>\<^sub>a wpub_result_assn TYPE('l)"
   supply dyn_free[OF is_init_medge, sepref_frame_free_rules]
   unfolding PR_CONST_def wpub_entry_valid_def
+  by sepref
+
+sepref_def wpub_entry_checked_impl is "uncurry3 (PR_CONST (wpub_entry_checked TYPE('l::len2)))"
+  :: "(snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a (snat_assn' TYPE('l))\<^sup>k *\<^sub>a
+      (wpub_arcs_assn TYPE('l))\<^sup>k \<rightarrow>\<^sub>a wpub_result_assn TYPE('l)"
+  unfolding PR_CONST_def wpub_entry_checked_def
+  apply (annot_snat_const "TYPE('l)")
   by sepref
 
 sepref_def wpub_entry_impl is "uncurry3 (PR_CONST (wpub_entry TYPE('l::len2)))"

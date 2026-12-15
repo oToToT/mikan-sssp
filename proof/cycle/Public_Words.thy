@@ -19,20 +19,31 @@ proof -
   have powers: "u \<le> u^9" "u^4 \<le> u^9"
     by (rule one[unfolded power_one_right], rule power_increasing, simp, rule pos)
   have big: "1 \<le> u^9" using pos powers(1) by simp
-  have a: "512 * (n + m + (n+2 * m) + (4*n+4)+1) \<le> 4096 * u"
+  have a: "n + m + (n+2 * m) + (4*n+4)+1 \<le> 8 * u"
     unfolding u_def distrib_left by linarith
   have b: "n+4 \<le> u" "n+8 \<le> u" "Suc Y+1 \<le> u" "m+2 \<le> u" "n+m+Y+8 \<le> u"
     unfolding u_def by simp_all
   have p: "price_bound n (Suc Y) \<le> 32*u*u*u"
     unfolding price_bound_def by (intro mult_le_mono b order_refl)
-  have x: "public_max n m Y \<le>
-      2^88 * (4096*u)^9 + 8*u*(32*u*u*u + 4) + 2*u + 8*u"
-    unfolding public_max_def scale_max_def
-    by (intro add_mono mult_le_mono order_refl power_mono a b p) auto
+  have q: "2^133 * (n + m + (n+2 * m) + (4*n+4)+1)^9 \<le> (2::nat)^133 * (8*u)^9"
+    by (rule mult_le_mono2, rule power_mono[OF a]) simp
+  have r: "8 * (n+8) * (price_bound n (Suc Y) + 4) \<le> 8*u*(32*u*u*u + 4)"
+    by (intro mult_le_mono add_right_mono order_refl b p)
+  have pc: "4 * ((m+1) * (Y+1)) \<le> 4 * (u*u)"
+    by (intro mult_le_mono2 mult_le_mono) (simp_all add: u_def)
+  have c: "2 * (m + 2) \<le> 2 * u" "8 * (n + m + Y + 8) \<le> 8 * u" using b(4,5) by simp_all
+  have x: "public_max n m Y \<le> 2^133 * (8*u)^9 + 8*u*(32*u*u*u + 4) + 2*u + 8*u + 4 * (u*u)"
+    using scale_polynomial[of n m "n + 2 * m" "Suc Y"] q r c pc unfolding public_max_def by linarith
   have eq: "8*u*(32*u*u*u + 4) = 256 * u^4 + 32*u"
     by (simp add: power_numeral_even power2_eq_square algebra_simps)
+  have sq: "u*u \<le> u^9"
+  proof -
+    have "u^2 \<le> u^9" by (rule power_increasing) (use pos in simp_all)
+    then show ?thesis by (simp only: power2_eq_square)
+  qed
+  have y: "4 * (u*u) \<le> 4 * u^9" using sq by simp
   show ?thesis by (rule order_trans[OF x])
-    (use powers big in \<open>simp only: power_mult_distrib eq; simp; linarith\<close>)
+    (use powers big y in \<open>simp only: power_mult_distrib eq; simp; linarith\<close>)
 qed
 
 context unbounded_compaction
@@ -78,7 +89,7 @@ proof -
   let ?u = "ram_size n A s"
   have l: "?u^1 \<le> ?u^4" by (rule power_increasing) (simp, rule size_pos)
   have u: "n + length A + 1 \<le> ?u" by (simp add: ram_size_def)
-  show ?thesis unfolding public_time_def
+  show ?thesis unfolding public_time_def precheck_time_def
     using l u search_polynomial[of n A s] by (simp; linarith)
 qed
 
