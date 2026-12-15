@@ -1693,11 +1693,11 @@ throughout the paper. The parameters of the algorithm are collected in
 \multicolumn{4}{@{}l}{\emph{The problem and the scaling loop}}\\
 $n,m$ & input vertices and edges & $n',m'$ & vertices and edges of the reduced graph\\
 $G,E$ & graph and its list of edges & $s;\ u,v;\ e$ & source; vertices; an edge\\
-$w,W$ & weights, all at least $-W$ & $w',\sigma'$ & weights scaled by $2^{\sigma'}$\\
+$w,W$ & weights, all at least $-W$ & $w',\sigma,\sigma'$ & weights scaled by $2^{\sigma'}$; $\sigma=\bits(n')+1$\\
 $c,c^+$ & costs and their positive part & $p,\varphi$ & prices and a potential\\
 $\pi,C$ & a walk and a closed walk & $\ell$ & distance labels\\
 $J$ & number of scales & $\vol$ & mass of a vertex, volume of a set\\
-$W_-,W_{\max}$ & largest $-w$, largest $|w|$ & $J_*,\Lambda,\psi$ & cycle search: top level, scale, shift\\
+$W_-,W_{\max}$ & largest $-w$; a bound on $|w|$, at least $W$ & $J_*,\Lambda,\psi$ & cycle search: top level, scale, shift\\
 $V$ & volume of the reduced graph & $L,b$ & $L=2^{8b}\ge\bits(V)$\\
 \midrule
 \multicolumn{4}{@{}l}{\emph{Covers and merges}}\\
@@ -1709,31 +1709,34 @@ $o,q$ & offsets and number of copies in a merge & $\hgt,\theta$ & height and thr
 \multicolumn{4}{@{}l}{\emph{Balls and cuts}}\\
 $x;\ r$ & center of a ball; a radius or label & $T$ & seed set of a search\\
 $D$ & length of a grid of radii & $k$ & number of shells of a grid\\
-$\gamma$ & peel width, in shells & $N,H$ & blocks of a light, of a thin-cut grid\\
+$\gamma$ & peel width, in shells & $N,H$ & number of blocks of a grid, of a thin-cut grid\\
 $\rho$ & starting radius of a grid & $\gin$ & inner peel width, in shells\\
 $\eta$ & half-width of a peel, in length & $\beta_i$ & mass of the ball of the $i$th radius\\
 $\mu,\delta$ & reference mass and deficit of a search & $a,z$ & ball mass at the start, at the end of a block\\
 $h,h^*$ & deficit level of a phase; its threshold & $\npeel$ & number of peels at a cut\\
-$K,K^\circ$ & a pad (recursive child) and its core & $B$ & budget of a trial, in mass\\
+$K,K^\circ$ & a child, such as a pad; the core of a pad & $B$ & search budget, in mass\\
 $y,y^\circ$ & mass of a child such as a pad; of a core & $\qcost,\qdiv$ & queue cost per record: exact, aligned\\
 $d$ & label of a vertex in a search & $\omega,\grain,\oplus$ & edge length, its grain, an aligned step\\
+$\OutB,\InB$ & out- and in-pad of a thin cut & $\low$ & lowest set bit of a key\\
 \midrule
 \multicolumn{4}{@{}l}{\emph{One split and its bill}}\\
 $\tau$ & target decrease in mass, in bits & $A,R$ & set being divided; domain of a search\\
 $Q,Q^\circ$ & node of a division and its exact part & $Z,Z^\circ$ & frontier leaf and its exact part\\
 $\MA,\Mfat$ & mass of $A$, exact mass of its fat leaves & $\Phi,F$ & accounting potential, its spendable part\\
 $\Psi_i,\Psi$ & credit of child $i$, of all children & $X,Y$ & total mass of skins, of peels\\
-$\cdot_{\sres},\cdot_{\swide}$ & of the division, of the wide cuts & $\alpha$ & cost per unit of credit, divided by $L$\\
+$\cdot_{\sres},\cdot_{\swide}$ & of the pieces of $A$, of the wide cuts & $\alpha$ & cost per unit of credit, divided by $L$\\
 \midrule
-\multicolumn{4}{@{}l}{\emph{The formal statements (\cref{sec:intro-formal,sec:verification})}}\\
-$\Gamma,\log^+$ & formal growth; $\max(1,\log_2x)$ & $\chi_\bullet,\lVert\cdot\rVert$ & a vector of charges; its sum\\
+\multicolumn{4}{@{}l}{\emph{The formal statements (\cref{sec:intro-formal,sec:verification,sec:formaldetail})}}\\
+$\Gamma,\log^+$ & formal growth; $\max(1,\log_2\cdot\,)$ & $\chi_\bullet,\lVert\cdot\rVert$ & a vector of charges; its sum\\
 $\magn,\size$ & largest endpoint or $|w|$; input size & $\wlen,\wwidth$ & word length; sufficient width\\
 $\zeta,\xi$ & address room per word; element counter & & \\
 \bottomrule
 \end{tabular}
-\caption{Notation. The indices $i,j$, primes and hats are local, and
+\caption{Notation. The indices $i,j$ and the decorations of a symbol
+(primes, hats, tildes, bars, stars) are local unless listed, and
 $g,f$ belong to the residue test of \cref{app:residue}. A superscript
-${}^\circ$ marks the exact part of a set, which for a pad is its core.}
+${}^\circ$ marks the exact part of a set, which for a pad, such as $K$,
+$\OutB$ or $\InB$, is its core.}
 \label{tab:notation}
 \end{table}
 
