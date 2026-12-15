@@ -6754,7 +6754,7 @@ Divisions (\cref{lem:divcost,lem:tolerance,lem:batchshrink}) &
 \isa{cap\_frontier\_payment}, \isa{grid\_tolerate\_frontier}, \isa{grid\_abort\_shrinks}, \isa{grid\_division\_trace\_bound}\\
 The split (\cref{alg:split,lem:children,lem:bill}) &
 \isa{grid\_shape\_post}, \isa{grid\_kids\_ok}, \isa{grid\_work\_bound}\\
-Small regions (\cref{lem:smallcalls}) &
+Small calls (\cref{lem:smallcalls}) &
 \isa{small\_node\_price}, \isa{grid\_fallback\_bill}\\
 Correctness (\cref{thm:sound,thm:correct}) &
 \isa{grid\_sound}, \isa{grid\_complete}, \isa{grid\_public\_correct}, \isa{graph\_answer\_iff}\\
@@ -6762,7 +6762,7 @@ Total cost (\cref{thm:main}) &
 \isa{pay\_recursion}, \isa{public\_time\_log}, \isa{width\_log}\\
 Minimum mean (\cref{thm:cycle}) &
 \isa{threshold\_step}, \isa{critical\_cycle}, \isa{critical\_minimum\_mean}, \isa{minimum\_original\_mean}\\
-First scan (\cref{sec:llvm}) &
+First scan (\cref{sec:firstscan,sec:llvm}) &
 \isa{scan\_certificate}, \isa{correct\_unique}, \isa{entry\_checked}\\
 Timed result (\cref{thm:intro}) &
 \isa{witness\_ram\_llvm}, \isa{witness\_instruction\_bound}, \isa{witness\_fits}, \isa{witness\_width\_log}\\
@@ -6779,6 +6779,7 @@ The names can be searched without a locale prefix.}
 \label{tab:proofmap}
 \end{table}
 
+\clearpage
 \section{The specification and the formal statements}
 \label[appendix]{app:spec}
 
@@ -6796,10 +6797,13 @@ implication between judgments, \texttt{:} for membership and
 \texttt{:}. On sets \texttt{<=} is inclusion. A string
 following \texttt{text} or \texttt{section} is prose. In the final
 lifting rule \texttt{**} separates heap resources, \texttt{\$} supplies
-charges and \texttt{\^{}} embeds a proposition as an assertion.
+charges and \texttt{\^{}} embeds a proposition as an assertion. \texttt{EXS}
+quantifies inside an assertion, \texttt{*m} multiplies a cost vector by a
+number and \texttt{==} defines an abbreviation.
 
 The context of \isa{grid\_correction\_bill} fixes the rows of the reduced graph and
-costs at least $-2$ on all edges. The public results in
+costs at least $-2$ on all edges. There \texttt{N} is $n'$ and
+\texttt{bandL} is $L$. The public results in
 \isa{Cycle\_Words} require no reduced graph from the caller. In
 particular, the graph passed to \isa{wcycle\_entry} is the original
 list, with all parallel edges.
@@ -6811,15 +6815,15 @@ are satisfiable: \isa{witness\_width\_log} and
 In the execution statements \texttt{word\_edge} is a triple of words
 and \texttt{*\_a} pairs two representation assertions. The result
 \texttt{SUCC r c h} of \texttt{run} means termination with return
-value $r$, instruction vector $c$ and final memory $h$. The variable
-\texttt{x} is the mathematical answer represented by $r$ in $h$.
-In \isa{step\_run}, \texttt{SUCC z V t} has a step count
+value \texttt{r}, instruction vector \texttt{c} and final memory \texttt{h}. The variable
+\texttt{x} is the mathematical answer represented by \texttt{r} in \texttt{h}.
+In \isa{word\_step\_execution}, \texttt{SUCC z V t} has a step count
 \texttt{V} and a final store \texttt{t}. The store consists of
 \texttt{num\_blocks}, \texttt{high\_water} and the function
 \texttt{ram\_cells} from words to words. The brackets
 \texttt{(|} and \texttt{|)} delimit records and record updates.
 The parameter \texttt{b} in the width hypothesis denotes $\zeta$. In
-the listings \texttt{V} is a vertex set and \texttt{volume} a volume,
+\isa{grid\_correction\_bill} and \isa{library\_answer}, \texttt{V} is a vertex set and \texttt{volume} a volume,
 unlike $V$ in the text, and \texttt{mag} is the class function behind
 $\magn$.
 In \isa{mikan\_word\_ram} the store \texttt{u} is the initial memory
@@ -6844,14 +6848,15 @@ Graph & $n$ & $m$ & Scales & Calls & Divisions & Tolerated & Wide & Rounds\\
 \CallCounts
 \bottomrule
 \end{tabular}
-\caption{Aligned C++ scaling without preliminary distance tests.
+\caption{Aligned C++ scaling without preliminary distance checks.
 Tolerated counts accepted divisions with nonzero fat compact mass.
 Wide counts wide cuts. Rounds is the largest number of rounds of a
 whole-region merge. The counters agree across repetitions.}
 \label{tab:counters}
 \end{table}
 
-Each scale on a spoked chain that reaches a division tolerates a
+\Cref{tab:counters} counts the calls and the events of the split. Each
+scale on a spoked chain that reaches a division tolerates a
 fat compact leaf. The acyclic graph enters scaling when the preliminary
 checks are disabled, but its root always returns from the trial passes.
 The public reference solves that graph with no scaling.
@@ -6898,21 +6903,21 @@ are in \path{docs/results/library-times.csv}.
 
 \paragraph{Inputs.}
 The generators are in \path{tests/benchmark_inputs.hpp}. The source
-is vertex zero. The DAG first lists a path through the vertices in
+is vertex zero. The acyclic input first lists a path through the vertices in
 order, with weights in $[-99,0]$, then random forward edges with
 weights in $[-100,99]$. A \emph{spoked chain} lists edges from the
 source to all other vertices at weight $2n$ in decreasing order of
 target, the forward path at weight $-1$ in two decreasing parity
-classes, then the reverse path at weight $2$. The random input chooses
+classes, then the reverse path at weight $2$. The input with feasible prices chooses
 integer prices in $[0,999]$ and adds their head-minus-tail difference
-to non-negative lengths, starting with a rooted tree. The negative
-input uses another such graph and adds two opposite edges of weight
+to non-negative lengths, starting with a rooted tree. The input
+with a negative cycle uses another such graph and adds two opposite edges of weight
 $-10^6$.
 
 \paragraph{Endpoint residues.}
 On the input of \cref{fig:residue} with 16{,}384 vertices, the test of
-\cref{app:residue} saves sixteen bits and the feasibility test then
-removes the remaining round. Increasing one positive self-loop by one
+\cref{app:residue} saves sixteen bits and the shortcut $J=0$ of \cref{alg:solve}
+then removes the remaining round. Increasing one positive self-loop by one
 leaves all shortest distances unchanged and restores all seventeen
 rounds. Without preliminary distance checks the aligned solver took
 5.81\,ms and 83.7\,ms respectively. With the checks enabled both
