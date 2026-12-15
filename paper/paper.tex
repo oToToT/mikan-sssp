@@ -1186,9 +1186,10 @@ region now buys $\tau$ halvings of the mass instead of one.
 Duong~\cite{Duong26} already merges a division in this way, with
 padded cuts, a single merge and $\Theta(\log\log n)$ levels. The peels
 change how deep a division can be, because the merge of the whole
-region now needs few rounds. Two further costs then decide the depth:
-the searches, which are repeated at every level, and the compact
-leaves of \cref{sec:ov-call}.
+region now needs few rounds. The searches, which are repeated at every
+level, then limit the depth, and the compact leaves of
+\cref{sec:ov-call}, which earn little credit, must not spoil the
+balance between the merge and the searches.
 
 \paragraph{Searches at every level.}
 Each level of a division searches for cuts over roughly the whole mass
@@ -1272,7 +1273,10 @@ on the whole region, but every level costs another round of searches
 over the same mass (\cref{fig:balance}). Recall $b=(\log_2L)/8$, so
 that $\log\log n$ is about $8b$. The last merge scans the region once
 per block, about $L/b$ times. For leaves that earn $\tau$ bits per unit
-of mass, the cost per credit is about $L/(b\tau)$. A van Emde Boas
+of mass, the cost per credit is about $L/(b\tau)$. The searches,
+however, run over the whole mass at every level, and the credit of a
+call is only guaranteed to be about its mass, so a division costs about
+$\tau$ queue operations per credit. A van Emde Boas
 queue takes time $O(b)$ per operation, which gives a search term
 $b\tau$, so the two terms meet at $\sqrt L$. Aligned labels reduce the
 search term to $\tau$. The two terms now meet at $\sqrt{L/b}$, for
@@ -1371,9 +1375,11 @@ vertices a leaf owns form its \emph{exact part}. Call a compact leaf
   constant factor.
 \end{itemize}
 
-The wide cuts need their own merge, on the whole region. To keep its
-number of rounds as small as that of the merge of a division, their
-peels have to be very wide. But a very wide peel is expensive to
+The wide cuts need their own merge, on the whole region. Their pads
+earn only about one credit per unit of mass, so this merge may make
+only about $\tau$ rounds, one per block, far fewer than the merge of a
+division. A search decides within so few blocks only if the blocks,
+and with them the peels, are very wide. But a very wide peel is expensive to
 price: the merge that prices it needs one round per \emph{shell}, and
 now it scans a lot of mass.
 
