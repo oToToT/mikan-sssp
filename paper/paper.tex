@@ -2205,7 +2205,7 @@ extra copies cost at most $(143/128)\mu/(192L)$, less than the total
 drop $\mu/(96L)$.
 \end{proof}
 
-A finer accounting pays for the work of a call with the progress of its
+A finer accounting (\cref{fig:credit}) pays for the work of a call with the progress of its
 children. Write $M$ and $\Delta$ for the mass and parameter of a parent,
 and $y_i$ and $\Delta_i$ for those of its children, counted with
 multiplicity. The \emph{credit} of child $i$ is
@@ -2350,10 +2350,10 @@ merges.
 \fill[peelout] (1.45,0.55) rectangle (3.15,1.15);
 \draw (1.45,0.55) rectangle (3.15,1.15);
 \node[font=\small] at (1.87,0.85) {peel};
-\fill[black!5] (2.3,-0.3) rectangle (6.2,0.3);
-\draw (2.3,-0.3) rectangle (6.2,0.3);
-\node[font=\small] at (4.25,0.0) {high side};
-\draw[densely dashed,DarkRed] (2.3,-0.55)--(2.3,2.2);
+\fill[black!5] (2.3,-0.5) rectangle (6.2,0.1);
+\draw (2.3,-0.5) rectangle (6.2,0.1);
+\node[font=\small] at (4.25,-0.2) {high side};
+\draw[densely dashed,DarkRed] (2.3,-0.75)--(2.3,2.2);
 \node[font=\footnotesize,text=DarkRed,above] at (2.3,2.15) {threshold $\theta$};
 \draw[<->] (1.45,0.42)--(2.3,0.42);
 \draw[<->] (2.3,0.42)--(3.15,0.42);
@@ -2615,7 +2615,7 @@ the simple split in \cref{sec:localsplit} and of divisions in
 \node[font=\small,anchor=east] at (-1.4,-2.4) {next merge};
 \fill[peelout] (4,-2.58) rectangle (12,-2.22);
 \draw (4,-2.58) rectangle (12,-2.22);
-\node[font=\small,anchor=west] at (12.15,-2.4) {outer peel: $\gamma$ shells};
+\node[font=\small,anchor=west] at (12.15,-2.4) {outer peel: $\gamma$ shells each way};
 \node[font=\small,anchor=east] at (-1.4,-3.2) {last merge};
 \fill[black!6] (-1.2,-3.38) rectangle (17.3,-3.02);
 \draw (-1.2,-3.38) rectangle (17.3,-3.02);
@@ -2704,7 +2704,7 @@ same middle half.
 \label{sec:blockcount}
 A rejected block certifies growth, and a ball cannot grow forever. The
 count groups the rejections by the deficit, as in the dyadic argument of
-Duong for single shells.
+Duong~\cite{Duong26} for single shells (\cref{fig:phases}).
 
 \begin{figure}[!ht]
 \centering
@@ -2720,18 +2720,20 @@ Duong for single shells.
 \fill[DarkRed] (11.4,5.0) circle (2pt);
 \node[font=\footnotesize,text=DarkRed,anchor=west,fill=white,inner sep=1.5pt] at (11.6,5.0) {heavy};
 \draw[decorate,decoration={brace,mirror,amplitude=4pt}] (0.05,-0.35)--(1.4,-0.35);
-\node[below,font=\footnotesize,align=center] at (0.72,-0.55) {deficit $\ge4$:\\ steep};
+\node[below,font=\footnotesize,align=center] at (0.72,-0.55) {deficit $\ge4$:\\ phases $h\ge4$};
 \draw[decorate,decoration={brace,mirror,amplitude=4pt}] (1.5,-0.35)--(5.4,-0.35);
 \node[below,font=\footnotesize,align=center] at (3.45,-0.55) {phase $h=2$:\\ two doublings};
 \draw[decorate,decoration={brace,mirror,amplitude=4pt}] (5.5,-0.35)--(11.4,-0.35);
 \node[below,font=\footnotesize,align=center] at (8.45,-0.55) {phase $h=1$:\\ one doubling, slower};
-\node[font=\footnotesize,anchor=west,align=left,fill=white,inner sep=2pt] at (8.6,3.0) {a rejected block at deficit $\ge h$\\ adds a fraction $h\gamma/(12\npeel L)$,\\ so a doubling takes about\\ $12\npeel L/(h\gamma)$ blocks};
+\node[font=\footnotesize,anchor=west,align=left,fill=white,inner sep=2pt] at (8.6,3.0) {a rejected block at deficit $\ge h$\\ adds more than a fraction $h\gamma/(12\npeel L)$,\\ so a doubling takes about\\ $12\npeel L/(h\gamma)$ blocks};
 \end{tikzpicture}
 \caption{The worst case of the block count, drawn for a search that
 rejects every block. Phase $h$ lasts while the deficit is at least $h$
 and doubles the mass $h$ times. As the deficit falls, each doubling takes
 more blocks. Every phase takes about $12\npeel L/\gamma$ blocks, and
-there are logarithmically many phases.}
+there are logarithmically many phases. As in the proof of
+\cref{lem:phases}, the count runs up to mass $\mu/2$. The heavy tests
+$8z\ge\mu$ and $4z>\mu$ stop a real search earlier.}
 \label{fig:phases}
 \end{figure}
 
@@ -2887,7 +2889,7 @@ a block or both are heavy. A run of both searches with one budget is a
 \draw[->] (0,-3.3)--(9.2,-3.3) node[right,font=\footnotesize] {mass settled};
 \node[font=\footnotesize,anchor=west,align=left] at (0,-4.0) {The budgets sum to less than $4z$. The core pays for $y^\circ$.\\ On a local grid the progress of the pad pays for the excess $z-y^\circ$.};
 \end{tikzpicture}
-\caption{The two parts of the cost of a successful search.}
+\caption{The cost of a successful search: the budgets, and who pays for them.}
 \label{fig:budget}
 \end{figure}
 
@@ -2931,7 +2933,7 @@ use $O(\vol(R))$ records and tests.
 \begin{proof}
 A completed layer through the end of the chosen block suffices to
 certify it. Thus the first successful common budget is below $2z$,
-and the budgets sum to $O(z)$,
+and the budgets sum to $O(z)$ (\cref{fig:budget}),
 including one repeat of both searches at the successful budget to recover
 the cut. Each trial inserts one record per seed and at most one per
 scanned edge. Reading the next vertex can interrupt a trial before its
@@ -3043,7 +3045,8 @@ direction heavy when $8z\ge\mu$. The labels may be exact or aligned.
 \node at (1.95,1.72) {\small$\InB$};
 \node at (1.35,0.55) {\small$\InB^\circ$};
 \node at (-1.45,-0.35) {\small first};
-\node at (0,0.95) {\small middle};
+\node at (0,1.83) {\small middle};
+\draw (0,1.68)--(0,1.3);
 \node at (2.95,-1.6) {\small last};
 \end{tikzpicture}
 \caption{A center $x$ that is heavy on both sides.}
@@ -3051,7 +3054,8 @@ direction heavy when $8z\ge\mu$. The labels may be exact or aligned.
 \end{subfigure}
 \caption{The two steps of a local split in its current remainder $R$. In \subref{fig:light} the
 core is removed, the pad (core and skin) becomes a child, and the peel
-is kept for the merges. In \subref{fig:heavy} the out-ball has pad
+is kept for the merges. The darker ring of the core lies inside the
+peel. In \subref{fig:heavy} the out-ball has pad
 $\OutB$ and core $\OutB^\circ$ (dashed), and the in-ball has pad $\InB$
 and core $\InB^\circ$. The children are $\OutB\setminus\InB^\circ$, the
 shaded middle piece $\OutB\cap\InB$, which gets half the diameter
