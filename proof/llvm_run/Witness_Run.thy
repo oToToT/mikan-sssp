@@ -137,9 +137,7 @@ proof -
   show thesis by (rule that[OF run spec sum_le(1) time le_less_trans[OF space witness_fits(3)[OF w]]])
 qed
 
-lemmas input64_execution = witness_execution[OF input64_width]
-
-ML_val \<open>if null (Thm_Deps.all_oracles @{thms witness_succeeds witness_execution input64_execution})
+ML_val \<open>if null (Thm_Deps.all_oracles @{thms witness_succeeds witness_execution})
   then () else error "Oracle in the concrete execution proof"\<close>
 
 end

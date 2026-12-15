@@ -74,19 +74,7 @@ proof (rule witness_reply[OF w])
       preserved_edges[OF out(3) input witness_inputs(4)[OF w]] time space out(4) blocks fit])
 qed
 
-corollary input64_machine:
-  assumes input: "input64 n A s"
-  obtains r T t where
-    "machine_run TYPE(1024) n A s f = SUCC r T t"
-    "witness_contract n A s (ram_answer t n r)"
-    "ram_edges t (input_handle (length A)) (length A) = A"
-    "real T \<le> 2^95 * 823294 * public_growth n (length A) (weight_bound A)"
-    "2^64 * (ram_size n A s + T) < max_snat LENGTH(1024)"
-    "unat (high_water t) \<le> length A + T" "unat (num_blocks t) \<le> unat (high_water t)"
-    "rows_fit TYPE(1024) (unat (high_water t))"
-  by (rule word_machine_execution[OF input64_width[OF input]]) (simp add: row_stride_def bank_count_def, rule that)
-
-ML_val \<open>if null (Thm_Deps.all_oracles @{thms word_machine_execution input64_machine})
+ML_val \<open>if null (Thm_Deps.all_oracles @{thms word_machine_execution})
   then () else error "Oracle in word-addressed execution theorem"\<close>
 
 end

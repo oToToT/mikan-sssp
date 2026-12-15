@@ -145,19 +145,7 @@ proof (rule packed_profile[OF w r src])
   show thesis by (rule that[OF run c input sizes total_fits[OF r bill space] packed_time[OF bill time]])
 qed
 
-corollary input64_packed:
-  fixes u :: "1024 flat_store"
-  assumes input: "input64 n A s" and src: "packed_input A (ram_cells u)"
-  obtains a k U v where
-    "run (packed_solver (of_nat n) (of_nat (length A)) (of_nat s)) u = SUCC (a,k) U v"
-    "witness_contract n A s (packed_answer v n a k)"
-    "ram_edges v (input_handle (length A)) (length A) = A"
-    "unat k \<le> n" "3*n < max_snat LENGTH(1024)" "U < max_snat LENGTH(1024)"
-    "real U \<le> 2^18 * (2 + real n + real (length A)
-                  + 2^95 * 823294 * public_growth n (length A) (weight_bound A))"
-  by (rule packed_word_ram[OF input64_width[OF input] _ src]) (simp add: step_rate_def, rule that)
-
-ML_val \<open>if null (Thm_Deps.all_oracles @{thms packed_word_ram input64_packed packed_input_exists})
+ML_val \<open>if null (Thm_Deps.all_oracles @{thms packed_word_ram packed_input_exists})
   then () else error "Oracle in the packed word-RAM solver"\<close>
 
 end
