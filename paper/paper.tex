@@ -3949,9 +3949,9 @@ half-width, and so do all peels of each kind at the wide cuts.}
 flow. The split keeps a set $A\subseteq S$, initially $S$, and a list of
 wide cuts, initially empty. Each \emph{attempt} divides $A$ and then
 either finishes or shrinks $A$. By \cref{lem:batchshrink} the last
-attempt always finishes. The tolerance test, the wide grid and the
+attempt always finishes. Fat leaves and the tolerance rule, the wide grid and the
 ending grid are defined in \cref{sec:tolerance,sec:wide,sec:ending},
-and the two chains of the last phase in \cref{sec:phases}.
+and the two chains of the last phase in \cref{sec:divchain,sec:twopeels}.
 
 \begin{algorithm}[t]
 \caption{\proc{Split}$(S,\Delta)$ for a call of mass $M\ge2^{2\tau}$}
@@ -4138,7 +4138,7 @@ $M$ even after several removals. The seed set is large enough for the
 scan of \cref{sec:searchcost}: a fat leaf is compact, so
 $\vol(Z)>M/2^\tau\ge2^\tau$, more than half of its mass is exact, and
 more than half of that survives. Hence $\vol(T)>2^\tau/4$ and
-$\gout\le2^{\tau+1}<8\vol(T)$ by~\eqref{eq:relations}. A light cut is recorded with its
+$\gout\le2^{\tau+1}<8\vol(T)$ by~\eqref{eq:relations}. A light cut found this way is a \emph{wide cut}. It is recorded with its
 direction, pad, core and peels, all taken in the current $R$, and its
 core leaves $R$. When the batch is complete the division is discarded,
 the wide cuts are kept, and the next attempt divides what is left.
@@ -4210,7 +4210,7 @@ its attempts, and these cuts need their own merges on $S$. The
 \emph{wide chain} computes prices on $S$. The wide cuts form a cut tree
 in the shape of a path. An out-cut puts its core before everything that
 remains and an in-cut puts it after. So the leaves of the cut tree are
-the out-cores in the order of their creation, the final remainder, and
+the out-cores in the order of their creation, the \emph{final remainder} (the set $A$ of the accepted division, or $R$ at a heavy ending), and
 the in-cores in reverse order, and each peel stands between the two
 sides of its cut. The padded refinement consists of the wide pads and
 the final remainder, with the prices on the final remainder from the
@@ -4456,9 +4456,9 @@ and empty children are dropped.
 
 \paragraph{\Mergeph.}
 The plan has two chains in the sense of \cref{thm:chain}
-(\cref{fig:pieces}). The first computes prices on $A$: the division
-chain of \cref{sec:divchain}, or after a heavy ending the three merges of
-\cref{lem:endcost} on $R$. The second is the wide chain on $S$
+(\cref{fig:pieces}). The first computes prices on the final remainder: on $A$ by the division
+chain of \cref{sec:divchain}, or after a heavy ending on $R$ by the three merges of
+\cref{lem:endcost}. The second is the wide chain on $S$
 (\cref{sec:twopeels}). If there are no wide cuts, then $A=S$, the
 wide chain is empty, and the call returns the prices on $A$. Every merge
 uses the limit that \cref{thm:chain} prescribes, squeezes its pieces
