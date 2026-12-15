@@ -1858,6 +1858,7 @@ $w(\pi_1)$, as returned.
 }
 \BlankLine
 \Fn{\proc{Merge}$(U,(Q_i,\varphi_i)_i,\lambda)$}{
+  squeeze every $\varphi_i$ to values in $[-2(|Q_i|-1),0]$ (\cref{lem:squeeze})\;
   make one copy $(v,i)$ of $v$ for each $v\in Q_i$, with offset $o(v,i)=\sum_{i'\le i}(2|Q_{i'}|+2)+\varphi_i(v)$\;
   \ForEach{edge $(u,v)$ of $G[U]$ and copy $(u,i)$ for which $i^*=\max\{i'\le i:v\in Q_{i'}\}$ exists}{
     add a copy edge from $(u,i)$ to $(v,i^*)$ of length $c(u,v)+o(u,i)-o(v,i^*)\ge0$\;
@@ -1953,11 +1954,12 @@ the merges.
 
 Given feasible potentials $\varphi_i$ on the pieces of an ordered cover
 of $U$, \proc{Merge} computes one for $U$. Call the index of a piece its
-\emph{color}. \proc{Merge} makes a copy of each vertex for every piece
+\emph{color}. \proc{Merge} first squeezes each $\varphi_i$ into $[-2(|Q_i|-1),0]$
+(\cref{lem:squeeze}). It makes a copy of each vertex for every piece
 that contains it, and gives the copy $(v,i)$ the offset $\varphi_i(v)$
 plus a shift that grows with the color $i$. Each edge $(u,v)$ leads from
-a copy of $u$ to the copy of $v$ with the \emph{largest color not above
-the color of $u$}. Inside one piece, the potential of the piece makes the
+every copy $(u,i)$ to the copy of $v$ with the \emph{largest color not
+above $i$}, if $v$ has one. Inside one piece, the potential of the piece makes the
 edge non-negative, and a step down in color is paid for by the shift. So
 all copy edges have non-negative length, and one pass of Dial's bucket
 queue~\cite{Dial69} computes shortest paths in the copy graph in linear
@@ -2122,8 +2124,10 @@ Every merge squeezes its pieces first. Sorting by bucket takes time
 linear in the number of copies plus the total size of the sources when
 all pieces that take their prices from one source are sorted together:
 sort the source once and append each vertex to the lists of the pieces
-that contain it. The sources are children of the call, so their total
-size is at most the mass of the call plus its skins.
+that contain it. The sources are the children of the call, whose total
+size is at most the total mass of the children, and the domains of
+earlier merges, each of which costs no more than one round of the
+merge that produced it.
 
 
 \paragraph{Padded covers.}
