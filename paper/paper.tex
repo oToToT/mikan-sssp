@@ -84,6 +84,8 @@
 % checks that every name printed with \isa{} still exists.
 \newcommand{\isa}[1]{\textup{\texttt{#1}}}
 \newcommand{\isaold}[1]{\textup{\texttt{#1}}}
+% The commit whose proofs, export, solver and tests the paper describes.
+\newcommand{\DescribedCommit}{\texttt{c9701023a637}}
 
 % ---------------------------------------------------------------------
 % Notation. One meaning per symbol; see the notation table.
@@ -4968,9 +4970,9 @@ adding $O(m)$ edges after an $O(n+m)$ scan.
 \section{A machine-checked proof}
 \label{sec:verification}
 
-We describe the proof development at commit \texttt{1bdb2718a31a} of
-the repository, and the native export of \cref{sec:implementation} at
-commit \texttt{1035e5b10bc5}. This section says what is proved and what
+We describe the proof development and the native export of
+\cref{sec:implementation} at commit \DescribedCommit{} of the
+repository. This section says what is proved and what
 must be trusted. \Cref{sec:formaldetail} explains how the proof is
 organized, and \cref{app:spec} prints the specification and the
 principal statements directly from the Isabelle theories. In this section a \emph{charge} is one unit of the
@@ -5292,7 +5294,8 @@ Outside the checked proof are the export, which replaces conditional
 code equations by the underlying definitions, shares helpers as
 functions and guards every native allocation (the theory
 \isa{Mikan\_Alloc\_Width} proves only the arithmetic of the guard);
-the printing of LLVM text; the hand-written adapter
+the printing of LLVM text, which LLVM's parser and verifier then check
+and print again with opaque pointers; the hand-written adapter
 \path{native/mikan_abi.ll} and the glue in \path{native/mikan_lib.c};
 the C runtime, which aborts when memory runs out; the compiler and the
 linker, including the lowering of $256$-bit arithmetic and the frames
@@ -5302,16 +5305,17 @@ implementation.
 
 \paragraph{Reproduction.}
 The build needs Git and Nix. It pins Isabelle2026, the AFP, the Graph
-Library and the fork of Isabelle-LLVM with Time. The development at the
+Library, the fork of Isabelle-LLVM with Time and, for the export, LLVM~21. The development at the
 commit above contains 24 sessions with
-348 theories and $90\,400$ lines of theory source, excluding libraries.
+348 theories and $90\,400$ lines of theory source, excluding libraries,
+and the separate session of the export with one more theory.
 The translation to the RAM takes another 310 lines of Isabelle/ML.
 Run \path{proof/setup.sh} to obtain the pinned dependencies and
 \path{proof/build.sh} to build all sessions. An incremental build reuses
 the session heaps. The target \texttt{Mikan\_Main} checks the
 theorems and their dependencies. The command \path{proof/replay.py} reads every
-project theory from source in one session above a heap of external
-libraries. It uses the same theory names and imports.
+project theory, the export included, from source in one session above
+a heap of external libraries. It uses the same theory names and imports.
 
 \section{Implementation and experiments}
 \label{sec:implementation}
@@ -5325,7 +5329,7 @@ inputs. \Cref{app:experiments} has the details.
 
 \begin{description}
 \item[The reference solver] is C++17 in \path{src/mikan.cpp} at commit
-  \texttt{46919d7b4ab6}. In namespace \isa{reference},
+  \DescribedCommit. In namespace \isa{reference},
   \isa{aligned\_shortest\_paths} uses aligned labels in all searches
   and the 89-line queue in \path{src/ball_aligned_queue.hpp}
   (\cref{lem:alignedqueue}). The entry point \isa{shortest\_paths}
@@ -5360,7 +5364,11 @@ inputs. \Cref{app:experiments} has the details.
   the solver runs. The C interface \path{native/mikan.h} returns the
   distances as signed 64-bit integers. The glue that checks the input
   class, widens the arcs and narrows the answer is not verified. When
-  memory runs out the C runtime aborts the process.
+  memory runs out the C runtime aborts the process. The proof says
+  nothing about stack space. Compiled at \texttt{-O2}, one level of the
+  recursion takes about 11\,KB of stack, and on these inputs the
+  progress rule of \cref{sec:interface} allows about 210 levels, so the
+  program may need about 2.3\,MB.
 \end{description}
 
 The public reference entry tries up to three relaxation passes in
@@ -5368,7 +5376,10 @@ input order, reverse order and input order again. It accepts a pass
 that makes no change. If the three passes finish without a certificate,
 a FIFO label-correcting scan may use up to $4m$ edge examinations. A
 third test, after compaction, tries one pass in reverse DFS finish
-order and checks feasibility. Each accepted label is attained by a
+order and checks feasibility. When the graph has more vertex names
+than edges plus one, labels for all names would cost more than the
+edges. Then the first two tests are skipped, and the FIFO scan runs on
+the reachable part after the third test. Each accepted label is attained by a
 walk, so feasibility certifies the distances. The formal program has
 only the FIFO scan, with the same limit of $4m$ edge examinations,
 and its proof is the first
@@ -5536,7 +5547,10 @@ other four inputs it reaches its limit of $4m$ and the full search
 runs, where the narrower words save about half of the time. On the
 input with a negative cycle the program also computes a cycle of
 minimum mean (\cref{thm:cycle}), which the solvers of
-\cref{tab:practical} do not.
+\cref{tab:practical} do not. The full search of the library is slow.
+On the large spoked chain it took 18.6\,s, while the public aligned
+reference took 1.80\,s and Goldberg--Radzik 3.17\,ms in
+\cref{tab:practical}, measured at another commit.
 
 \begin{table}[!ht]
 \centering\small
@@ -6022,7 +6036,7 @@ The edge $0\to4$ must go up in color, even with the extra copy of
 $4$. The synchronous sweep takes this edge but cannot use the new
 label until the second round. The last sweep certifies feasibility.
 The test \isa{verify\_call\_example\_for\_testing} at commit
-\texttt{c29021b7bc13} checks the prices and counters. The script
+\DescribedCommit{} checks the prices and counters. The script
 computes the closures independently, using every non-increasing pair
 of colors.
 
@@ -6315,7 +6329,7 @@ Full solver, minimum-mean cycle & \isa{witness\_ram\_llvm} &
 \bottomrule
 \end{tabular}
 \caption{Upper bounds in the timed semantics at commit
-\texttt{1bdb2718a31a}. Each result bounds an abstract program in the
+\DescribedCommit. Each result bounds an abstract program in the
 refinement calculus. Their LLVM refinements compose by Sepref, and
 \isa{llvm\_costed\_refinement} turns the last into a triple. In order
 the vectors are \isa{Kveb}, \isa{Kvs} applied to \isa{Kveb} (by hand,
@@ -6558,7 +6572,11 @@ an array read costs two charges whatever its element type, and the
 helpers between two charged instructions run for free. The
 translation therefore counts the steps of the RAM program itself.
 Forming a constant, reading a variable and forming a function value
-cost one step each. A call
+cost one step each. A function value costs one step whatever it
+captures, and a tuple is one value however many components it has. Like
+the LLVM semantics, the model keeps neither in memory. The program text
+is fixed, so storing them would cost at most a constant of the program
+per step, and the model does not count it. A call
 costs one step in addition to its arguments and its body. The
 transfer of one field costs three steps, for the two operations on
 the address and the access to the cell. Loop tests, recursive calls
@@ -6576,7 +6594,7 @@ takes at most $2^{18}(j+1)$ steps (\isa{word\_program\_refines}).
 Take $\zeta\ge2^{18}$. Start with arbitrary memory and lay down the
 input triples in the first $m$ rows (\isa{flat\_input}). The theorem
 \isa{word\_step\_execution} gives a successful run, the answer
-decoded from the final words, preservation of the input, an actual
+decoded from the final words, unchanged input rows, an actual
 charge of at most $2^{95}\lVert\chi_{\rm cyc}\rVert \Gamma(n,m,W)$, which bounds
 $\lVert\chi_{\rm run}\rVert $ by \isa{witness\_execution}, and at most
 $2^{18}(\lVert\chi_{\rm run}\rVert +1)$ steps. The final
@@ -6600,7 +6618,8 @@ stay in registers.
 The theorem \isa{mikan\_word\_ram} in
 \path{proof/main/Mikan_Theorems.thy} is the final statement. For
 $\wlen\ge\wwidth$ and $\zeta\ge2^{18}$ the run succeeds, the output words decode
-to an answer satisfying the contract, the input is preserved, and the
+to an answer satisfying the contract, the rows of the first block still
+hold the input edges (the expansion overwrote the original cells), and the
 number of steps is below $2^{\wlen-1}$ and at most
 \[
         2^{18}\bigl(2+n+m+2^{95}\lVert\chi_{\rm cyc}\rVert \Gamma(n,m,W)\bigr).
@@ -6814,13 +6833,13 @@ finished in about 1.2\,ms.
 
 \paragraph{Earlier measurements.}
 The repository records three comparisons on earlier versions of the
-solvers in \path{docs/performance.md}. The input-order shortcut sped up
-an acyclic input grouped by tail in topological order by a factor of 28
-to 58 and had no effect on the other inputs. Using a radix queue in the
-ball search in place of a binary heap gained a factor of about 1.6 in
-isolation and three to five percent in a whole solve. The third
-comparison measured the cost of using generated code to check a C++
-answer. We have not repeated these comparisons for the current solver.
+reference solver in \path{docs/performance.md}: the effect of the
+input-order passes, Bellman--Ford with four schedules, and the first
+comparison with Bellman--Ford, which led to those passes. We have not
+repeated them for the current solver. A separate experiment compares
+two queues for the ball search of an earlier version. On 65{,}536
+vertices and 393{,}216 edges the radix queue was 1.5 to 1.9 times as
+fast as a binary heap.
 
 \section{How this result was obtained}
 \label[appendix]{app:found}
@@ -6974,8 +6993,8 @@ Aligned searches & $\log^{3/2}n$ & Aligned labels and a queue of constant cost, 
 \textbf{Mikan} & $\MikanRate$ & Shared remainder, shorter local grid, two peels at heavy endings & Timed LLVM refinement including a minimum-mean cycle (\cref{sec:verification})\\
 \bottomrule
 \end{tabular}
-\caption{The versions of the algorithm. The library entry points still
-run the generated code of the first row.}
+\caption{The versions of the algorithm. The library entry points run
+the generated code of the last row.}
 \label{tab:ladder}
 \end{table}
 
