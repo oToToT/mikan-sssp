@@ -5395,9 +5395,9 @@ inputs. \Cref{app:experiments} has the details.
   and the 89-line queue in \path{src/ball_aligned_queue.hpp}
   (\cref{lem:alignedqueue}). The entry point \isa{shortest\_paths}
   uses exact searches and a van Emde Boas queue (\cref{cor:exact}).
-  The two versions share the local remainder, division, tolerance
-  test, wide cuts and nested heavy ending of \cref{alg:split}. Their
-  depth rules agree for $b=1$. The solver visits centers in the order
+  Both versions use the shared remainder, the division, the tolerance
+  rule, the wide cuts and the heavy ending with two nested peels of
+  \cref{alg:split}. Their choices of the depth $\tau$ agree for $b=1$. The solver visits centers in the order
   inherited from the region, starting with reverse DFS finish order.
   It skips a wide merge when there were no wide cuts. The code uses
   an ordered map for sparse vertex names and checked signed 128-bit
@@ -5413,26 +5413,26 @@ inputs. \Cref{app:experiments} has the details.
   \path{native/link_cli.sh}. The command line program for the $256$-bit
   instance prints the distances or a list of original arc triples. The tests in
   \path{native/check_cli.py} check the decision and distances by
-  Bellman--Ford. For a reported cycle they also check that the
-  weights $w(e)$ times the length of the cycle minus its total weight
-  admit no reachable negative cycle, which certifies the reported
-  mean.
+  Bellman--Ford. For a reported cycle $C$ they also check that the
+  weights $|C|\,w(e)-w(C)$ admit no reachable negative cycle, which
+  certifies that $C$ has minimum mean.
 \item[The library entry points] \isa{mikan::shortest\_paths} and
   \isa{mikan::shortest\_paths\_sparse}, when built with Clang, run the
   $256$-bit instance of the second formal entry point, exported to
-  \path{native/generated/mikan_witness.ll} (\isa{mikan\_library}).
+  \path{native/generated/mikan_witness.ll} (theorem \isa{mikan\_library}).
   They accept the inputs with $\size<2^{32}$ (\cref{sec:words}) and reject the others before
   the solver runs. The C interface \path{native/mikan.h} returns the
   distances as signed 64-bit integers. The glue that checks the input
   class, widens the arcs and narrows the answer is not verified. When
   memory runs out the C runtime aborts the process. The proof says
   nothing about stack space. Compiled at \texttt{-O2}, one level of the
-  recursion takes about 11\,KB of stack, and on these inputs the
+  recursion takes about 11\,KB of stack, and on inputs with $\size<2^{32}$ the
   progress rule of \cref{sec:interface} allows about 210 levels, so the
   program may need about 2.3\,MB.
 \end{description}
 
-The public reference entry tries up to three relaxation passes in
+The public reference entry points \isa{shortest\_paths} and
+\isa{aligned\_shortest\_paths} try up to three relaxation passes in
 input order, reverse order and input order again. It accepts a pass
 that makes no change. If the three passes finish without a certificate,
 a FIFO label-correcting scan may use up to $4m$ edge examinations. A
@@ -5443,8 +5443,8 @@ edges. Then the first two tests are skipped, and the FIFO scan runs on
 the reachable part after the third test. Each accepted label is attained by a
 walk, so feasibility certifies the distances. The formal program has
 only the FIFO scan, with the same limit of $4m$ edge examinations,
-and its proof is the first
-scan of \cref{sec:firstscan}. We turn off all three
+and \cref{sec:firstscan} proves it
+correct. We turn off all three
 tests to measure scaling in isolation. The endpoint residue test of
 \cref{alg:solve} remains in place.
 
@@ -5478,7 +5478,8 @@ Simple, light (\cref{thm:simple}) & 64 & 721 & 184{,}576 & 184{,}576 & 46{,}144\
 uses $\Hdiv=24{,}576$ blocks, but the exact peel is trimmed to the
 division width determined by $\Ndiv=98{,}304$. Every small call has
 $\Delta\le4|S|<1024$, hence empty exact peels. The separate simple
-algorithm takes $D=\lfloor\Delta/64\rfloor$.}
+algorithm takes $D=\lfloor\Delta/64\rfloor$. Inner peels use the
+outer $k$.}
 \label{tab:regimes}
 \end{table}
 
@@ -5505,14 +5506,14 @@ recursion the regions are smaller and the peels are empty again.}
 \label{fig:regimes}
 \end{figure}
 
-On our largest input a wide cut could have two nonempty peels.
+On our largest input a wide cut could have two non-empty peels.
 The division merges can use only the crossing cost of a skin, since
 their trimmed peels are empty. To exercise the cases that matter
 for the bound we also test with coarser grids.
 
 \subsection{Tests}
 
-The test suite does three things.
+Besides the queue tests below, the test suite does three things.
 \begin{itemize}
 \item \emph{Whole solves.} Distances and the negative-cycle decision are
   compared with Bellman--Ford on random and structured inputs, for the
@@ -5532,7 +5533,7 @@ The test suite does three things.
 The queues are compared with a multiset, including ties and repeated
 use after an interrupted search. For the aligned queue the test also
 checks that no key is skipped, that an extraction advances the clock at most
-four times, a whole search at most four times per record it inserts,
+four times and a whole search at most four times per record it inserts,
 and that an interrupted search leaves
 no state behind. The aligned solver is compared with Bellman--Ford on
 the same inputs as the exact one.
@@ -5544,8 +5545,8 @@ These measurements illustrate which parts of the split the solver
 reaches. The inputs, counters and protocol are in
 \cref{app:experiments}. First we compare three ways to split a call
 in the C++ reference, starting with the same edge list and disabling
-all three preliminary distance checks. We include the public LLVM
-baseline as a point of reference. It retains its own checks.
+all three preliminary distance checks. We include the LLVM code of
+the earlier solver as a point of reference. It retains its own checks.
 
 \input{measurements.tex}
 \begin{table}[!ht]
@@ -5560,15 +5561,17 @@ Graph & Aligned & Exact & One merge & One merge\\
 \bottomrule
 \end{tabular}
 \caption{Median milliseconds per solve over five trials on an Apple M5.
-The first two columns use \cref{alg:split}. The third uses the
-older local split with one merge. The last column runs the checked-in
-code of the earlier solver. Each solver starts with an edge list and produces
+The first two columns use \cref{alg:split}. The third uses an
+older split with one merge per call, the one-merge split. The last
+column runs \isa{mikan::shortest\_paths} at the commit of
+\cref{app:experiments}, which then called the checked-in LLVM code of
+the earlier solver. Each solver starts with an edge list and produces
 a dense answer.}
 \label{tab:times}
 \end{table}
 
-The aligned split took a little over twice as long as the local split
-on the two spoked chains and about half as long on the input with
+The aligned split took a little over twice as long as the one-merge
+split on the two spoked chains and about half as long on the input with
 feasible prices. The exact and aligned splits were much closer. No
 input induced a wide cut or discarded division, and no whole-region
 merge used more than four rounds. This limits what the comparison can
@@ -5593,7 +5596,7 @@ Graph & Aligned & BF & FIFO & BFCT & GR & BCF\\
 \end{tabular}
 \caption{Public reference and comparison solvers, median milliseconds
 over five trials. BF scans the edge list in input order. FIFO uses a
-queue. BFCT adds subtree disassembly. GR is Goldberg--Radzik~\cite{GoldbergR93}.
+queue. BFCT adds Tarjan's subtree disassembly to FIFO. GR is Goldberg--Radzik~\cite{GoldbergR93}.
 BCF is the implementation of Cassis et al.~\cite{CassisKNR25}.
 An entry $>2000$ denotes a timeout on the warmup.}
 \label{tab:practical}
@@ -5602,8 +5605,8 @@ An entry $>2000$ denotes a timeout on the warmup.}
 \Cref{tab:library} times the verified library through
 \isa{mikan::shortest\_paths} before and after the two changes of
 \cref{sec:timewords}: the first scan and words of 256 instead of 512
-bits. The first scan answers the input with feasible prices after
-$2.24m$ edge examinations and both residue chains after $1.67m$. On the
+bits (\cref{sec:gap}). The first scan answers the input with feasible prices after
+$2.24m$ edge examinations and both residue inputs after $1.67m$. On the
 other four inputs it reaches its limit of $4m$ and the full search
 runs, where the narrower words save about half of the time. On the
 input with a negative cycle the program also computes a cycle of
