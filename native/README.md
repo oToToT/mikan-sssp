@@ -9,7 +9,8 @@ its instruction count for every input with
 $$n + m + s + 8 + Y < 2^{32},$$
 
 where $Y$ is the largest endpoint or absolute weight. Inside this class every
-shortest distance lies strictly between $-2^{62}$ and $2^{62}$. The program
+shortest distance lies strictly between $-2^{62}$ and $2^{62}$
+(`input32_distance`, also a conclusion of `mikan_library`). The program
 first runs a FIFO label-correcting scan with a budget of $4m$ edge
 examinations. When its queue empties, its labels are the answer
 (`scan_certificate`); otherwise the full search runs.

@@ -1,6 +1,6 @@
 section \<open>The theorems of the project\<close>
 theory Mikan_Theorems
-  imports "Mikan_Word_RAM.Packed_Solver" "Mikan_Graph_Library.Library_Agreement"
+  imports "Mikan_Word_RAM.Packed_Solver" "Mikan_Graph_Library.Library_Agreement" Distance_Range
 begin
 
 text \<open>Everything else in the project serves the two theorems at the end of this theory.
@@ -88,7 +88,9 @@ theorem mikan_llvm:
   by (rule witness_execution[OF w]) (rule that, assumption+, erule witness_library, assumption+)
 
 text \<open>The instance that the native library exports: 256-bit words, for every input whose
-  size \<open>ram_size\<close> is below 2^32.\<close>
+  size \<open>ram_size\<close> is below 2^32. Every distance it returns lies strictly between -2^62
+  and 2^62 (\<open>input32_distance\<close>), so the library can pass it on as a signed 64-bit
+  integer.\<close>
 
 corollary mikan_library:
   assumes "input32 n A s"
@@ -97,9 +99,12 @@ corollary mikan_library:
     "witness_contract n A s x" "library_contract n A s x"
     "witness_storage TYPE(256) A x r h"
     "real (Sum_any (the_acost c)) \<le> 2^95 * 823294 * public_growth n (length A) (weight_bound A)"
-  by (rule mikan_llvm[OF input32_width[OF assms]]) (rule that)
+    "\<forall>ds d. wpub_observe (fst x) = Some (Distances ds) \<longrightarrow> Some d \<in> set ds \<longrightarrow> \<bar>d\<bar> < 2^62"
+  by (rule mikan_llvm[OF input32_width[OF assms]])
+     (rule that, assumption+, erule witness_distance_range[OF assms])
 
-ML_val \<open>if null (Thm_Deps.all_oracles @{thms mikan_word_ram mikan_llvm mikan_library witness_library graph_answer_iff})
+ML_val \<open>if null (Thm_Deps.all_oracles @{thms mikan_word_ram mikan_llvm mikan_library witness_library graph_answer_iff
+    witness_distance_range})
   then () else error "Oracle in the main theorems"\<close>
 
 end

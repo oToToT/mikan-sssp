@@ -7,11 +7,12 @@
  *
  *     n + m + source + 8 + max over the arcs of max(tail, head, |weight|) < 2^32.
  *
- * Inside the class every shortest distance lies strictly between -2^62 and 2^62,
- * so 64-bit results lose nothing. This header, mikan_lib.c and mikan_abi.ll are
- * unverified glue: they check the class, widen the arcs to 256 bits and narrow
- * the answer, checking every narrowing. An allocation failure inside the solver
- * aborts the process (native/mikan_runtime.c).
+ * Inside the class every shortest distance lies strictly between -2^62 and 2^62
+ * (input32_distance in proof/main/Distance_Range.thy), so 64-bit results lose
+ * nothing. This header, mikan_lib.c and mikan_abi.ll are unverified glue: they
+ * check the class, widen the arcs to 256 bits and narrow the answer, checking
+ * every narrowing. An allocation failure inside the solver aborts the process
+ * (native/mikan_runtime.c).
  */
 #ifndef MIKAN_H
 #define MIKAN_H

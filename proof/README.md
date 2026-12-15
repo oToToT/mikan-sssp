@@ -27,7 +27,9 @@ and clamped below by one.
   $2^{95}\cdot 823294\cdot R$ instructions.
 * `mikan_library` is `mikan_llvm` at 256-bit words for every input with
   $n+m+s+8+Y<2^{32}$, where $Y$ is the largest endpoint or absolute
-  weight. The [native library](../native/README.md) exports this instance.
+  weight. Every distance it returns lies strictly between $-2^{62}$ and
+  $2^{62}$ (`input32_distance` in [Distance_Range](main/Distance_Range.thy)).
+  The [native library](../native/README.md) exports this instance.
 
 The answer rejects exactly the malformed inputs. On a valid input it
 consists of the distances with a mark on each reachable vertex, or of a
@@ -72,7 +74,7 @@ proves such labels correct, and `entry_checked` in
 | `word_ops`, `reader`, `ball_search`, `merge`, `layers`, `local`, `division`, `batch`, `call`, `correction`, `scaling`, `input`, `cycle` | Timed refinements in Isabelle-LLVM, from one search up to the public program. `witness_ram_llvm` and `witness_instruction_bound` are the results |
 | `llvm_run` | A run started from an edge list (`witness_execution`) and the 256-bit instance (`input32_llvm`) |
 | `ram_state`, `word_ram` | The translation to a counted program on one array of words (`word_program_refines`), its run on an edge list (`word_step_execution`) and the input and output in consecutive words (`packed_word_ram`) |
-| `main` | The theorems |
+| `main` | The theorems and the range of the 256-bit distances (`input32_distance`) |
 
 ## What is trusted
 
@@ -81,8 +83,8 @@ two cost models: the semantics of
 [Isabelle-LLVM with Time](third_party/isabelle_llvm_time), ported here to
 Isabelle2026, and the steps of the RAM program in
 [Costed_Eval](ram_state/Costed_Eval.thy) and
-[Meter_Arrays](ram_state/Meter_Arrays.thy). The RAM count does not model
-the stack of activation records. Printing LLVM text, native compilation,
+[Meter_Arrays](ram_state/Meter_Arrays.thy). Like the LLVM semantics, the
+RAM model has no stack of activation records: a call is one step. Printing LLVM text, native compilation,
 the C runtime and the C++ solver are outside the proof.
 
 The project theories contain no `sorry` and declare no axioms. The top

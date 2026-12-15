@@ -79,7 +79,8 @@ array to the output, in [two theorems](proof/main/Mikan_Theorems.thy).
   concrete LLVM memory. It gives the same answer and bounds the
   instructions charged in that run. Its 256-bit instance
   `mikan_library` covers every input with $n+m+s+8+Y<2^{32}$, where $Y$
-  is the largest endpoint or absolute weight. That instance is the
+  is the largest endpoint or absolute weight, and its distances fit in
+  signed 64-bit integers. That instance is the
   [native library](native/README.md) behind `mikan::shortest_paths`.
 
 Both state the answer by a [67-line contract](proof/spec/SSSP_Spec.thy)
