@@ -1,0 +1,153 @@
+% Shared by paper.tex and supplement.tex.
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[tt=false,type1=true]{libertine}
+\usepackage[varqu]{zi4}
+\usepackage[libertine]{newtxmath}
+\usepackage[margin=1in]{geometry}
+\usepackage{microtype}
+\usepackage{graphicx,xcolor}
+\usepackage{booktabs,array,colortbl,longtable}
+
+\usepackage[ruled,vlined]{algorithm2e}
+\SetAlgoNoLine
+\DontPrintSemicolon
+\LinesNumbered
+\SetKwComment{Comment}{\textcolor{blue}{// }}{}
+\newcommand{\cmt}[1]{\Comment*[r]{\textcolor{blue}{#1}}}
+\SetKwInput{KwIn}{Input}
+\SetKwInput{KwOut}{Output}
+\SetKw{Return}{return}
+\SetKwProg{Fn}{Function}{}{}
+
+\usepackage{float}
+\usepackage{subcaption}
+\captionsetup{subrefformat=parens}
+
+\definecolor{ForestGreen}{rgb}{0.1333,0.5451,0.1333}
+\definecolor{DarkRed}{rgb}{0.65,0,0}
+\definecolor{LinkBlue}{rgb}{0.0,0.22,0.52}
+\definecolor{Mikan}{rgb}{0.96,0.55,0.08}
+\definecolor{Leaf}{rgb}{0.30,0.55,0.25}
+% One visual language for every drawing of a region:
+% core gray, skin light gray, peels orange, compact leaves green.
+\colorlet{corefill}{black!30}
+\colorlet{skinfill}{black!12}
+\colorlet{peelin}{Mikan!85}
+\colorlet{peelout}{Mikan!40}
+\colorlet{leaffill}{Leaf!30}
+% xr-hyper imports the labels of the other document; it must precede hyperref.
+\usepackage{xr-hyper}
+\usepackage[bookmarks=true]{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=DarkRed,
+    urlcolor=LinkBlue,
+    citecolor=ForestGreen,
+    filecolor=Mikan!75!black,
+    linktocpage=true,
+    bookmarksopen=true,
+    bookmarksnumbered=true
+}
+\usepackage[nameinlink,capitalise,noabbrev]{cleveref}
+\usepackage{csquotes}
+\usepackage[style=alphabetic,natbib=true,maxalphanames=3,minalphanames=3,maxbibnames=99,maxcitenames=3]{biblatex}
+\addbibresource{refs.bib}
+
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,patterns,decorations.pathreplacing,calc,positioning,fit,backgrounds,shapes.geometric,shapes.misc}
+\usepackage{xurl}
+\urlstyle{same}
+\setcounter{tocdepth}{2}
+\setlength{\emergencystretch}{2em}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{proposition}[theorem]{Proposition}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem*{remark}{Remark}
+\crefname{algocf}{Algorithm}{Algorithms}
+\Crefname{algocf}{Algorithm}{Algorithms}
+
+% ---------------------------------------------------------------------
+% The bounds. Change them here only.
+%   \MikanRate   the bound of this paper
+%   \ExactRate   exact searches inside divisions (history)
+\newcommand{\MikanRate}{\frac{\log^{3/2} n}{\sqrt{\log\log n}}}
+\newcommand{\ExactRate}{\log^{3/2} n\,\sqrt{\log\log n}}
+\newcommand{\MikanBound}{n+\frac{m\,\log^{3/2} n\,\log(nW)}{\sqrt{\log\log n}}}
+\newcommand{\ExactBound}{n+m\,\ExactRate\,\log(nW)}
+
+% Names of Isabelle facts and of program identifiers. paper/build.sh
+% checks that every name printed with \isa{} still exists.
+\newcommand{\isa}[1]{\textup{\texttt{#1}}}
+\newcommand{\isaold}[1]{\textup{\texttt{#1}}}
+
+% ---------------------------------------------------------------------
+% Notation. One meaning per symbol; see the notation table.
+\newcommand{\bits}{\operatorname{bits}}
+\newcommand{\pos}[1]{#1^{+}}
+\newcommand{\vol}{\operatorname{vol}}
+\newcommand{\hgt}{\operatorname{ht}}
+\newcommand{\OutB}{\mathrm{Out}}
+\newcommand{\InB}{\mathrm{In}}
+\newcommand{\sres}{\mathrm{res}}
+\newcommand{\swide}{\mathrm{wide}}
+\newcommand{\proc}[1]{\textup{\textsc{#1}}}
+\newcommand{\NegCycle}{\proc{NegativeCycle}}
+\newcommand{\Overflow}{\proc{Overflow}}
+\newcommand{\Dist}{\proc{Distances}}
+% peel widths, in shells
+\newcommand{\gdiv}{\gamma_{\mathrm{div}}}
+\newcommand{\gin}{\gamma_{\mathrm{in}}}
+\newcommand{\gout}{\gamma_{\mathrm{out}}}
+\newcommand{\gend}{\gamma_{\mathrm{end}}}
+\newcommand{\gsm}{\gamma_{\mathrm{sm}}}
+% block counts
+\newcommand{\Ndiv}{N_{\mathrm{div}}}
+\newcommand{\Hdiv}{H_{\mathrm{div}}}
+\newcommand{\Nwide}{N_{\mathrm{wide}}}
+\newcommand{\Hend}{H_{\mathrm{end}}}
+\newcommand{\Nsm}{N_{\mathrm{sm}}}
+\newcommand{\Hsm}{H_{\mathrm{sm}}}
+% masses of a call
+\newcommand{\MA}{M_{A}}
+\newcommand{\Mfat}{M_{\mathrm{fat}}}
+% number of peels at a wide cut, cost of one queue record
+\newcommand{\npeel}{\nu}
+\newcommand{\qcost}{\kappa}
+\newcommand{\qdiv}{\kappa_{\mathrm{al}}}
+\newcommand{\low}{\operatorname{low}}
+% the four properties of search labels, and the grain of an edge length
+\newcommand{\PrO}{(\emph{Order})}
+\newcommand{\PrE}{(\emph{Edges})}
+\newcommand{\PrS}{(\emph{Stretch})}
+\newcommand{\PrD}{(\emph{Domains})}
+\newcommand{\grain}{\operatorname{gr}}
+% quantities of the machine model (Section 9), named after their Isabelle counterparts
+\newcommand{\magn}{\operatorname{mag}}
+\newcommand{\size}{\operatorname{size}}
+\newcommand{\wlen}{\operatorname{len}}
+\newcommand{\wwidth}{\operatorname{width}}
+% The five phases of a split, named the same way everywhere.
+\newcommand{\phase}[1]{\textsc{#1}}
+\newcommand{\Divide}{\phase{Divide}}
+\newcommand{\Decide}{\phase{Decide}}
+\newcommand{\Batch}{\phase{Carve}}
+\newcommand{\Solve}{\phase{Solve}}
+\newcommand{\Mergeph}{\phase{Merge}}
+
+% Common TikZ styles.
+\tikzset{
+  >=Stealth,
+  vx/.style={circle,draw,minimum size=6.5mm,inner sep=0pt,font=\small},
+  box/.style={draw,rounded corners=2pt,align=center,font=\small,inner sep=4pt},
+  leafbox/.style={draw,fill=black!14,minimum height=6mm,inner sep=2pt,font=\small},
+  peelbox/.style={draw,fill=peelout,minimum height=6mm,inner sep=2pt,font=\small},
+  lab/.style={font=\small},
+}

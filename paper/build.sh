@@ -15,7 +15,7 @@ cd "$root/paper"
 # Every Isabelle name printed with \isa{} must still occur in the proofs
 # (or, for a program name, in the C++ sources).
 stale=""
-for name in $(grep -o '\\isa{[^}]*}' paper.tex | sed 's/^\\isa{//; s/}$//; s/\\_/_/g' | sort -u); do
+for name in $(grep -oh '\\isa{[^}]*}' paper.tex supplement.tex | sed 's/^\\isa{//; s/}$//; s/\\_/_/g' | sort -u); do
   case "$name" in *[!A-Za-z0-9_\']*) continue ;; esac
   grep -rqw --include='*.thy' --exclude-dir=third_party -e "$name" "$root/proof" && continue
   grep -qw -e "Mikan_$name" "$root/proof/ROOT" && continue
@@ -23,10 +23,16 @@ for name in $(grep -o '\\isa{[^}]*}' paper.tex | sed 's/^\\isa{//; s/}$//; s/\\_
   stale="$stale $name"
 done
 if [ -n "$stale" ]; then
-  echo "paper.tex names facts that the proofs no longer contain:$stale" >&2
+  echo "The paper names facts that the proofs no longer contain:$stale" >&2
   exit 1
 fi
-"$tools/tex/bin/latexmk" -pdf -interaction=nonstopmode -halt-on-error \
-  -outdir="$tools/paper" paper.tex
-cp "$tools/paper/paper.pdf" "$root/paper/paper.pdf"
-echo "$root/paper/paper.pdf"
+# The paper and its supplement refer to each other through xr-hyper, so
+# each is built twice; latexmk reruns only when the other's labels changed.
+for doc in paper supplement paper supplement; do
+  "$tools/tex/bin/latexmk" -pdf -interaction=nonstopmode -halt-on-error \
+    -outdir="$tools/paper" "$doc.tex"
+done
+for doc in paper supplement; do
+  cp "$tools/paper/$doc.pdf" "$root/paper/$doc.pdf"
+  echo "$root/paper/$doc.pdf"
+done
