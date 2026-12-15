@@ -9,7 +9,7 @@ text \<open>Vertex 0 in the compact graph names the source. DFS collects the rea
 
 locale compact_graph =
   fixes n :: nat and A :: "arc list" and source :: nat and names :: "nat list" and C :: "arc list"
-  assumes original: "valid_unbounded_input n A source"
+  assumes original: "valid_input n A source"
     and names: "distinct names" "names \<noteq> []" "names ! 0 = source"
     and live: "\<And>i. i < length names \<Longrightarrow> reachable A source (names ! i)"
     and lift_edge: "\<And>i j w. (i,j,w) \<in> set C \<Longrightarrow>
@@ -26,7 +26,7 @@ lemma name_unique: "i < N \<Longrightarrow> j < N \<Longrightarrow> names ! i = 
 definition restore :: "shortest_path_result \<Rightarrow> shortest_path_result" where
   "restore r = (case r of Distances ds \<Rightarrow>
      Distances (map (\<lambda>v. Option.bind (map_of (zip names [0..<N]) v) ((!) ds)) [0..<n])
-    | Negative_Cycle \<Rightarrow> Negative_Cycle | Overflow \<Rightarrow> Overflow)"
+    | Negative_Cycle \<Rightarrow> Negative_Cycle)"
 
 end
 
@@ -72,16 +72,16 @@ definition dfs where "dfs = while_option (\<lambda>s. fst s \<noteq> []) dfs_ste
 end
 
 locale input_graph = dfs_data +
-  assumes wf: "valid_unbounded_input n es source"
+  assumes wf: "valid_input n es source"
 begin
 
-lemma valid: "source < n" using wf by (simp add: valid_unbounded_input_def)
+lemma valid: "source < n" using wf by (simp add: valid_input_def)
 
 lemma head_iff: "v \<in> set (heads u) \<longleftrightarrow> (\<exists>w. (u,v,w) \<in> set es)"
   by (auto simp: heads_def image_iff split: prod.splits)
 
 lemma head_valid: "v \<in> set (heads u) \<Longrightarrow> v < n"
-  using wf unfolding head_iff valid_unbounded_input_def list_all_iff by fastforce
+  using wf unfolding head_iff valid_input_def list_all_iff by fastforce
 
 lemma live_head: "reachable es x u \<Longrightarrow> v \<in> set (heads u) \<Longrightarrow> reachable es x v"
   unfolding reachable_def head_iff using walk_snoc_arc by blast
@@ -242,7 +242,7 @@ proof -
   note closed = compact_head[OF live]
   show ?thesis
   proof unfold_locales
-    show "valid_unbounded_input n es source" by (rule wf)
+    show "valid_input n es source" by (rule wf)
     show "distinct ns" "ns \<noteq> []" "ns ! 0 = source" by (rule distinct, rule nz(1), rule nz(2))
     show "\<And>i. i < length ns \<Longrightarrow> reachable es source (ns ! i)" using live nth_mem by blast
     show "i < length ns \<and> j < length ns \<and> (ns ! i, ns ! j,w) \<in> set es"

@@ -48,7 +48,7 @@ qed
 end
 
 definition search_cost :: "nat \<Rightarrow> arc list \<Rightarrow> nat \<Rightarrow> nat" where
-  "search_cost n A s = (if valid_unbounded_input n A s then
+  "search_cost n A s = (if valid_input n A s then
      case dfs_data.dfs A s of None \<Rightarrow> 0
        | Some (_,seen,_) \<Rightarrow> unbounded_compaction.inside_cost A (rev seen)
     else 0)"
@@ -63,7 +63,7 @@ lemma entry_room:
   using assms unfolding public_max_def distrib_left by linarith+
 
 lemma entry_reject:
-  assumes "\<not> valid_unbounded_input n A s"
+  assumes "\<not> valid_input n A s"
   shows "wpub_rejected TYPE('l::len2) \<le> SPECT
     (emb (\<lambda>z. wpub_observe z = grid_public n A s \<and> wpub_layout n z) (lift_acost (2 *m Kentry)))"
   unfolding wpub_rejected_def
@@ -75,7 +75,7 @@ lemma entry_reject:
 
 theorem entry_valid:
   assumes fit: "public_max n (length A) (mag A) < max_snat LENGTH('l::len2)"
-    and V: "valid_unbounded_input n A s"
+    and V: "valid_input n A s"
   shows "wpub_entry_valid TYPE('l) n (length A) s A \<le>
     SPECT (emb (\<lambda>z. wpub_observe z = grid_public n A s \<and> wpub_layout n z)
       (lift_acost ((33*n + 37*length A + 27 + search_cost n A s) *m Kentry)))"

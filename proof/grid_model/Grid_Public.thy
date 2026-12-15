@@ -210,7 +210,7 @@ lemma grid_complete:
 definition grid_answer where "grid_answer = solve_with_correction grid_tagged"
 
 theorem grid_answer_correct:
-  "\<exists>r. grid_answer = Some r \<and> correct_unbounded_shortest_paths N H.input 0 r"
+  "\<exists>r. grid_answer = Some r \<and> correct_shortest_paths N H.input 0 r"
   unfolding grid_answer_def by (rule solve_with_correction_correct[OF grid_sound grid_complete])
 
 end
@@ -224,15 +224,15 @@ begin
 
 lemma grid_public_core:
   "\<exists>r. grid_core_answer C (length ns) edgeweight = Some r \<and>
-    correct_unbounded_shortest_paths (length ns) C 0 r"
+    correct_shortest_paths (length ns) C 0 r"
   unfolding grid_core_answer_def
   by (rule solve_from_rows_correct[where solver=staged_sssp.grid_answer, OF staged_sssp.grid_answer_correct])
 
 end
 
 theorem grid_public_correct:
-  "(\<exists>r. grid_public n A s = Some r) \<longleftrightarrow> valid_unbounded_input n A s"
-  "grid_public n A s = Some r \<Longrightarrow> correct_unbounded_shortest_paths n A s r"
+  "(\<exists>r. grid_public n A s = Some r) \<longleftrightarrow> valid_input n A s"
+  "grid_public n A s = Some r \<Longrightarrow> correct_shortest_paths n A s r"
   unfolding grid_public_def
   by (rule solve_reachable_correct[OF unbounded_compaction.grid_public_core] | assumption)+
 

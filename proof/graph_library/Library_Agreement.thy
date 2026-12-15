@@ -494,7 +494,6 @@ subsection \<open>Whole answers, including the source and unreachable vertices\<
 definition library_answer where
   "library_answer n r \<longleftrightarrow> (case r of
      Negative_Cycle \<Rightarrow> (\<exists>C. lib.weight C < 0 \<and> hd C = last C)
-   | Overflow \<Rightarrow> False
    | Distances ds \<Rightarrow> (\<nexists>C. lib.weight C < 0 \<and> hd C = last C) \<and> length ds = n \<and>
        (\<forall>v<n. case ds ! v of
           None \<Rightarrow> v \<notin> set V
@@ -502,7 +501,7 @@ definition library_answer where
 
 lemma library_label:
   assumes nc: "\<not> reachable_negative_cycle es s"
-  shows "correct_distance_label (\<lambda>_. True) es s v x \<longleftrightarrow>
+  shows "correct_distance_label es s v x \<longleftrightarrow>
     (case x of None \<Rightarrow> v \<notin> set V
      | Some d \<Rightarrow> v \<in> set V \<and> (if v = s then d = 0 else bf_label v = ereal (of_int d)))"
 proof (cases "v = s")
@@ -526,7 +525,7 @@ next
 qed
 
 theorem library_answer_iff:
-  "correct_unbounded_shortest_paths n es s r \<longleftrightarrow> library_answer n r"
+  "correct_shortest_paths n es s r \<longleftrightarrow> library_answer n r"
   by (cases r; cases "reachable_negative_cycle es s")
     (simp_all add: correct_shortest_paths_def library_answer_def negative_cycle_iff[symmetric] library_label)
 
@@ -542,7 +541,7 @@ definition graph_answer where
        (\<forall>v<n. ds ! v = (if v = s then Some 0 else None)))"
 
 theorem graph_answer_iff:
-  "correct_unbounded_shortest_paths n es s r \<longleftrightarrow> graph_answer n es s r"
+  "correct_shortest_paths n es s r \<longleftrightarrow> graph_answer n es s r"
 proof (cases "\<exists>v w. (s,v,w) \<in> set es")
   case True
   interpret G: source_graph es s by unfold_locales (rule True)
@@ -557,7 +556,7 @@ next
     by (simp add: SSSP_Spec.reachable_def walk)
   have nc: "\<not> reachable_negative_cycle es s"
     by (auto simp: reachable_negative_cycle_def reach walk)
-  have label: "correct_distance_label (\<lambda>_. True) es s v x \<longleftrightarrow> x = (if v = s then Some 0 else None)" for v x
+  have label: "correct_distance_label es s v x \<longleftrightarrow> x = (if v = s then Some 0 else None)" for v x
     by (cases x) (auto simp: correct_distance_label_def is_shortest_distance_def reach walk)
   show ?thesis by (cases r) (simp_all add: correct_shortest_paths_def graph_answer_def False nc label)
 qed

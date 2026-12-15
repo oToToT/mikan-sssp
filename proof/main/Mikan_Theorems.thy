@@ -15,7 +15,7 @@ text \<open>Everything else in the project serves the two theorems at the end of
 
 definition library_contract where
   "library_contract n A s x \<longleftrightarrow> (case x of (z, out) \<Rightarrow>
-     (if valid_unbounded_input n A s then
+     (if valid_input n A s then
         \<exists>r. wpub_observe z = Some r \<and> graph_answer n A s r \<and>
           (if r = Negative_Cycle then library_cycle A s (snd out) else out = (0, []))
       else wpub_observe z = None))"
@@ -30,12 +30,12 @@ proof -
     and none: "wpub_observe z \<noteq> Some Negative_Cycle \<Longrightarrow> out = (0, [])"
     using c unfolding x witness_contract_def by (simp_all split: if_splits)
   show ?thesis
-  proof (cases "valid_unbounded_input n A s")
+  proof (cases "valid_input n A s")
     case False
     then show ?thesis using pub unfolding x library_contract_def public_contract_def by simp
   next
     case True
-    obtain r where r: "wpub_observe z = Some r" "correct_unbounded_shortest_paths n A s r"
+    obtain r where r: "wpub_observe z = Some r" "correct_shortest_paths n A s r"
       using pub True unfolding public_contract_def by auto
     have answer: "graph_answer n A s r" using r(2) by (simp only: graph_answer_iff)
     have tail: "if r = Negative_Cycle then library_cycle A s (snd out) else out = (0, [])"

@@ -272,9 +272,9 @@ proof -
   have Q: "wfor TYPE('l) 0 m (wpub_input_at TYPE('l) n A) True \<le> SPECT
      (emb (\<lambda>r. r = list_all ?H A) (lift_acost ((6 * m+1) *m ?C)))"
     using S m(1) by (simp add: sum_list_triv mult.commute)
-  have H: "wpub_input TYPE('l) n m s A \<le> SPECT (emb (\<lambda>r. r = valid_unbounded_input n A s)
+  have H: "wpub_input TYPE('l) n m s A \<le> SPECT (emb (\<lambda>r. r = valid_input n A s)
       (lift_acost (((6 * m+1) + (1+1)) *m ?C)))"
-    unfolding wpub_input_def valid_unbounded_input_def
+    unfolding wpub_input_def valid_input_def
     apply (rule spec_bindK[OF Q], hypsubst)
     apply (rule spec_bindK[OF specc2_K[OF Kpub_input0_parts(2)]], hypsubst)
     by (rule specc2_K[OF Kpub_input0_parts(3)])

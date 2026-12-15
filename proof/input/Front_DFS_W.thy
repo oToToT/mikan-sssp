@@ -670,9 +670,9 @@ qed
 section \<open>Adjacency on the successful public-input branch\<close>
 
 lemma wpub_input_ends:
-  assumes V: "valid_unbounded_input n A s"
+  assumes V: "valid_input n A s"
   shows "s < n" "\<And>a. a \<in> set A \<Longrightarrow> fst a < n \<and> fst (snd a) < n"
-  using V by (auto simp: valid_unbounded_input_def list_all_iff)
+  using V by (auto simp: valid_input_def list_all_iff)
 
 definition wpub_buckets :: "'l::len2 itself \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> arc list
       \<Rightarrow> (nat list option list \<times> (nat \<times> int) list option list,ecost) nrest" where
@@ -700,7 +700,7 @@ sepref_def wpub_buckets_impl is "uncurry2 (PR_CONST (wpub_buckets TYPE('l::len2)
 lemma wpub_buckets_simr:
   assumes n: "n < max_snat LENGTH('l::len2)"
     and m: "m = length A" "m < max_snat LENGTH('l)" "2 * m+1 < max_snat LENGTH('l)"
-    and V: "valid_unbounded_input n A s"
+    and V: "valid_input n A s"
   shows "simr wpub_buckets_rel (2 *m Kpub_bucket) (tpub_buckets n A) (wpub_buckets TYPE('l) n m A)"
 proof -
   let ?U = "tbucket fst (\<lambda>(_,v,_). v) n A"
@@ -725,7 +725,7 @@ abbreviation "wpub_adj n A \<equiv> tval (tbucket fst (\<lambda>(_,v,_). v) n A)
 
 lemma wpub_adj_valid:
   fixes A :: "arc list"
-  assumes V: "valid_unbounded_input n A src"
+  assumes V: "valid_input n A src"
   shows "wpd_valid (wpub_adj n A)" "length (wpub_adj n A) = n"
     "sum_list (map length (wpub_adj n A)) = length A"
 proof -
@@ -753,7 +753,7 @@ qed
 
 lemma wpub_dfs_public_simr:
   fixes A :: "arc list"
-  assumes V: "valid_unbounded_input n A src"
+  assumes V: "valid_input n A src"
     and W: "2 * (length A + 2 * n) + 1 < max_snat LENGTH('l::len2)"
   shows "simr (wpub_dfs_result (wpub_adj n A)) Kpd
     (tdfs (wpub_adj n A) n src) (wpub_dfs TYPE('l) n src (map Some (wpub_adj n A)))"

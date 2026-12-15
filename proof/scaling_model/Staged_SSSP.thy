@@ -123,7 +123,7 @@ lemma solve_with_correction_correct:
   assumes success: "\<And>c p t. correction c = (Some p,t) \<Longrightarrow> feasible H.G.E c V p"
       and progress: "\<And>c. restricted H.G.E c \<Longrightarrow>
         (\<And>u v. (u,v) \<in> H.G.E \<Longrightarrow> -2 \<le> c u v) \<Longrightarrow> fst (correction c) \<noteq> None"
-  shows "\<exists>r. solve_with_correction correction = Some r \<and> correct_unbounded_shortest_paths N H.input 0 r"
+  shows "\<exists>r. solve_with_correction correction = Some r \<and> correct_shortest_paths N H.input 0 r"
 proof (cases "fst (H.G.result correction)")
   case None
   have "reachable_negative_cycle H.input 0"

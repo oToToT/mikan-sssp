@@ -113,7 +113,7 @@ lemma wfR2_Kpub_prep: "wfR2 Kpub_prep"
   by (simp add: wfR2_costmult wfR2_Kpub_bucket wfR2_Kpd wfR2_Kdown_free)
 
 lemma wpub_prepare_simr:
-  assumes V: "valid_unbounded_input n A src" and m: "m = length A"
+  assumes V: "valid_input n A src" and m: "m = length A"
     and fit: "2 * (length A + 2 * n) + 1 < max_snat LENGTH('l::len2)"
   shows "simr wpub_prepare_rel Kpub_prep (tpub_prepare n A src)
     (wpub_prepare TYPE('l) n m src A)"
@@ -171,7 +171,7 @@ section \<open>Properties of the reachable public prefix\<close>
 
 lemma tpub_prepare_ready:
   fixes A :: "arc list"
-  assumes V: "valid_unbounded_input n A src"
+  assumes V: "valid_input n A src"
   obtains ns mk adjw where
     "tval (tpub_prepare n A src) = (ns,mk,adjw)"
     "unbounded_compaction n A src ns"
@@ -324,7 +324,7 @@ proof -
 qed
 
 lemma wpub_condense_ready:
-  assumes V: "valid_unbounded_input n A src" and P: "tval (tpub_prepare n A src) = (ns,mk,adj)"
+  assumes V: "valid_input n A src" and P: "tval (tpub_prepare n A src) = (ns,mk,adj)"
     and W: "2 * (length A + 2 * n) + 1 < max_snat LENGTH('l::len2)"
   shows "simr (wpub_condense_result ns adj) Kpub_condense (tpub_condense n ns adj)
     (wpub_condense TYPE('l) n ns (map Some adj))"

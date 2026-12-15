@@ -114,7 +114,7 @@ proof -
 qed
 
 lemma walk_targets_in_range:
-  assumes valid: "valid_unbounded_input n A s" and w: "is_arc_walk A u zs v"
+  assumes valid: "valid_input n A s" and w: "is_arc_walk A u zs v"
   shows "set (targets zs) \<subseteq> {..<n}"
   using w
 proof (induction zs arbitrary: u)
@@ -123,7 +123,7 @@ next
   case (Cons a zs)
   obtain x y c where a: "a=(x,y,c)" by (cases a) auto
   have inA: "(x,y,c)\<in>set A" and tail: "is_arc_walk A y zs v" using Cons.prems by (auto simp: a)
-  have range: "y<n" using valid inA unfolding valid_unbounded_input_def list_all_iff by fastforce
+  have range: "y<n" using valid inA unfolding valid_input_def list_all_iff by fastforce
   show ?case using Cons.IH[OF tail] range by (simp add: a)
 qed
 
@@ -134,7 +134,7 @@ proof (cases "wpub_observe z = Some Negative_Cycle")
   case False then show ?thesis using c by (simp add: witness_contract_def)
 next
   case True
-  have valid: "valid_unbounded_input n A s" using c True
+  have valid: "valid_input n A s" using c True
     by (auto simp: witness_contract_def public_contract_def split: if_splits)
   obtain u where walk: "is_arc_walk A u zs u" "distinct (targets zs)" "length zs=k"
     using c True by (auto simp: witness_contract_def reported_cycle_def cycle_witness_def)

@@ -364,7 +364,7 @@ proof -
   have "length (heads v) = length (filter (\<lambda>e. fst e = v) es)" for v
     by (simp add: heads_def case_prod_unfold)
   then have "(\<Sum>v<n. length (heads v)) = (\<Sum>v<n. length (filter (\<lambda>e. fst e = v) es))" by simp
-  also have "\<dots> = length es" using wf by (intro bucket_count) (force simp: valid_unbounded_input_def list_all_iff)
+  also have "\<dots> = length es" using wf by (intro bucket_count) (force simp: valid_input_def list_all_iff)
   finally show ?thesis .
 qed
 
@@ -676,7 +676,7 @@ lemma weighted_records_ram:
   shows "fst (compact_fold n ns cid adjw) = weighted_records A ns"
 proof -
   have ends: "u < n \<and> v < n" if "(u, v, z) \<in> set A" for u v z
-    using wf that unfolding valid_unbounded_input_def list_all_iff by force
+    using wf that unfolding valid_input_def list_all_iff by force
   have hd: "fst p < n" if i: "i < length ns" and p: "p \<in> set (adjw ! (ns ! i))" for i p
   proof -
     have u: "ns ! i < n" using rng i by simp
@@ -957,7 +957,6 @@ qed (simp_all add: rrestore_def compact_graph.restore_def[OF cg])
 instantiation shortest_path_result :: mag begin
 fun mag_shortest_path_result :: "shortest_path_result \<Rightarrow> nat" where
   "mag_shortest_path_result Negative_Cycle = 0"
-| "mag_shortest_path_result Overflow = 0"
 | "mag_shortest_path_result (Distances ds) = mag ds"
 instance ..
 end
@@ -965,14 +964,13 @@ end
 definition tinput :: "nat \<Rightarrow> arc list \<Rightarrow> nat \<Rightarrow> bool tick" where
   "tinput n A s = do { a \<leftarrow> tall 3 (\<lambda>(u, v, z). u < n \<and> v < n) A; step 1 (s < n \<and> a) }"
 
-lemma tinput_eq: "tinput n A s = step (3 * length A + 2) (valid_unbounded_input n A s)"
-  unfolding tinput_def by (rule tick_eqI) (simp_all add: tall_eq valid_unbounded_input_def)
+lemma tinput_eq: "tinput n A s = step (3 * length A + 2) (valid_input n A s)"
+  unfolding tinput_def by (rule tick_eqI) (simp_all add: tall_eq valid_input_def)
 
 definition trestore :: "nat \<Rightarrow> bool list \<Rightarrow> nat list \<Rightarrow> shortest_path_result \<Rightarrow> shortest_path_result option tick" where
   "trestore n mk cid r = (case r of
      Distances ds \<Rightarrow> do { l \<leftarrow> tupt 2 (\<lambda>v. if mk ! v then ds ! (cid ! v) else None) 0 n; tret (Some (Distances l)) }
-   | Negative_Cycle \<Rightarrow> do { _ \<leftarrow> step (3 * n) (); step 1 (Some Negative_Cycle) }
-   | Overflow \<Rightarrow> do { _ \<leftarrow> step (3 * n) (); step 1 (Some Overflow) })"
+   | Negative_Cycle \<Rightarrow> do { _ \<leftarrow> step (3 * n) (); step 1 (Some Negative_Cycle) })"
 
 lemma trestore_eq: "trestore n mk cid r = step (3 * n + 1) (Some (rrestore n mk cid r))"
   by (cases r) (rule tick_eqI; simp add: trestore_def rrestore_def tupt_eq)+

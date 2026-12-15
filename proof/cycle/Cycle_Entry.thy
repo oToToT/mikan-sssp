@@ -78,7 +78,7 @@ theorem recover_bound:
   shows "wcycle_recover TYPE('l) n (length A) s A \<le>
     SPECT (emb (cycle_result n A s) (lift_acost (recovery_cost n A s *m Kcycle_code)))"
 proof -
-  have V: "valid_unbounded_input n A s"
+  have V: "valid_input n A s"
     using neg unfolding grid_public_def solve_reachable_def by (auto split: if_splits)
   obtain ns mk adj where H: "tval (tpub_prepare n A s) = (ns,mk,adj)"
     "unbounded_compaction n A s ns" "distinct ns"

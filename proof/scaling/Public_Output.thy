@@ -4,7 +4,7 @@ theory Public_Output
 begin
 
 text \<open>Flag and label arrays are separate. Tag zero represents rejected
-  input, one a negative cycle, two the reserved overflow status, and three distances.\<close>
+  input, one a negative cycle and three distances. The program never writes tag two.\<close>
 
 type_synonym wpub_dists = "bool list \<times> int list"
 type_synonym wpub_result = "nat \<times> wpub_dists"
@@ -16,7 +16,7 @@ definition wpub_project :: "wpub_dists \<Rightarrow> nat \<Rightarrow> int optio
 
 definition wpub_observe :: "wpub_result \<Rightarrow> shortest_path_result option" where
   "wpub_observe z = (case z of (tag,ds) \<Rightarrow>
-     if tag = 0 then None else if tag = 1 then Some Negative_Cycle else if tag = 2 then Some Overflow
+     if tag = 0 then None else if tag = 1 then Some Negative_Cycle
      else Some (Distances (map (wpub_project ds) [0..<length (fst ds)])))"
 
 end

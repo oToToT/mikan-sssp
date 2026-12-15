@@ -62,7 +62,7 @@ qed
 end
 
 lemma search_polynomial: "search_cost n A s \<le> 2^116 * ram_size n A s ^ 4"
-proof (cases "valid_unbounded_input n A s")
+proof (cases "valid_input n A s")
   case False then show ?thesis by (simp add: search_cost_def)
 next
   case True
@@ -92,17 +92,17 @@ definition ram_width :: "nat \<Rightarrow> nat \<Rightarrow> arc list \<Rightarr
 
 lemma width_log:
   fixes Y :: nat
-  assumes ok: "valid_unbounded_input n A s" and w: "\<And>u v z. (u,v,z)\<in>set A \<Longrightarrow> \<bar>z\<bar> \<le> int Y"
+  assumes ok: "valid_input n A s" and w: "\<And>u v z. (u,v,z)\<in>set A \<Longrightarrow> \<bar>z\<bar> \<le> int Y"
   shows "real (ram_width b n A s) \<le> 238 + real (bits (Suc b * Suc entry_units)) +
      9 * log 2 (real (n + length A + Y + 8))"
 proof -
   let ?x = "n + length A + Y + 8"
-  have s: "s<n" using ok unfolding valid_unbounded_input_def by simp
+  have s: "s<n" using ok unfolding valid_input_def by simp
   have m: "mag A \<le> n + Y"
   proof (unfold mag_list_le, intro ballI)
     fix x assume x: "x\<in>set A"
     obtain u v z where e: "x = (u,v,z)" by (cases x)
-    have ends: "u < n \<and> v < n" using ok x unfolding valid_unbounded_input_def list_all_iff e by auto
+    have ends: "u < n \<and> v < n" using ok x unfolding valid_input_def list_all_iff e by auto
     have weight: "mag z \<le> Y" by (rule mag_absI[OF w[OF x[unfolded e]]])
     show "mag x \<le> n+Y" unfolding e mag_prod_def using weight ends by simp
   qed
@@ -117,8 +117,8 @@ qed
 
 definition public_contract where
   "public_contract n A s z \<longleftrightarrow> wpub_layout n z \<and>
-     (if valid_unbounded_input n A s then
-        \<exists>r. wpub_observe z = Some r \<and> correct_unbounded_shortest_paths n A s r
+     (if valid_input n A s then
+        \<exists>r. wpub_observe z = Some r \<and> correct_shortest_paths n A s r
       else wpub_observe z = None)"
 
 ML_val \<open>
@@ -128,17 +128,17 @@ ML_val \<open>
 
 lemma public_tags:
   assumes result: "public_contract n A s (tag,marks,labels)"
-  shows "(tag=0) \<longleftrightarrow> \<not> valid_unbounded_input n A s"
-    "(tag=1) \<longleftrightarrow> valid_unbounded_input n A s \<and> reachable_negative_cycle A s"
-    "(tag=3) \<longleftrightarrow> valid_unbounded_input n A s \<and> \<not> reachable_negative_cycle A s"
+  shows "(tag=0) \<longleftrightarrow> \<not> valid_input n A s"
+    "(tag=1) \<longleftrightarrow> valid_input n A s \<and> reachable_negative_cycle A s"
+    "(tag=3) \<longleftrightarrow> valid_input n A s \<and> \<not> reachable_negative_cycle A s"
     "tag=3 \<Longrightarrow> length marks = n \<and> length labels = n"
 proof -
   have t: "tag=0 \<or> tag=1 \<or> tag=3" and
     L: "tag=3 \<Longrightarrow> length marks = n \<and> length labels = n"
     using result unfolding public_contract_def wpub_layout_def by auto
-  show "(tag=0) \<longleftrightarrow> \<not> valid_unbounded_input n A s"
-    "(tag=1) \<longleftrightarrow> valid_unbounded_input n A s \<and> reachable_negative_cycle A s"
-    "(tag=3) \<longleftrightarrow> valid_unbounded_input n A s \<and> \<not> reachable_negative_cycle A s"
+  show "(tag=0) \<longleftrightarrow> \<not> valid_input n A s"
+    "(tag=1) \<longleftrightarrow> valid_input n A s \<and> reachable_negative_cycle A s"
+    "(tag=3) \<longleftrightarrow> valid_input n A s \<and> \<not> reachable_negative_cycle A s"
     using result t by (auto simp: public_contract_def wpub_observe_def correct_shortest_paths_def
         split: if_splits)
   show "tag=3 \<Longrightarrow> length marks = n \<and> length labels = n" by (rule L)
@@ -149,9 +149,9 @@ lemma public_distances:
   shows "marks ! v \<longleftrightarrow> reachable A s v"
     "marks ! v \<Longrightarrow> is_shortest_distance A s v (labels ! v)"
 proof -
-  have V: "valid_unbounded_input n A s" and len: "length marks = n"
+  have V: "valid_input n A s" and len: "length marks = n"
     using public_tags[OF result] by auto
-  have c: "correct_distance_label (\<lambda>_. True) A s v (wpub_project (marks,labels) v)"
+  have c: "correct_distance_label A s v (wpub_project (marks,labels) v)"
     using result v by (simp add: public_contract_def V wpub_observe_def
         correct_shortest_paths_def len nth_map)
   show "marks ! v \<longleftrightarrow> reachable A s v"

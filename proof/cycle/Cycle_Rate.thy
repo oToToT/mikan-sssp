@@ -81,7 +81,7 @@ lemma recovery_nonempty:
   obtains ns where "unbounded_compaction n A s ns" "A \<noteq> []"
     "recovery_cost n A s = 33*n + 37*length A + 27 + unbounded_compaction.cycle_inside_cost A ns"
 proof -
-  have valid: "valid_unbounded_input n A s" using grid_public_correct(1)[of n A s] neg by blast
+  have valid: "valid_input n A s" using grid_public_correct(1)[of n A s] neg by blast
   obtain v zs where loop: "is_arc_walk A v zs v" "walk_weight zs < 0"
     using grid_public_correct(2)[OF neg] unfolding correct_shortest_paths_def
     by (auto simp: reachable_negative_cycle_def)

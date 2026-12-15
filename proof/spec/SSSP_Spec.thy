@@ -13,8 +13,8 @@ type_synonym arc = "nat \<times> nat \<times> int"
 text \<open>Weights are arbitrary integers. Only the source and the arc
   endpoints need checking.\<close>
 
-definition valid_unbounded_input :: "nat \<Rightarrow> arc list \<Rightarrow> nat \<Rightarrow> bool" where
-  "valid_unbounded_input vertex_count arcs source \<longleftrightarrow>
+definition valid_input :: "nat \<Rightarrow> arc list \<Rightarrow> nat \<Rightarrow> bool" where
+  "valid_input vertex_count arcs source \<longleftrightarrow>
      source < vertex_count \<and>
      list_all (\<lambda>(tail, head, _). tail < vertex_count \<and> head < vertex_count) arcs"
 
@@ -44,34 +44,24 @@ definition is_shortest_distance :: "arc list \<Rightarrow> nat \<Rightarrow> nat
 
 subsection \<open>One contract for shortest paths\<close>
 
-text \<open>The result has one optional distance per vertex. The predicate
-  \<open>distance_fits\<close> specifies which distances the caller can represent.
-  The unbounded solver accepts every integer and never returns
-  \<open>Overflow\<close>.\<close>
+text \<open>The answer is either a reachable negative cycle or one optional
+  distance per vertex. Distances are unbounded integers.\<close>
 
-datatype shortest_path_result = Negative_Cycle | Overflow | Distances "int option list"
+datatype shortest_path_result = Negative_Cycle | Distances "int option list"
 
-definition correct_distance_label ::
-  "(int \<Rightarrow> bool) \<Rightarrow> arc list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> int option \<Rightarrow> bool" where
-  "correct_distance_label distance_fits arcs source vertex label \<longleftrightarrow>
+definition correct_distance_label :: "arc list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> int option \<Rightarrow> bool" where
+  "correct_distance_label arcs source vertex label \<longleftrightarrow>
      (case label of
         None \<Rightarrow> \<not> reachable arcs source vertex
-      | Some distance \<Rightarrow> is_shortest_distance arcs source vertex distance \<and>
-          distance_fits distance)"
+      | Some distance \<Rightarrow> is_shortest_distance arcs source vertex distance)"
 
 definition correct_shortest_paths ::
-  "(int \<Rightarrow> bool) \<Rightarrow> nat \<Rightarrow> arc list \<Rightarrow> nat \<Rightarrow> shortest_path_result \<Rightarrow> bool" where
-  "correct_shortest_paths distance_fits vertex_count arcs source answer \<longleftrightarrow>
+  "nat \<Rightarrow> arc list \<Rightarrow> nat \<Rightarrow> shortest_path_result \<Rightarrow> bool" where
+  "correct_shortest_paths vertex_count arcs source answer \<longleftrightarrow>
      (case answer of
         Negative_Cycle \<Rightarrow> reachable_negative_cycle arcs source
-      | Overflow \<Rightarrow> \<not> reachable_negative_cycle arcs source \<and>
-          (\<exists>vertex distance. is_shortest_distance arcs source vertex distance \<and>
-             \<not> distance_fits distance)
       | Distances labels \<Rightarrow> \<not> reachable_negative_cycle arcs source \<and>
           length labels = vertex_count \<and>
-          (\<forall>vertex < vertex_count. correct_distance_label distance_fits arcs source vertex (labels ! vertex)))"
-
-abbreviation correct_unbounded_shortest_paths where
-  "correct_unbounded_shortest_paths \<equiv> correct_shortest_paths (\<lambda>_. True)"
+          (\<forall>vertex < vertex_count. correct_distance_label arcs source vertex (labels ! vertex)))"
 
 end

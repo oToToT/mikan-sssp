@@ -121,7 +121,7 @@ qed
 
 lemma witness_width_log:
   fixes Y :: nat
-  assumes ok: "valid_unbounded_input n A s" and w: "\<And>u v z. (u,v,z)\<in>set A \<Longrightarrow> \<bar>z\<bar> \<le> int Y"
+  assumes ok: "valid_input n A s" and w: "\<And>u v z. (u,v,z)\<in>set A \<Longrightarrow> \<bar>z\<bar> \<le> int Y"
   shows "real (witness_width b n A s) \<le> 238 + real (bits (Suc b * Suc cycle_units)) +
      9 * log 2 (real (n + length A + Y + 8))"
 proof -
@@ -153,12 +153,12 @@ lemmas witness_ram_llvm = llvm_costed_refinement[OF
   wcycle_entry_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] witness_ram]
 
 lemma reachable_cycle_report:
-  assumes ok: "valid_unbounded_input n A s" "witness_contract n A s (z,k,zs)"
+  assumes ok: "valid_input n A s" "witness_contract n A s (z,k,zs)"
   shows "reachable_negative_cycle A s \<longleftrightarrow> wpub_observe z=Some Negative_Cycle"
     "reachable_negative_cycle A s \<Longrightarrow> k=length zs \<and> cycle_witness A s zs \<and> minimum_cycle_mean A s zs"
     "\<not>reachable_negative_cycle A s \<Longrightarrow> k=0 \<and> zs=[]"
 proof -
-  obtain r where r: "wpub_observe z=Some r" "correct_unbounded_shortest_paths n A s r"
+  obtain r where r: "wpub_observe z=Some r" "correct_shortest_paths n A s r"
     using ok by (auto simp: public_contract_def witness_contract_def)
   show eq: "reachable_negative_cycle A s \<longleftrightarrow> wpub_observe z=Some Negative_Cycle"
     using r by (cases r; simp_all add: correct_shortest_paths_def)

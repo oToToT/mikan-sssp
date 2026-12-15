@@ -167,7 +167,7 @@ proof -
      grid_order n * grid_log (real n * real (weight_bound A))"
   have z: "0 \<le> ?z" by (intro mult_nonneg_nonneg) (simp_all add: grid_log_def)
   have "real (search_cost n A s) \<le> 2^90 * (1+?z)"
-  proof (cases "valid_unbounded_input n A s")
+  proof (cases "valid_input n A s")
     case False then show ?thesis using z by (simp add: search_cost_def)
   next
     case True

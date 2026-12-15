@@ -127,7 +127,7 @@ definition solve_from_rows where
 
 definition solve_reachable where
   "solve_reachable solver vertex_count edges source =
-     (if valid_unbounded_input vertex_count edges source then
+     (if valid_input vertex_count edges source then
         case dfs_data.dfs edges source of
           None \<Rightarrow> None
         | Some (_, seen, _) \<Rightarrow>
@@ -256,9 +256,9 @@ lemma solve_from_rows_correct:
   assumes solve: "\<And>n st dest ids tails heads bound raw cost certificate.
     staged_sssp n st dest ids tails heads bound raw cost \<Longrightarrow>
     \<exists>r. solver n st dest ids tails heads bound raw cost certificate = Some r \<and>
-        correct_unbounded_shortest_paths n (arcs n (st True) (dest True) raw) 0 r"
+        correct_shortest_paths n (arcs n (st True) (dest True) raw) 0 r"
   shows "\<exists>r. solve_from_rows solver C (length ns) edgeweight = Some r \<and>
-        correct_unbounded_shortest_paths (length ns) C 0 r"
+        correct_shortest_paths (length ns) C 0 r"
 proof -
   let ?n = "length ns"
   let ?raw = "map ((!) (weights C)) (row_ids ?n C True)"
@@ -274,19 +274,17 @@ proof -
 qed
 
 lemma restore_word:
-  assumes ok: "correct_unbounded_shortest_paths (length ns) C 0 r"
-  shows "correct_unbounded_shortest_paths n A source (D.restore r)"
+  assumes ok: "correct_shortest_paths (length ns) C 0 r"
+  shows "correct_shortest_paths n A source (D.restore r)"
 proof (cases r)
   case Negative_Cycle then show ?thesis using ok cycle_transfer by (simp add: D.restore_def correct_shortest_paths_def)
 next
-  case Overflow then show ?thesis using ok by (simp add: correct_shortest_paths_def)
-next
   case (Distances ds)
   have nc: "\<not>reachable_negative_cycle A source" and len: "length ds=length ns" using Distances ok cycle_transfer by (simp_all add: correct_shortest_paths_def)
-  have each: "\<And>i. i<length ns \<Longrightarrow> correct_distance_label (\<lambda>_. True) C 0 i (ds ! i)"
+  have each: "\<And>i. i<length ns \<Longrightarrow> correct_distance_label C 0 i (ds ! i)"
     using Distances ok by (simp add: correct_shortest_paths_def)
   let ?look="map_of(zip ns [0..<length ns])"
-  have point: "correct_distance_label (\<lambda>_. True) A source v (Option.bind (?look v) ((!) ds))" for v
+  have point: "correct_distance_label A source v (Option.bind (?look v) ((!) ds))" for v
   proof (cases "v\<in>set ns")
     case False then have none: "?look v=None" by (auto simp: map_of_eq_None_iff set_zip)
     have "\<not>reachable A source v" using False reach_index nth_mem by blast
@@ -304,11 +302,11 @@ end
 lemma solve_reachable_correct:
   assumes solve: "\<And>ns. unbounded_compaction n A s ns \<Longrightarrow>
     \<exists>r. solver (weighted_records A ns) (length ns) (\<lambda>i j. least_weight A (ns ! i) (ns ! j)) = Some r \<and>
-        correct_unbounded_shortest_paths (length ns) (weighted_records A ns) 0 r"
-  shows "(\<exists>r. solve_reachable solver n A s=Some r) \<longleftrightarrow> valid_unbounded_input n A s"
-  "solve_reachable solver n A s=Some r \<Longrightarrow> correct_unbounded_shortest_paths n A s r"
+        correct_shortest_paths (length ns) (weighted_records A ns) 0 r"
+  shows "(\<exists>r. solve_reachable solver n A s=Some r) \<longleftrightarrow> valid_input n A s"
+  "solve_reachable solver n A s=Some r \<Longrightarrow> correct_shortest_paths n A s r"
 proof -
-  have ok: "\<exists>r. solve_reachable solver n A s=Some r \<and> correct_unbounded_shortest_paths n A s r" if valid: "valid_unbounded_input n A s"
+  have ok: "\<exists>r. solve_reachable solver n A s=Some r \<and> correct_shortest_paths n A s r" if valid: "valid_input n A s"
   proof -
     interpret G: input_graph n A s by unfold_locales (rule valid)
     obtain seen ord where run: "G.dfs=Some([],seen,ord)" and good: "G.dfs_inv([],seen,ord)" by (rule G.dfs_final)
@@ -317,15 +315,15 @@ proof -
       by (rule unbounded_compaction.intro[OF G.input_graph_axioms], rule unbounded_compaction_axioms.intro)
          (use g in \<open>simp_all add: rev_nth last_conv_nth\<close>)
     obtain r where res: "solver C.C (length (rev seen)) C.edgeweight = Some r"
-      "correct_unbounded_shortest_paths (length(rev seen)) C.C 0 r"
+      "correct_shortest_paths (length(rev seen)) C.C 0 r"
       using solve[OF C.unbounded_compaction_axioms] by blast
     have got: "solve_reachable solver n A s=Some(compact_graph.restore n (rev seen) r)"
       by (simp only: solve_reachable_def if_P[OF valid] run option.case prod.case Let_def res(1) option.map)
     show ?thesis using got C.restore_word[OF res(2)] by blast
   qed
-  have fail: "solve_reachable solver n A s=None" if "\<not>valid_unbounded_input n A s" using that by (simp add: solve_reachable_def)
-  show "(\<exists>r. solve_reachable solver n A s=Some r) \<longleftrightarrow> valid_unbounded_input n A s" using ok fail by (cases "valid_unbounded_input n A s"; fastforce)
-  show "solve_reachable solver n A s=Some r \<Longrightarrow> correct_unbounded_shortest_paths n A s r" using ok fail by (cases "valid_unbounded_input n A s"; fastforce)
+  have fail: "solve_reachable solver n A s=None" if "\<not>valid_input n A s" using that by (simp add: solve_reachable_def)
+  show "(\<exists>r. solve_reachable solver n A s=Some r) \<longleftrightarrow> valid_input n A s" using ok fail by (cases "valid_input n A s"; fastforce)
+  show "solve_reachable solver n A s=Some r \<Longrightarrow> correct_shortest_paths n A s r" using ok fail by (cases "valid_input n A s"; fastforce)
 qed
 
 end
