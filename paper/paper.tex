@@ -5019,12 +5019,13 @@ adding $O(m)$ edges after an $O(n+m)$ scan.
 \section{A machine-checked proof}
 \label{sec:verification}
 
-We describe the proof development and the native export of
-\cref{sec:implementation} at commit \DescribedCommit{} of the
-repository. This section says what is proved and what
+We describe the proof development, and the LLVM code exported from it
+for the library of \cref{sec:implementation}, at commit
+\DescribedCommit{} of the repository
+\url{https://github.com/oToToT/mikan-sssp}. This section says what is proved and what
 must be trusted. \Cref{sec:formaldetail} explains how the proof is
 organized, and \cref{app:spec} prints the specification and the
-principal statements directly from the Isabelle theories. In this section a \emph{charge} is one unit of the
+principal statements directly from the Isabelle theories. As in \cref{sec:intro-formal}, a \emph{charge} is one unit of the
 cost model of Isabelle-LLVM with Time, what separation logic calls a
 time credit. A \emph{credit} is still a unit of recursive progress
 (\cref{lem:pricing}), and the analysis of the recursion counts
@@ -5067,7 +5068,7 @@ shows how the results fit together.
 \node[sd] (ops) at (7.2,-3.2) {\textbf{Timed recursion and correction}\\\isa{solver\_bound}, \isa{correction\_bound}};
 \node[st,fill=Mikan!16] (cert) at (0,-4.8) {\textbf{Timed program with cycle output}\\\isa{witness\_ram\_llvm}};
 \node[sd,fill=Mikan!16] (bound) at (7.2,-4.8) {\textbf{Time and word width}\\
-  \isa{witness\_instruction\_bound}, \isa{witness\_fits}};
+  \isa{witness\_instruction\_bound},\\\isa{witness\_fits}};
 \node[st,fill=Mikan!16] (ram) at (3.6,-6.4)
   {\textbf{Steps on one array of words}\\\isa{mikan\_word\_ram}};
 \draw[->] (cert)--(ram);
@@ -5082,7 +5083,9 @@ shows how the results fit together.
 \draw[-] (cert)--(bound);
 \end{tikzpicture}
 \caption{The correctness argument on the left and the cost argument
-on the right meet in the timed program. Each LLVM instruction charge
+on the right meet in the timed edge-list program. The plain line pairs
+the triple with the bounds on its charges and words. Each LLVM
+instruction charge
 pays for a bounded number of steps of the RAM program.}
 \label{fig:stack}
 \end{figure}
@@ -5115,7 +5118,7 @@ Isabelle constant & Meaning\\
 \isa{walk\_weight} $\pi$ & the sum of the weights of $\pi$\\
 \isa{reachable} $E\ s\ v$ & some walk leads from $s$ to $v$\\
 \isa{reachable\_negative\_cycle} $E\ s$ & there are a vertex $v$ reachable from $s$ and a walk from $v$ to $v$ of negative weight\\
-\isa{is\_shortest\_distance} $E\ s\ v\ d$ & some walk from $s$ to $v$ has weight $d$, and every walk from $s$ to $v$ has weight at least $d$\\
+\isa{is\_shortest\_distance} $E\ s\ v\ \ell$ & some walk from $s$ to $v$ has weight $\ell$, and every walk from $s$ to $v$ has weight at least $\ell$\\
 \isa{shortest\_path\_result} & \isa{Negative\_Cycle}, or \isa{Distances} with a list of optional integers\\
 \isa{correct\_shortest\_paths} & \isa{Negative\_Cycle} is returned only if a negative cycle is reachable. \isa{Distances} is returned only if none is, the list has length $n$, and entry $v$ is absent exactly when $v$ is unreachable and otherwise holds the shortest distance of $v$.\\
 \bottomrule
@@ -5123,7 +5126,7 @@ Isabelle constant & Meaning\\
 \end{minipage}
 \captionsetup{justification=raggedright,singlelinecheck=false}
 \caption{The whole specification in words. The last row also covers
-its definition \isa{correct\_distance\_label}. The theory is
+the auxiliary definition \isa{correct\_distance\_label} that it uses. The theory is
 \texttt{proof/\allowbreak spec/\allowbreak SSSP\_Spec.thy}.}
 \label{fig:spec}
 \end{figure}
@@ -5144,22 +5147,22 @@ repeat their answers in these terms (\isa{library\_contract}).
 \paragraph{The correctness theorem.}
 \label{sec:formalcorrect}
 The theorem \isa{grid\_public\_correct} in \isa{Grid\_Public} has no
-premises. For every $n,E,s$ the function \isa{grid\_public} returns
+assumptions about the input. For every $n,E,s$ the function \isa{grid\_public} returns
 a result exactly when \isa{valid\_input} holds, and every
 returned result satisfies the shortest path specification. It uses
 depth-first search, compaction to the reachable vertices with the
 cheapest parallel edge, adjacency rows, scaling with endpoint residues,
-the two grids with aligned searches and a final heap-based Dijkstra
+the split of \cref{sec:call} with aligned searches and a final heap-based Dijkstra
 pass (\cref{fig:layers}). Its numbers are unbounded integers.
 
 The function returns only a tag on detecting a negative cycle. The
-public witness program additionally returns an array $C$ of $|C|$
+LLVM program of \cref{sec:timewords} additionally returns an array $C$ of $|C|$
 input triples and its length. The predicate \isa{cycle\_witness}
 requires that $C$ be closed, of negative weight, with a reachable
 starting vertex and distinct heads. Thus a self-loop is allowed but
 the empty walk is excluded. The predicate \isa{minimum\_cycle\_mean}
 compares $C$ by cross multiplication to every reachable closed walk.
-The proof uses the simple cycle found in the critical rows, then maps
+The proof uses the simple cycle found among the edges with $\hat c(e)<3n'$ (\cref{thm:cycle}), then maps
 indices back to the original names. The reverse comparison projects
 any input walk to the reduced graph without changing the number of
 edges (\isa{mean\_project}). In the other cases the witness array
@@ -5173,7 +5176,8 @@ The function \isa{grid\_calls} records the tree of calls that
 \isa{grid\_solve} makes in one correction. The theorem
 \isa{grid\_correction\_bill} bounds the work of this tree, with every
 merge round, search record and test counted at its mass as in
-\cref{sec:cost}. Summed over the scales, the work is at most
+\cref{sec:cost}. Combined with \isa{grid\_input\_rate\_log} and the count
+of scales (\isa{log\_rounds}), this gives, summed over the scales, at most
 \[
        2^{57}\,m\,(\log^+n)^{3/2}\log^+(nW)/\sqrt{\log^+\log^+n},
 \]
@@ -5214,26 +5218,27 @@ bounds of the main subroutines and how they compose.
 
 \paragraph{A first scan.}
 \label{sec:firstscan}
-Before the search, the program runs a first-in first-out
-label-correcting scan from the source (\isa{wpub\_precheck}). It stops
+Before the scaling loop, the program runs a first-in first-out
+label-correcting scan from the source (\isa{wpub\_precheck}), which
+marks every vertex it reaches. It stops
 when no label changes or when it has examined $4m$ edges, and in the
 first case it returns the labels. The proof needs nothing about the
 order of the scan. Labels that are weights of walks from the source,
-and that no edge leaving a marked vertex can lower, are the distances
-(\isa{scan\_certificate}). A correct answer is unique
+and that no edge leaving a marked vertex can lower, are the distances,
+and the marked vertices are the reachable ones (\isa{scan\_certificate}). A correct answer is unique
 (\isa{correct\_unique}), so the early answer is that of the full search
 (\isa{entry\_checked}). The scan pays with the same vector of charges
 as the rest of the program, and the bound above does not change.
 
 \paragraph{Words.}
 \label{sec:words}
-The program works on words of a fixed length $\wlen$, the type
-parameter of the triple. The theorem \isa{witness\_fits} shows that
+The program works on words of a fixed length $\wlen$, a
+parameter of the triple (a type in Isabelle). The theorem \isa{witness\_fits} shows that
 every number the program computes fits once $\wlen$ is at least a
-sufficient width $\wwidth$, and on valid inputs \isa{witness\_width\_log}
+sufficient width, written $\wwidth$, and on valid inputs \isa{witness\_width\_log}
 bounds $\wwidth$ by a constant plus $9\log_2(n+m+W_{\max}+8)$. Let
 $\magn$ be the largest endpoint or absolute weight in the input and
-$\size=n+m+\magn+s+8$. If $\size<2^{32}$, then $256$ bits suffice
+$\size=n+m+\magn+s+8$. If $\size<2^{32}$, a direct estimate shows that $256$ bits suffice
 (\isa{input32\_width\_bound}), and \isa{mikan\_library} restates the
 final theorem at that width. This is the instance that the library of
 \cref{sec:implementation} exports. On these inputs each distance lies
@@ -5282,26 +5287,26 @@ Round limit of a merge &
 A shortest walk has fewer than $\Delta$ edges, but its \emph{positive length} can be twice that, since an edge can cost $-2$. &
 The limit of the first implementation was half of what \cref{lem:rounds} needs. It was doubled. We know no input on which the smaller limit fails.\\
 Prices on a subset &
-The copy graph allocates buckets from the range of the prices. A restricted potential can have a range far larger than its piece. &
+The copy graph allocates buckets from the range of the prices. The restriction of a child's potential to a piece can have a range far larger than the piece. &
 Every merge squeezes its pieces first (\cref{lem:squeeze}).\\
 Interrupted searches &
 A search stopped by its budget has certified only the layers below the one it stopped in. &
 Blocks are tested on completed layers only (\cref{sec:searchcost}).\\
 The growth cap &
-Paying for a wide search with the core it removes needs $z\le2a$. On the grids of an earlier version this followed from the other test. &
+Paying for a wide search with the core it removes needs $z\le2a$. On the grids of an earlier version this followed from the first bound in~\eqref{eq:block}. &
 The wide grid tests the cap explicitly. In local searches progress in mass pays for the excess. The phase count covers both (\cref{lem:phases}).\\
 The size cutoff &
 Computing $2^{2\tau}$ by a shift can overflow a machine word. &
 The cutoff compares bit lengths.\\
 The scan for a cut with two peels &
-A scan that skips runs of empty shells needs a division per cursor and a proof for each skip. &
+A scan that skips runs of empty shells needs an integer division per cursor and a proof for each skip. &
 The scan tests every middle index with four forward cursors. Its extra cost is paid by the seeds of the search (\cref{sec:searchcost}).\\
 Small calls &
 A second grid and a second kind of split for small calls would double the timed refinements. &
 A small call is split by a division of depth one (\cref{sec:small}). The bound has room for the factor $b$ this costs.\\
 \bottomrule
 \end{tabular}
-\caption{Changes to the algorithm that came out of the formal proof.}
+\caption{Changes to the algorithm and the paper proof that came out of the formal proof.}
 \label{tab:changed}
 \end{table}
 
@@ -5334,8 +5339,8 @@ The second is the step count of the RAM program in the theories
 \path{Word_Program.ML} adds the RAM program as definitions, and the
 kernel checks the simulation theorem about it. That the program uses
 only the metered primitives is a property of the translator, visible in
-the generated definitions. In particular the charges are a mathematical
-cost model. They do not predict processor cycles.
+the generated definitions. Both are mathematical cost
+models: charges and steps do not predict processor cycles.
 
 The top theories use \isa{Thm\_Deps.all\_oracles} to reject dependencies
 on proof oracles, including admitted proofs. This test alone would
