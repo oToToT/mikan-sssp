@@ -5865,8 +5865,8 @@ division and merge rounds.
 Take $L=4$ for illustration (the algorithm itself has $L\ge256$), a
 grid with peel width $\gamma=2$, so that a block has
 $4\gamma=8$ shells, one peel ($\npeel=1$), and the reference mass
-$\mu=1024$. The deficit is $\delta(x)=\lfloor\lg(1024/x)\rfloor$, which is
-$3$ for every mass $x$ from $65$ to $128$. In words, the block test
+$\mu=1024$. The deficit is $\delta(\cdot)=\lfloor\lg(1024/\,\cdot\,)\rfloor$, which is
+$3$ for every mass from $65$ to $128$. In words, the block test
 on a local grid accepts a light block if its growth $z-a$ is at most
 the allowance $\lfloor a\gamma\delta(z)/(12\npeel
 L)\rfloor$, where the deficit is taken at the end mass $z$. The cut rule
@@ -5881,7 +5881,7 @@ center sees the ball masses $\beta_0,\beta_1,\dots$ of
 \renewcommand{\arraystretch}{1.2}
 \begin{tabular}{@{}lccccll@{}}
 \toprule
-Block & Shells & $a=\beta_j$ & $z=\beta_{j+8}$ & $z-a$ & Allowance & Outcome\\
+Block & Indices & $a=\beta_j$ & $z=\beta_{j+8}$ & $z-a$ & Allowance & Outcome\\
 \midrule
 0 & $0,\dots,8$ & 40 & 76 & 36 & $\lfloor40\cdot2\cdot3/48\rfloor=5$ & rejected\\
 1 & $8,\dots,16$ & 76 & 100 & 24 & $\lfloor76\cdot2\cdot3/48\rfloor=9$ & rejected\\
@@ -5899,7 +5899,7 @@ $\beta_i$ & 91&94&97&100&102&104&\textbf{108}&109&109&110&110&110\\
 \end{tabular}
 \caption{The block test~\eqref{eq:block} on a mass profile, with
 $12\npeel L=48$. The first two blocks grow too fast. The third grows by
-$10\le12$ and is accepted. No end mass exceeds $\mu/8=128$, so the side
+$10\le12$ and is accepted. No end mass reaches $\mu/8=128$, so the side
 is never heavy. The mass in bold is the core at the cut.}
 \label{tab:example-blocks}
 \end{table}
@@ -6023,9 +6023,10 @@ vertices in numerical order, which is also the reverse DFS finish order.
 \end{center}
 
 These are restricted costs. Each simple cycle uses one backward edge
-and its reverse, for cost $6$. The call starts with
-$\Delta=4\cdot448=1792$. Its invariant holds by size. We show only
-prices $0$ through $4$, since all the others stay at zero.
+and its reverse, for cost $6\ge|C|=2$. The call starts with
+$\Delta=4\cdot448=1792$. The call invariant holds since
+$2(|S|-1)=894\le\Delta$. We show only the prices of vertices
+$0$ through $4$, since all the others stay at zero.
 
 \paragraph{Trial passes.}
 Start all labels at zero and scan tails in order. After the first pass
@@ -6039,8 +6040,9 @@ are $5,5,4,5,5$. The last vertex has mass $2$ and the others mass $3$.
 We use \isaold{coarse\_batch\_parameters\_for\_testing} from
 \path{src/mikan.cpp}. It replaces $12L$ in the tests by $1$, takes
 $\gamma=2$ and uses $\bits(1352)+2=13$ light blocks. The depth
-parameter remains $\tau=4$. Thus $D=\lfloor\Delta/32\rfloor=56$
-and the light radii are $r_i=\lfloor56i/104\rfloor$.
+parameter remains $\tau=4$. Thus $D=\lfloor\Delta/32\rfloor=56$,
+the light grid has $k=4\cdot2\cdot13=104$ shells, and its radii are
+$r_i=\lfloor56i/104\rfloor$.
 
 The first block ends at $r_8=4$. From $0$ the outward ball through
 this radius is $\{0,3,4\}$ of mass $15$, the inward ball
@@ -6048,10 +6050,11 @@ $\{0,1,2\}$ of mass $14$. Neither fits the budgets $5$ and $10$.
 At budget $20$ both searches finish the block, and both are light. A
 local split then takes the out-search (see after \cref{lem:searchcost}).
 It is light since $8\cdot15<1352$. Its growth $15-5=10$ is below the allowance
-$5\cdot2\cdot\delta(15)=60$. Since $r_2=r_3=1$, the very first
+$5\cdot2\cdot\delta(15)=60$, where $\delta(15)=\lfloor\lg(1352/15)\rfloor=6$
+against the local mass $\mu=1352$. Since $r_2=r_3=1$, the very first
 candidate has empty skin. Its core and pad are both $\{0\}$.
-The peel of half-width $1$ takes labels in $(0,2]$, exactly
-$3$ and $4$.
+The peel of half-width $1$ takes labels in $(0,2]$, which are exactly
+the vertices $3$ and $4$, both at label $2$.
 
 \paragraph{Division.}
 At every subsequent center the only edge to a later vertex has cost
@@ -6071,8 +6074,8 @@ Remaining mass & 1013 & 758 & 566 & 422 & 314 & 233 & 173 & 128 & 95 & 71\\
 \end{tabular}
 \end{center}
 
-All $424$ singletons and the last $24$ vertices as a group are below
-the limit. There is no compact leaf, so the first division is accepted.
+All $424$ singletons and the last $24$ vertices as a group are small
+leaves, of mass at most $84$. There is no compact leaf, so the first division is accepted.
 Each child returns zero on its first trial pass. Including the root,
 this gives $426$ calls.
 
@@ -6080,9 +6083,10 @@ this gives $426$ calls.
 The first merge has just two singleton pieces, $\{3\},\{4\}$.
 The descent $4\to3$ gives prices $(-2,0)$ on the peel in one
 round. In the last cover insert the priced peel between $\{0\}$ and
-$\{1\}$. The other pieces keep their numerical order. The crossing
-costs guaranteed by the grid are $1$ and $2$, giving limits
-$3584$ and $1792$ before the size cap. Starting again at zero,
+$\{1\}$. The other pieces keep their numerical order. The grid
+guarantees the crossing cost $1$ for the first merge and $2$ for the
+last, so \cref{thm:chain} gives the limits $3584$ and $1792$, before
+the cap $|U|-1$ on the rounds. Starting again at zero,
 the whole-region merge uses two rounds. There are no wide cuts, so
 there is no wide chain.
 
@@ -6103,7 +6107,7 @@ The edge $0\to4$ must go up in color, even with the extra copy of
 $4$. The synchronous sweep takes this edge but cannot use the new
 label until the second round. The last sweep certifies feasibility.
 The test \isaold{verify\_call\_example\_for\_testing} at commit
-\DescribedCommit{} checks the prices and counters. The script
+\DescribedCommit{} checks the prices and counters. The script \path{paper/byhand.py}
 computes the closures independently, using every non-increasing pair
 of colors.
 
@@ -6121,7 +6125,7 @@ cluster that stores its low bits. The summary contains exactly the
 indices of the non-empty clusters. Use a sentinel for an empty minimum.
 At one bit two flags suffice.
 
-Insert an index only when its list changes from empty to non-empty. In an
+Insert a key only when its list changes from empty to non-empty. In an
 empty node set the minimum and stop. Otherwise keep the smaller of the
 old minimum and the inserted key in the field, and insert the larger key
 in its cluster. If the cluster was empty, this takes constant time and we
