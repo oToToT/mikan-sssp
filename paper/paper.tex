@@ -1563,8 +1563,8 @@ problem into a sequence of \emph{corrections} on restricted costs
 (\cref{sec:scaling}). A correction is a recursion that splits a region,
 solves the parts and merges their prices (\cref{sec:recursion}). The
 merge works in rounds, and the number of rounds is bounded by the
-crossing cost of an ordered cover (\cref{sec:merge}). Finally a
-potential turns the progress of the recursion into credit that pays
+crossing cost of an ordered cover (\cref{sec:merge}). Finally an
+accounting potential turns the progress of the recursion into credit that pays
 for the work (\cref{sec:credit}). The scaling reduction follows
 Goldberg~\cite{Goldberg95} and Bringmann, Cassis and
 Fischer~\cite{BringmannCF23}. The ordered merge, the padded covers and
@@ -2163,7 +2163,7 @@ colors in $Q_2$ exceed those in $Q_1$, so the whole walk is a descent.
 \label{sec:credit}
 
 Pieces overlap, so the total size of the pieces at one level of the
-recursion can exceed the size of their parent. A potential keeps the
+recursion can exceed the size of their parent. An accounting potential keeps the
 excess under control. For a call on a piece of mass $y$ with parameter
 $\Delta$ let
 \[
@@ -2226,10 +2226,10 @@ multiplicity. The \emph{credit} of child $i$ is
 \]
 It is the mass of the child times the number of bits by which the child
 is smaller than its parent, in mass and in diameter. Let
-$F(M,\Delta)=12L(\Phi(M,\Delta)-M)$, the part of the potential that can be
+$F(M,\Delta)=12L(\Phi(M,\Delta)-M)$, the part of $\Phi$ that can be
 spent.
 
-\begin{lemma}[Credits are paid by the potential]
+\begin{lemma}[Credits are paid by the accounting potential]
 \label[lemma]{lem:pricing}
 If the children cover the parent and conserve $\Phi$, with
 $\lg M\le L$ and $\lg\Delta\le3L$,
@@ -2241,7 +2241,7 @@ If moreover each child has at most $7/8$ of the parent's mass or at
 most half the parent's parameter, then $M\le8\sum_i\Psi_i$.
 \end{lemma}
 \begin{proof}
-Write $\bar\Phi(y,\Delta)=\Phi(y,\Delta)/y$ for the potential per unit of
+Write $\bar\Phi(y,\Delta)=\Phi(y,\Delta)/y$ for the value of $\Phi$ per unit of
 mass, omit empty children, and let $X=\sum_iy_i-M\ge0$ be the mass
 of the duplicates, that is, of the skins. Expanding the
 product gives
