@@ -489,7 +489,7 @@ does not predict running times.
 The development ends in two theorems, \isa{mikan\_word\_ram} for the
 RAM program and \isa{mikan\_llvm} for the LLVM program. Each states
 its answer twice, once by the specification and once in the terms of
-the Isabelle Graph Library~\cite{IsabelleGraphLibrary}. The theorem
+the Isabelle Graph Library (IsaGraphLib)~\cite{AbdulazizALR26}. The theorem
 \isa{witness\_ram\_llvm} is the separation-logic triple of the LLVM
 program, and
 \isa{mikan\_library} restates \isa{mikan\_llvm} with words of 256 bits
@@ -5158,9 +5158,9 @@ the auxiliary definition \isa{correct\_distance\_label} that it uses. The theory
 
 To guard against a specification that is wrong in a subtle way, a
 separate theory relates it to definitions written by others. The
-Isabelle Graph Library~\cite{IsabelleGraphLibrary} contains a verified
+Isabelle Graph Library~\cite{AbdulazizALR26} contains a verified
 Bellman--Ford algorithm with its own notion of distance
-\cite{AbdulazizA26,AbdulazizALR26}. The theorem \isa{graph\_answer\_iff}
+\cite{AbdulazizA26}. The theorem \isa{graph\_answer\_iff}
 shows that our predicate holds for a result if and only if the result
 agrees with the library on negative cycles, on reachability and on
 every label. (The library takes its vertices from the endpoints of the
