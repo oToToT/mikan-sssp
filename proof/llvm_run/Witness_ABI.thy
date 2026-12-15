@@ -72,11 +72,11 @@ ML_val \<open>if null (Thm_Deps.all_oracles @{thms cycle_total})
   then () else error "Oracle in the instruction vector sums"\<close>
 
 text \<open>The native library runs the program on 256-bit words. Its inputs are those whose
-  vertex count, edge count, source, largest endpoint and largest absolute weight sum to
-  less than 2^32 - 8. No room is reserved for the layout of the array (b = 0): the
+  vertex count, edge count, source and \<open>mag\<close> (the largest endpoint or absolute weight)
+  sum to less than 2^32 - 8. No room is reserved for the layout of the array (b = 0): the
   program addresses its memory through LLVM pointers. On these inputs the level count
-  is 256, the regional solver's numbers stay below about 2^225 and the cycle search's
-  prices below about 2^171 (\<open>input32_room\<close>).\<close>
+  is 256, the largest term of the room, the cube of a call's envelope, is about 2^222,
+  and the cycle search's prices stay below about 2^171 (\<open>input32_room\<close>).\<close>
 
 definition input32 :: "nat \<Rightarrow> arc list \<Rightarrow> nat \<Rightarrow> bool" where
   "input32 n A s \<longleftrightarrow> ram_size n A s < 2^32"
