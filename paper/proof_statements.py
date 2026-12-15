@@ -127,7 +127,7 @@ def render():
     for path, names in EXCERPTS:
         source = (PROOF / (path + ".thy")).read_text(encoding="utf-8")
         excerpt = "\n\n".join(declaration(source, name) for name in names) if names else source
-        yield r"\par\medskip\noindent{\small\path{proof/" + path + r".thy}}\par\nobreak"
+        yield r"\keepspace{5\baselineskip}\medskip\noindent{\small\path{proof/" + path + r".thy}}\par\nobreak"
         yield r"{\scriptsize"
         yield r"\begin{verbatim}"
         yield ascii_text(excerpt)

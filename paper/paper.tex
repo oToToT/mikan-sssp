@@ -84,6 +84,10 @@
 % checks that every name printed with \isa{} still exists.
 \newcommand{\isa}[1]{\textup{\texttt{#1}}}
 \newcommand{\isaold}[1]{\textup{\texttt{#1}}}
+% Keep the next lines with a heading (used by the generated listings).
+\makeatletter
+\newcommand{\keepspace}[1]{\par\begingroup\setlength{\dimen@}{#1}\vskip\z@\@plus\dimen@\penalty-100\vskip\z@\@plus-\dimen@\vskip\dimen@\penalty9999\vskip-\dimen@\vskip\z@skip\endgroup}
+\makeatother
 % The commit whose proofs, export, solver and tests the paper describes.
 \newcommand{\DescribedCommit}{\texttt{c9701023a637}}
 
