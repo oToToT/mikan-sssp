@@ -208,10 +208,10 @@ proof.
 \section{Introduction}
 \label{sec:intro}
 
-A road network has no negative distances, but many graphs do have
+A road network has no negative lengths, but many graphs do have
 negative weights: a trade that earns money, a chemical reaction that
-releases energy, a constraint that one unknown exceed another by at
-most a negative amount. The
+releases energy, a constraint that one unknown be smaller than another
+by at least a given amount. The
 \emph{single-source shortest path problem} asks, for a directed graph
 with integer edge weights and a source $s$, for the least total weight
 of a walk from $s$ to each vertex. If $s$ reaches a cycle of negative
@@ -223,7 +223,7 @@ weights enter this parameter.
 With non-negative weights Dijkstra's algorithm solves the problem in
 nearly linear time. With negative weights the textbook algorithm of
 Bellman, Ford and Moore~\cite{Bellman58,Ford56,Moore59} takes time
-$O(mn)$, and for decades the best bound for integer weights was
+$O(mn)$, and for decades the best combinatorial bound for integer weights was
 $O(m\sqrt n\log W)$~\cite{Gabow85,GabowT89,Goldberg95}. In 2022
 Bernstein, Nanongkai and Wulff-Nilsen~\cite{BernsteinNW22,BernsteinNW25}
 gave a randomized algorithm with running time $O(m\log^8n\log W)$, and a
@@ -238,7 +238,7 @@ There is a deterministic word-RAM algorithm that, given a directed
 multigraph with $n$ vertices, $m$ edges, integer weights at least $-W$
 and a source $s$, computes all distances from $s$, marking the
 vertices that $s$ does not reach, or returns a reachable negative cycle
-of minimum mean. Its worst-case running time is
+of minimum mean weight per edge. Its worst-case running time is
 \[
   O\bigl(\MikanBound\bigr).
 \]
@@ -274,10 +274,10 @@ Duong~\cite{Duong26} & 2026 & $(m+n\log\log n)\log^2n\,\log(nW)$ & deterministic
 \end{tabular}
 \caption{Bounds for integer weights, omitting $O(\cdot)$ and an additive
 $n$. All algorithms compute exact distances when there is no negative
-cycle. Bringmann, Cassis and Fischer, Li, Haeupler, Jiang and
-Saranurak, and Duong state that their algorithms otherwise find a
-negative cycle, and Bringmann, Cassis and Fischer also compute the
-minimum cycle mean in the same time. Mikan returns a reachable negative
+cycle. The algorithms of \cite{BringmannCF23}, \cite{Li26},
+\cite{HaeuplerJS26} and \cite{Duong26} are stated to find a negative
+cycle otherwise, and \cite{BringmannCF23} also computes the minimum
+cycle mean in the same time. Mikan returns a reachable negative
 cycle of minimum mean. Haeupler,
 Jiang and Saranurak~\cite{HaeuplerJS26} take a different route, through
 path covers. Their bound is that of their main theorem, and they remark
@@ -327,7 +327,7 @@ that a weaker kind of cover gives $m\log^5n\,\log(nW)$.}
 \node[font=\footnotesize,below,text=black!70] at (3.2,0.98) {$\div\sqrt{\log\log n}$};
 \end{tikzpicture}
 \caption{The bounds of \cref{tab:algorithms} for $m\ge n\log\log n$,
-so that the terms $n\log\log n$ of the table vanish, without constant
+so that the terms $n\log\log n$ of the table are absorbed into $m$, without constant
 factors. Each running time is $m$ times a function of $n$ times
 $\log(nW)$, or times $\log W$ for Bernstein, Nanongkai and Wulff-Nilsen.
 A dot shows the power of $\log n$ in that function, and a gray tag
@@ -349,9 +349,10 @@ some inputs.
 \subsection{Our techniques}
 \label{sec:techniques}
 
-All the near-linear algorithms follow one plan. Scaling reduces the
+The near-linear algorithms that we build on follow one plan. Scaling reduces the
 problem to a sequence of \emph{corrections}, each of which finds
-\emph{prices} on the vertices under which no edge has a negative cost.
+\emph{prices} on the vertices, numbers that shift the weights of the
+edges at each vertex, under which no edge has a negative cost.
 A correction is a recursion. It cuts a region of the graph into pieces,
 finds prices on the pieces recursively, and \emph{merges} them. The merge
 works in rounds. A round is linear in the size of what it scans, and it
@@ -376,9 +377,10 @@ gets a different cover of the same region: the two sides of the cut,
 which do not overlap, and between them a wide \emph{peel} that straddles
 the cut. A wrong-way crossing now has to climb across half the peel.
 The peel is never solved recursively. It gets its prices from a first
-merge that runs on the peels alone, with many rounds on little mass. We
+merge that runs on the peels alone, with many rounds on a small part of the graph. We
 develop this idea at three scales, which are also the three main
-sections of the paper.
+sections of the paper. \Cref{sec:background,sec:overview} explain the
+terms below with pictures.
 
 \begin{description}
 \item[One cut (\cref{sec:onecut}).] A test on the growth of a ball across
@@ -392,19 +394,18 @@ sections of the paper.
   cuts~\cite{Duong26}. The same holds for peels, so a division can share
   one chain of merges for all its levels, and we make divisions much
   deeper, with a target depth of order $\sqrt{\log n/\log\log n}$
-  in the worst case. The searches for the cuts
+  for large regions. The searches for the cuts
   are repeated at every level. They do not need exact distances: we let an
   edge arrive only at multiples of a power of two near half its length,
   and then the priority queue of a search takes constant time per edge.
-\item[One call (\cref{sec:call}).] A division can get stuck on a large
-  piece of small diameter. Such \emph{compact leaves} are tolerated when
+\item[One call (\cref{sec:call}).] A division can get stuck on a piece of
+  small diameter that holds much of the mass. Such \emph{compact leaves} are tolerated when
   they own little of the region and are otherwise cut out together by
   \emph{wide cuts}, balls grown from whole leaves. A wide cut needs a very
   wide peel, which is priced with the help of a second, narrower peel
   inside it.
 \end{description}
-\Cref{sec:background,sec:overview} explain these terms with
-pictures, and \cref{sec:ov-bill} shows how the three ideas together
+\Cref{sec:ov-bill} shows how the three ideas together
 bring the cost of one correction down from about $m\log^2n$ to
 $O(m\,\MikanRate)$.
 
@@ -467,8 +468,8 @@ factor $\min(m,n^2)$ appears because parallel edges are merged first.
 Give the program the vertex count, edge count, source and an array
 representing $E$. For sufficiently wide words, it terminates and
 rejects exactly the malformed inputs. On valid inputs its answer
-satisfies \cref{thm:intro}, including a sized array of original edges
-in the negative case. The number of its \emph{charges}, the units of
+is as in \cref{thm:intro}. In the negative case it is an array of input
+edges, with its length, that forms the cycle. The number of its \emph{charges}, the units of
 the cost model, is at most $2^{95}\cdot823\,294\cdot\Gamma(n,m,W)$. The RAM program
 reads the edges from consecutive words and writes its answer to
 consecutive words. It takes at most $2^{18}(2+n+m+2^{95}\cdot823\,294\cdot\Gamma(n,m,W))$
@@ -486,8 +487,8 @@ its answer twice, once by the specification and once in the terms of
 the Isabelle Graph Library~\cite{IsabelleGraphLibrary}. The theorem
 \isa{witness\_ram\_llvm} is the separation-logic triple of the LLVM
 program, and
-\isa{mikan\_library} fixes its words at 256 bits for every input of
-size below $2^{32}$ in the sense of \cref{sec:words}. For the bounds on its charges and word width see
+\isa{mikan\_library} restates \isa{mikan\_llvm} with words of 256 bits
+for every input of size below $2^{32}$ in the sense of \cref{sec:words}. For the bounds on its charges and word width see
 \isa{witness\_instruction\_bound} and \isa{witness\_width\_log}.
 \Cref{app:spec} prints the declarations from the theories. \Cref{sec:verification} explains the units of cost
 and the scope of the checks. A reader must trust
@@ -812,7 +813,8 @@ So one run of Dijkstra's algorithm on the copies follows a walk for as
 long as it stays in a piece or steps down. We call such a stretch a
 \emph{descent}. Each step up ends a descent and needs one more
 \emph{round}: a Bellman--Ford pass to take the step, and another run of
-Dijkstra's algorithm for the next descent.
+Dijkstra's algorithm, in linear time with a bucket queue
+(\cref{sec:merge}), for the next descent.
 
 How many steps up can a cheapest walk be forced to make? A walk can
 stay in the pad's copy for as long as it is anywhere inside the pad,
