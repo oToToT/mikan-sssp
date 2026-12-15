@@ -2389,13 +2389,13 @@ The leaves of the tree partition $A$. For an integer $\eta\ge0$, the
 \[
     \{v\in Q:\ \theta-\eta<\hgt(v)\le\theta+\eta\}.
 \]
-The \emph{peeled cover of width $\eta$} lists, at every internal node,
+The \emph{peeled cover of half-width $\eta$} lists, at every internal node,
 the pieces of the low side, then the peel, then the pieces of the high
 side. Its pieces are the leaves and the peels.
 
 \begin{lemma}[Cut trees with peels]
 \label[lemma]{lem:cuttree}
-The peeled cover of width $\eta$ of a cut tree on $A$ has crossing cost
+The peeled cover of half-width $\eta$ of a cut tree on $A$ has crossing cost
 at least $\eta+1$. So does its intersection with any subset of $A$.
 \end{lemma}
 \begin{proof}
@@ -2424,7 +2424,7 @@ sides and the peels, so the argument applies to the intersection as well.
 
 Note what the lemma does not need. The tree may have any shape and any
 depth, the heights of different nodes may be unrelated, and only the
-common width $\eta$ enters the bound. This is why a whole tree of cuts
+common half-width $\eta$ enters the bound. This is why a whole tree of cuts
 can share one merge.
 For padded refinements the same independence of the depth is
 Duong's~\cite[Lemma~4.6]{Duong26}, and it is our \cref{lem:padded}.
@@ -2456,7 +2456,7 @@ Then the following $\npeel+1$ merges return feasible potentials.
 \item[\textup{(0)}] On $U_1$, merge the pieces $K_i\cap U_1$ with the given
   potentials, with limit $\lceil2\Delta/t\rceil$.
 \item[\textup{($j$)}] For $1\le j\le\npeel$, on $U_{j+1}$, where
-  $U_{\npeel+1}=A$, merge the peeled cover of width $\eta_j$ intersected
+  $U_{\npeel+1}=A$, merge the peeled cover of half-width $\eta_j$ intersected
   with $U_{j+1}$. A leaf takes the given potential of its $K_i$ and a
   peel the result of merge $j-1$. The limit is
   $\lceil2\Delta/(\eta_j+1)\rceil$.
@@ -2581,8 +2581,8 @@ differ by at least $\lfloor D\gamma'/k\rfloor$. We call
    t=1+\lfloor D/k\rfloor\qquad\text{and}\qquad
    \eta(\gamma')=\lfloor D\gamma'/k\rfloor
 \end{equation}
-the \emph{crossing cost of a shell} and the \emph{half-width of a peel
-of $\gamma'$ shells}. The searches that cut compact leaves out of a
+the \emph{crossing cost of a shell} and the \emph{half-width of a peel that
+reaches $\gamma'$ shells to each side}. The searches that cut compact leaves out of a
 call use the \emph{wide grid} of \cref{sec:wide}. All other grids, of
 the simple split in \cref{sec:localsplit} and of divisions in
 \cref{sec:divide}, are \emph{local grids}.
@@ -3168,7 +3168,7 @@ $(\OutB,\,R\setminus\OutB^\circ)$ of $R$. The in-cut, restricted to
 $\OutB$, divides its first piece into
 $(\OutB\setminus\InB^\circ,\,\OutB\cap\InB)$. In the exact partition
 it divides $\OutB^\circ$. These refinements use $H\le N'$, so both
-kinds of cut also have the claimed peel width. The sum of the three
+kinds of cut also have the claimed peel half-width. The sum of the three
 masses is at most $\vol(R)+\vol(R)/(384L)$ by the one-peel case of
 \cref{lem:thin}. Apply \cref{lem:phi}(2) to $R$ and combine with
 the light steps. Finally the middle piece lies in both pads, whose
