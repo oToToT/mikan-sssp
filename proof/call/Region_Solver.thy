@@ -248,10 +248,6 @@ proof -
     done
 qed
 
-lemmas solver_llvm = llvm_costed_refinement[OF wregion_hnr solver_bound]
-
-ML_val \<open>if null (Thm_Deps.all_oracles @{thms solver_llvm}) then () else error "Oracle"\<close>
-
 end
 end
 

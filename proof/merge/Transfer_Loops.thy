@@ -48,14 +48,6 @@ next
     by (subst tupt.simps) (rule tick_eqI; simp add: u IH max.left_commute max.commute)
 qed
 
-primrec tsum :: "nat \<Rightarrow> ('a \<Rightarrow> nat) \<Rightarrow> 'a list \<Rightarrow> nat \<Rightarrow> nat tick" where
-  "tsum c g [] a = step 1 a"
-| "tsum c g (x # xs) a = do { a' \<leftarrow> step c (a + g x); tsum c g xs a' }"
-
-primrec tall :: "nat \<Rightarrow> ('a \<Rightarrow> bool) \<Rightarrow> 'a list \<Rightarrow> bool tick" where
-  "tall c P [] = step 1 True"
-| "tall c P (x # xs) = do { b \<leftarrow> step c (P x); r \<leftarrow> tall c P xs; step 0 (b \<and> r) }"
-
 function texr :: "nat \<Rightarrow> (nat \<Rightarrow> bool) \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> bool tick" where
   "texr c P i n = (if i < n then do { b \<leftarrow> step c (P i); r \<leftarrow> texr c P (Suc i) n; step 0 (b \<or> r) }
      else step 1 False)"

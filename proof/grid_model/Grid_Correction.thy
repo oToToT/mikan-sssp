@@ -162,20 +162,6 @@ context
   assumes low: "\<And>u v. (u,v) \<in> edges \<Longrightarrow> -2 \<le> c u v"
 begin
 
-lemma grid_fallback_trace_paid:
-  assumes small: "\<not> grid_enabled X"
-    and X: "X \<subseteq> V" "X \<noteq> {}" and incoming: "call_inv edges c X incoming" "1 \<le> incoming"
-  shows "Recursion_Cost.tsum (small_work c) (snd (small_trace c k X incoming)) \<le>
-    grid_call_work c (Call X (min incoming (4*card X)) [])"
-proof -
-  have actual: "Recursion_Cost.tsum (small_work c) (small_calls c k X incoming) \<le>
-      (7*2^25)*real grid_tau*real bandL*real (region_mass X)"
-    by (rule grid_fallback_bill[where c=c, OF _ small X incoming]) (rule low)
-  have eq: "Recursion_Cost.tsum (small_work c) (snd (small_trace c k X incoming)) = Recursion_Cost.tsum (small_work c) (small_calls c k X incoming)"
-    by (rule small_trace_bill[where c=c, OF _ X(1) incoming(2,1)]) (rule low)
-  show ?thesis unfolding eq grid_call_work_def using actual small by (simp del: of_nat_sum)
-qed
-
 lemma grid_node_facts:
   assumes X: "X \<subseteq> V" "X \<noteq> {}" and inv: "call_inv edges c X d"
     and d: "2 \<le> d" "d \<le> 4*card X" and active: "grid_enabled X"

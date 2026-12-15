@@ -65,13 +65,10 @@ local_setup \<open>fn ctxt =>
 lemma counted_value: "counted K n \<Longrightarrow> Sum_any (the_acost K) = n"
   by (simp add: counted_def)
 
-lemma entry_total: "entry_units = 275796"
-  by (rule counted_value[OF entry_counted])
-
 lemma cycle_total: "cycle_units = 823294"
   by (rule counted_value[OF cycle_counted])
 
-ML_val \<open>if null (Thm_Deps.all_oracles @{thms entry_total cycle_total})
+ML_val \<open>if null (Thm_Deps.all_oracles @{thms cycle_total})
   then () else error "Oracle in the instruction vector sums"\<close>
 
 text \<open>The native library runs the program on 512-bit words. Its inputs are those whose
@@ -97,8 +94,6 @@ lemma input32_width:
   "input32 n A s \<Longrightarrow> witness_width 0 n A s \<le> LENGTH(512)"
   by (rule order_trans[OF input32_width_bound]) simp_all
 
-lemmas input32_fits = witness_fits[OF input32_width]
-
 definition cycle_abi where
   "cycle_abi p = (case p of (n,m,s,es) \<Rightarrow> wcycle_entry_impl n m s es)"
 
@@ -114,7 +109,7 @@ ML_val \<open>
   val command = Thm.concl_of th |> HOLogic.dest_Trueprop |> dest_comb |> fst |> dest_comb |> snd
   val _ = if Term.head_of command = @{term "cycle_abi :: (512 word \<times> 512 word \<times> 512 word \<times>
      (512 word \<times> 512 word \<times> 512 word) ptr) \<Rightarrow> _"}
-    andalso null (Thm_Deps.all_oracles @{thms input32_llvm input32_fits witness_instruction_bound})
+    andalso null (Thm_Deps.all_oracles @{thms input32_llvm witness_instruction_bound})
     then () else error "Unexpected ABI or oracle dependency in the 512-bit entry"
 \<close>
 

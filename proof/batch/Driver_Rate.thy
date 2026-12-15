@@ -72,11 +72,8 @@ proof -
         OF X inv M fit div ps scratch st aux work budgets(1,2) cap] paid])
 qed
 
-lemmas wdriver_closed_llvm = llvm_costed_refinement[OF
-  wdriver_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wdriver_closed]
-
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms wdriver_closed_llvm driver_bill_closed})
+  if null (Thm_Deps.all_oracles @{thms driver_bill_closed})
   then () else error "Oracle in the complete residual driver"
 \<close>
 

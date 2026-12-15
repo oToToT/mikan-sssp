@@ -145,39 +145,4 @@ qed
 
 end
 
-context word_scaling
-begin
-
-fun visited_costs where
-  "visited_costs 0 p=[]"
-| "visited_costs (Suc j) p=(let c=capped j p in c # (case fst(correct c) of None \<Rightarrow> []
-      | Some h \<Rightarrow> visited_costs j (\<lambda>v. 2*p v+h v)))"
-
-lemma visited_scales:
-  assumes "red k p"
-  shows "length(visited_costs k p)=length(snd(run k p)) \<and> length(visited_costs k p)\<le>k \<and>
-      (\<forall>c\<in>set(visited_costs k p). \<forall>(u,v)\<in>E. -2\<le>c u v)"
-using assms proof (induction k arbitrary: p)
-  case 0 then show ?case by simp
-next
-  case (Suc j)
-  let ?c="capped j p"
-  obtain h t where h: "correct ?c=(h,t)" by (cases "correct ?c")
-  have low: "\<forall>(u,v)\<in>E. -2\<le>?c u v" by (auto intro: low[OF Suc.prems])
-  show ?case
-  proof (cases h)
-    case None then show ?thesis using low by (simp add: h Let_def)
-  next
-    case (Some g)
-    let ?p="\<lambda>v. 2*p v+g v"
-    have z: "red j ?p" by (rule next_scale[OF sound[OF h[unfolded Some]]])
-    obtain q ts where r: "run j ?p=(q,ts)" by (cases "run j ?p")
-    show ?thesis using Suc.IH[OF z] low by (simp add: h Some Let_def r)
-  qed
-qed
-end
-
-lemma sum_list_const_real: "sum_list (map (\<lambda>_. r) xs) = real (length xs) * (r::real)"
-  by (induction xs) (simp_all add: algebra_simps)
-
 end

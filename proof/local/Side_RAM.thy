@@ -347,9 +347,4 @@ fun tcut3 :: "rtrial \<Rightarrow> nat list list \<Rightarrow> nat list list tic
 | "tcut3 (RTCut out ps a b c1 c2) r = do {
      l1 \<leftarrow> tsnds ps 0 a; l2 \<leftarrow> tsnds ps 0 b; l3 \<leftarrow> tsnds ps c1 c2; step 1 (l1 # l2 # l3 # r) }"
 
-fun tkids :: "bool \<Rightarrow> ('a::mag \<times> 'a \<times> 'a) list \<Rightarrow> 'a \<Rightarrow> 'b::mag \<Rightarrow> ('a \<times> 'b) list tick" where
-  "tkids sd [] R e = step 4 [(R, e)]"
-| "tkids sd (x # xs) R e = do { r \<leftarrow> tkids sd xs R e;
-     step 4 (if sd then (fst (snd x), e) # r else r @ [(fst (snd x), e)]) }"
-
 end

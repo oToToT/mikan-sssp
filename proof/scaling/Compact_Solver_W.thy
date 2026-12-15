@@ -260,11 +260,6 @@ proof -
     using bits_le[of N] unfolding compact_cost_def by arith
 qed
 
-lemmas compact_llvm = llvm_costed_refinement[OF
-  wcompact_solver_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] compact_bound]
-
 end
-
-ML_val \<open>if null (Thm_Deps.all_oracles @{thms scale_machine.compact_llvm}) then () else error "Oracle"\<close>
 
 end

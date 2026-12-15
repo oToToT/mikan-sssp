@@ -392,9 +392,7 @@ lemma release_sim:
   unfolding lift1_cost_def
   by (intro atom_rule rel_funI, rule word_sim_compose[OF ram_free_direct meter_refl], assumption)
 
-ML_val \<open>if null (Thm_Deps.all_oracles @{thms return_sim bind_sim call_sim branch_sim
-    while_sim rec_sim pair_sim split_sim binary_sim read_sim write_sim new_sim newo_sim
-    release_sim})
+ML_val \<open>if null (Thm_Deps.all_oracles @{thms return_sim bind_sim call_sim branch_sim while_sim rec_sim pair_sim split_sim binary_sim read_sim write_sim new_sim newo_sim release_sim})
   then () else error "Oracle in the simulation rules"\<close>
 
 end

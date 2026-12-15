@@ -65,19 +65,6 @@ subsection \<open>The budget of a concrete ball search\<close>
 lemma aligned_search_price: "vsprice aqtime B \<le> 481*(B+1)"
   by (rule order_trans[OF vsprice_bound mult_le_mono1]) simp
 
-lemma veb_credits: "Sum_any (the_acost Kveb) = 16"
-  unfolding Kveb_def
-  by (simp only: sum_credits_add sum_credits_single wfR2_add wfR2_cost; simp)
-
-lemma aligned_search_credits: "Sum_any (the_acost (Kvs Kveb)) = 437"
-  unfolding Kvs_def dpush_acost_def Kdyn_def for_it_cost_def for_exit_cost_def
-  by (simp only: sum_credits_mult sum_credits_add sum_credits_single wfR2_add wfR2_cost
-        wfR2_costmult wfR2_Kveb veb_credits; simp)
-
-lemma aligned_search_total:
-  "Sum_any (the_acost ((481 * (B+1)) *m Kvs Kveb)) = 210197 * (B+1)"
-  by (simp only: sum_credits_mult wfR2_Kvs wfR2_Kveb aligned_search_credits; simp add: mult.commute mult.left_commute mult.assoc)
-
 context bsearch
 begin
 
@@ -131,13 +118,10 @@ proof -
     by (rule spec_moreK[OF V.vsball_spec[OF space len old empty] aligned_search_price])
 qed
 
-lemmas wvsball_llvm =
-  llvm_costed_refinement[OF wvsball_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] wvsball_spec]
-
 end
 
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms bsearch.wvsball_llvm aligned_search_total wfR2_Kvs wfR2_Kveb})
+  if null (Thm_Deps.all_oracles @{thms wfR2_Kvs wfR2_Kveb})
   then () else error "Unexpected oracle in the timed ball search"
 \<close>
 

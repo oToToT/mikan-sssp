@@ -270,7 +270,4 @@ definition blk_kb :: "(char list, nat) acost" where
 
 lemma wfR2_blk_kb: "wfR2 blk_kb" unfolding blk_kb_def by simp
 
-definition con :: "bool \<Rightarrow> rtrial \<Rightarrow> bool" where
-  "con sd z = (case z of RTCut out ps a b c1 c2 \<Rightarrow> out = sd | RTHeavy \<Rightarrow> False)"
-
 end

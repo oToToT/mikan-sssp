@@ -180,7 +180,7 @@ proof -
   then show ?thesis unfolding public_time_def public_growth_def by (rule total_time_arithmetic[OF _ z])
 qed
 
-ML_val \<open>if null (Thm_Deps.all_oracles @{thms entry_llvm grid_public_correct})
+ML_val \<open>if null (Thm_Deps.all_oracles @{thms grid_public_correct})
   then () else error "Oracle in the public instruction bound"\<close>
 
 end

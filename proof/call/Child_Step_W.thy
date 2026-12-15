@@ -1,6 +1,6 @@
 section \<open>Releasing pending children on a failed call\<close>
 theory Child_Step_W
-  imports Region_Base
+  imports "Mikan_Batch.Assemble_W" "Mikan_Layers.Layer_Bill" "Mikan_Grid_Model.Grid_Input"
 begin
 
 hide_const (open) Correctness.cost

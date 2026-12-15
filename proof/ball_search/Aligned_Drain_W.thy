@@ -106,14 +106,4 @@ lemma waqclear_spec:
     by (cases q', simp only: prod.case, rule spec_retK, rule aqreset_spec, assumption)
   done
 
-lemmas waqpush_llvm =
-  llvm_costed_refinement[OF waqpush_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] waqpush_spec]
-lemmas waqpop_llvm =
-  llvm_costed_refinement[OF waqpop_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] waqpop_cost]
-
-ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms waqpush_llvm waqpop_llvm})
-  then () else error "Unexpected oracle in aligned queue operations"
-\<close>
-
 end

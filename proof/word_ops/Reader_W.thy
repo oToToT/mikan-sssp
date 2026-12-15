@@ -538,7 +538,6 @@ definition Kp :: "(char list, nat) acost" where
   "Kp = Ka + (blk_pcc + (blk_b1 + (blk_s1 + (blk_dt + (blk_bh + (blk_sh + (blk_hv + (blk_la + (blk_rad
      + (blk_le + (blk_cut + (blk_rh + (cost ''sub'' 1 + cost ''if'' 1)))))))))))))"
 definition Kc :: "(char list, nat) acost" where "Kc = Kp + cost ''if'' 1"
-definition Kd :: "(char list, nat) acost" where "Kd = Kc + cost ''if'' 1"
 
 method kp_le = (unfold Kp_def, (rule acost_le_add_nat acost_le_refl acost_le_add_left acost_le_add_left_trans)+)
 

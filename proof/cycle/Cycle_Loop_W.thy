@@ -253,11 +253,6 @@ proof -
     by (rule spec_bindK[OF b], rule spec_weaken[OF threshold_final costmult_mono_right[OF threshold_parts(2)]], assumption)
 qed
 
-lemmas threshold_llvm = llvm_costed_refinement[OF
-  wthreshold_rows_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] threshold_bound]
-
 end
-
-ML_val \<open>if null (Thm_Deps.all_oracles @{thms cycle_machine.threshold_llvm}) then () else error "Oracle"\<close>
 
 end

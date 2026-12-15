@@ -209,9 +209,6 @@ proof -
     by arith
 qed
 
-lemmas find_llvm = llvm_costed_refinement[OF
-  wseek_find_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] find_bound]
-
 end
 
 end

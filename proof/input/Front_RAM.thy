@@ -32,10 +32,6 @@ primrec tall :: "nat \<Rightarrow> ('a \<Rightarrow> bool) \<Rightarrow> 'a list
 lemma tall_eq: "tall c P xs = step (c * length xs + 1) (list_all P xs)"
   by (induction xs) (rule tick_eqI; simp)+
 
-primrec trev :: "nat \<Rightarrow> 'a::mag list \<Rightarrow> 'a list \<Rightarrow> 'a list tick" where
-  "trev c [] acc = step 1 acc"
-| "trev c (x # xs) acc = do { a \<leftarrow> step c (x # acc); trev c xs a }"
-
 text \<open>A fold stores its intermediate states; \<open>fmid\<close> is the largest number among them.\<close>
 
 lemma tfoldl_eq: "fmid f xs s \<le> mag (fold f xs s) \<Longrightarrow> tfoldl c f xs s = step (c * length xs + 1) (fold f xs s)"

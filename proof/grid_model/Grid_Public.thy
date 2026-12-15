@@ -22,7 +22,6 @@ definition small_bill_at where
       edges c (d div 32) d (\<lambda>_ h. h) bandb X"
 
 abbreviation "small_calls c \<equiv> region_calls (small_shape_at c) c"
-abbreviation "small_trace c \<equiv> region_trace (small_shape_at c) c"
 abbreviation "small_work c \<equiv> region_work (small_bill_at c)"
 
 abbreviation "grid_solve c \<equiv> deep_regions sorted_list_of_set
@@ -97,11 +96,6 @@ proof -
 qed
 
 lemma small_price_factor: "(1::nat) \<le> 1" "1 \<le> bandL" by (simp_all add: band_levels_def)
-
-lemma small_trace_bill:
-  assumes "X \<subseteq> V" "1 \<le> inc" "call_inv edges c X inc"
-  shows "tsum (small_work c) (snd (small_trace c k X inc)) = tsum (small_work c) (small_calls c k X inc)"
-  by (rule region_trace_bill[OF small_price_factor small_layout small_node_facts assms]; assumption)
 
 theorem small_subtree_bill:
   assumes X: "X \<subseteq> V" "X \<noteq> {}" and inc: "call_inv edges c X inc" "1 \<le> inc"

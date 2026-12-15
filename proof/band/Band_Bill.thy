@@ -210,23 +210,6 @@ lemma sum_list_filter_zero:
   "(\<And>x. x \<in> set xs \<Longrightarrow> \<not> p x \<Longrightarrow> f x = 0) \<Longrightarrow> sum_list (map f (filter p xs)) = (sum_list (map f xs) :: 'a::comm_monoid_add)"
   by (induction xs) auto
 
-lemma refinement_union: "padded_refinement E c t P ls \<Longrightarrow> \<Union>(set ls) = P"
-  by (induction rule: padded_refinement.induct) (auto simp: padded_split_def)
-
-text \<open>The calls that the solver makes. \<open>band_traced\<close> evaluates \<open>band_regions\<close> and records
-  each call with its region, its clipped diameter and the calls that it makes in turn. Its
-  answer is the solver's answer, so the recorded tree is the solver's own.\<close>
-
-primrec band_traced where
-  "band_traced order trial shape join 0 = (\<lambda>X inc. (NegCycle, Call X (min inc (4*length (order X))) []))"
-| "band_traced order trial shape join (Suc k) = (\<lambda>X incoming.
-    let vs=order X; d=min incoming (4*length vs) in
-    if vs=[] then (Return [], Call X d []) else case trial vs of potential_ops.GNeg \<Rightarrow> (NegCycle, Call X d [])
-      | potential_ops.GDone ys \<Rightarrow> (Return ys, Call X d []) | potential_ops.GMore \<Rightarrow>
-        (if length vs\<le>16 \<or> d<2 then (NegCycle, Call X d [])
-         else (execute_band order join (\<lambda>K e. fst (band_traced order trial shape join k K e)) (shape X d),
-           Call X d (map (\<lambda>(K,e). snd (band_traced order trial shape join k K e)) (node_kids (shape X d))))))"
-
 context word_rows
 begin
 
@@ -247,9 +230,6 @@ definition region_work :: "(nat set \<Rightarrow> nat \<Rightarrow> nat) \<Right
 
 lemma region_calls_top: "piece (region_calls layout c k X inc) = X" "dpar (region_calls layout c k X inc) = min inc (4*card X)"
   by (cases k; simp add: Let_def)+
-
-abbreviation "region_trace layout c k \<equiv> band_traced sorted_list_of_set (trial_region N (st True) (to True) (eid True) (costs c))
-   layout (signed_rows.combine N (st True) (to True) (eid True) (costs c)) k"
 
 lemma empty_region_call: "tsum (region_work account) (region_calls layout c k {} e) = 0"
   by (cases k) (simp_all add: tsum.simps region_work_def Let_def)
@@ -331,81 +311,6 @@ next
       case 2
       show ?thesis using Suc.IH[of K e s] kid[OF 2(1)] 2(2) by blast
     qed
-  qed
-qed
-
-text \<open>The recorded calls have the bill of \<open>region_calls\<close>. They add only the calls on empty
-  children, which cost nothing; a node always has a nonempty child, because its children
-  cover its region.\<close>
-
-lemma region_trace_bill:
-  assumes "X \<subseteq> V" "1 \<le> inc" "call_inv edges c X inc"
-  shows "tsum (region_work account) (snd (region_trace layout c k X inc)) = tsum (region_work account) (region_calls layout c k X inc)"
-using assms proof (induction k arbitrary: X inc)
-  case 0 then show ?case by (simp add: tsum.simps region_work_def)
-next
-  case (Suc k)
-  let ?d = "min inc (4*card X)"
-  let ?ks = "node_kids (layout X ?d)"
-  let ?ne = "filter (\<lambda>(K,e). K \<noteq> {}) ?ks"
-  have f: "finite X" using Suc.prems(1) by (rule finite_subset) simp
-  show ?case
-  proof (cases "X = {} \<or> trial_region N (st True) (to True) (eid True) (costs c) (sorted_list_of_set X) \<noteq> potential_ops.GMore
-       \<or> card X \<le> 16 \<or> ?d < 2")
-    case True
-    have tr: "snd (region_trace layout c (Suc k) X inc) = Call X ?d []"
-      using True f by (cases "trial_region N (st True) (to True) (eid True) (costs c) (sorted_list_of_set X)" rule: potential_ops.gres.exhaust)
-        (auto simp: Let_def potential_ops.gres.case)
-    have bc: "region_calls layout c (Suc k) X inc = Call X ?d []" using True by (simp add: Let_def)
-    show ?thesis unfolding tr bc ..
-  next
-    case False
-    have ne: "X \<noteq> {}" and gm: "trial_region N (st True) (to True) (eid True) (costs c) (sorted_list_of_set X) = potential_ops.GMore"
-      and big: "\<not> card X \<le> 16" using False by blast+
-    have "\<not> ?d < 2" using False by blast
-    then have two: "2 \<le> ?d" by linarith
-    have vs: "sorted_list_of_set X \<noteq> []" using f ne by simp
-    let ?A = "map (\<lambda>(K,e). snd (region_trace layout c k K e)) ?ks"
-    let ?B = "map (\<lambda>(K,e). region_calls layout c k K e) ?ne"
-    have tr: "snd (region_trace layout c (Suc k) X inc) = Call X ?d ?A"
-      by (simp add: vs gm big not_less[THEN iffD2, OF two] Let_def potential_ops.gres.case)
-    have bc: "region_calls layout c (Suc k) X inc = Call X ?d ?B" using False by (simp add: Let_def)
-    have inv: "call_inv edges c X ?d" by (rule call_inv_clip[OF Suc.prems(3)])
-    note lay = layout_ok[OF Suc.prems(1) ne inv two min.cobounded2]
-    have kid: "K \<subseteq> V \<and> 1 \<le> e \<and> call_inv edges c K e" if m: "(K,e) \<in> set ?ks" for K e
-    proof -
-      have "K \<subseteq> X \<and> 1 \<le> e \<and> call_inv edges c K e" using lay m by blast
-      then show ?thesis using Suc.prems(1) by blast
-    qed
-    have cover: "\<Union>(set (map fst ?ks)) = X"
-    proof -
-      obtain P ks t bi outs w bo where nd: "layout X ?d = Band_Node P ks t bi outs w bo"
-        by (cases "layout X ?d")
-      have r: "padded_refinement edges c t P (map fst ks)" and p: "P = X" using lay unfolding nd band_lawful_def by auto
-      have "\<Union>(set (map fst ks)) = P" by (rule refinement_union[OF r])
-      then show ?thesis using p nd by simp
-    qed
-    have some: "?ne \<noteq> []"
-    proof
-      assume "?ne = []"
-      then have "\<forall>z\<in>set ?ks. fst z = {}" by (auto simp: filter_empty_conv)
-      then have "\<Union>(set (map fst ?ks)) = {}" by auto
-      then show False using cover ne by simp
-    qed
-    then have ks: "?ks \<noteq> []" by auto
-    have w: "region_work account (Call X ?d ?A) = region_work account (Call X ?d ?B)"
-      using some ks by (simp add: region_work_def)
-    have each: "tsum (region_work account) (snd (region_trace layout c k K e)) = tsum (region_work account) (region_calls layout c k K e)"
-      if "(K,e) \<in> set ?ks" for K e
-      using kid[OF that] Suc.IH by blast
-    have "sum_list (map (tsum (region_work account)) ?A) = sum_list (map (\<lambda>(K,e). tsum (region_work account) (region_calls layout c k K e)) ?ks)"
-      by (simp only: map_map comp_def case_prod_unfold) (rule arg_cong[where f=sum_list], rule map_cong, rule refl, use each in auto)
-    also have "\<dots> = sum_list (map (\<lambda>(K,e). tsum (region_work account) (region_calls layout c k K e)) ?ne)"
-      by (rule sum_list_filter_zero[symmetric]) (auto simp: empty_region_call)
-    also have "\<dots> = sum_list (map (tsum (region_work account)) ?B)"
-      by (simp only: map_map comp_def case_prod_unfold)
-    finally have kids_eq: "sum_list (map (tsum (region_work account)) ?A) = sum_list (map (tsum (region_work account)) ?B)" .
-    show ?thesis unfolding tr bc tsum.simps w kids_eq ..
   qed
 qed
 

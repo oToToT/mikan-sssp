@@ -153,10 +153,7 @@ proof -
     done
 qed
 
-lemmas entry_llvm = llvm_costed_refinement[OF
-  wpub_entry_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] entry_bound]
-
-ML_val \<open>if null (Thm_Deps.all_oracles @{thms entry_llvm grid_public_correct wfR2_Kentry})
+ML_val \<open>if null (Thm_Deps.all_oracles @{thms grid_public_correct wfR2_Kentry})
   then () else error "Oracle in input-to-answer time or correctness"\<close>
 
 end

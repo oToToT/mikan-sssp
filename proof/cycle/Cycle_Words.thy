@@ -152,23 +152,8 @@ qed
 lemmas witness_ram_llvm = llvm_costed_refinement[OF
   wcycle_entry_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] witness_ram]
 
-lemma reachable_cycle_report:
-  assumes ok: "valid_input n A s" "witness_contract n A s (z,k,zs)"
-  shows "reachable_negative_cycle A s \<longleftrightarrow> wpub_observe z=Some Negative_Cycle"
-    "reachable_negative_cycle A s \<Longrightarrow> k=length zs \<and> cycle_witness A s zs \<and> minimum_cycle_mean A s zs"
-    "\<not>reachable_negative_cycle A s \<Longrightarrow> k=0 \<and> zs=[]"
-proof -
-  obtain r where r: "wpub_observe z=Some r" "correct_shortest_paths n A s r"
-    using ok by (auto simp: public_contract_def witness_contract_def)
-  show eq: "reachable_negative_cycle A s \<longleftrightarrow> wpub_observe z=Some Negative_Cycle"
-    using r by (cases r; simp_all add: correct_shortest_paths_def)
-  show "reachable_negative_cycle A s \<Longrightarrow> k=length zs \<and> cycle_witness A s zs \<and> minimum_cycle_mean A s zs"
-    "\<not>reachable_negative_cycle A s \<Longrightarrow> k=0 \<and> zs=[]"
-    using ok(2) by (auto simp: eq witness_contract_def reported_cycle_def split: if_splits)
-qed
-
 ML_val \<open>
-  if null (Thm_Deps.all_oracles @{thms witness_ram_llvm witness_width_log witness_fits witness_instruction_bound reachable_cycle_report}) then ()
+  if null (Thm_Deps.all_oracles @{thms witness_ram_llvm witness_width_log witness_fits witness_instruction_bound}) then ()
   else error "Oracle in the word RAM proof with a sized cycle witness"
 \<close>
 

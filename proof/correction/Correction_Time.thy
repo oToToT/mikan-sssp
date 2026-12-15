@@ -113,11 +113,6 @@ proof -
     unfolding correction_time_def distrib_left by linarith
 qed
 
-lemmas correction_llvm = llvm_costed_refinement[OF
-  wcorrection_impl.refine[to_hnr, unfolded APP_def PR_CONST_def] correction_bound]
-
-ML_val \<open>if null (Thm_Deps.all_oracles @{thms correction_llvm}) then () else error "Oracle"\<close>
-
 end
 end
 

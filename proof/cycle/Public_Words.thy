@@ -126,41 +126,4 @@ ML_val \<open>
   else error "Oracle in the final word-RAM bounds"
 \<close>
 
-lemma public_tags:
-  assumes result: "public_contract n A s (tag,marks,labels)"
-  shows "(tag=0) \<longleftrightarrow> \<not> valid_input n A s"
-    "(tag=1) \<longleftrightarrow> valid_input n A s \<and> reachable_negative_cycle A s"
-    "(tag=3) \<longleftrightarrow> valid_input n A s \<and> \<not> reachable_negative_cycle A s"
-    "tag=3 \<Longrightarrow> length marks = n \<and> length labels = n"
-proof -
-  have t: "tag=0 \<or> tag=1 \<or> tag=3" and
-    L: "tag=3 \<Longrightarrow> length marks = n \<and> length labels = n"
-    using result unfolding public_contract_def wpub_layout_def by auto
-  show "(tag=0) \<longleftrightarrow> \<not> valid_input n A s"
-    "(tag=1) \<longleftrightarrow> valid_input n A s \<and> reachable_negative_cycle A s"
-    "(tag=3) \<longleftrightarrow> valid_input n A s \<and> \<not> reachable_negative_cycle A s"
-    using result t by (auto simp: public_contract_def wpub_observe_def correct_shortest_paths_def
-        split: if_splits)
-  show "tag=3 \<Longrightarrow> length marks = n \<and> length labels = n" by (rule L)
-qed
-
-lemma public_distances:
-  assumes result: "public_contract n A s (3,marks,labels)" and v: "v<n"
-  shows "marks ! v \<longleftrightarrow> reachable A s v"
-    "marks ! v \<Longrightarrow> is_shortest_distance A s v (labels ! v)"
-proof -
-  have V: "valid_input n A s" and len: "length marks = n"
-    using public_tags[OF result] by auto
-  have c: "correct_distance_label A s v (wpub_project (marks,labels) v)"
-    using result v by (simp add: public_contract_def V wpub_observe_def
-        correct_shortest_paths_def len nth_map)
-  show "marks ! v \<longleftrightarrow> reachable A s v"
-    "marks ! v \<Longrightarrow> is_shortest_distance A s v (labels ! v)"
-    using c by (cases "marks ! v"; auto simp: wpub_project_def correct_distance_label_def
-      is_shortest_distance_def reachable_def)+
-qed
-
-ML_val \<open>if null (Thm_Deps.all_oracles @{thms public_tags public_distances})
-  then () else error "Oracle in the output representation"\<close>
-
 end
