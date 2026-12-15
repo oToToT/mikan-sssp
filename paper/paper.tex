@@ -2677,21 +2677,21 @@ satisfies~\eqref{eq:cut}. For every such index $i$,
 On the wide grid we also have $z\le2\beta_i$.
 \end{lemma}
 \begin{proof}
-Write $I=z-a$ for the growth of the block. The window
+The window
 $(i-\gamma,i+\gamma]$ of a middle index lies inside the block, so it
-gains at most $I\le a\,\gamma\,\delta(z)/(12\npeel L)$. As $a\le\beta_i$
+gains at most $z-a\le a\,\gamma\,\delta(z)/(12\npeel L)$. As $a\le\beta_i$
 and $\delta(z)\le\delta(\beta_i)$, this bounds both the window and
-$z-\beta_i$. On the wide grid $z\le2a\le2\beta_i$ by the cap. If $I=0$ every middle index
+$z-\beta_i$. On the wide grid $z\le2a\le2\beta_i$ by the cap. If $z=a$ every middle index
 satisfies~\eqref{eq:cut}. Otherwise $a\,\delta(z)>0$. The $2\gamma$ middle
-increments $\beta_{i+1}-\beta_i$ sum to at most $I$, so fewer than
+increments $\beta_{i+1}-\beta_i$ sum to at most $z-a$, so fewer than
 \[
-    \frac{24L\,I}{a\,\delta(z)}\le\frac{2\gamma}{\npeel}
+    \frac{24L\,(z-a)}{a\,\delta(z)}\le\frac{2\gamma}{\npeel}
 \]
 of them exceed $a\,\delta(z)/(24L)$. For $\npeel=1$ some middle index has
 a light skin. For $\npeel=2$ consider also the $2\gamma$ windows
 $\beta_{i+\gin}-\beta_{i-\gin}$. Every increment of the block belongs to
 at most $2\gin$ of them, so they sum to at most
-$2\gin I\le\gamma\cdot a\,\delta(z)\,\gin/(12L)$, and fewer than $\gamma$
+$2\gin(z-a)\le\gamma\cdot a\,\delta(z)\,\gin/(12L)$, and fewer than $\gamma$
 of them exceed $a\,\delta(z)\,\gin/(12L)$. Fewer than $\gamma$ indices
 fail each test, so one of the $2\gamma$ passes both.
 \end{proof}
