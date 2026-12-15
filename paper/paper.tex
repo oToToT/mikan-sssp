@@ -133,10 +133,10 @@
 \newcommand{\PrD}{(\emph{Domains})}
 \newcommand{\grain}{\operatorname{gr}}
 % quantities of the machine model (Section 9), named after their Isabelle counterparts
-\newcommand{\magn}{\operatorname{mag}}
-\newcommand{\size}{\operatorname{size}}
-\newcommand{\wlen}{\operatorname{len}}
-\newcommand{\wwidth}{\operatorname{width}}
+\newcommand{\magn}{\mathrm{mag}}
+\newcommand{\size}{\mathrm{size}}
+\newcommand{\wlen}{\mathrm{len}}
+\newcommand{\wwidth}{\mathrm{width}}
 % The five phases of a split, named the same way everywhere.
 \newcommand{\phase}[1]{\textsc{#1}}
 \newcommand{\Divide}{\phase{Divide}}
@@ -6397,7 +6397,7 @@ All attempts of a large split & \isa{wdriver\_closed} &
 Recursion on prepared rows & \isa{solver\_bound} &
   $(10^9\operatorname{bill}(V)+64)\lVert\chi_{\rm reg}\rVert $\\
 Whole correction & \isa{correction\_bound} &
-  $(10^9\operatorname{bill}(V)+100\operatorname{store}+264)\lVert\chi_{\rm cor}\rVert $\\
+  $(10^9\operatorname{bill}(V)+100\,\mathrm{store}+264)\lVert\chi_{\rm cor}\rVert $\\
 Edge-list program, detection & \isa{entry\_bound}, \isa{public\_time\_log} &
   $2^{91} \Gamma(n,m,W)\lVert\chi_{\rm ent}\rVert $\\
 DFS on critical edges & \isa{find\_bound} &
@@ -6413,7 +6413,7 @@ refinement calculus. Their LLVM refinements compose by Sepref, and
 the vectors are \isa{Kveb}, \isa{Kvs} applied to \isa{Kveb} (by hand,
 $\lVert\chi_{\rm vs}\rVert =437$), \isa{Kdriver} applied to \isa{Kbuild\_division},
 \isa{Kregion}, \isa{Kcorrection}, \isa{Kentry}, \isa{Kfind} and
-\isa{Kcycle\_code}. Here $M$ is the call mass, $\operatorname{store}$
+\isa{Kcycle\_code}. Here $M$ is the call mass, $\mathrm{store}$
 is \isa{storage\_units} on the rows of the reduced graph, bounded by
 $260(n'+m'+V+1)$, and $\Gamma$ is from \cref{sec:intro-formal}. Each inner result assumes the input layout
 and capacity established by its caller.}
@@ -6565,7 +6565,7 @@ used by the two programs and $\zeta(\size+\lVert\chi_{\rm wit}\rVert )$ are stri
 The arithmetic proofs in the refinements check the individual
 operations against their ranges, including shifts and signed rounding.
 For the address estimate the key step is the polynomial majorant
-\isa{witness\_polynomial}, which gives $\lVert\chi_{\rm wit}\rVert \le 2^{122}\size^4\lVert\chi_{\rm cyc}\rVert $. On a valid
+\isa{witness\_polynomial}, which gives $\lVert\chi_{\rm wit}\rVert \le 2^{122}\,\size^4\lVert\chi_{\rm cyc}\rVert $. On a valid
 input $s<n$ and $\magn\le\max(n,W_{\max})$. In particular the theorem
 \isa{witness\_width\_log} gives
 \[
@@ -6594,7 +6594,7 @@ $256(n+1)^4(\magn+2)$, alone exceeds $2^{127}$ on some inputs of the class.
 On every input of the class, each shortest distance lies strictly between
 $-2^{62}$ and $2^{62}$ (\isa{input32\_distance}). A shortest distance is
 the weight of a walk with fewer than $n$ edges, so its magnitude is at
-most $(n-1)\magn$ (\isa{distance\_mag}), and this product is below
+most $(n-1)\,\magn$ (\isa{distance\_mag}), and this product is below
 $2^{62}$ because $n+\magn<2^{32}$. The narrowing to 64 bits in
 \cref{sec:implementation} relies on this range and also checks it. The
 library there exports this instance. A physical
