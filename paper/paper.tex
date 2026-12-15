@@ -1562,8 +1562,8 @@ region is cut. \Cref{fig:framework} shows the layers. Scaling turns the
 problem into a sequence of \emph{corrections} on restricted costs
 (\cref{sec:scaling}). A correction is a recursion that splits a region,
 solves the parts and merges their prices (\cref{sec:recursion}). The
-merge works in rounds, and the number of rounds is bounded by the
-crossing cost of an ordered cover (\cref{sec:merge}). Finally an
+merge works in rounds, and a large crossing cost of an ordered cover
+keeps their number small (\cref{sec:merge}). Finally an
 accounting potential turns the progress of the recursion into credit that pays
 for the work (\cref{sec:credit}). The scaling reduction follows
 Goldberg~\cite{Goldberg95} and Bringmann, Cassis and
@@ -1577,7 +1577,7 @@ integer radii.
   lay/.style={draw,rounded corners=2pt,minimum height=9mm,align=center,font=\small,inner sep=5pt}]
 \node[lay,minimum width=3.2cm] (in) at (0,0) {input graph\\ weights $\ge -W$};
 \node[lay,minimum width=3.6cm,fill=black!6] (sc) at (4.2,0) {\textbf{scaling}\\ $O(\log(nW))$ corrections};
-\node[lay,minimum width=3.4cm,fill=black!6] (dj) at (8.5,0) {Dijkstra on\\ reduced lengths};
+\node[lay,minimum width=3.4cm,fill=black!6] (dj) at (8.5,0) {Dijkstra with\\ the final prices};
 \node[lay,minimum width=2.4cm] (out) at (12.0,0) {distances};
 \draw[->] (in)--(sc); \draw[->] (sc)--(dj); \draw[->] (dj)--(out);
 \node[lay,minimum width=12.6cm,fill=Mikan!12] (corr) at (6.0,-1.75)
@@ -1599,7 +1599,7 @@ integer radii.
 \end{tikzpicture}
 \caption{The layers of the algorithm. Only the split is specific to
 Mikan. The framework asks three things of it: its plans must be sound,
-its children must make progress, and its work must be small compared
+its children must make progress without growing too much in total, and its work must be small compared
 with that progress (\cref{sec:interface}).}
 \label{fig:framework}
 \end{figure}
@@ -1650,19 +1650,19 @@ set of weak diameter at most $\Delta$ has weak diameter at most $\Delta$.
 The algorithm works on the part of the graph that the source reaches,
 the \emph{reduced graph}, with $n'$ vertices and, after parallel edges
 are merged, $m'\le m$ edges. A vertex $v$ has \emph{mass}
-$\vol(v)=1+\deg^+(v)+\deg^-(v)$, and the \emph{volume} $\vol(S)$ of a set
+$\vol(v)=1+\deg^+(v)+\deg^-(v)$, and the \emph{mass}, or \emph{volume}, $\vol(S)$ of a set
 $S$ is the total mass of its vertices. Scanning the vertices of $S$ with
 their incident edges takes time proportional to $\vol(S)$, which is why
 we measure all work in mass. The whole reduced graph has volume
 \[
-   V=n'+2m'\le3m'+1 .
+   V=n'+2m'\le3m'+1 ,
 \]
-All volumes count incidences in the reduced graph, even when a search
+since every reached vertex other than $s$ has an entering edge. All volumes count incidences in the reduced graph, even when a search
 runs on a subset.
 
 We write $\bits(i)$ for the number of binary digits of an integer
 $i\ge0$, with $\bits(0)=0$, and $\lg=\log_2$. Two integers derived from
-$V$ control every parameter of the algorithm. Let $b\ge1$ be the least
+$V$ control every width and block count of the algorithm. Let $b\ge1$ be the least
 integer with $2^{8b}\ge\bits(V)$, and put
 \begin{equation}
 \label{eq:Lb}
@@ -1812,14 +1812,14 @@ $4n'+4$, and the at most $n'-1$ other edges cost at least $-2$ each, so
 $c_j(C)\ge2n'+6>|C|$.
 \end{proof}
 
-After the last round all reduced lengths $w'(u,v)+2+p(u)-p(v)$ are
+After the last round all lengths $w'(u,v)+2+p(u)-p(v)$ are
 non-negative, and Dijkstra's algorithm runs on them. The $+2$ per edge
 perturbs each simple path by less than $2^\sigma$, so rounding recovers
 the exact distances.
 
 \begin{lemma}[Recovery]
 \label[lemma]{lem:recover}
-If all reduced lengths $w'(u,v)+2+p(u)-p(v)$ are non-negative, then the
+If all lengths $w'(u,v)+2+p(u)-p(v)$ are non-negative, then the
 reduced graph has no negative cycle. With the labels $\ell$ of the final
 Dijkstra pass, the final rounding in \cref{alg:solve} gives the
 distance from the source to each reachable vertex.
@@ -1856,7 +1856,7 @@ $w(\pi_1)$, as returned.
   $(\text{children},\text{merges})\gets\proc{Split}(S,\Delta)$ \cmt{\cref{sec:call}}
   \lForEach{child $(K_i,\Delta_i)$}{$\varphi_i\gets\proc{Potential}(K_i,\Delta_i)$}
   \ForEach{merge $(U,(Q_1,Q_2,\dots),\lambda)$ of the plan, in order}{
-    $\varphi_U\gets\proc{Merge}(U,(Q_i,\text{its prices})_i,\lambda)$ \cmt{prices come from a child or an earlier merge}
+    $\varphi_U\gets\proc{Merge}(U,(Q_i,\text{its prices})_i,\lambda)$ \cmt{from a child or an earlier merge}
   }
   \Return the result of the last merge, whose domain is $S$\;
 }
@@ -1881,12 +1881,12 @@ $w(\pi_1)$, as returned.
 
 Each scaling round calls $\proc{Potential}(S,\Delta)$ of
 \cref{alg:potential} once, on all vertices. The call first tries a few
-Bellman--Ford passes inside the region. If these neither settle nor
-refute it, the call asks \proc{Split} for a \emph{plan}. A plan consists
+Bellman--Ford passes inside the region. If these passes neither return a
+feasible potential nor push a label below $-2|S|$, the call asks \proc{Split} for a \emph{plan}. A plan consists
 of
 \begin{itemize}
-\item \emph{children}: subsets $K_i\subseteq S$ with parameters
-  $\Delta_i\le\Delta$, to be solved recursively, and
+\item \emph{children}: non-empty subsets $K_i\subseteq S$ with parameters
+  $1\le\Delta_i\le\Delta$, to be solved recursively, and
 \item \emph{merges}: an ordered list, each with a domain $U\subseteq S$,
   an ordered cover $(Q_1,Q_2,\dots)$ of $U$ and a round limit $\lambda$.
   Each piece $Q_i$ takes its prices from a child that contains it or
@@ -1900,10 +1900,12 @@ sizes, and this is where its improvement comes from.
 
 A call satisfies the \emph{call invariant} if $S$ has weak diameter at
 most $\Delta$ or $2(|S|-1)\le\Delta$. The root satisfies the second
-alternative, which also justifies capping $\Delta$ at $4|S|$. Zero
+alternative, and capping $\Delta$ at $4|S|$ keeps the invariant in
+every call, since $2(|S|-1)<4|S|$. Zero
 initial labels implicitly add a virtual source that reaches every vertex
 at cost zero. The procedure reports \NegCycle{} if a label falls below
-the floor $-2|S|$ or a round limit runs out. We will show that no check
+the floor $-2|S|$, if the Bellman--Ford passes do not settle a region
+with $|S|\le16$ or $\Delta<2$, or if a round limit runs out. We will show that no check
 fails when the costs are restricted. For this the framework asks the
 following of a split.
 
@@ -1941,15 +1943,16 @@ negative edge, since such an edge and a return walk of positive length
 at most one would give a non-empty closed walk of non-positive cost. The
 other alternative of the invariant with $\Delta<2$ permits only a
 singleton. So a call that reaches the split has a sound plan, its
-children return feasible potentials by induction, and its merges return
+children, non-empty and with parameters at least one, return feasible potentials by induction, and its merges return
 feasible potentials by soundness.
 \end{proof}
 
 On arbitrary costs any successful return is still feasible. If all
 corrections succeed, \cref{lem:recover} therefore rules out a negative
-cycle in the input. Conversely, on inputs without such a cycle
+cycle that the source reaches. Conversely, on inputs without such a cycle
 \cref{lem:restricted,thm:never} apply at every scale. This proves that
-\cref{alg:solve} is correct for every sound \proc{Split}. The rest of
+\cref{alg:solve} is correct for every \proc{Split} whose plans are sound and whose
+children make progress. The rest of
 the section provides the tools for proving soundness and for paying for
 the merges.
 
@@ -2001,18 +2004,20 @@ time.
 \end{tikzpicture}
 \caption{A walk drawn by the colors of its vertices. Within a descent
 the color never increases, and one bucket-queue pass over the copy graph
-follows all descents at once. Each ascent costs one more round.}
+follows a whole descent, for all walks at once. Each ascent costs one more round.}
 \label{fig:lanes}
 \end{figure}
 
 A walk in $G[U]$ is a \emph{descent} if its vertices can be given
 non-increasing colors, each vertex lying in the piece of its color
-(\cref{fig:lanes}). A step up of \cref{sec:bg-merge} is an
-\emph{ascent}, a step to a larger color. Every copy walk projects to a descent. Conversely,
+(\cref{fig:lanes}). An \emph{ascent} is a step to a larger color, the step up of
+\cref{sec:bg-merge}. Every copy walk projects to a descent. Conversely,
 start at the largest available color and take the largest allowable
 color at each step. Inductively the greedy color is at least the color
 in any non-increasing assignment to the same prefix, so the greedy rule
-represents every descent. A round of \proc{Merge} closes the labels over
+represents every descent. Along the greedy colors, a walk needs an
+ascent exactly where its next vertex lies in no piece of color at most
+the current one. A round of \proc{Merge} closes the labels over
 the copy graph, which accounts for one more descent, and then runs one
 Bellman--Ford sweep over $G[U]$, which crosses one more edge. After the
 closure of round $j$, every label is at most the cost of the best walk
@@ -2022,7 +2027,7 @@ final offset cancels every intermediate shift. Every label so obtained
 is the cost of an actual walk.
 
 So the number of rounds is governed by how many descents a shortest walk
-needs. We measure a cover by the price of leaving a descent.
+needs. We measure a cover by the positive length needed to leave a descent.
 
 \begin{definition}[Crossing cost]
 \label[definition]{def:crossing}
@@ -2030,7 +2035,7 @@ An ordered cover of $U$ has \emph{crossing cost at least $t$} if every
 walk in $G[U]$ of positive length less than $t$ is a descent.
 \end{definition}
 
-Two facts turn a crossing cost into a round bound. The first is that
+A crossing cost gives a round bound together with one more fact:
 shortest walks have little positive length. This is where restricted
 costs enter.
 
@@ -2057,8 +2062,8 @@ edges, and the same estimate applies. Both alternatives of the invariant
 pass to subsets.
 \end{proof}
 
-The second fact is that leaving a descent is expensive. Together
-with the first it plays the role of Duong's ordered
+The crossing cost makes leaving a descent expensive, and with
+\cref{lem:short} this bounds the rounds. The result plays the role of Duong's ordered
 merge~\cite[Theorem~3.1]{Duong26} and of his bound on the ascents of a
 walk~\cite[Lemma~4.6]{Duong26}.
 
@@ -2090,11 +2095,12 @@ simple and each sweep accounts for one more edge.
 Write $q=\sum_i|Q_i|$ for the number of copies. Suppose the potential of
 each piece takes values in $[-2|Q_i|,0]$. A drop in color then reduces
 the offset by at least two, enough to pay for an edge of cost $-2$. To
-build the copy graph, process the colors in increasing order. First
-update the most recent copy of every vertex of the current color, then
-scan its outgoing edges using this table. This takes
+build the copy graph, process the colors in increasing order, keeping a
+table that maps each vertex to its copy of largest color so far. For
+each color, first enter its copies in the table, then scan their
+outgoing edges and look up each head in the table. This takes
 $O(\sum_i\vol(Q_i))$ time. Between rounds the labels lie in $[-2|U|,0]$
-and all offsets are between zero and $4q$, so every copy starts with a
+and, with empty pieces dropped, all offsets are between zero and $4q$, so every copy starts with a
 key in $[-6q,0]$. Since copy edges have non-negative length, only keys in
 this interval can improve a label. A bucket queue with $O(q)$ positions
 therefore suffices, even when some edges are much longer. A sweep and
@@ -2171,8 +2177,8 @@ $\Delta$ let
 \]
 This is a multiplicative form of Duong's accounting
 potential~\cite{Duong26}. Note that
-$y\le\Phi(y,\Delta)\le\tfrac{143}{128}y$ in the range $\lg y\le L$,
-$\lg\Delta\le3L$ of the algorithm. We say that children \emph{conserve}
+$y\le\Phi(y,\Delta)\le\tfrac{143}{128}y$ in the range $1\le y\le2^L$,
+$1\le\Delta\le2^{3L}$ of the algorithm. We say that children \emph{conserve}
 $\Phi$ if their values of $\Phi$ sum to at most that of the parent.
 Two rules produce conserving children, one for light cuts and one for
 a heavy cut. A light cut removes a \emph{core} $K^\circ$, a ball
@@ -2228,7 +2234,8 @@ multiplicity. The \emph{credit} of child $i$ is
   \Psi_i=y_i\Bigl(\lg\frac{M}{y_i}+\frac18\lg\frac{\Delta}{\Delta_i}\Bigr).
 \]
 It is the mass of the child times the number of bits by which the child
-is smaller than its parent, in mass and in diameter. Let
+is smaller than its parent in mass, plus an eighth of the bits by which
+its parameter is smaller. Let
 $F(M,\Delta)=12L(\Phi(M,\Delta)-M)$, the part of $\Phi$ that can be
 spent.
 
@@ -2246,7 +2253,7 @@ most half the parent's parameter, then $M\le8\sum_i\Psi_i$.
 \begin{proof}
 Write $\bar\Phi(y,\Delta)=\Phi(y,\Delta)/y$ for the value of $\Phi$ per unit of
 mass, omit empty children, and let $X=\sum_iy_i-M\ge0$ be the mass
-of the duplicates, that is, of the skins. Expanding the
+of the duplicates (for the cuts of Mikan, the skins). Expanding the
 product gives
 \[
  \sum_i\Psi_i\le12L\sum_iy_i\bigl(\bar\Phi(M,\Delta)-\bar\Phi(y_i,\Delta_i)\bigr)
@@ -2301,15 +2308,16 @@ $\alpha L\,(143/128)((45/32)LV+V)\le3\alpha VL^2$.
 The framework leaves one procedure open, \proc{Split}, and asks three
 things of it. Its plans must be sound (\cref{def:sound}). Its children
 must conserve $\Phi$ and make progress: each must have at most $7/8$ of
-the mass of the call or at most half its parameter. These two
-conditions give correctness by \cref{thm:never}. And its work, outside
+the mass of the call or at most half its parameter. Soundness and
+progress give correctness by \cref{thm:never}, and conservation enters
+the running time through \cref{cor:tree}. And its work, outside
 the recursive calls, must be at most $\alpha L$ per unit of credit of
 its children, which by \cref{cor:tree} gives $O(\alpha VL^2)$ time per
 correction. We call $\alpha L$ the \emph{cost per credit}, as in
 \eqref{eq:currency}. With one merge of a padded cover per call, as in
 Duong's algorithm, the cost per credit is of order $L$. Our split
-and the separate accounting for small subtrees bring the average
-down to $O(\sqrt{L/b})$, where $b=\Theta(\lg L)$.
+and the separate accounting for small subtrees (\cref{lem:smallcalls})
+bring the average down to $O(\sqrt{L/b})$, where $b=(\lg L)/8$.
 
 \section{One cut}
 \label{sec:onecut}
