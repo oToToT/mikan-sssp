@@ -7,7 +7,13 @@ text \<open>An expression evaluates to a cost and a value. Forming a literal,
   referring to a variable and closing a lambda cost one each. An
   application evaluates both operands and pays one for entering the
   function, in addition to the cost of evaluating the body. The cost
-  component is instrumentation. The program never inspects it.\<close>
+  component is instrumentation. The program never inspects it.
+
+  A lambda costs one whatever it captures, and a tuple is one value
+  however many components it has. Like the LLVM semantics, the model
+  keeps neither in memory and has no stack of activation records. The
+  program text is fixed, so the work of storing them is at most a
+  constant of the program per step. The model does not count it.\<close>
 
 type_synonym 'a measured = "nat \<times> 'a"
 

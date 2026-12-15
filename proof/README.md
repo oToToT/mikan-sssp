@@ -18,8 +18,10 @@ and clamped below by one.
 * `mikan_word_ram` runs the solver on a RAM with one array of words.
   The registers hold $n$, $m$ and the source. Edge $i$ occupies cells
   $3i$, $3i+1$ and $3i+2$ of otherwise arbitrary memory. The run
-  succeeds, preserves the input and writes its answer to consecutive
-  words. The number of steps is at most $2^{18}(2+n+m+2^{95}\cdot 823294\cdot R)$.
+  succeeds and writes its answer to consecutive words. It expands the
+  triples in place into rows, overwriting the cells they came from,
+  and at the end the rows still hold the input edges. The number of
+  steps is at most $2^{18}(2+n+m+2^{95}\cdot 823294\cdot R)$.
   It counts evaluation, control, memory accesses, reading the input and
   writing the output.
 * `mikan_llvm` runs the Isabelle-LLVM program `wcycle_entry_impl` on the
@@ -51,10 +53,16 @@ Each theorem states the answer twice.
   `minimum_cycle_mean` alone.
 
 The first two need a sufficient word length, `witness_width b n A s`.
-It is at most $C+9\log_2(n+m+s+Y+8)$ for a constant $C$
-(`witness_width_log`). `input32_width` bounds it by 256 for the inputs
-of `mikan_library`: there the numbers it must hold stay below $2^{255}$
-(`input32_room`).
+Here $b$ is the room per input word and per charge that the layout of
+memory may use. `mikan_llvm` takes $b=0$; `mikan_word_ram` needs
+$b\ge2^{18}$ (`step_rate`) for its addresses and step count, so its
+words are longer. For every input the width is at most
+$204+9\,\mathrm{bits}(n+m+Y+s+8)+\mathrm{bits}((b+1)\cdot823295)$
+(`witness_width_poly`). On valid inputs it is at most
+$240+\mathrm{bits}((b+1)\cdot823295)+9\log_2(n+m+W'+8)$, where $W'$
+bounds the absolute weights (`witness_width_log`). `input32_width`
+bounds the width at $b=0$ by 256 for the inputs of `mikan_library`:
+there the numbers it must hold stay below $2^{255}$ (`input32_room`).
 
 The public program first runs a FIFO label-correcting scan with a budget of
 $4m$ edge examinations and returns its labels when the queue empties.
@@ -84,10 +92,17 @@ two cost models: the semantics of
 Isabelle2026, and the steps of the RAM program in
 [Costed_Eval](ram_state/Costed_Eval.thy) and
 [Meter_Arrays](ram_state/Meter_Arrays.thy). Like the LLVM semantics, the
-RAM model has no stack of activation records: a call is one step. Printing LLVM text, native compilation,
+RAM model has no stack of activation records: a call is one step, and
+the values it passes and returns are not words of memory. Forming a
+function value costs one step, whatever it captures. The program text
+is fixed, so these costs are bounded by a constant of the program, but
+the model does not count them. Printing LLVM text, native compilation,
 the C runtime and the C++ solver are outside the proof.
 
-The project theories contain no `sorry` and declare no axioms. The top
+The project theories contain no `sorry` and declare no axioms. The
+export theory [Mikan_Export](../native/Mikan_Export.thy) reads the
+defining equations of Sepref helpers with `Thm.axiom`. These are
+definitions that the kernel already holds, not new axioms. The top
 theories use `Thm_Deps.all_oracles` to reject proofs depending on oracles.
 
 ## Build
@@ -108,7 +123,9 @@ are `MIKAN_ISABELLE_JOBS=2` and `MIKAN_ISABELLE_THREADS=4`.
 
 [replay.py](replay.py) does not read the project heaps. It keeps the
 session qualifiers and imports and caches one parent session with the
-external libraries. It requires proof checking (`quick_and_dirty` and
+external libraries. It also replays the export theory of the
+[native library](../native/README.md) and writes its LLVM text to
+`tools/mikan-replay`. It requires proof checking (`quick_and_dirty` and
 `skip_proofs` are both false). The default is eight threads.
 
 After `proof/build.sh Mikan_LLVM_Run`, `native/export.sh` regenerates the

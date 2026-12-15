@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fetch the pinned proof toolchain. Needs Nix; safe to rerun.
 #
-#   - Isabelle2026, AFP and the Isabelle Graph Library, from flake.nix, linked into tools/nix
+#   - Isabelle2026, AFP, the Isabelle Graph Library and LLVM, from flake.nix, linked into tools/nix
 #   - Isabelle-LLVM with Time, a git submodule pinned in this repository
 set -euo pipefail
 
@@ -11,9 +11,9 @@ nix=(nix --extra-experimental-features "nix-command flakes")
 echo "==> Isabelle-LLVM with Time submodule"
 git -C "$root" submodule update --init proof/third_party/isabelle_llvm_time
 
-echo "==> Isabelle2026, AFP and the Isabelle Graph Library"
+echo "==> Isabelle2026, AFP, the Isabelle Graph Library and LLVM (for native/export.sh)"
 mkdir -p "$root/tools/nix"
-for package in isabelle afp graph-library; do
+for package in isabelle afp graph-library llvm; do
   "${nix[@]}" build "$root#$package" --out-link "$root/tools/nix/$package"
 done
 

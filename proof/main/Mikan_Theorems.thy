@@ -56,10 +56,18 @@ proof -
 qed
 
 text \<open>The word RAM. The input is n, the number of edges and the source in registers and
-  the edge triples in the first cells of an otherwise arbitrary memory. The registers a
-  and k return the tag and the length of the cycle. The output occupies at most 3n
-  words. U counts loading the input, evaluation, control, memory operations and writing
-  the output.\<close>
+  the edge triples in the first cells of an otherwise arbitrary memory. The run expands
+  the triples in place into the rows of its first block, which overwrites those cells.
+  The rows keep the edges: \<open>ram_edges\<close> reads them back at the input handle. The
+  registers a and k return the tag and the length of the cycle. The output occupies at
+  most 3n words. U counts loading the input, evaluation, control, memory operations and
+  writing the output.
+
+  Here b is the room per word of input and per charge that the layout of the memory may
+  use. The RAM needs \<open>step_rate \<le> b\<close> (2^18), so that the row addresses, the step count
+  and the allocation counters fit. Its words are therefore longer than those of the LLVM
+  program, which takes b = 0. On valid inputs \<open>witness_width_log\<close> bounds both widths
+  by 9 log2(n + m + W + 8) plus a constant that depends on b.\<close>
 
 theorem mikan_word_ram:
   fixes u :: "'w::len2 flat_store"
@@ -76,10 +84,11 @@ theorem mikan_word_ram:
   by (rule packed_word_ram[OF w r src]) (rule that, assumption+, erule witness_library, assumption+)
 
 text \<open>The LLVM program, started on the edge list in one block of LLVM memory. The vector c
-  holds the instructions charged in this run.\<close>
+  holds the instructions charged in this run. LLVM pointers need no address room, so the
+  width is \<open>witness_width 0\<close>. Its sum has no term for addresses.\<close>
 
 theorem mikan_llvm:
-  assumes w: "witness_width b n A s \<le> LENGTH('l::len2)"
+  assumes w: "witness_width 0 n A s \<le> LENGTH('l::len2)"
   obtains r x c h where
     "witness_run TYPE('l) n A s = SUCC r c h"
     "witness_contract n A s x" "library_contract n A s x"

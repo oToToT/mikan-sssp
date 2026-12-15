@@ -79,7 +79,9 @@ struct SparseSolverResult {
 // that Isabelle exports (native/mikan.h, theorem mikan_library in
 // proof/main/Mikan_Theorems.thy). They accept the inputs with
 // n + m + source + 8 + (largest endpoint or |weight|) < 2^32 and raise
-// std::length_error for the others. The statistics record only the sizes.
+// std::length_error for the others. The statistics record only the sizes. If
+// memory runs out inside the solver the process aborts (native/mikan.h); only
+// the glue around it reports std::bad_alloc.
 // Without MIKAN_VERIFIED both entry points run mikan::reference, which throws
 // std::overflow_error when a finite shortest distance is outside the signed
 // 64-bit range.

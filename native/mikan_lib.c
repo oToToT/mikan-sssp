@@ -48,7 +48,9 @@ void mikan_result_free(struct mikan_result *result) {
 
 enum mikan_status mikan_solve(uint64_t n, uint64_t m, uint64_t source,
                               const struct mikan_arc *arcs, struct mikan_result *out) {
+    if (!out) return MIKAN_INVALID;
     memset(out, 0, sizeof *out);
+    if (m > 0 && !arcs) return MIKAN_INVALID;
     if (!in_class(n, m, source, arcs)) return MIKAN_TOO_LARGE;
     uint64_t tag, length;
     void *marks, *labels, *cycle;

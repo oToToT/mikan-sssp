@@ -12,7 +12,7 @@ exe=${2:-"$root/tools/mikan-llvm/mikan_witness"}
 
 python3 "$here/check_abi.py" "$ir"
 mkdir -p -- "$(dirname -- "$exe")"
-"${CLANG:-clang}" -O0 -Wno-override-module -Wall -Wextra -Werror \
+"${CLANG:-clang}" -O2 -Wno-override-module -Wall -Wextra -Werror \
     "$ir" "$here/mikan_abi.ll" "$here/mikan_lib.c" "$here/mikan_cli.c" "$here/mikan_runtime.c" \
     -o "$exe"
 printf 'Linked %s\n' "$exe"

@@ -173,6 +173,12 @@ $\sqrt{\log\log n}$ factor in the paper's logarithmic term.
 | C++ reference solver: a finite shortest distance falls outside the signed 64-bit range | `std::overflow_error` |
 | C++ reference solver: an intermediate value falls outside the signed 128-bit range | `std::range_error` |
 | Verified build: an input with $n+m+s+8+Y\ge2^{32}$ | `std::length_error` |
+| Verified build: the glue around the solver cannot allocate | `std::bad_alloc` |
+
+In a verified build an allocation that fails inside the solver aborts the
+process; it does not throw. The solver recurses and may need about 2.3 MB of
+stack on the deepest inputs of the class
+([native library](native/README.md#scope)).
 
 ### Other build options
 

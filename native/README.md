@@ -28,7 +28,10 @@ mikan_result_free(&r);
 `mikan_solve` returns `MIKAN_DISTANCES` with a reach flag and a 64-bit
 distance per vertex, `MIKAN_NEGATIVE_CYCLE` with a simple cycle of input arcs
 of minimum mean among the reachable cycles, `MIKAN_INVALID` when the source
-or an endpoint is not below $n$, and `MIKAN_TOO_LARGE` outside the class.
+or an endpoint is not below $n$ or a pointer argument is null, and
+`MIKAN_TOO_LARGE` outside the class. `MIKAN_NO_MEMORY` means that the glue
+could not allocate. If an allocation inside the solver fails, the
+allocator aborts the process.
 The library is the IR, the adapter [`mikan_abi.ll`](mikan_abi.ll), the glue
 [`mikan_lib.c`](mikan_lib.c) and the allocator
 [`mikan_runtime.c`](mikan_runtime.c). The CMake target `mikan_verified`
@@ -37,7 +40,7 @@ builds it, and `mikan::shortest_paths` in the C++ library calls it.
 ## Command line
 
 `link_cli.sh` builds `tools/mikan-llvm/mikan_witness` from these files and
-[`mikan_cli.c`](mikan_cli.c). It needs a 64-bit Clang with opaque pointers.
+[`mikan_cli.c`](mikan_cli.c). It needs a 64-bit Clang with opaque pointers (tested with Clang 21).
 
 ```sh
 native/link_cli.sh
@@ -72,8 +75,11 @@ proof/build.sh Mikan_LLVM_Run
 native/export.sh
 ```
 
-The [exporter](Mikan_Export.thy) runs the separate `Mikan_Native` session
-and writes `generated/mikan_witness.ll`; the output is deterministic.
+The [exporter](Mikan_Export.thy) runs the separate `Mikan_Native` session.
+Isabelle-LLVM prints typed pointers. `export.sh` therefore passes the text
+through LLVM's parser and verifier (`opt -passes=verify`, pinned in the
+flake), which prints the same module with opaque pointers, and writes
+`generated/mikan_witness.ll`. The output is deterministic.
 `check_abi.py` checks its entry signature against the adapter.
 
 ## Scope
@@ -87,9 +93,22 @@ checks that implicit calls form an acyclic graph, so they could be inlined.
 Only explicit calls are charged as calls in the proof.
 
 A native allocation must pass a truncate-and-extend comparison before the
-64-bit allocator sees its count. The
+64-bit allocator sees its count; a count that does not fit executes
+`llvm.trap`. The
 [allocation lemmas](../proof/llvm_run/Mikan_Alloc_Width.thy) prove the
-arithmetic and four extra instruction charges of this guard. The C runtime
+arithmetic and four extra instruction charges of this guard. On inputs of
+the class every count fits. The C runtime
 also checks the byte count and aborts when memory runs out. The export
 transformations, the compiler, the linker, the allocator, the adapter, the
 glue and the host's memory and stack limits are outside the proof.
+
+The LLVM semantics has no call stack, so the proof says nothing about stack
+space. Compiled at `-O2`, as by CMake and `link_cli.sh`, one level of the
+recursion of the correction takes about 11 KB of stack on arm64 and x86-64. The
+other calls, including the recursion of a division, add less than 0.1 MB.
+The paper's progress rule (each child has at most $7/8$ of the mass or half
+the parameter of its parent) allows at most about 210 levels on inputs of
+the class. The program may therefore need about 2.3 MB of stack. This
+bound is a paper argument, not a theorem. At `-O0` a level takes 58 to 89
+KB, and deep inputs can overflow an 8 MB stack. Call `mikan_solve` on a
+thread with at least 4 MB of stack; macOS gives secondary threads 512 KB.

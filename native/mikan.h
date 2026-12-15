@@ -13,6 +13,10 @@
  * check the class, widen the arcs to 256 bits and narrow the answer, checking
  * every narrowing. An allocation failure inside the solver aborts the process
  * (native/mikan_runtime.c).
+ *
+ * The solver recurses. Compiled at -O2 it may need about 2.3 MB of stack on the
+ * deepest inputs of the class (native/README.md, a paper estimate that the proof
+ * does not cover). Call it on a thread with at least 4 MB of stack.
  */
 #ifndef MIKAN_H
 #define MIKAN_H
@@ -35,11 +39,13 @@ enum mikan_status {
     /* cycle holds a negative cycle reachable from the source, of minimum mean
        among the reachable cycles. */
     MIKAN_NEGATIVE_CYCLE = 1,
-    /* The source or an endpoint is not below n. */
+    /* The source or an endpoint is not below n, out is null, or arcs is null
+       while m > 0. */
     MIKAN_INVALID = 2,
     /* The input is outside the class input32; the solver did not run. */
     MIKAN_TOO_LARGE = 3,
-    /* The glue could not allocate memory. */
+    /* The glue could not allocate memory. A failed allocation inside the
+       solver aborts instead. */
     MIKAN_NO_MEMORY = 4,
     /* The solver returned an answer that breaks the theorem. Never expected. */
     MIKAN_INTERNAL = 5
@@ -55,8 +61,8 @@ struct mikan_result {
     struct mikan_arc *cycle;
 };
 
-/* Fills *out on MIKAN_DISTANCES and MIKAN_NEGATIVE_CYCLE and clears it otherwise.
-   Release it with mikan_result_free. */
+/* Fills *out on MIKAN_DISTANCES and MIKAN_NEGATIVE_CYCLE and clears it otherwise
+   (unless out is null). Release it with mikan_result_free. */
 enum mikan_status mikan_solve(uint64_t n, uint64_t m, uint64_t source,
                               const struct mikan_arc *arcs, struct mikan_result *out);
 

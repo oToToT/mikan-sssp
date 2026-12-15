@@ -30,6 +30,8 @@
         ]);
         # The proof toolchain (proof/setup.sh).
         isabelle = pkgs.callPackage ./proof/isabelle.nix { };
+        # opt checks and rewrites the exported LLVM text (native/export.sh).
+        llvm = pkgs.llvm;
         afp = pkgs.runCommand "afp-2026" { } "ln -s ${afp} $out";
         graph-library = pkgs.runCommand "isabelle-graph-library" { } ''
           cp -r ${graph-library} $out

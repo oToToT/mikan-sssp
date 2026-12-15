@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "mikan.h"
 #include "mikan/mikan.hpp"
 #include "three_vertex_inputs.hpp"
 
@@ -172,6 +173,16 @@ int main() {
   check_throws<std::out_of_range>([&] { (void)mikan::shortest_paths(small, 2); }, "invalid source accepted");
   check_throws<std::out_of_range>([&] { (void)mikan::shortest_paths_sparse(small, 2); },
                                   "invalid source accepted");
+
+  // The C interface rejects null pointers before it reads the arcs. An empty
+  // arc list may be null.
+  mikan_result r;
+  check(mikan_solve(1, 0, 0, nullptr, nullptr) == MIKAN_INVALID, "null result accepted");
+  check(mikan_solve(2, 1, 0, nullptr, &r) == MIKAN_INVALID && !r.reach && !r.distance && !r.cycle,
+        "null arcs accepted");
+  check(mikan_solve(1, 0, 0, nullptr, &r) == MIKAN_DISTANCES && r.reach[0] && r.distance[0] == 0,
+        "empty arc list rejected");
+  mikan_result_free(&r);
 
   std::printf("verified solver: %zu small inputs, %zu solved, %zu negative cycles\n", inputs, solved, cycles);
   return 0;

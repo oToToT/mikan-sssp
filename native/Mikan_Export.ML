@@ -85,7 +85,11 @@ struct
      large pieces of the program. Share their bodies in the unverified
      printing step only. Reject any cycle of implicit calls, so full
      inlining would be finite. Explicit ll_call nodes are left intact.
-     No equation with an extra charge is asserted or used in a proof. *)
+     No equation with an extra charge is asserted or used in a proof.
+     A marked helper call is not searched for nested helper calls: in a
+     monadic normal form every argument is a variable or a constant, and
+     llc_parse_op rejects any other argument, so such a call would stop
+     the export rather than be printed. *)
   fun parse term names thms lthy =
     let
       open LLC_Compiler
