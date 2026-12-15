@@ -12,6 +12,10 @@ function(mikan_enable_warnings target)
     endif()
 endfunction()
 
+# The hand-written C++ solver: the entry points of mikan::reference in
+# src/mikan.cpp and its modules in src/reference.
+set(mikan_reference_sources src/mikan.cpp src/reference/graph.cpp src/reference/cycle.cpp)
+
 add_library(mikan src/bellman_ford.cpp)
 target_include_directories(mikan PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_compile_features(mikan PUBLIC cxx_std_17)
@@ -59,13 +63,15 @@ if(MIKAN_VERIFIED)
     target_link_libraries(mikan PUBLIC mikan_verified)
 
     # The hand-written C++ solver, for tests and benchmarks only.
-    add_library(mikan_reference src/mikan.cpp)
+    add_library(mikan_reference ${mikan_reference_sources})
+    target_include_directories(mikan_reference PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
     target_compile_definitions(mikan_reference PRIVATE MIKAN_USE_VERIFIED=1)
     target_link_libraries(mikan_reference PUBLIC mikan)
     mikan_enable_warnings(mikan_reference)
 else()
     # Without Clang the public functions run the hand-written C++ solver.
-    target_sources(mikan PRIVATE src/mikan.cpp)
+    target_sources(mikan PRIVATE ${mikan_reference_sources})
+    target_include_directories(mikan PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
     add_library(mikan_reference ALIAS mikan)
 endif()
 
