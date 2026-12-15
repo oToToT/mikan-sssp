@@ -17,8 +17,9 @@ SparseSolverResult band_sparse(const DirectedGraph& graph, Vertex source);
 SparseSolverResult deep_sparse(const DirectedGraph& graph, Vertex source);
 
 // The dense DFS/scaling path also serves as the control in paired benchmarks.
+// With try_queue the FIFO scan runs after the DFS-order pass.
 SolverResult dense_from_sparse(const DirectedGraph& graph, Vertex source,
-                               SolverStats stats = {});
+                               SolverStats stats = {}, bool try_queue = false);
 // Compare the three splits on the same scaling path, bypassing all
 // distance certificates (including the one after compaction).
 enum class Split { aligned, exact, local };

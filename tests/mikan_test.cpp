@@ -396,6 +396,19 @@ void bounded_scans() {
   check(cycle.sssp.status == SsspStatus::reachable_negative_cycle &&
         cycle.sssp.distance.empty() && cycle.stats.alternating_passes == 0,
         "allocated speculative dense labels for a sparse universe");
+
+  // More vertex IDs than edges plus one, so the scans of the input edge list
+  // are skipped. In DFS order (0, 1, 3, 2) the improvement of 1 through 2 comes
+  // after 1 is scanned, so the FIFO scan after compaction must certify.
+  DirectedGraph spread(1000);
+  spread.add_edge(0, 1, 10);
+  spread.add_edge(1, 2, 10);
+  spread.add_edge(1, 3, 0);
+  spread.add_edge(0, 2, 0);
+  spread.add_edge(2, 1, -5);
+  stats = compare(spread, 0);
+  check(stats.alternating_passes == 0 && !stats.ordered_scan_solved && stats.queue_scan_solved &&
+        !stats.integer_scales, "the FIFO scan after compaction did not certify a sparse graph");
 }
 
 void index_order(Vertex count) {

@@ -157,6 +157,37 @@ struct Graph {
     }
     return labels;
   }
+
+  // The FIFO scan of the public entries (queue_certificate below) on the
+  // reachable part, for inputs on which it did not run before compaction.
+  // It stops after `budget` edge examinations.
+  std::optional<std::vector<Wide>> queue_distances(std::uint64_t budget, SolverStats &stats) const {
+    std::vector<Wide> labels(order.size());
+    std::vector<bool> finite(order.size()), queued(order.size());
+    std::deque<V> queue{0};
+    finite[0] = queued[0] = true;
+    while (!queue.empty()) {
+      const V u = queue.front();
+      queue.pop_front();
+      queued[u] = false;
+      const auto &row = adj[0][u];
+      if (row.size() > budget) return std::nullopt;
+      budget -= row.size();
+      for (auto [v, id] : row) {
+        ++stats.edge_scans;
+        const Wide value = add_wide(labels[u], edges[id].weight);
+        if (finite[v] && labels[v] <= value) continue;
+        labels[v] = value;
+        finite[v] = true;
+        if (!queued[v]) {
+          queue.push_back(v);
+          queued[v] = true;
+        }
+      }
+    }
+    stats.queue_scan_solved = true;
+    return labels;
+  }
 };
 
 struct NegativeCycle { NegativeCycleWitness witness; };
@@ -2687,10 +2718,23 @@ void verify_integer_overlap_for_testing() {
 } // namespace detail
 #endif
 
+// The budget of the FIFO scan: 4m edge examinations.
+static std::uint64_t queue_budget(const DirectedGraph &graph) {
+  const std::uint64_t m = graph.edge_count();
+  return m > std::numeric_limits<std::uint64_t>::max() / 4 ? std::numeric_limits<std::uint64_t>::max()
+                                                           : 4 * m;
+}
+
+// The public entries skip both scans on the input edge list when the graph has
+// more vertex IDs than edges plus one (alternating_distances), since dense
+// labels would cost more than the edges. They pass this test to run the FIFO
+// scan on the reachable part instead.
+static bool skipped_input_scans(const SolverStats &stats) { return stats.alternating_passes == 0; }
+
 static SparseSolverResult compact_distances(const DirectedGraph &input, Vertex source,
                                             SolverStats initial_stats, unsigned cutoff = 0,
                                             Constructor constructor = Constructor::batch,
-                                            bool try_ordered = true) {
+                                            bool try_ordered = true, bool try_queue = false) {
   if (source >= input.vertex_count()) {
     throw std::out_of_range("source vertex is outside the graph");
   }
@@ -2703,6 +2747,7 @@ static SparseSolverResult compact_distances(const DirectedGraph &input, Vertex s
   stats.peak_edges = std::max(stats.peak_edges, graph.edges.size());
   auto values = try_ordered ? graph.ordered_distances(stats) : std::nullopt;
   stats.ordered_scan_solved = values.has_value();
+  if (!values && try_queue) values = graph.queue_distances(queue_budget(input), stats);
   if (!values) {
     try {
       values = Scaling(graph, stats, cutoff, constructor).solve();
@@ -2722,9 +2767,11 @@ static SparseSolverResult compact_distances(const DirectedGraph &input, Vertex s
 // outgoing row has been checked since its tail's last improvement.
 static std::optional<std::vector<DistanceLabel>>
 queue_certificate(const DirectedGraph &graph, Vertex source, SolverStats &stats) {
+  // The input-order passes stopped early. Either they never ran, and the scan
+  // runs after compaction (skipped_input_scans), or a walk overflowed 64 bits,
+  // and the full solver decides.
   if (stats.alternating_passes != 3) return std::nullopt;
-  const auto m = graph.edge_count();
-  auto remaining = m > missing / 4 ? missing : 4 * m;
+  auto remaining = queue_budget(graph);
   std::vector<DistanceLabel> labels(graph.vertex_count());
   std::vector<bool> queued(labels.size());
   std::deque<Vertex> queue{source};
@@ -2775,7 +2822,8 @@ sparse_solver(const DirectedGraph &input, Vertex source, unsigned cutoff, bool r
     }
     return result;
   }
-  return compact_distances(input, source, result.stats, cutoff, constructor);
+  return compact_distances(input, source, result.stats, cutoff, constructor, true,
+                           repair && skipped_input_scans(result.stats));
 }
 
 SparseSolverResult
@@ -2831,8 +2879,10 @@ static SolverResult expand_result(const DirectedGraph &graph, SparseSolverResult
 }
 
 SolverResult
-detail::dense_from_sparse(const DirectedGraph &graph, Vertex source, SolverStats stats) {
-  return expand_result(graph, compact_distances(graph, source, stats));
+detail::dense_from_sparse(const DirectedGraph &graph, Vertex source, SolverStats stats,
+                          bool try_queue) {
+  return expand_result(graph, compact_distances(graph, source, stats, 0, Constructor::batch,
+                                                true, try_queue));
 }
 
 SolverResult detail::scaling_only(const DirectedGraph &graph, Vertex source, Split split) {
@@ -2855,7 +2905,7 @@ reference::shortest_paths(const DirectedGraph &graph, Vertex source) {
     result.sssp.distance = std::move(*labels);
     return result;
   }
-  return detail::dense_from_sparse(graph, source, result.stats);
+  return detail::dense_from_sparse(graph, source, result.stats, skipped_input_scans(result.stats));
 }
 
 #ifndef MIKAN_USE_VERIFIED
