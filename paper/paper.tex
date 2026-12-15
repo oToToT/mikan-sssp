@@ -552,8 +552,7 @@ with the help of AI systems, and who did what.
 \label{sec:background}
 
 This section explains, on a small example and with pictures, the
-framework that Mikan shares with the algorithms of
-\cref{tab:algorithms}, in the form given to it by Bringmann, Cassis and
+framework that Mikan shares with earlier near-linear algorithms, in the form given to it by Bringmann, Cassis and
 Fischer~\cite{BringmannCF23} and Duong~\cite{Duong26}. It defines every
 term it uses and contains no proofs. \Cref{sec:framework} restates the
 framework precisely. We use one algorithm as a reference point,
@@ -565,14 +564,14 @@ settled vertex is never changed again.
 
 A \emph{walk} follows directed edges, one after another, and pays the
 sum of their weights. It may visit a vertex more than once. We want, for
-every vertex $v$, the cheapest walk from the source $s$ to $v$. Its cost
+every vertex $v$, the cheapest walk from the source $s$ to $v$. Its weight
 is the \emph{distance} of $v$.
 
 Look at the graph on the left of \cref{fig:toy}. From $s$ we reach
 $v_1$ for $2$ and $v_2$ for $5$. Dijkstra's algorithm would now declare
 the distance of $v_1$ to be $2$, because with non-negative weights no
 detour through a more distant vertex can be cheaper. Here it can: going
-through $v_2$ costs $5-4=1$. That also lowers the distance of $v_3$
+through $v_2$ weighs $5-4=1$. That also lowers the distance of $v_3$
 from $3$ to $2$. A negative edge can invalidate a decision that was
 made long before the edge was seen.
 
@@ -588,7 +587,7 @@ made long before the edge was seen.
 \draw[->] (s) -- node[below left=-1pt] {$5$} (b);
 \draw[->,DarkRed,very thick] (b) -- node[right] {$-4$} (a);
 \draw[->] (a) -- node[above] {$1$} (t);
-\node[align=center,font=\small] at (2.3,-2.3) {Weights. The cheapest way to $v_1$\\ is the detour of cost $5-4=1$.};
+\node[align=center,font=\small] at (2.3,-2.3) {Weights. The cheapest way to $v_1$\\ is the detour of weight $5-4=1$.};
 \end{scope}
 \begin{scope}[xshift=8.2cm]
 \node[vx,label={[font=\small,text=LinkBlue]above:$p=0$}] (s) at (0,0) {$s$};
@@ -655,7 +654,7 @@ walks exist and their costs are feasible prices.
 \label{sec:bg-scaling}
 
 Because any feasible prices will do, we can build them gradually, a
-technique called \emph{scaling}~\cite{Goldberg95}. First multiply every
+technique called \emph{scaling}~\cite{Gabow85,Goldberg95}. First multiply every
 weight by the same power of two, larger than $2n$. This changes no
 cheapest walk, and it makes room for a small adjustment below. Now
 measure the weights in a coarse unit, rounding down, so coarse that
@@ -680,7 +679,8 @@ there are about $\log(nW)$ units to go through and as many corrections.
   \node[font=\footnotesize,align=center,below] at (4.1*\i,-0.75) {double the prices,\\ then one correction};
 }
 \end{tikzpicture}
-\caption{Scaling for one edge of weight $-13$. At each scale the weight
+\caption{Scaling for one edge of weight $-13$, ignoring the initial
+multiplication. At each scale the weight
 is measured in a unit of $8$, $4$, $2$ and finally $1$, rounded down.
 Halving the unit doubles the rounded weight and adds zero or one, which
 is one more bit of the weight. The first box needs no prices from an
@@ -711,8 +711,9 @@ Costs with the two properties are called \emph{restricted}. They have a
 consequence that drives everything that follows. Call the sum of the
 positive edge costs of a walk its \emph{positive length}. A
 \emph{region} is a set of vertices on which the algorithm works.
-Suppose that in a region one can get from any vertex to any other with
-positive length at most $\Delta$. We say that the region has
+Suppose that in a region one can get from any vertex to any other,
+possibly through the rest of the graph, with positive length at most
+$\Delta$. We say that the region has
 \emph{diameter} at most $\Delta$. A correction only needs cheapest walks
 that may start anywhere for free, as if from an extra source joined to
 every vertex at cost zero. Their costs are feasible prices for the same
@@ -858,7 +859,7 @@ crosses the skin and can cost one round.}
 \label{fig:tourcross}
 \end{figure}
 
-\subsection{The trade-off, and the price of progress}
+\subsection{The trade-off, and paying with progress}
 \label{sec:bg-credit}
 
 Now the two requirements collide. For the merge the layer should be
@@ -880,13 +881,14 @@ $\delta=\log_2(\mu/a)$ times, at most $L$. We call $\delta$ its
 With this yardstick the duplication stays bounded over the whole
 recursion: on its way down, a vertex sits in pieces that lose
 $\delta_1,\delta_2,\ldots$ bits of mass with $\sum_i\delta_i\le L$, so
-its copies multiply by at most about $\prod_i(1+\delta_i/L)\le e$. A
+its copies multiply by at most about $\prod_i(1+\delta_i/L)\le\exp(1)$. A
 ball that meets no light shell grows by such a fraction with every
 shell. While the deficit is $\delta$, one doubling takes about
 $L/\delta$ shells, so the ball would outgrow the region after about
 $L/L+L/(L-1)+\cdots+L/1\approx L\ln L$ shells. (Duong also keeps about
 $L\log L$ shells, but spreads their rounds over the $\Theta(\log L)$
-levels of a division, \cref{sec:ov-division}.) So at least about $L$
+levels of a division, a tree of nested cuts; see
+\cref{sec:ov-division}.) So at least about $L$
 shells must be on offer, each of them thin, since all radii lie in a
 fixed range below the diameter of the region. With the skin as the only
 layer a merge then needs at least about $L$ rounds on the whole region.
@@ -901,7 +903,8 @@ diameter also counts as progress. We count it as $1/8$ of a bit. A unit of mass 
 about $L$ bits of progress on its way down the recursion
 (\cref{fig:bits}), so one correction has about $VL$ units of progress to
 spend. We call a unit of progress a \emph{credit}: a child of mass $y$
-in a region of mass $M$ earns about $y\log_2(M/y)$ credits. The analysis
+of a call on a region of mass $M$ (the $\mu$ above, when the ball grows
+in the whole region) earns about $y\log_2(M/y)$ credits. The analysis
 pays for the work of every call with the credits that its children earn.
 The skins are counted twice, but an accounting function due to Duong
 shows that light skins do not inflate the total
@@ -913,15 +916,16 @@ shows that light skins do not inflate the total
 \end{equation}
 Here we count the splitting calls above a size cutoff, because the
 deep divisions of \cref{sec:division} need a large enough mass. The
-smaller subtrees and the terminal calls are paid for separately
+smaller subtrees and the calls on tiny regions that end the recursion are paid for separately
 (\cref{sec:interface}). We call the ratio the \emph{cost per credit}.
 With one merge per cut it is about $L$: the merge makes about $L$
-rounds over the whole mass $M$ of the region, while every child has at
-most $7/8$ of the mass or half the diameter of the region, so together
+rounds over the whole mass $M$ of the region, while a split is built so that every child has
+at most $7/8$ of the mass or half the diameter of the region
+(\cref{sec:interface}), so together
 the children earn a constant times $M$ credits. One correction then
 costs about $VL^2$, that is,
-$m\log^2n$. Everything in the rest of this paper is about this one
-number. For Mikan it is $O(\sqrt{L/\log L})$.
+$m\log^2n$. Everything in the rest of this paper is about the cost
+per credit. For Mikan it is $O(\sqrt{L/\log L})$.
 
 \begin{figure}[!ht]
 \centering
