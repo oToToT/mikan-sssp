@@ -7,7 +7,11 @@ Section 10 of the [paper](../paper/paper.pdf) uses the
 These are medians of five dense solves after a warmup on Apple M5, arm64
 macOS, Apple Clang 21. Each input was built once. Each solve began with
 a fresh copy of the edge list. The timer includes building the adjacency
-index, and excludes checking the result against the LLVM baseline.
+index, and excludes checking the result against the LLVM baseline. That
+baseline, an earlier verified solver with one merge per split, has since
+been replaced: at later commits `mikan::shortest_paths` runs the 512-bit
+export of the current proof, and the `verified` column of the harness times
+that program.
 
 | Input | Aligned | Exact | Local | LLVM baseline | Aligned with probes |
 |---|---:|---:|---:|---:|---:|
@@ -34,8 +38,8 @@ Run `python3 paper/measurements.py --check` to compare the committed tables
 with the CSV. The [harness](../tests/benchmark_practical.cpp) also times
 four Bellman–Ford variants and optionally the
 [SEA 2025 implementation](https://github.com/PaoloLRinaldi/negative_weight_SSSP).
-To repeat the full comparison with Clang, use the following commands from
-the repository root. A separate build keeps the test-only ascent checks
+To repeat the full comparison with Clang, check out commit `2373e3d76339`
+and use the following commands from the repository root. A separate build keeps the test-only ascent checks
 enabled in your usual test tree.
 
 ```sh
@@ -88,41 +92,6 @@ for family in ordered dag spoked priced cycle large; do
   for mode in --sample-cpp --sample-band --sample-local --sample-staged --sample; do
     build/benchmark_verified_solver "$mode" "$family"
   done
-done
-```
-
-## Public sparse solver before the bounded FIFO scan
-
-One call of `mikan::shortest_paths_sparse`, in milliseconds,
-including the conversion to sorted sparse output.
-
-| Graph | Vertices | Edges | LLVM before | LLVM now | C++ before | C++ with probe | C++ now |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| DAG, edges grouped by tail in topological order | 50,000 | 200,000 | 31.11 | 0.54 | 35.82 | 1.28 | 1.29 |
-| Same DAG, original edge order | 50,000 | 200,000 | 43.66 | 44.25 | 38.12 | 39.82 | 39.90 |
-| Spoked chain | 16,384 | 49,149 | 26.14 | 26.10 | 39.07 | 40.61 | 38.46 |
-| Random graph with feasible prices | 20,000 | 100,000 | 555.3 | 552.1 | 580.8 | 578.3 | 550.7 |
-| Reachable negative cycle | 20,000 | 80,002 | 21.01 | 20.84 | 21.26 | 22.38 | 21.90 |
-| Large spoked chain | 262,144 | 786,429 | 685.2 | 689.0 | 790.5 | 798.4 | 773.0 |
-
-- **LLVM** is the verified code. "Before" is the previous release, with the
-  longer shell limit and no input-order certificate in the sparse entry.
-- **C++** is the hand-written solver. "Before" has the shorter shell limit,
-  "with probe" adds the certificate, and "now" also uses the radix queue for
-  ball searches.
-- Only the first row is certified by the input-order passes. The other rows
-  fall through to scaling.
-- The first two rows contain the same weighted edges. A spoked chain is a
-  bidirectional chain with expensive edges from the source.
-- The LLVM columns use five paired trials with the generated IR at `-O2`. The
-  C++ columns use six trials per configuration at `-O3`.
-
-```sh
-cmake -S . -B build -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=Release -DMIKAN_VERIFIED=ON
-cmake --build build --target benchmark_verified_solver
-for family in ordered dag spoked priced cycle large; do
-  build/benchmark_verified_solver --sample "$family"       # verified LLVM
-  build/benchmark_verified_solver --sample-cpp "$family"   # hand-written C++
 done
 ```
 
@@ -231,25 +200,15 @@ There Bellman–Ford wins at 512 vertices and loses from 2,048 on:
 
 ## Component experiments
 
-Two targets reproduce the component experiments of the paper.
+The target `benchmark_staged_queue` reproduces the ball-search experiment.
 
 ```sh
-cmake --build build --target benchmark_staged_queue benchmark_staged_merge
+cmake --build build --target benchmark_staged_queue
 build/benchmark_staged_queue   # ball search: binary heap against the radix queue
-build/benchmark_staged_merge   # one merge at width 1 against merges at widths 64 and 1
 ```
 
 Ball search on 65,536 vertices and 393,216 edges, binary heap / radix queue,
 in milliseconds: 5.65 / 3.16 for weights below 4, 8.58 / 5.28 below 256 and
 9.99 / 6.63 below 32,768.
 
-Reconstruction from cuts on 32,768 vertices, flat / staged, in milliseconds:
-
-| Graph | Edges | 2 pieces | 8 pieces | 64 pieces |
-|---|---:|---:|---:|---:|
-| DAG | 32,767 | 1.37 / 1.68 | 2.76 / 2.47 | 20.30 / 13.17 |
-| DAG with shortcuts | 278,392 | 5.54 / 5.91 | 8.60 / 6.78 | 42.65 / 19.93 |
-| Cyclic | 65,534 | 2.08 / 2.69 | 4.18 / 3.89 | 25.28 / 17.36 |
-| Cyclic with shortcuts | 311,159 | 6.58 / 7.19 | 10.04 / 8.34 | 50.57 / 21.02 |
-
-Both component experiments ran while a proof build was running.
+The experiment ran while a proof build was running.

@@ -1,13 +1,13 @@
 # The Isabelle proof
 
-Isabelle2026 checks Mikan from a 77-line contract for shortest paths down
+Isabelle2026 checks Mikan from a 67-line contract for shortest paths down
 to a program on a word RAM whose steps are all counted. Section 9 of the
 [paper](../paper/paper.pdf) describes the proof. The explanations of the
 individual arguments are in the theories.
 
-## The two theorems
+## The theorems
 
-[Mikan_Theorems](main/Mikan_Theorems.thy) states both. Write
+[Mikan_Theorems](main/Mikan_Theorems.thy) states them. Write
 
 $$R = 1+n+m+\min(m,n^2)\,\frac{\log^{3/2}n\,\log(nW)}{\sqrt{\log\log n}}$$
 
@@ -24,15 +24,17 @@ and clamped below by one.
   writing the output.
 * `mikan_llvm` runs the Isabelle-LLVM program `wcycle_entry_impl` on the
   edge list in one block of LLVM memory. It charges at most
-  $2^{95}\cdot 823294\cdot R$ instructions. The
-  [native driver](../native/README.md) exports this program.
+  $2^{95}\cdot 823294\cdot R$ instructions.
+* `mikan_library` is `mikan_llvm` at 512-bit words for every input with
+  $n+m+s+8+Y<2^{32}$, where $Y$ is the largest endpoint or absolute
+  weight. The [native library](../native/README.md) exports this instance.
 
 The answer rejects exactly the malformed inputs. On a valid input it
 consists of the distances with a mark on each reachable vertex, or of a
 reachable negative cycle. The cycle is a simple cycle of input triples
 of minimum mean among all reachable closed walks.
 
-Both theorems state the answer twice.
+Each theorem states the answer twice.
 
 * `witness_contract` uses the [contract](spec/SSSP_Spec.thy), which
   imports only Isabelle's basic library.
@@ -46,10 +48,10 @@ Both theorems state the answer twice.
   library has no notion of a minimum mean, so that part is stated by
   `minimum_cycle_mean` alone.
 
-Both need a sufficient word length, `witness_width b n A s`. With
-absolute weights at most $Y$ it is at most $C+9\log_2(n+m+Y+8)$ for a
-constant $C$ (`witness_width_log`). The instance `input64_llvm` covers
-all unsigned 64-bit counts and signed 64-bit weights at 1024 bits.
+The first two need a sufficient word length, `witness_width b n A s`.
+It is at most $C+9\log_2(n+m+s+Y+8)$ for a constant $C$
+(`witness_width_log`). `input32_width` bounds it by 512 for the inputs
+of `mikan_library`.
 
 ## Sessions
 
@@ -58,12 +60,12 @@ all unsigned 64-bit counts and signed 64-bit weights at 1024 bits.
 | Folders | Content |
 |---|---|
 | `spec`, `graph_library` | The contract and its agreement with the Graph Library |
-| `math`, `scaling_model`, `band`, `grid_model` | The solver as functions on unbounded integers. `grid_public_correct` proves the answers and `grid_log_correction_charges` bounds the work of the recursion |
+| `math`, `scaling_model`, `band`, `grid_model` | The solver as functions on unbounded integers. `grid_public_correct` proves the answers and `grid_correction_bill` bounds the work of the recursion |
 | `counted` | The same steps as programs that count operations |
 | `word_ops`, `reader`, `ball_search`, `merge`, `layers`, `local`, `division`, `batch`, `call`, `correction`, `scaling`, `input`, `cycle` | Timed refinements in Isabelle-LLVM, from one search up to the public program. `witness_ram_llvm` and `witness_instruction_bound` are the results |
-| `llvm_run` | A run started from an edge list (`witness_execution`) and the 1024-bit instance |
-| `ram_state`, `word_ram` | The translation to one array of words (`machine_refines`), the count of steps (`costed_call_sim`) and the input and output in consecutive words (`packed_word_ram`) |
-| `main` | The two theorems |
+| `llvm_run` | A run started from an edge list (`witness_execution`) and the 512-bit instance (`input32_llvm`) |
+| `ram_state`, `word_ram` | The translation to a counted program on one array of words (`word_program_refines`), its run on an edge list (`word_step_execution`) and the input and output in consecutive words (`packed_word_ram`) |
+| `main` | The theorems |
 
 ## What is trusted
 
@@ -87,7 +89,7 @@ needs Python 3.8 or newer.
 ```sh
 proof/setup.sh                        # pinned Isabelle2026, AFP, Graph Library and LLVM with Time
 proof/build.sh                        # all sessions in ROOT
-proof/build.sh Mikan_Main             # the two theorems and everything they need
+proof/build.sh Mikan_Main             # the theorems and everything they need
 proof/build.sh Mikan_Graph_Library    # the contract against the Graph Library, without LLVM
 proof/replay.py                       # check every project theory from source in one session
 ```
@@ -100,10 +102,5 @@ session qualifiers and imports and caches one parent session with the
 external libraries. It requires proof checking (`quick_and_dirty` and
 `skip_proofs` are both false). The default is eight threads.
 
-After `proof/build.sh Mikan_LLVM_Run`, `native/export.sh` and
-`native/link_cli.sh` build the [native executable](../native/README.md).
-
-## Earlier exports
-
-The C++ library still links the checked-in [baseline exports](generated/)
-of an earlier solver. Their proofs are in the history at `f269c2e9e990`.
+After `proof/build.sh Mikan_LLVM_Run`, `native/export.sh` regenerates the
+LLVM text of the [native library](../native/README.md).

@@ -2,7 +2,7 @@
 
 **Deterministic single-source shortest paths with integer weights that may be negative**
 
-[Paper (PDF)](paper/paper.pdf) · [What is proved](#what-is-proved) · [Isabelle proofs](proof/README.md) · [C++17 quick start](#quick-start) · [LLVM witness executable](native/README.md) · [Measurements](docs/performance.md)
+[Paper (PDF)](paper/paper.pdf) · [What is proved](#what-is-proved) · [Isabelle proofs](proof/README.md) · [C++17 quick start](#quick-start) · [Verified native library](native/README.md) · [Measurements](docs/performance.md)
 
 Mikan computes distances from a source in a directed multigraph, marking
 unreachable vertices. If a negative cycle is reachable, the algorithm can
@@ -77,29 +77,31 @@ array to the output, in [two theorems](proof/main/Mikan_Theorems.thy).
 * `mikan_llvm` runs the program in
   [Isabelle-LLVM with Time](proof/README.md) on the edge triples in a
   concrete LLVM memory. It gives the same answer and bounds the
-  instructions charged in that run. This is the program that the
-  [native driver](native/README.md) exports.
+  instructions charged in that run. Its 512-bit instance
+  `mikan_library` covers every input with $n+m+s+8+Y<2^{32}$, where $Y$
+  is the largest endpoint or absolute weight. That instance is the
+  [native library](native/README.md) behind `mikan::shortest_paths`.
 
-Both state the answer by a [77-line contract](proof/spec/SSSP_Spec.thy)
+Both state the answer by a [67-line contract](proof/spec/SSSP_Spec.thy)
 and again in the terms of the
 [Isabelle Graph Library](https://github.com/mabdula/Isabelle-Graph-Library):
 distances and reachability are those of its Bellman–Ford algorithm, and
 a reported cycle is a closed walk of negative weight there. The proof
 also bounds the word width.
 
-The stack of activation records, code export, native compilation and
-the handwritten C++ library are outside the checked proof. Section 9 of
+The stack of activation records, code export, native compilation, the
+glue between C and the exported code and the handwritten C++ solver are
+outside the checked proof. Section 9 of
 the paper describes the layers.
 
 Run `proof/setup.sh` once, then `proof/build.sh` for incremental builds
 or `proof/replay.py` to check every project theory from source with
 cached external libraries. See the [proof guide](proof/README.md#build).
 
-To run the aligned solver with a minimum-mean cycle witness after the
-proof build, use the [optional native driver](native/README.md).
+The [command line program](native/README.md) runs the exported solver
+without a proof build.
 
 ```sh
-native/export.sh
 native/link_cli.sh
 printf '3 3 0\n0 1 6\n1 2 -3\n2 1 1\n' | tools/mikan-llvm/mikan_witness
 ```
@@ -108,12 +110,10 @@ printf '3 3 0\n0 1 6\n1 2 -3\n2 1 1\n' | tools/mikan-llvm/mikan_witness
 
 The C++17 library uses signed 64-bit edge weights and distances. With Clang on
 a 64-bit host, CMake enables `MIKAN_VERIFIED` by default. This links the
-**baseline LLVM solver**. Its generated code is in the repository, so
-building the library does not require Isabelle. Initialize the runtime
-submodule before building.
+**verified LLVM solver** of `mikan_library`. Its generated code is in the
+repository, so building the library does not require Isabelle.
 
 ```sh
-git submodule update --init proof/third_party/isabelle_llvm_time
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 (cd build && ctest --output-on-failure)
@@ -148,7 +148,6 @@ int main() {
 
 - [`shortest_paths`](include/mikan/mikan.hpp) returns one label per vertex.
 - `shortest_paths_sparse` returns only reachable vertices, sorted by ID.
-  Its storage is independent of the declared vertex count.
 - On a reachable negative cycle, both return
   `SsspStatus::reachable_negative_cycle` with no labels. The witness
   depends on the entry point.
@@ -158,20 +157,21 @@ int main() {
 | [Formal program](proof/cycle/Cycle_Entry.thy) `wcycle_entry_impl` | Aligned | Minimum-mean simple cycle of original triples |
 | `mikan::reference::aligned_shortest_paths` | Aligned | Simple path and simple negative cycle of original edge IDs |
 | `mikan::reference::shortest_paths` | Exact | Same witness contract as the aligned reference |
-| `mikan::shortest_paths` with `MIKAN_VERIFIED=ON` | Earlier LLVM baseline | Detection only |
+| `mikan::shortest_paths` with `MIKAN_VERIFIED=ON` | Aligned, the formal program at 512 bits | Minimum-mean simple cycle of original edge IDs |
 
 For either C++ reference entry, the source path in `result.witness.path`
 ends at the start of `result.witness.cycle`. The two lists may meet only
-there. On success both lists are empty. The sparse variants have the
+there. The verified entry leaves the path empty. On success both lists
+are empty. The sparse variants have the
 same guarantees. The exact search variant incurs an additional
 $\sqrt{\log\log n}$ factor in the paper's logarithmic term.
 
 | Condition | Exception |
 |---|---|
 | Invalid source in a solver call or invalid endpoint in `add_edge` | `std::out_of_range` |
-| A finite shortest distance falls outside the signed 64-bit range | `std::overflow_error` |
-| An intermediate value in the C++ reference solver falls outside the signed 128-bit range | `std::range_error` |
-| Verified build with at least $2^{50}$ edges, or a dense result requiring at least $2^{63}$ labels | `std::length_error` |
+| C++ reference solver: a finite shortest distance falls outside the signed 64-bit range | `std::overflow_error` |
+| C++ reference solver: an intermediate value falls outside the signed 128-bit range | `std::range_error` |
+| Verified build: an input with $n+m+s+8+Y\ge2^{32}$ | `std::length_error` |
 
 ### Other build options
 
@@ -180,12 +180,8 @@ $\sqrt{\log\log n}$ factor in the paper's logarithmic term.
   compilers other than Clang. The reference solver requires signed 128-bit
   integer support. In a verified build, link `mikan_reference` to call
   `mikan::reference::shortest_paths` or its sparse variant directly.
-- **Checked edge order.** In a verified build, link `mikan_checked` and
-  include [`mikan/checked.hpp`](include/mikan/checked.hpp) for
-  `checked_adaptive_sssp` and `checked_adaptive_sssp_sparse`. C++ can
-  propose an order in which to scan the edges. The [baseline LLVM code](proof/generated/mikan_entry.ll)
-  computes the answer, falling back to the full solver if the scans are
-  inconclusive.
+- **C interface.** In a verified build, link `mikan_verified` and include
+  [`mikan.h`](native/mikan.h) to call the exported solver from C.
 
 ## What runs at practical sizes
 
