@@ -5969,7 +5969,7 @@ $(-4,-2,0,-2,0)$. Both passes changed a label, so the call splits.
 \paragraph{The first cut.}
 There are $452$ edges, hence volume $1352$. The first five masses
 are $5,5,4,5,5$. The last vertex has mass $2$ and the others mass $3$.
-We use \isa{coarse\_batch\_parameters\_for\_testing} from
+We use \isaold{coarse\_batch\_parameters\_for\_testing} from
 \path{src/mikan.cpp}. It replaces $12L$ in the tests by $1$, takes
 $\gamma=2$ and uses $\bits(1352)+2=13$ light blocks. The depth
 parameter remains $\tau=4$. Thus $D=\lfloor\Delta/32\rfloor=56$
@@ -6035,7 +6035,7 @@ Second sweep & $-4$ & $-2$ & 0 & $-4$ & $-2$ & None\\
 The edge $0\to4$ must go up in color, even with the extra copy of
 $4$. The synchronous sweep takes this edge but cannot use the new
 label until the second round. The last sweep certifies feasibility.
-The test \isa{verify\_call\_example\_for\_testing} at commit
+The test \isaold{verify\_call\_example\_for\_testing} at commit
 \DescribedCommit{} checks the prices and counters. The script
 computes the closures independently, using every non-increasing pair
 of colors.

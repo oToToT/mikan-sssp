@@ -25,6 +25,7 @@
 namespace mikan::detail {
 
 class Scaling {
+protected:
   static constexpr std::size_t radius_divisor = 64;
   static constexpr std::size_t growth_divisor = 24;
   static constexpr std::size_t heavy_shell_factor = 384;
@@ -282,9 +283,9 @@ class Scaling {
   }
 
   // `ascent` is the caller's lower bound on the positive cost that a walk
-  // pays between two forced ascents. It justifies `bound`. Test builds check it.
+  // pays between two forced ascents. It justifies `bound`. Self checks test it.
   Labels merge(const Vertices &vs, const std::vector<Solved> &children, std::size_t bound,
-               [[maybe_unused]] Weight ascent = 0) {
+               Weight ascent = 0) {
     ++stats.ordered_merges;
     const auto r = region(vs);
     std::vector<std::vector<std::pair<V, V>>> copies(vs.size()); // (color, copy)
@@ -306,11 +307,6 @@ class Scaling {
     // descending continuation. Memberships at both endpoints are sorted.
     std::vector<std::vector<Arc>> down(original.size());
     std::vector<Edge> edges;
-#ifdef MIKAN_TESTING
-    // The same arcs with the positive parts of the costs, and `missing` as
-    // the head where a walk of that color is forced to ascend.
-    std::vector<std::vector<Arc>> walk(ascent > 1 ? original.size() : 0);
-#endif
     for (V u = 0; u < vs.size(); ++u) {
       for (auto [w, e] : g.adj[0][vs[u]]) {
         ++stats.edge_scans;
@@ -327,40 +323,10 @@ class Scaling {
             if (length < 0) throw std::logic_error("infeasible child potential");
             down[from].emplace_back(to, length);
           }
-#ifdef MIKAN_TESTING
-          if (ascent > 1)
-            walk[from].emplace_back(eligible ? heads[eligible - 1].second : missing,
-                                    std::max<Weight>(0, cost[e]));
-#endif
         }
       }
     }
-#ifdef MIKAN_TESTING
-    if (ascent > 1) {
-      // A descent starts in the highest color of its first vertex.
-      std::vector<Weight> paid(original.size(), std::numeric_limits<Weight>::max());
-      std::priority_queue<HeapEntry, std::vector<HeapEntry>, std::greater<HeapEntry>> heap;
-      for (const auto &list : copies) {
-        if (list.empty()) throw std::logic_error("a merge does not cover its piece");
-        paid[list.back().second] = 0;
-        heap.emplace(0, list.back().second);
-      }
-      while (!heap.empty()) {
-        const auto [key, from] = heap.top();
-        heap.pop();
-        if (key != paid[from]) continue;
-        for (auto [to, climb] : walk[from]) {
-          if (to == missing) {
-            if (key + climb < ascent) throw std::logic_error("an ascent is cheaper than promised");
-          } else if (key + climb < paid[to]) {
-            paid[to] = key + climb;
-            heap.emplace(paid[to], to);
-          }
-        }
-      }
-      ++stats.deep_checked_merges;
-    }
-#endif
+    if (self_checks && ascent > 1) check_ascents(vs, r, copies, original.size(), ascent);
     stats.peak_vertices = std::max(stats.peak_vertices, original.size());
     std::size_t arc_count = 0;
     for (const auto &row : down) arc_count += row.size();
@@ -422,6 +388,50 @@ class Scaling {
       labels.swap(next);
     }
     failed(vs, labels, changed);
+  }
+
+  // Self check: the copies of the merge with the positive parts of the costs,
+  // and `missing` as the head where a walk of that color is forced to ascend.
+  // Between two such ascents a walk pays at least `ascent`.
+  void check_ascents(const Vertices &vs, std::size_t region_id,
+                     const std::vector<std::vector<std::pair<V, V>>> &copies,
+                     std::size_t count, Weight ascent) {
+    using Arc = std::pair<V, Weight>;
+    std::vector<std::vector<Arc>> walk(count);
+    for (V u = 0; u < vs.size(); ++u) {
+      for (auto [w, e] : g.adj[0][vs[u]]) {
+        if (member[w] != region_id) continue;
+        const auto &heads = copies[index[w]];
+        V eligible = 0;
+        for (auto [color, from] : copies[u]) {
+          while (eligible < heads.size() && heads[eligible].first <= color) ++eligible;
+          walk[from].emplace_back(eligible ? heads[eligible - 1].second : missing,
+                                  std::max<Weight>(0, cost[e]));
+        }
+      }
+    }
+    // A descent starts in the highest color of its first vertex.
+    std::vector<Weight> paid(count, std::numeric_limits<Weight>::max());
+    std::priority_queue<HeapEntry, std::vector<HeapEntry>, std::greater<HeapEntry>> heap;
+    for (const auto &list : copies) {
+      if (list.empty()) throw std::logic_error("a merge does not cover its piece");
+      paid[list.back().second] = 0;
+      heap.emplace(0, list.back().second);
+    }
+    while (!heap.empty()) {
+      const auto [key, from] = heap.top();
+      heap.pop();
+      if (key != paid[from]) continue;
+      for (auto [to, climb] : walk[from]) {
+        if (to == missing) {
+          if (key + climb < ascent) throw std::logic_error("an ascent is cheaper than promised");
+        } else if (key + climb < paid[to]) {
+          paid[to] = key + climb;
+          heap.emplace(paid[to], to);
+        }
+      }
+    }
+    ++stats.deep_checked_merges;
   }
 
   // Residual nodes inherit one radius so their covers can be flattened.
@@ -1133,21 +1143,7 @@ class Scaling {
         banded.assign(plan.outer.size(), {});
       }
     }
-#ifdef MIKAN_TESTING
-    {
-      // The exact leaves partition the piece, so the outer merge has one copy
-      // of every vertex besides the bands.
-      const auto all = renew(leaf_mark, leaf_epoch);
-      std::size_t covered = 0;
-      for (const auto &leaf : plan.exact)
-        for (V v : leaf) {
-          if (leaf_mark[v] == all) throw std::logic_error("exact leaves overlap");
-          leaf_mark[v] = all;
-          ++covered;
-        }
-      if (covered != vs.size()) throw std::logic_error("exact leaves miss a vertex");
-    }
-#endif
+    if (self_checks) check_partition(plan, vs.size());
     // Outer merge: exact leaves and (outer) bands in the order of the cut tree.
     for (auto [is_band, i] : plan.order) {
       if (is_band) {
@@ -1166,6 +1162,20 @@ class Scaling {
     auto labels = merge(vs, pieces, plan.outer_bound, plan.peel);
     stats.band_outer_rounds = std::max<std::uint64_t>(stats.band_outer_rounds, merge_rounds);
     return labels;
+  }
+
+  // Self check: the exact leaves partition the piece, so the outer merge has
+  // one copy of every vertex besides the bands.
+  void check_partition(const BandPlan &plan, std::size_t size) {
+    const auto all = renew(leaf_mark, leaf_epoch);
+    std::size_t covered = 0;
+    for (const auto &leaf : plan.exact)
+      for (V v : leaf) {
+        if (leaf_mark[v] == all) throw std::logic_error("exact leaves overlap");
+        leaf_mark[v] = all;
+        ++covered;
+      }
+    if (covered != size) throw std::logic_error("exact leaves miss a vertex");
   }
 
   // ---- The deep split (an earlier version; Appendix G of paper/paper.tex) ----
@@ -1535,6 +1545,9 @@ class Scaling {
   }
 
 public:
+  // Expensive checks of invariants, off by default. The tests turn them on.
+  static inline bool self_checks = false;
+
   // The cutoff grows with log(graph mass), independently of the word width.
   static unsigned stage_cutoff(std::size_t volume) {
     const unsigned L = std::max(1U, bits(volume - 1));
@@ -1593,201 +1606,6 @@ public:
       deep_parameters(t, test_cutoff ? std::size_t{1} << (2 * test_cutoff) : x4);
     }
   }
-
-#ifdef MIKAN_TESTING
-  // Accessible graph sizes reach bands of positive width only with the actual
-  // bit length for L and b = 1. Every parameter choice keeps the merges exact;
-  // the block count N still covers every mass sequence up to 2^L.
-  void shrink_band_parameters_for_testing(std::size_t G) {
-    const std::size_t L = std::max(1U, bits(volume(g.order) - 1));
-    std::size_t e = 0;
-    while ((std::size_t{1} << e) * G < 2 * 12 * L) ++e;
-    band_parameters(L, G, 1, e);
-  }
-
-  std::size_t band_width_for_testing(std::size_t d) const {
-    return fraction(d, band_G, radius_divisor * 4 * band_G * band_N);
-  }
-
-  void check_band_for_testing() {
-    for (V i = 0; i < cost.size(); ++i) cost[i] = g.edges[i].weight;
-    const auto labels = band(g.order, 4 * g.order.size(), 0);
-    Vertices position(g.order.size());
-    for (V i = 0; i < position.size(); ++i) position[g.order[i]] = i;
-    for (const auto &edge : g.edges)
-      if (labels[position[edge.to]] > labels[position[edge.from]] + edge.weight)
-        throw std::runtime_error("band reconstruction returned an infeasible potential");
-  }
-
-  // Bands of positive width at accessible sizes, as above, and the bits of
-  // the deep split. Every choice keeps the merges exact.
-  void shrink_deep_parameters_for_testing(std::size_t G, unsigned bits_gained) {
-    shrink_band_parameters_for_testing(G);
-    deep_parameters(bits_gained, std::size_t{1} << (2 * bits_gained));
-  }
-
-  // Coarse grids, so that shells and bands are several units wide on small
-  // graphs. A block that fails while the deficit is positive more than doubles
-  // the mass when G >= unit, so the actual bit length bounds their number, and
-  // any H >= 1 gives a thin block by the pigeonhole principle.
-  void coarse_deep_parameters_for_testing(std::size_t unit, std::size_t G, std::size_t H,
-                                          unsigned bits_gained) {
-    if (G < unit) throw std::logic_error("coarse parameters need G >= unit");
-    band_L = std::max(1U, bits(volume(g.order) - 1));
-    band_G = G;
-    band_unit = unit;
-    band_N = band_L + 3;
-    band_H = H;
-    deep_parameters(bits_gained, std::size_t{1} << (2 * bits_gained));
-  }
-
-  void coarse_batch_parameters_for_testing() {
-    // With G >= unit every rejected light block more than doubles the
-    // mass. Use the actual bit length and distinct short grids so that
-    // both kinds of peel have positive thickness on small fixtures.
-    const auto length = bits(volume(g.order));
-    band_unit = 1;
-    local_grid = {2, length + 2, 3, false, 0};
-    wide_grid = {8, batch_tau + 3, 0, true, 3};
-    ending_grid = {4, 0, 2, false, 1};
-  }
-
-  // Compare the four cursors with direct sums over all records. Check
-  // the first passing index and all four output sets, including ties.
-  std::size_t check_triple_cut_for_testing(std::uint64_t state) {
-    const auto next = [&] {
-      state = state * 6364136223846793005ULL + 1442695040888963407ULL;
-      return static_cast<std::size_t>(state >> 33);
-    };
-    std::size_t checked = 0, late_blocks = 0, late_runs = 0, late_skins = 0;
-    for (int round = 0; round < 4000; ++round) {
-      const std::size_t G = std::size_t{2} << next() % 4, inner = 1 + next() % G;
-      const Grid grid{G, 1 + next() % 3, 0, true, inner};
-      const auto S = 4 * G * grid.N, gap = next() % 3 ? next() % (40 * S) : next() % S;
-      band_unit = 1 + next() % 400;
-      Ball records;
-      // A few records at the seeds, a cluster somewhere, and the rest spread out.
-      std::vector<std::size_t> keys(1 + next() % mass.size());
-      const auto cluster = next() % (gap + 1), spread = 1 + next() % (gap / 8 + 1);
-      for (auto &key : keys) {
-        const auto kind = next() % 8;
-        key = kind == 0 ? 0 : kind < 5 ? std::min(gap, cluster + next() % spread) : next() % (gap + 1);
-      }
-      keys.front() = 0; // A completed trace always contains a seed.
-      std::sort(keys.begin(), keys.end());
-      for (V v = 0; v < keys.size(); ++v) records.points.emplace_back(static_cast<Weight>(keys[v]), v);
-      const auto total = (4 + next() % 60) * volume(g.order), first = 4 * G * (next() % grid.N);
-      const auto radius = [&](std::size_t i) { return static_cast<Weight>(gap * i / S); };
-      const auto beta = [&](std::size_t i) {
-        std::size_t sum = 0;
-        for (auto [k, v] : records.points) if (k <= radius(i)) sum += mass[v];
-        return sum;
-      };
-      const auto interval = [&](Weight lo, Weight hi) {
-        Vertices vs;
-        for (auto [k, v] : records.points) if (lo < k && k <= hi) vs.push_back(v);
-        return vs;
-      };
-      // For a two-peel heavy ending, compare the three cursor passes
-      // against independent counts over closed balls. Include ties and
-      // identical adjacent radii. Translating the grid by D changes no gain.
-      {
-        const auto H = grid.N, t = beta(S), g = round % 2 ? 1 : G / 2;
-        const auto runs = G / (2 * g), w = static_cast<std::size_t>(radius(G));
-        const auto z = thin_cut(records, radius, w, t, Grid{G, 0, H, false, g});
-        std::size_t k = 0, j = 0, l = 0;
-        while (k < H && H * (beta(4 * G * (k + 1)) - beta(4 * G * k)) > t) ++k;
-        const auto a = 4 * G * k + G;
-        while (j < runs && H * runs * (beta(a + 4 * g * (j + 1)) - beta(a + 4 * g * j)) > t) ++j;
-        const auto b = a + 4 * g * j + g;
-        while (l < 2 * g && H * G * (beta(b + l + 1) - beta(b + l)) > t) ++l;
-        const auto r = radius(b + l);
-        if (k == H || j == runs || l == 2 * g ||
-            z.core != interval(-1, r) || z.pad != interval(-1, radius(b + l + 1)) ||
-            z.band != interval(r - radius(g), r + radius(g)) ||
-            z.outer != interval(r - radius(G), r + radius(G)))
-          throw std::runtime_error("thin cut disagrees with exhaustive search");
-        late_blocks += k != 0;
-        late_runs += j != 0;
-        late_skins += l != 0;
-      }
-      std::optional<Cut> actual;
-      try {
-        actual = middle_cut(records, radius, first, total, radius(G), grid);
-      } catch (const std::logic_error &) {
-      }
-      std::size_t i = first + G;
-      for (; i < first + 3 * G; ++i) {
-        const auto u = beta(i), allowance = u * (bits(total / u) - 1);
-        if (2 * band_unit * (beta(i + 1) - u) <= allowance &&
-            band_unit * (beta(i + inner) - beta(i - inner)) <= allowance * inner) break;
-      }
-      if (actual.has_value() != (i < first + 3 * G))
-        throw std::runtime_error("middle cut disagrees with exhaustive search");
-      if (!actual) continue;
-      const auto r = radius(i), w = radius(G), h = radius(inner);
-      if (actual->core != interval(-1, r) || actual->pad != interval(-1, radius(i + 1)) ||
-          actual->band != interval(r - h, r + h) || actual->outer != interval(r - w, r + w))
-        throw std::runtime_error("incorrect wide cut or peel endpoints");
-      checked += i > first + G;
-    }
-    if (!late_blocks || !late_runs || !late_skins)
-      throw std::runtime_error("thin-cut tests missed a rejection");
-    return checked;
-  }
-
-  void check_shared_heavy_for_testing() {
-    for (V i = 0; i < cost.size(); ++i) cost[i] = g.edges[i].weight;
-    prepare_deficits();
-    aligned_queue.emplace(mass.size() / 4);
-    const auto plan = shared_split(g.order, radius_divisor, 0);
-    // Two outward singletons, two inward singletons, then a zero-cost
-    // strongly connected remainder. Use compact vertices in reverse
-    // DFS finish order, which differs from their original numbers.
-    if (plan.padded.size() != 7 || plan.exact.size() != 7 || plan.order.size() != 13 ||
-        plan.exact[0] != Vertices{g.order[0]} || plan.exact[1] != Vertices{g.order[1]} ||
-        !plan.exact[2].empty() || !plan.exact[4].empty() ||
-        plan.exact[5] != Vertices{g.order[3]} || plan.exact[6] != Vertices{g.order[2]} ||
-        !plan.padded[3].half || plan.padded[3].center != g.order[4] ||
-        plan.exact[3].size() != g.order.size() - 4)
-      throw std::runtime_error("heavy ending discarded an earlier cut");
-    for (V i = 0; i < plan.order.size(); ++i)
-      if (plan.order[i].first != (i % 2 != 0) || plan.order[i].second != i / 2)
-        throw std::runtime_error("shared split interleaved the cuts incorrectly");
-  }
-
-  void check_multilevel_for_testing() {
-    for (V i = 0; i < cost.size(); ++i) cost[i] = g.edges[i].weight;
-    const auto d = 4 * g.order.size();
-    const auto labels = uses_batches() ? batch(g.order, d, 0) : deep(g.order, d, 0);
-    Vertices position(g.order.size());
-    for (V i = 0; i < position.size(); ++i) position[g.order[i]] = i;
-    for (const auto &edge : g.edges)
-      if (labels[position[edge.to]] > labels[position[edge.from]] + edge.weight)
-        throw std::runtime_error("multilevel reconstruction returned an infeasible potential");
-  }
-
-  void check_stages_for_testing(bool shorten_probe = false) {
-    for (V i = 0; i < cost.size(); ++i) cost[i] = g.edges[i].weight;
-    auto d = 4 * g.order.size();
-    auto labels = shorten_probe ? adaptive(g.order, d, 0, 1) : staged(g.order, d, 0);
-    Vertices position(g.order.size());
-    for (V i = 0; i < position.size(); ++i) position[g.order[i]] = i;
-    for (const auto &edge : g.edges)
-      if (labels[position[edge.to]] > labels[position[edge.from]] + edge.weight)
-        throw std::runtime_error("staged reconstruction returned an infeasible potential");
-  }
-
-  Labels merge_for_testing(const Vertices &vertices, const std::vector<Solved> &children, V bound = 0) {
-    for (V i = 0; i < cost.size(); ++i) cost[i] = g.edges[i].weight;
-    return merge(vertices, children, bound);
-  }
-
-  Labels trial_for_testing(const Vertices &vertices, V d) {
-    for (V i = 0; i < cost.size(); ++i) cost[i] = g.edges[i].weight;
-    return potential(vertices, d, 0);
-  }
-#endif
 
   // Compact vertices are numbered on discovery, and edges are grouped by
   // tail. Each non-source row therefore has an incoming discovery edge from

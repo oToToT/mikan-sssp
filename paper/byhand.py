@@ -3,7 +3,7 @@
 
 1. The block test (eq:block, eq:cut) on a mass profile, toy parameters.
 2. An aligned search against Dijkstra and all simple paths.
-3. The correction in verify_call_example_for_testing using coarse grids.
+3. The correction of the CallExample test (tests/batch_test.cpp) on coarse grids.
 Prints the numbers and checks the stated properties."""
 import heapq
 from math import floor, log2

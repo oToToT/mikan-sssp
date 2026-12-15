@@ -30,7 +30,7 @@ Aligned and exact use two grids. Local and the checked-in LLVM baseline
 use one merge per split. The last two columns retain their own early exits.
 On these inputs no aligned division was discarded and no wide cut was
 made. The largest outer merge took four rounds. The
-[test suite](../tests/mikan_test.cpp) uses smaller constants to exercise
+[tests of the splits](../tests/) use smaller constants to exercise
 branches that these measurements miss.
 
 ### The verified library

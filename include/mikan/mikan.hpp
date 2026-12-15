@@ -46,7 +46,8 @@ struct SolverStats {
   // peels, their largest number of rounds, and cuts whose nonempty inner peel
   // is smaller than the outer one.
   std::uint64_t batch_middle_merges = 0, batch_middle_rounds = 0, batch_nested_peels = 0;
-  // Test builds: merges whose bound on the cost of an ascent was checked.
+  // With the self checks of the tests on: merges whose bound on the cost of an
+  // ascent was checked.
   std::uint64_t deep_checked_merges = 0;
 };
 

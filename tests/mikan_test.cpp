@@ -7,15 +7,6 @@
 
 #include <gtest/gtest.h>
 
-namespace mikan::detail {
-void verify_integer_overlap_for_testing();
-void verify_cycle_reconstruction_for_testing();
-void verify_stages_for_testing();
-void verify_band_for_testing();
-void verify_deep_for_testing();
-void verify_residue_scaling_for_testing();
-}
-
 #include <limits>
 #include <random>
 #include <set>
@@ -516,11 +507,5 @@ TEST(DirectedGraph, IndexOrder) {
   index_order(3);
   index_order(std::numeric_limits<Vertex>::max());
 }
-// The checks inside the reference solver (MIKAN_TESTING in src/mikan.cpp).
-TEST(Internals, IntegerOverlap) { mikan::detail::verify_integer_overlap_for_testing(); }
-TEST(Internals, CycleReconstruction) { mikan::detail::verify_cycle_reconstruction_for_testing(); }
-TEST(Internals, Stages) { mikan::detail::verify_stages_for_testing(); }
-TEST(Internals, Band) { mikan::detail::verify_band_for_testing(); }
-TEST(Internals, Multilevel) { mikan::detail::verify_deep_for_testing(); }
-TEST(Internals, ResidueScaling) { mikan::detail::verify_residue_scaling_for_testing(); }
 } // namespace
+

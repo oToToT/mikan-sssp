@@ -198,7 +198,7 @@ stack on the deepest inputs of the class
 
 The C++ reference uses the separate grids at mass 256 and above, with
 $\tau=4$ for every graph that fits in the current implementation. Smaller
-calls are split by a division of depth one. The [tests](tests/mikan_test.cpp) exercise both ways
+calls are split by a division of depth one. The [tests](tests/batch_test.cpp) exercise both ways
 a batch can end and check the resulting distances and cycle decisions
 against Bellman–Ford. Coarser grids exercise positive peel widths.
 

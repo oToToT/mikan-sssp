@@ -76,11 +76,6 @@ else()
 endif()
 
 if(BUILD_TESTING)
-    if(MIKAN_VERIFIED)
-        target_compile_definitions(mikan_reference PRIVATE MIKAN_TESTING=1)
-    else()
-        target_compile_definitions(mikan PRIVATE MIKAN_TESTING=1)
-    endif()
     # GoogleTest from `nix build .#googletest -o tools/googletest`, compiled
     # here with the project's compiler, or else an installed package.
     set(MIKAN_GOOGLETEST_DIR "${CMAKE_CURRENT_SOURCE_DIR}/tools/googletest"
@@ -95,12 +90,13 @@ if(BUILD_TESTING)
     endif()
     include(GoogleTest)
 
-    # The main of every GoogleTest executable.
+    # The test main turns on the solver's self checks (Scaling::self_checks).
     add_library(mikan_test_main STATIC tests/test_main.cpp)
+    target_include_directories(mikan_test_main PUBLIC src)
     target_link_libraries(mikan_test_main PUBLIC mikan_reference GTest::gtest)
 
-    add_executable(mikan_test tests/mikan_test.cpp)
-    target_include_directories(mikan_test PRIVATE src)
+    add_executable(mikan_test tests/mikan_test.cpp tests/scaling_test.cpp
+        tests/staged_test.cpp tests/band_test.cpp tests/deep_test.cpp tests/batch_test.cpp)
     target_link_libraries(mikan_test PRIVATE mikan_test_main)
     mikan_enable_warnings(mikan_test)
     gtest_discover_tests(mikan_test DISCOVERY_TIMEOUT 60)
