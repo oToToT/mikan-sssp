@@ -2174,12 +2174,15 @@ potential~\cite{Duong26}. Note that
 $y\le\Phi(y,\Delta)\le\tfrac{143}{128}y$ in the range $\lg y\le L$,
 $\lg\Delta\le3L$ of the algorithm. We say that children \emph{conserve}
 $\Phi$ if their values of $\Phi$ sum to at most that of the parent.
-Two rules produce conserving children. Both will be applied to cuts
-measured against a reference mass. A light cut removes a \emph{core}
-$K^\circ$, a ball, from its set and gives the recursion the \emph{pad}
+Two rules produce conserving children, one for light cuts and one for
+a heavy cut. A light cut removes a \emph{core} $K^\circ$, a ball
+(\cref{sec:cuts}), from $S$ and gives the recursion the \emph{pad}
 $K\supseteq K^\circ$, the core together with a thin \emph{skin} around
-it (\cref{fig:tourball}; \cref{sec:cutprovides} gives the exact sets).
-We write $y=\vol(K)$ and $y^\circ=\vol(K^\circ)$.
+it. What is left of $S$ once all cores are removed, the
+\emph{remainder} (the rest of \cref{fig:tourball}), is a child as well
+(\cref{sec:cutprovides} gives the exact sets). We write $y=\vol(K)$
+and $y^\circ=\vol(K^\circ)$, and measure deficits against the mass $\mu$
+of $S$.
 
 \begin{lemma}[Conservation]
 \label[lemma]{lem:phi}
