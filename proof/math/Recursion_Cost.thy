@@ -164,8 +164,8 @@ proof (cases "g = 0")
 qed (simp add: Phi_def)
 
 text \<open>
-  Section 3, light cover, for one pad with core volume \<open>c\<close> and pad volume \<open>p\<close> inside a
-  call of volume \<open>x\<close>.
+  Light cuts, part 1 of Lemma 4.11 (Conservation) in Section 4.5 of the paper, for one pad
+  with core volume \<open>c\<close> and pad volume \<open>p\<close> inside a call of volume \<open>x\<close>.
 \<close>
 
 lemma light_pad_arith:
@@ -255,7 +255,8 @@ proof -
     by (simp add: A_def)
 qed
 
-text \<open>Section 3, heavy cover: the three pieces \<open>G\<^sub>0\<close>, \<open>G\<^sub>1\<close> and \<open>G\<^sub>2\<close>.\<close>
+text \<open>A heavy cut, part 2 of Lemma 4.11 (Conservation) in Section 4.5 of the paper: the
+  three pieces \<open>G\<^sub>0\<close>, \<open>G\<^sub>1\<close> and \<open>G\<^sub>2\<close>, the middle one with halved parameter.\<close>
 
 lemma heavy_arith:
   fixes L x d g0 g1 g2 e0 e1 e2 :: real
