@@ -4591,7 +4591,7 @@ positive parts of the costs.
 \end{lemma}
 \begin{proof}
 For a small call there are no wide cuts, and the claims are those of
-\cref{lem:division} for its division of depth one: the leaves conserve
+\cref{lem:division,sec:small} for its division of depth one: the leaves conserve
 $\Phi(M,\Delta)$, each has at most half the mass of $S$ or is a middle
 piece with the halved parameter, a middle piece has weak diameter at
 most $8D\le\lfloor\Delta/2\rfloor$, and the other leaves keep $\Delta$
@@ -4615,12 +4615,14 @@ the pieces with the halved parameter have small weak diameter by
 \begin{theorem}[The plans of Mikan are sound]
 \label{thm:sound}
 On restricted costs under the call invariant, every merge of a plan of
-\cref{sec:call} returns a feasible potential within its limit.
+\cref{sec:call}, given feasible potentials on its pieces, returns a
+feasible potential within its limit. With \cref{lem:children}, these
+plans are sound.
 \end{theorem}
 \begin{proof}
 The plan of a small call is the division chain of its division of
 depth one, which returns a feasible potential by \cref{lem:divchain}. The plan
-of a larger call consists of the division chain or, after a heavy
+of a call of mass at least $2^{2\tau}$ consists of the division chain or, after a heavy
 ending, the three merges of the ending, followed by the wide chain. These
 return feasible potentials by \cref{lem:divchain}, by \cref{lem:endcost}
 and by \cref{lem:widechain}, where the wide chain takes the prices on
@@ -4643,18 +4645,19 @@ after \cref{thm:never}.
 \end{proof}
 
 The proof uses the labels of a search through the four properties of
-\cref{sec:cuts}, and through these only. Exact labels have them as
-well, with a stretch of one in place of two, which halves the diameter
+\cref{sec:cuts}, and through these only. Exact labels have them
+too, with a stretch of one in place of two, which halves the diameter
 bounds of \cref{lem:division}(5) and \cref{lem:middle}. So the theorem
-holds as well when some or all searches use exact labels.
+also holds when some or all searches use exact labels.
 
 \subsection{Running time}
 \label{sec:cost}
 
 By \cref{cor:tree} the running time of a correction is $O(VL)$ times
 the cost per credit: the work of a call, outside its recursive calls,
-divided by the credit $\Psi$ of its children. \Cref{tab:bill} lists
-the lines of this number, with the lemma that proves each.
+divided by the credit $\Psi$ of its children. \Cref{tab:bill} splits
+this cost per credit, the \emph{bill} of the call, into lines, with the
+lemma that proves each.
 
 Fix a splitting call $(S,\Delta)$ of mass $M\ge2^{2\tau}$. Write
 $\Psi=\Psi_{\swide}+\Psi_{\sres}$ for the credit of its children relative
@@ -4686,7 +4689,8 @@ Wide chain, three merges & $O(\Nwide)$ & \cref{lem:widecost,lem:lightwide}\\
 \end{tabular}
 \caption{The bill of a call of mass at least $2^{2\tau}$, in units of the
 credit $\Psi$ of its children, with constant factors omitted. The first
-two lines are searches and the others are merges. Every line is
+two lines are searches, the next four are merges, and the last is their
+sum. Every line is
 $O(\tau)$.}
 \label{tab:bill}
 \end{table}
@@ -4749,8 +4753,8 @@ Its spendable potential is at most
 $F(M_0,4M_0)=O(M_0(1+\lg M_0))=O(M_0\tau)$ when $M_0>0$.
 The telescoping argument of \cref{cor:tree} bounds the credits of
 the subtree by $O(M_0\tau)$ and the mass of its leaves by $O(M_0)$.
-This gives the claim. Noting that a piece is empty takes constant
-time, paid for when writing the cut.
+Dropping an empty piece takes constant time, paid for when the cut is
+written. This gives the claim.
 \end{proof}
 
 \begin{theorem}[Mikan]
@@ -4777,7 +4781,7 @@ $\Phi$. By \cref{lem:bill} a splitting call spends $O(\tau)$ per
 unit of credit of its children, including small children, and a
 call that returns from its trial passes spends $O(1)$ per unit of
 mass. By the telescoping of \cref{cor:tree} the credits sum to
-$O(VL)$, so the large calls cost $O(VL\tau)$ in all.
+$O(VL)$, so the calls of mass at least $2^{2\tau}$ cost $O(VL\tau)$ in all.
 
 The first small calls, including the root if small, form an antichain.
 Their masses sum to at most $\Phi(V,4n')\le\tfrac{143}{128}V$.
@@ -4786,8 +4790,8 @@ This proves the correction bound $O(VL^{3/2}/\sqrt b)$.
 
 If $m=0$ the answer is written in $O(n)$ time. Otherwise
 $V\le3m'+1=O(m)$ and $\bits(V)=O(\log n)$ since the reduced graph has
-at most $n^2$ edges. Hence $L=O(\log n)$. The function
-$x^{3/2}/\sqrt{\lg x}$ increases for $x\ge2$, so even when the
+at most $n^2$ edges. Hence $L=O(\log n)$. Since
+$L^{3/2}/\sqrt{\lg L}$ increases with $L$ for $L\ge2$, even when the
 reachable part is small we have
 $L^{3/2}/\sqrt b=O(\MikanRate)$. There are
 $O(\log(nW))$ corrections. Compaction and the adjacency lists take
@@ -4829,8 +4833,9 @@ time bound $O(n+m\log^{3/2} n\,\log(nW))$.
 \end{corollary}
 \begin{proof}
 Take $\tau$ to be the largest power of two with $16b^2\tau^2\le L$.
-We still have $\tau\ge\gdiv$, since $4b\le 2^{2b}$. Thus the seed
-bound $\gout\le 2^{\tau+1}$ still holds. The two search terms in
+We still have $\tau\ge\gdiv$, since $4b\le 2^{2b}$. Thus the bound
+$\gout\le 2^{\tau+1}$ of \eqref{eq:relations}, which the seed sets of
+the wide searches need (\cref{sec:wide}), still holds. The two search terms in
 \cref{tab:bill} become $O(b(\tau+\gdiv))$ and $O(b)$ by
 \cref{lem:queue}. Both are $O(\sqrt L)$, as are $L/(b\tau)$ and
 $\Nwide\le97\sqrt L$. For a small split $b(1+\gdiv)=O(L/b)$, so
@@ -4845,17 +4850,18 @@ properties of \cref{sec:cuts}, and the rest of the proof of
 We give two ways to turn the report into a simple cycle of original
 edges. The C++ solver reads the labels of the first failed call. This
 takes linear extra time and can also give a path from the source. The
-verified LLVM solver uses only the interface of a correction. Its
-second pass finds a cycle of \emph{minimum mean}, without knowing which
-call failed. Both procedures start from the reduced graph. A retained
+verified LLVM solver uses only the interface of a correction: after a
+report it runs a second pass, the procedure of \cref{thm:cycle}, which
+finds a cycle of \emph{minimum mean} without knowing which call failed. Both procedures start from the reduced graph. A retained
 edge has a representative in the input, and replacing parallel edges
 by the cheapest one preserves reachability and can only lower the
 weight of a walk of a given length.
 
 \paragraph{Reading the failed call.}
-The idea of closing a long path by the diameter invariant is also used
+The idea of closing a long path by the weak-diameter alternative of the call
+invariant is also used
 by Duong~\cite[Section~5]{Duong26}. Here the path need not be the one
-that produced a label. This lets us reconstruct it without recording
+that produced a label. This lets us reconstruct a cycle without recording
 the history of the recursion or the copy graph.
 
 \begin{lemma}[Witness from a failed call]
@@ -4865,20 +4871,20 @@ from the source and a simple negative cycle starting at its endpoint
 in $O(n'+m')$ extra time.
 \end{lemma}
 \begin{proof}
-Write $U$ for the current domain, either the call itself or the domain
-of one of its merges. Use the labels after the failing pass, projection
-or sweep, completing the projection to all vertices before tracing.
+Write $U$ for the current domain, either the region $S$ of the call or
+the domain of one of its merges. Use the labels after the failing pass,
+closure or sweep, completing the closure to all vertices before tracing.
 Start at a vertex that crossed the floor, or, if the limit ran out, at
 a vertex that decreased in the last pass or sweep. From a vertex $v$
-with a negative label, scan its incoming row for any edge in $G[U]$
+with a negative label, scan its list of incoming edges for any edge in $G[U]$
 with
 \[
                    \ell(u)+c(u,v)\le\ell(v).
 \]
 Such an edge exists. Consider the last decrease of $v$. For a relaxation
 this follows because the tail label could only decrease afterwards. In
-a projection, take the last edge on a copy walk giving the improved
-label. Its prefix gives a candidate at $u$ in the same projection, and
+a closure, take the last edge on a copy walk giving the improved
+label. Its prefix gives a candidate at $u$ in the same closure, and
 the offsets cancel. A walk with no edges cannot improve the initial
 key of a copy.
 
@@ -4917,10 +4923,11 @@ for the cycle found directly by repetition. The proof of
 One can therefore test each erased cycle simply by adding its original
 weights.
 
-Each predecessor row is scanned at most once. The bucket search uses
+Each list of incoming edges is scanned at most once. The bucket search uses
 at most $n'$ buckets and the stack processes two simple paths or one
-simple cycle. Finally run breadth-first search from the source to the
-first vertex of the cycle, rotate the cycle to start there and restore
+simple cycle. Finally run breadth-first search from the source until it
+reaches a vertex of the cycle, rotate the cycle to start at that vertex
+and restore
 the stored input edge indices. All these operations take linear time.
 \end{proof}
 
