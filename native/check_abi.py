@@ -15,10 +15,10 @@ if not match:
 
 result, args = (re.sub(r"\s+", "", ty) for ty in match.groups())
 if result not in (
-    "{{i512,{i1*,i512*}},{i512,{i512,{i512,i512}}*}}",
-    "{{i512,{ptr,ptr}},{i512,ptr}}",
+    "{{i256,{i1*,i256*}},{i256,{i256,{i256,i256}}*}}",
+    "{{i256,{ptr,ptr}},{i256,ptr}}",
 ) or args not in (
-    "{i512,{i512,{i512,{i512,{i512,i512}}*}}}",
-    "{i512,{i512,{i512,ptr}}}",
+    "{i256,{i256,{i256,{i256,{i256,i256}}*}}}",
+    "{i256,{i256,{i256,ptr}}}",
 ):
     raise SystemExit(f"Unexpected extracted ABI: {entry}")

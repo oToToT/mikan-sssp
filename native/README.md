@@ -1,7 +1,7 @@
 # The verified native library
 
 [`generated/mikan_witness.ll`](generated/mikan_witness.ll) is the LLVM text
-of [`wcycle_entry_impl`](../proof/cycle/Cycle_Entry.thy) at 512-bit words,
+of [`wcycle_entry_impl`](../proof/cycle/Cycle_Entry.thy) at 256-bit words,
 exported by Isabelle. The theorem `mikan_library` in
 [Mikan_Theorems](../proof/main/Mikan_Theorems.thy) states its answer and
 its instruction count for every input with
@@ -9,7 +9,10 @@ its instruction count for every input with
 $$n + m + s + 8 + Y < 2^{32},$$
 
 where $Y$ is the largest endpoint or absolute weight. Inside this class every
-shortest distance lies strictly between $-2^{62}$ and $2^{62}$.
+shortest distance lies strictly between $-2^{62}$ and $2^{62}$. The program
+first runs a FIFO label-correcting scan with a budget of $4m$ edge
+examinations. When its queue empties, its labels are the answer
+(`scan_certificate`); otherwise the full search runs.
 
 [`mikan.h`](mikan.h) is the C interface:
 

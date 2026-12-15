@@ -1,13 +1,13 @@
-; Unverified adapter between 64-bit C values and the exported 512-bit solver.
+; Unverified adapter between 64-bit C values and the exported 256-bit solver.
 ; The solver takes one aggregate argument and returns one aggregate, which C
 ; cannot pass portably. Everything here is plain data movement and checked
 ; narrowing; the checks of the input class are in mikan_lib.c.
 declare ptr @calloc(i64, i64)
 declare void @free(ptr)
 declare void @isabelle_llvm_free(ptr)
-%arc = type { i512, { i512, i512 } }
-%result = type { { i512, { ptr, ptr } }, { i512, ptr } }
-declare %result @mikan_witness({ i512, { i512, { i512, ptr } } })
+%arc = type { i256, { i256, i256 } }
+%result = type { { i256, { ptr, ptr } }, { i256, ptr } }
+declare %result @mikan_witness({ i256, { i256, { i256, ptr } } })
 
 ; Returns 0 on success, 2 if the arcs cannot be widened for lack of memory and
 ; 3 if the tag or the cycle length is out of range.
@@ -36,35 +36,35 @@ widen:
   %u = extractvalue { i64, i64, i64 } %row, 0
   %v = extractvalue { i64, i64, i64 } %row, 1
   %w = extractvalue { i64, i64, i64 } %row, 2
-  %a = zext i64 %u to i512
-  %b = zext i64 %v to i512
-  %c = sext i64 %w to i512
-  %abc0 = insertvalue %arc undef, i512 %a, 0
-  %abc1 = insertvalue %arc %abc0, i512 %b, 1, 0
-  %abc2 = insertvalue %arc %abc1, i512 %c, 1, 1
+  %a = zext i64 %u to i256
+  %b = zext i64 %v to i256
+  %c = sext i64 %w to i256
+  %abc0 = insertvalue %arc undef, i256 %a, 0
+  %abc1 = insertvalue %arc %abc0, i256 %b, 1, 0
+  %abc2 = insertvalue %arc %abc1, i256 %c, 1, 1
   %dst = getelementptr %arc, ptr %mem, i64 %i
   store %arc %abc2, ptr %dst
   %next = add i64 %i, 1
   br label %loop
 solve:
-  %nw = zext i64 %n to i512
-  %mw = zext i64 %m to i512
-  %sw = zext i64 %src to i512
-  %a0 = insertvalue { i512, { i512, { i512, ptr } } } undef, i512 %nw, 0
-  %a1 = insertvalue { i512, { i512, { i512, ptr } } } %a0, i512 %mw, 1, 0
-  %a2 = insertvalue { i512, { i512, { i512, ptr } } } %a1, i512 %sw, 1, 1, 0
-  %a3 = insertvalue { i512, { i512, { i512, ptr } } } %a2, ptr %mem, 1, 1, 1
-  %out = call %result @mikan_witness({ i512, { i512, { i512, ptr } } } %a3)
+  %nw = zext i64 %n to i256
+  %mw = zext i64 %m to i256
+  %sw = zext i64 %src to i256
+  %a0 = insertvalue { i256, { i256, { i256, ptr } } } undef, i256 %nw, 0
+  %a1 = insertvalue { i256, { i256, { i256, ptr } } } %a0, i256 %mw, 1, 0
+  %a2 = insertvalue { i256, { i256, { i256, ptr } } } %a1, i256 %sw, 1, 1, 0
+  %a3 = insertvalue { i256, { i256, { i256, ptr } } } %a2, ptr %mem, 1, 1, 1
+  %out = call %result @mikan_witness({ i256, { i256, { i256, ptr } } } %a3)
   call void @free(ptr %mem)
   %r = extractvalue %result %out, 0
   %kw = extractvalue %result %out, 1, 0
   %zs = extractvalue %result %out, 1, 1
-  %tagw = extractvalue { i512, { ptr, ptr } } %r, 0
-  %bits = extractvalue { i512, { ptr, ptr } } %r, 1, 0
-  %dist = extractvalue { i512, { ptr, ptr } } %r, 1, 1
-  %ktest = icmp ule i512 %kw, %nw
-  %mtest = icmp ule i512 %kw, %mw
-  %ttest = icmp ule i512 %tagw, 3
+  %tagw = extractvalue { i256, { ptr, ptr } } %r, 0
+  %bits = extractvalue { i256, { ptr, ptr } } %r, 1, 0
+  %dist = extractvalue { i256, { ptr, ptr } } %r, 1, 1
+  %ktest = icmp ule i256 %kw, %nw
+  %mtest = icmp ule i256 %kw, %mw
+  %ttest = icmp ule i256 %tagw, 3
   %fits_n_m = and i1 %ktest, %mtest
   %valid = and i1 %fits_n_m, %ttest
   br i1 %valid, label %unpack, label %unexpected
@@ -72,8 +72,8 @@ unexpected:
   call void @mikan_free_result(ptr %bits, ptr %dist, ptr %zs)
   ret i32 3
 unpack:
-  %k = trunc i512 %kw to i64
-  %tag64 = trunc i512 %tagw to i64
+  %k = trunc i256 %kw to i64
+  %tag64 = trunc i256 %tagw to i64
   store i64 %k, ptr %length
   store ptr %zs, ptr %cycle
   store i64 %tag64, ptr %tag
@@ -91,11 +91,11 @@ define i32 @mikan_get_mark(ptr %marks, i64 %i) {
 
 ; Stores label i as a 64-bit integer. Returns 1 if that loses nothing.
 define i32 @mikan_get_label(ptr %labels, i64 %i, ptr %dst) {
-  %p = getelementptr i512, ptr %labels, i64 %i
-  %v = load i512, ptr %p
-  %t = trunc i512 %v to i64
-  %back = sext i64 %t to i512
-  %fits = icmp eq i512 %back, %v
+  %p = getelementptr i256, ptr %labels, i64 %i
+  %v = load i256, ptr %p
+  %t = trunc i256 %v to i64
+  %back = sext i64 %t to i256
+  %fits = icmp eq i256 %back, %v
   store i64 %t, ptr %dst
   %r = zext i1 %fits to i32
   ret i32 %r
@@ -108,15 +108,15 @@ define i32 @mikan_get_cycle_arc(ptr %cycle, i64 %i, ptr %dst) {
   %a = extractvalue %arc %row, 0
   %b = extractvalue %arc %row, 1, 0
   %c = extractvalue %arc %row, 1, 1
-  %u = trunc i512 %a to i64
-  %v = trunc i512 %b to i64
-  %w = trunc i512 %c to i64
-  %ua = zext i64 %u to i512
-  %vb = zext i64 %v to i512
-  %wc = sext i64 %w to i512
-  %ufit = icmp eq i512 %ua, %a
-  %vfit = icmp eq i512 %vb, %b
-  %wfit = icmp eq i512 %wc, %c
+  %u = trunc i256 %a to i64
+  %v = trunc i256 %b to i64
+  %w = trunc i256 %c to i64
+  %ua = zext i64 %u to i256
+  %vb = zext i64 %v to i256
+  %wc = sext i64 %w to i256
+  %ufit = icmp eq i256 %ua, %a
+  %vfit = icmp eq i256 %vb, %b
+  %wfit = icmp eq i256 %wc, %c
   %verts = and i1 %ufit, %vfit
   %fits = and i1 %verts, %wfit
   %r0 = insertvalue { i64, i64, i64 } undef, i64 %u, 0

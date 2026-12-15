@@ -1,6 +1,6 @@
 /* Single-source shortest paths with negative weights, from the verified solver.
  *
- * mikan_solve runs the LLVM program that Isabelle exports at 512-bit words
+ * mikan_solve runs the LLVM program that Isabelle exports at 256-bit words
  * (native/generated/mikan_witness.ll). The theorem mikan_library in
  * proof/main/Mikan_Theorems.thy states its answer and its instruction count for
  * every input of the class input32:
@@ -9,7 +9,7 @@
  *
  * Inside the class every shortest distance lies strictly between -2^62 and 2^62,
  * so 64-bit results lose nothing. This header, mikan_lib.c and mikan_abi.ll are
- * unverified glue: they check the class, widen the arcs to 512 bits and narrow
+ * unverified glue: they check the class, widen the arcs to 256 bits and narrow
  * the answer, checking every narrowing. An allocation failure inside the solver
  * aborts the process (native/mikan_runtime.c).
  */

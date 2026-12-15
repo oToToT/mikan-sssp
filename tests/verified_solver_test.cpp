@@ -1,6 +1,6 @@
 // Differential test of the public solver, the LLVM program exported from the
 // proof, against Bellman-Ford and the C++ reference. The theorem mikan_library
-// covers the program; this checks the glue: the 512-bit adapter, the C interface
+// covers the program; this checks the glue: the 256-bit adapter, the C interface
 // of native/mikan.h, the frees, the class check and the mapping to exceptions.
 #include <cstdint>
 #include <cstdio>
