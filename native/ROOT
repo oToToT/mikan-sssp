@@ -1,5 +1,5 @@
 chapter Mikan
 
 session Mikan_Native = Mikan_LLVM_Run +
-  description "Optional LLVM text export for the 1024-bit instance."
+  description "Optional LLVM text export for the 512-bit instance."
   theories Mikan_Export

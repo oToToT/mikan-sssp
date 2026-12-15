@@ -18,8 +18,9 @@ target_compile_features(mikan PUBLIC cxx_std_17)
 set_target_properties(mikan PROPERTIES CXX_EXTENSIONS OFF)
 mikan_enable_warnings(mikan)
 
-# Checked-in baseline LLVM IR (see proof/README.md for provenance).
-# Only Clang compiles LLVM IR, so other compilers skip it by default.
+# The LLVM program exported from the proof (native/README.md), checked in so
+# that building it needs no Isabelle. Only Clang compiles LLVM IR, so other
+# compilers skip it by default.
 set(mikan_verified_default OFF)
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     set(mikan_verified_default ON)
@@ -33,34 +34,27 @@ if(MIKAN_VERIFIED)
     # neither.
     execute_process(COMMAND "${CMAKE_CXX_COMPILER}" -print-target-triple
                     OUTPUT_VARIABLE mikan_host_triple OUTPUT_STRIP_TRAILING_WHITESPACE)
-    function(mikan_compile_ir out)
-        set(objects)
-        foreach(module IN LISTS ARGN)
-            set(ir "${CMAKE_CURRENT_SOURCE_DIR}/proof/generated/${module}.ll")
-            set(object "${CMAKE_CURRENT_BINARY_DIR}/verified/${module}.o")
-            add_custom_command(
-                OUTPUT "${object}"
-                COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/verified"
-                COMMAND "${CMAKE_CXX_COMPILER}" -x ir -c -O2 -fPIC --target=${mikan_host_triple}
-                        -Wno-override-module "${ir}" -o "${object}"
-                DEPENDS "${ir}"
-                COMMENT "Compiling verified LLVM IR ${module}.ll"
-                VERBATIM)
-            list(APPEND objects "${object}")
-        endforeach()
-        set_source_files_properties(${objects} PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
-        set(${out} ${objects} PARENT_SCOPE)
-    endfunction()
+    set(mikan_native "${CMAKE_CURRENT_SOURCE_DIR}/native")
+    set(mikan_ir_objects)
+    foreach(module generated/mikan_witness mikan_abi)
+        get_filename_component(name "${module}" NAME)
+        set(object "${CMAKE_CURRENT_BINARY_DIR}/verified/${name}.o")
+        add_custom_command(
+            OUTPUT "${object}"
+            COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/verified"
+            COMMAND "${CMAKE_CXX_COMPILER}" -x ir -c -O2 -fPIC --target=${mikan_host_triple}
+                    -Wno-override-module "${mikan_native}/${module}.ll" -o "${object}"
+            DEPENDS "${mikan_native}/${module}.ll"
+            COMMENT "Compiling LLVM IR ${module}.ll"
+            VERBATIM)
+        list(APPEND mikan_ir_objects "${object}")
+    endforeach()
+    set_source_files_properties(${mikan_ir_objects} PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
 
-    # The calloc/free/abort wrappers that generated code calls.
-    add_library(mikan_llvm_runtime STATIC
-        "${CMAKE_CURRENT_SOURCE_DIR}/proof/third_party/isabelle_llvm_time/src/lib_isabelle_llvm.c")
-
-    # src/verified.cpp passes arrays to the baseline solver and copies the results.
-    mikan_compile_ir(mikan_entry_objects mikan_entry)
-    add_library(mikan_verified STATIC ${mikan_entry_objects})
-    set_target_properties(mikan_verified PROPERTIES LINKER_LANGUAGE CXX)
-    target_link_libraries(mikan_verified PUBLIC mikan_llvm_runtime)
+    # The solver with its C interface native/mikan.h.
+    add_library(mikan_verified STATIC ${mikan_ir_objects}
+        "${mikan_native}/mikan_lib.c" "${mikan_native}/mikan_runtime.c")
+    target_include_directories(mikan_verified PUBLIC "${mikan_native}")
     target_sources(mikan PRIVATE src/verified.cpp)
     target_link_libraries(mikan PUBLIC mikan_verified)
 
@@ -69,10 +63,6 @@ if(MIKAN_VERIFIED)
     target_compile_definitions(mikan_reference PRIVATE MIKAN_USE_VERIFIED=1)
     target_link_libraries(mikan_reference PUBLIC mikan)
     mikan_enable_warnings(mikan_reference)
-
-    add_library(mikan_checked src/checked.cpp)
-    target_link_libraries(mikan_checked PUBLIC mikan_reference)
-    mikan_enable_warnings(mikan_checked)
 else()
     # Without Clang the public functions run the hand-written C++ solver.
     target_sources(mikan PRIVATE src/mikan.cpp)
@@ -92,20 +82,6 @@ if(BUILD_TESTING)
     add_test(NAME mikan_test COMMAND mikan_test)
 
     if(MIKAN_VERIFIED)
-        # The kernels of the solver, exported on their own, with their C headers.
-        mikan_compile_ir(mikan_kernel_objects mikan_bits mikan_scan mikan_dijkstra mikan_ball mikan_light_trial
-            mikan_heavy_shell mikan_merge_cursor mikan_rows mikan_region_scan mikan_dense_probe mikan_sparse_index
-            mikan_bucket_closure)
-        add_library(mikan_kernels STATIC ${mikan_kernel_objects})
-        set_target_properties(mikan_kernels PROPERTIES LINKER_LANGUAGE CXX)
-        target_link_libraries(mikan_kernels PUBLIC mikan_llvm_runtime)
-        target_include_directories(mikan_kernels PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/proof/generated")
-
-        # The benchmarks behind the tables of the paper and docs/performance.md.
-        add_executable(benchmark_verified_solver EXCLUDE_FROM_ALL tests/benchmark_verified_solver.cpp)
-        target_link_libraries(benchmark_verified_solver PRIVATE mikan_checked)
-        mikan_enable_warnings(benchmark_verified_solver)
-
         # Against Bellman-Ford and its variants. MIKAN_DUONG_DIR adds a direct
         # implementation of arXiv:2609.05590 as another column.
         add_executable(benchmark_practical EXCLUDE_FROM_ALL tests/benchmark_practical.cpp)
@@ -138,20 +114,8 @@ if(BUILD_TESTING)
         target_compile_features(benchmark_staged_queue PRIVATE cxx_std_17)
         mikan_enable_warnings(benchmark_staged_queue)
 
-        add_executable(benchmark_staged_merge EXCLUDE_FROM_ALL tests/benchmark_staged_merge.cpp)
-        target_link_libraries(benchmark_staged_merge PRIVATE mikan_kernels)
-        target_compile_features(benchmark_staged_merge PRIVATE cxx_std_17)
-        mikan_enable_warnings(benchmark_staged_merge)
-
-        add_executable(verified_test tests/verified_test.cpp)
-        target_include_directories(verified_test PRIVATE include)
-        target_link_libraries(verified_test PRIVATE mikan_kernels)
-        target_compile_features(verified_test PRIVATE cxx_std_17)
-        mikan_enable_warnings(verified_test)
-        add_test(NAME verified_test COMMAND verified_test)
-
         add_executable(verified_solver_test tests/verified_solver_test.cpp)
-        target_link_libraries(verified_solver_test PRIVATE mikan_checked)
+        target_link_libraries(verified_solver_test PRIVATE mikan_reference)
         mikan_enable_warnings(verified_solver_test)
         add_test(NAME verified_solver_test COMMAND verified_solver_test)
     endif()

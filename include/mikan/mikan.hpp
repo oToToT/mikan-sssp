@@ -52,7 +52,9 @@ struct SolverStats {
 
 // Original edge IDs in traversal order. On a negative answer from either
 // reference solver, path leads from the source to the start of cycle.
-// Both are simple and meet only there. The path may be empty.
+// Both are simple and meet only there. The path may be empty. The verified
+// solver leaves path empty and returns a cycle of minimum mean among the
+// cycles reachable from the source.
 struct NegativeCycleWitness {
   std::vector<EdgeId> path;
   std::vector<EdgeId> cycle;
@@ -71,21 +73,20 @@ struct SparseSolverResult {
 };
 
 // Both entry points return empty labels for a source-reachable negative cycle.
-// They throw std::out_of_range for an invalid source and std::overflow_error
-// when a finite shortest distance is outside the signed 64-bit range.
+// They throw std::out_of_range for an invalid source.
 //
-// Built with Clang (CMake option MIKAN_VERIFIED), they run the checked-in
-// Isabelle-generated baseline solver, with one merge per split. Its proof
-// sources are identified in proof/README.md.
-// Graphs with 2^50 or more edges and dense answers with 2^63 or more vertices
-// raise std::length_error. The statistics record only the sizes and the
-// baseline leaves both witness lists empty.
-// Without MIKAN_VERIFIED both entry points run mikan::reference.
+// Built with Clang (CMake option MIKAN_VERIFIED), they run the LLVM program
+// that Isabelle exports (native/mikan.h, theorem mikan_library in
+// proof/main/Mikan_Theorems.thy). They accept the inputs with
+// n + m + source + 8 + (largest endpoint or |weight|) < 2^32 and raise
+// std::length_error for the others. The statistics record only the sizes.
+// Without MIKAN_VERIFIED both entry points run mikan::reference, which throws
+// std::overflow_error when a finite shortest distance is outside the signed
+// 64-bit range.
 [[nodiscard]] SolverResult
 shortest_paths(const DirectedGraph &graph, Vertex source);
 
-// Returns only source-reachable labels, sorted by vertex ID. Storage is
-// independent of the declared vertex count.
+// Returns only source-reachable labels, sorted by vertex ID.
 [[nodiscard]] SparseSolverResult
 shortest_paths_sparse(const DirectedGraph &graph, Vertex source);
 

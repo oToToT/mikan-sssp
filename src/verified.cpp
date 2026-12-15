@@ -1,125 +1,97 @@
-#include "verified_order.hpp"
+#include "mikan/mikan.hpp"
 
-#include <cstddef>
-#include <cstdint>
-#include <cstdlib>
+#include "mikan.h"
+
+#include <new>
 #include <stdexcept>
+#include <vector>
 
-// The baseline entry points in proof/generated/mikan_entry.ll check their
-// input themselves. This file only passes the edge array and copies the
-// result into the C++ types. The layouts follow the LLVM types of the exported
-// functions on the 64-bit host ABI.
-extern "C" {
-// { i64 status, { i64 count, { i64* vertices, i64* distances } } }
-struct mikan_sparse_result {
-  std::int64_t status;
-  std::int64_t count;
-  std::uint64_t *vertices;
-  std::int64_t *distances;
-};
-void mikan_sparse(const mikan::Edge *edges, std::int64_t m, std::uint64_t n, std::uint64_t source,
-                  mikan_sparse_result *out);
-
-// { i64 status, { i64* labels, i1* reached } }
-struct mikan_dense_result {
-  std::int64_t status;
-  std::int64_t *labels;
-  bool *reached;
-};
-void mikan_dense(const mikan::Edge *edges, std::int64_t m, std::uint64_t n, std::uint64_t source,
-                 mikan_dense_result *out);
-void mikan_replay_dense(const mikan::Edge*, const std::uint64_t*, std::uint64_t m, std::int64_t k,
-                        std::int64_t t, mikan::Edge* scratch, std::uint64_t n, std::uint64_t source,
-                        mikan_dense_result* out);
-void mikan_replay_sparse(const mikan::Edge*, const std::uint64_t*, std::uint64_t m, std::int64_t k,
-                         std::int64_t t, mikan::Edge* scratch, std::uint64_t n, std::uint64_t source,
-                         mikan_sparse_result* out);
-}
-
-static_assert(sizeof(mikan::Edge) == 24 && offsetof(mikan::Edge, to) == 8 &&
-              offsetof(mikan::Edge, weight) == 16);
-static_assert(sizeof(mikan_sparse_result) == 32 && sizeof(mikan_dense_result) == 24);
-static_assert(sizeof(bool) == 1 && sizeof(std::size_t) == 8);
+// The public entry points run native/generated/mikan_witness.ll through the C
+// interface of native/mikan.h. This file only converts types; it is not verified.
 
 namespace mikan {
 namespace {
 
-// Status 0 distances, 1 negative cycle; the others are reported as exceptions.
-void raise(std::int64_t status) {
-  switch (status) {
-  case 2: throw std::overflow_error("a shortest distance is outside the signed 64-bit range");
-  case 3: throw std::out_of_range("source vertex is outside the graph");
-  case 4: throw std::invalid_argument("an edge endpoint is outside the graph");
-  case 5: throw std::length_error("too many edges for the verified solver");
-  case 6: throw std::length_error("too many vertices for one label per vertex");
-  default: break;
+struct Answer {
+  mikan_result result{};
+  mikan_status status;
+  ~Answer() { mikan_result_free(&result); }
+};
+
+// Runs the solver and reports the answers outside the contract as exceptions.
+void solve(const DirectedGraph &graph, Vertex source, Answer &answer) {
+  if (source >= graph.vertex_count()) throw std::out_of_range("source vertex is outside the graph");
+  const auto &edges = graph.edges();
+  std::vector<mikan_arc> arcs;
+  arcs.reserve(edges.size());
+  for (const auto &e : edges) arcs.push_back({e.from, e.to, e.weight});
+  answer.status = mikan_solve(graph.vertex_count(), arcs.size(), source, arcs.data(), &answer.result);
+  switch (answer.status) {
+  case MIKAN_DISTANCES:
+  case MIKAN_NEGATIVE_CYCLE: return;
+  case MIKAN_INVALID: throw std::invalid_argument("an endpoint or the source is outside the graph");
+  case MIKAN_TOO_LARGE:
+    throw std::length_error("outside the verified input class: n + m + source + 8 + the largest "
+                            "endpoint or |weight| must be below 2^32");
+  case MIKAN_NO_MEMORY: throw std::bad_alloc();
+  default: throw std::logic_error("the verified solver broke its contract");
   }
 }
 
-// The generated replay call receives the immutable input and an independently
-// sized scratch buffer. The IDs may contain any unsigned 64-bit values.
-template<class Output, class Plain, class Replay>
-void run_entry(const DirectedGraph& graph, Vertex source, const std::vector<std::uint64_t>& ids,
-               Output* out, Plain plain, Replay replay) {
-  const auto& edges = graph.edges();
-  const auto m = edges.size();
-  constexpr std::size_t limit = std::size_t{1} << 50;
-  if (ids.empty() || m == 0 || m >= limit || ids.size() >= limit - m) {
-    plain(edges.data(), static_cast<std::int64_t>(m), graph.vertex_count(), source, out);
-    return;
+// The solver returns the arcs of the cycle as triples. Each is an input arc and
+// the cycle is simple, so the scans below read each tail's arcs at most once.
+std::vector<EdgeId> cycle_ids(const DirectedGraph &graph, const mikan_result &r) {
+  std::vector<EdgeId> ids;
+  for (std::uint64_t i = 0; i < r.cycle_length; ++i) {
+    const auto &a = r.cycle[i];
+    bool found = false;
+    for (EdgeId id : graph.outgoing_edges(a.tail)) {
+      const auto &e = graph.edge(id);
+      if (e.to == a.head && e.weight == a.weight) {
+        ids.push_back(id);
+        found = true;
+        break;
+      }
+    }
+    if (!found) throw std::logic_error("the verified solver reported an arc outside the input");
   }
-  std::vector<Edge> scratch(m + ids.size());
-  replay(edges.data(), ids.data(), m, static_cast<std::int64_t>(ids.size()),
-         static_cast<std::int64_t>(scratch.size()), scratch.data(), graph.vertex_count(), source, out);
+  return ids;
 }
 
 } // namespace
 
-SparseSolverResult detail::solve_sparse_with_order(const DirectedGraph& graph, Vertex source,
-                                                   const std::vector<std::uint64_t>& ids) {
-  mikan_sparse_result out{};
-  run_entry(graph, source, ids, &out, mikan_sparse, mikan_replay_sparse);
-  SparseSolverResult result;
-  result.stats.peak_vertices = static_cast<std::size_t>(out.count);
-  result.stats.peak_edges = graph.edge_count();
-  if (out.status == 0) {
-    result.sssp.distance.reserve(static_cast<std::size_t>(out.count));
-    for (std::int64_t i = 0; i < out.count; ++i)
-      result.sssp.distance.push_back({static_cast<Vertex>(out.vertices[i]), out.distances[i]});
+SolverResult shortest_paths(const DirectedGraph &graph, Vertex source) {
+  Answer answer;
+  solve(graph, source, answer);
+  SolverResult out;
+  out.stats.peak_vertices = graph.vertex_count();
+  out.stats.peak_edges = graph.edge_count();
+  if (answer.status == MIKAN_NEGATIVE_CYCLE) {
+    out.sssp.status = SsspStatus::reachable_negative_cycle;
+    out.witness.cycle = cycle_ids(graph, answer.result);
+    return out;
   }
-  if (out.status == 1) result.sssp.status = SsspStatus::reachable_negative_cycle;
-  std::free(out.vertices);
-  std::free(out.distances);
-  raise(out.status);
-  return result;
-}
-
-SolverResult detail::solve_dense_with_order(const DirectedGraph& graph, Vertex source,
-                                            const std::vector<std::uint64_t>& ids) {
-  const auto n = graph.vertex_count();
-  mikan_dense_result out{};
-  run_entry(graph, source, ids, &out, mikan_dense, mikan_replay_dense);
-  SolverResult result;
-  result.stats.peak_vertices = n;
-  result.stats.peak_edges = graph.edge_count();
-  if (out.status == 0) {
-    result.sssp.distance.assign(n, DistanceLabel{});
-    for (std::size_t v = 0; v < n; ++v)
-      if (out.reached[v]) result.sssp.distance[v] = {DistanceKind::finite, out.labels[v]};
-  }
-  if (out.status == 1) result.sssp.status = SsspStatus::reachable_negative_cycle;
-  std::free(out.labels);
-  std::free(out.reached);
-  raise(out.status);
-  return result;
+  out.sssp.distance.assign(graph.vertex_count(), DistanceLabel{});
+  for (Vertex v = 0; v < graph.vertex_count(); ++v)
+    if (answer.result.reach[v])
+      out.sssp.distance[v] = {DistanceKind::finite, answer.result.distance[v]};
+  return out;
 }
 
 SparseSolverResult shortest_paths_sparse(const DirectedGraph &graph, Vertex source) {
-  return detail::solve_sparse_with_order(graph, source, {});
-}
-
-SolverResult shortest_paths(const DirectedGraph &graph, Vertex source) {
-  return detail::solve_dense_with_order(graph, source, {});
+  Answer answer;
+  solve(graph, source, answer);
+  SparseSolverResult out;
+  out.stats.peak_vertices = graph.vertex_count();
+  out.stats.peak_edges = graph.edge_count();
+  if (answer.status == MIKAN_NEGATIVE_CYCLE) {
+    out.sssp.status = SsspStatus::reachable_negative_cycle;
+    out.witness.cycle = cycle_ids(graph, answer.result);
+    return out;
+  }
+  for (Vertex v = 0; v < graph.vertex_count(); ++v)
+    if (answer.result.reach[v]) out.sssp.distance.push_back({v, answer.result.distance[v]});
+  return out;
 }
 
 } // namespace mikan

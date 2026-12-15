@@ -10,6 +10,13 @@ import subprocess
 MIN_I64 = -(1 << 63)
 MAX_I64 = (1 << 63) - 1
 MAX_U64 = (1 << 64) - 1
+CLASS = 1 << 32
+
+
+def in_class(n, src, arcs):
+    """input32 of proof/llvm_run/Witness_ABI.thy."""
+    largest = max([0] + [max(u, v, abs(w)) for u, v, w in arcs])
+    return n + len(arcs) + src + 8 + largest < CLASS
 
 
 def reference(n, src, arcs):
@@ -62,25 +69,27 @@ def cases(count):
     yield "isolated-source", 1, 0, []
     yield "invalid-source", 3, 3, [(0, 1, 5)]
     yield "invalid-endpoint", 3, 0, [(1, 3, -1)]
-    yield "max-endpoint", 3, 0, [(0, MAX_U64, 1)]
-    yield "max-source", 1, MAX_U64, []
     yield "self-loop", 1, 0, [(0, 0, -1)]
-    yield "minimum-int64-cycle", 1, 0, [(0, 0, MIN_I64)]
-    yield "extreme-pair", 2, 1, [(0, 1, MIN_I64), (1, 0, MAX_I64)]
     yield "parallel-cycle", 3, 2, [(2, 0, 4), (0, 1, -1), (0, 1, -9), (0, 1, -9), (1, 0, 0)]
     yield "fractional-mean", 6, 0, [
         (0, 1, 0), (1, 2, -2), (2, 0, 1), (0, 3, 9), (3, 4, -1), (4, 3, 0),
-        (5, 5, MIN_I64)
+        (5, 5, -(CLASS - 22))
     ]
     yield "mean-tie", 4, 1, [(1, 2, 0), (2, 1, -2), (1, 3, 0), (3, 3, -1)]
     yield "zero-cycle", 4, 3, [(3, 1, -10), (1, 3, 10)]
     yield "parallel-arcs-and-unreachable", 5, 0, [(0, 1, 9), (0, 1, 1), (1, 2, -4), (2, 3, 5)]
     yield "reachable-negative-cycle", 4, 0, [(0, 1, -3), (1, 2, 1), (2, 1, -2)]
     yield "unreachable-negative-cycle", 4, 0, [(0, 1, -3), (2, 3, 1), (3, 2, -2)]
-    yield "signed-lower-bound", 2, 0, [(0, 1, MIN_I64)]
-    yield "below-i64-but-exact-in-i1024", 3, 0, [(0, 1, MIN_I64), (1, 2, -1)]
-    yield "twice-signed-lower-bound", 3, 0, [(0, 1, MIN_I64), (1, 2, MIN_I64)]
-    yield "above-i64-but-exact-in-i1024", 3, 0, [(0, 1, MAX_I64), (1, 2, 1)]
+    # The boundary of the input class, with distances beyond 32 bits.
+    yield "class-largest-weight", 2, 0, [(0, 1, -(CLASS - 12))]
+    yield "class-largest-loop", 1, 0, [(0, 0, -(CLASS - 11))]
+    yield "class-negative-distance", 3, 0, [(0, 1, -(CLASS - 14)), (1, 2, -(CLASS - 14))]
+    yield "class-positive-distance", 3, 0, [(0, 1, CLASS - 14), (1, 2, CLASS - 14)]
+    yield "outside-weight", 2, 0, [(0, 1, -(CLASS - 11))]
+    yield "outside-endpoint", 3, 0, [(0, MAX_U64, 1)]
+    yield "outside-source", 1, MAX_U64, []
+    yield "outside-int64-weights", 2, 1, [(0, 1, MIN_I64), (1, 0, MAX_I64)]
+    yield "outside-vertex-count", CLASS, 0, []
     yield "beyond-leaf-size", 20, 0, [(u, u + 1, (-1)**u * (u + 1)) for u in range(19)]
     n = 96
     potential = [(-1)**v * (v**2 + v) for v in range(n)]
@@ -109,10 +118,15 @@ def main():
     suite = list(cases(args.random))
     for name, n, s, arcs in suite:
         data = "\n".join([f"{n} {len(arcs)} {s}", *(f"{u} {v} {w}" for u, v, w in arcs)]) + "\n"
-        expected = reference(n, s, arcs)
+        expected = reference(n, s, arcs) if in_class(n, s, arcs) else "outside the class"
         result = subprocess.run([str(args.executable.resolve())], input=data, capture_output=True,
                                 text=True, timeout=args.timeout, check=False)
         actual = result.stdout.strip()
+        if expected == "outside the class":
+            if result.returncode != 4 or actual:
+                raise SystemExit(f"{name}: expected rejection, got {actual!r} "
+                                 f"(exit {result.returncode})")
+            continue
         matches = (check_witness(n, s, arcs, actual)
                    if expected == "negative cycle" else actual == expected)
         if result.returncode or not matches:

@@ -1,24 +1,17 @@
-/* Unverified host I/O for the extracted Mikan word solver. */
+/* Command line front end of the verified solver; see mikan.h.
+ *
+ * Input: n m source, then m triples (tail head weight).
+ * Output: "invalid", or "negative cycle k" and the k arcs, or one distance or
+ * "inf" per vertex. Exit status 2 for malformed input or lack of memory, 3 for
+ * an internal error and 4 for an input outside the class input32. */
+#include "mikan.h"
+
 #include <ctype.h>
 #include <errno.h>
 #include <inttypes.h>
-#include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
-
-struct mikan_arc64 { uint64_t tail, head; int64_t weight; };
-_Static_assert(sizeof(struct mikan_arc64) == 24, "arc ABI requires three 64-bit fields");
-_Static_assert(offsetof(struct mikan_arc64, head) == 8, "unexpected head offset");
-_Static_assert(offsetof(struct mikan_arc64, weight) == 16, "unexpected weight offset");
-
-extern int mikan_run_i64(uint64_t, uint64_t, uint64_t,
-                         const struct mikan_arc64 *, uint64_t *, void **, void **,
-                         uint64_t *, void **);
-extern unsigned mikan_get_mark(const void *, uint64_t);
-extern uint64_t mikan_get_limb(const void *, uint64_t, unsigned);
-extern void mikan_cycle_edge(const void *, uint64_t, struct mikan_arc64 *);
-extern void mikan_free_result(void *, void *, void *);
 
 static int skip_space(void) {
     int c;
@@ -58,43 +51,14 @@ static int read_i64(int64_t *out) {
     return 1;
 }
 
-static void print_i1024(const void *labels, uint64_t i) {
-    uint64_t a[16];
-    char digits[310];
-    size_t used = 0;
-    for (unsigned k = 0; k < 16; ++k) a[k] = mikan_get_limb(labels, i, k);
-    if (a[15] >> 63) {
-        uint64_t carry = 1;
-        putchar('-');
-        for (unsigned k = 0; k < 16; ++k) {
-            a[k] = ~a[k] + carry;
-            carry = carry && !a[k];
-        }
-    }
-    for (;;) {
-        unsigned __int128 remainder = 0;
-        uint64_t nonzero = 0;
-        for (unsigned k = 16; k-- > 0;) {
-            const unsigned __int128 v = (remainder << 64) | a[k];
-            a[k] = (uint64_t)(v / 10);
-            remainder = v % 10;
-            nonzero |= a[k];
-        }
-        digits[used++] = (char)('0' + remainder);
-        if (!nonzero) break;
-    }
-    while (used) putchar(digits[--used]);
-}
-
 int main(void) {
-    uint64_t n, m, source, tag, length;
-    void *marks, *labels, *cycle;
+    uint64_t n, m, source;
     if (!read_u64(&n) || !read_u64(&m) || !read_u64(&source) ||
-        m > PTRDIFF_MAX / sizeof(struct mikan_arc64)) {
+        m > SIZE_MAX / sizeof(struct mikan_arc)) {
         fputs("expected: n m source, then m triples (tail head weight)\n", stderr);
         return 2;
     }
-    struct mikan_arc64 *arcs = m ? calloc((size_t)m, sizeof *arcs) : NULL;
+    struct mikan_arc *arcs = m ? calloc((size_t)m, sizeof *arcs) : NULL;
     if (m && !arcs) {
         fputs("unable to allocate input graph\n", stderr);
         return 2;
@@ -112,40 +76,39 @@ int main(void) {
         fputs("unexpected input after arcs\n", stderr);
         return 2;
     }
-    int status = mikan_run_i64(n, m, source, arcs, &tag, &marks, &labels, &length, &cycle);
+    struct mikan_result r;
+    enum mikan_status status = mikan_solve(n, m, source, arcs, &r);
     free(arcs);
-    if (status) {
-        fputs(status == 2 ? "unable to allocate input graph\n" : "bad result size or tag\n", stderr);
-        return status;
-    }
-    if ((tag == 1) != (length > 0) || (length && !cycle) ||
-        (tag == 3 && (!marks || !labels))) {
-        mikan_free_result(marks, labels, cycle);
-        fputs("inconsistent result arrays\n", stderr);
-        return 3;
-    }
-    switch (tag) {
-    case 0: puts("invalid"); break;
-    case 1:
-        printf("negative cycle %" PRIu64 "\n", length);
-        for (uint64_t i = 0; i < length; ++i) {
-            struct mikan_arc64 e;
-            mikan_cycle_edge(cycle, i, &e);
-            printf("%" PRIu64 " %" PRIu64 " %" PRId64 "\n", e.tail, e.head, e.weight);
-        }
+    int code = 0;
+    switch (status) {
+    case MIKAN_INVALID: puts("invalid"); break;
+    case MIKAN_NEGATIVE_CYCLE:
+        printf("negative cycle %" PRIu64 "\n", r.cycle_length);
+        for (uint64_t i = 0; i < r.cycle_length; ++i)
+            printf("%" PRIu64 " %" PRIu64 " %" PRId64 "\n",
+                   r.cycle[i].tail, r.cycle[i].head, r.cycle[i].weight);
         break;
-    case 3:
-        for (uint64_t i = 0; i < n; ++i) {
-            if (i) putchar(' ');
-            if (mikan_get_mark(marks, i)) print_i1024(labels, i);
+    case MIKAN_DISTANCES:
+        for (uint64_t v = 0; v < n; ++v) {
+            if (v) putchar(' ');
+            if (r.reach[v]) printf("%" PRId64, r.distance[v]);
             else fputs("inf", stdout);
         }
         putchar('\n');
         break;
+    case MIKAN_TOO_LARGE:
+        fputs("outside the verified input class: n + m + source + 8 + largest endpoint or "
+              "|weight| must be below 2^32\n", stderr);
+        code = 4;
+        break;
+    case MIKAN_NO_MEMORY:
+        fputs("out of memory\n", stderr);
+        code = 2;
+        break;
     default:
-        fputs("unexpected result tag\n", stderr);
-        status = 2;
+        fputs("the solver broke its contract\n", stderr);
+        code = 3;
     }
-    mikan_free_result(marks, labels, cycle);
-    return fflush(stdout) || ferror(stdout) ? 2 : status;
+    mikan_result_free(&r);
+    return fflush(stdout) || ferror(stdout) ? 2 : code;
 }

@@ -60,8 +60,8 @@ local_setup \<open>fn lthy =>
   let
     val output = getenv "MIKAN_LLVM_OUTPUT"
     val _ = if output = "" then error "Set MIKAN_LLVM_OUTPUT to the destination LLVM file" else ()
-    val entry = @{term "cycle_abi :: (1024 word \<times> 1024 word \<times> 1024 word
-       \<times> (1024 word \<times> 1024 word \<times> 1024 word) ptr) \<Rightarrow> _"}
+    val entry = @{term "cycle_abi :: (512 word \<times> 512 word \<times> 512 word
+       \<times> (512 word \<times> 512 word \<times> 512 word) ptr) \<Rightarrow> _"}
   in Mikan_Export.write (Path.explode output) "mikan_witness" entry lthy end
 \<close>
 
