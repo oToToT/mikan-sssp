@@ -6937,8 +6937,8 @@ fast as a binary heap.
 \section{How this result was obtained}
 \label[appendix]{app:found}
 
-This work started in July 2026 as an implementation and a formal proof
-of a known kind of algorithm. The bound improved within a week of
+This work started in July 2026 as an implementation, and from late
+November also a formal proof, of a known kind of algorithm. The bound improved within a week of
 December 2026, in eight steps, each of which was proposed, tested in
 code and proved on paper or in Isabelle before the next. Two AI coding
 assistants, Claude Code and OpenAI Codex, took part in all of it: in the
@@ -6957,8 +6957,8 @@ how it developed: the versions that came before it and the bounds they
 gave, two small facts that steered the design, the ideas that did not
 work, and who did what (\cref{app:roles}).
 The sources are the notes kept during the work and the history of the
-repository through \texttt{f0f96b87da8f}, spanning 23 July to
-15 December 2026. Dates are those of commits or notes.
+repository through \texttt{c9701023a637}, spanning 23 July to
+16 December 2026. Dates are those of commits or notes.
 
 \Cref{fig:journey} shows the whole story in one picture: the exponent
 of $\log n$ in the time per scale, against the date on which each
@@ -6991,7 +6991,7 @@ two days.
 \draw[very thick,Mikan]
   (0,0.54)--(2.6,0.54)--(2.6,0.5)--(3.6,0.5)--(3.6,0.46)--(5.0,0.46)
   --(5.0,0.42)--(6.0,0.42)--(6.0,0.355)--(6.8,0.355)--(6.8,0.04)--(7.6,0.04)
-  --(7.6,0.02)--(8.45,0.02)--(8.45,0)--(9.3,0)--(9.3,-0.02)--(9.65,-0.02);
+  --(7.6,0.02)--(8.45,0.02)--(8.45,0)--(9.3,0)--(9.3,-0.02)--(9.5,-0.02);
 \foreach \n/\x/\y in {1/0/0.54,2/2.6/0.5,3/3.6/0.46,4/5.0/0.42,5/6.0/0.355,6/6.8/0.04,7/7.6/0.02,8/8.45/0,9/9.3/-0.02}
   \node[st] at (\x,\y) {\n};
 \node[anchor=north west,font=\footnotesize,inner sep=0pt] at (10.1,0.66) {%
@@ -7031,7 +7031,7 @@ scale. The time axis is broken between July and December.}
   -4.85/{8--9 Dec}/Mikan/{\textbf{The peel.} A chain of merges on bands of growing width is tried on examples. The cover lemma for trees of cuts with peels is proved in Isabelle. Two merges and the block test follow, and the stages are dropped: $\log^2n/\log\log n$ per scale.},
   -6.3/{10--11 Dec}/LinkBlue/{That bound is mechanized on a unit-cost RAM and refined to LLVM. The algorithm is named Mikan and the paper is rewritten around it.},
   -7.4/{12 Dec}/Mikan/{\textbf{Many levels, one pair of merges.} A common peel width yields $(\log n/\log\log n)^2$ per scale. Paper proof, prototype and tests.},
-  -8.5/{13 Dec, morning}/Mikan/{\textbf{Batching.} Large middle pieces are tolerated or removed together: $\log^{15/8}n/\sqrt{\log\log n}$. Correctness and work bounds proved in Isabelle.},
+  -8.5/{13 Dec, morning}/Mikan/{\textbf{Batching.} Compact leaves are tolerated or removed together: $\log^{15/8}n/\sqrt{\log\log n}$. Correctness and work bounds proved in Isabelle.},
   -9.6/{13 Dec, midday}/Mikan/{\textbf{Growth cap, separate grids, integer queue}: $\log^{3/2}n\,\log\log n$. Correctness and work bounds proved in Isabelle.},
   -10.7/{13 Dec, afternoon}/Mikan/{\textbf{The second peel}: $\log^{3/2}n\sqrt{\log\log n}$. Paper proof and tests.},
   -11.8/{13 Dec, evening}/black!45/{The formal developments of the earlier versions are retired from the repository. This paper is rewritten as the account of one algorithm.},
@@ -7046,11 +7046,11 @@ scale. The time axis is broken between July and December.}
 }
 \end{tikzpicture}
 \caption{The development in time. Orange marks the steps that changed
-the bound, blue the formal work.}
+the bound, blue the formal work, gray other events.}
 \label{fig:timeline}
 \end{figure}
 
-Until 7 December the work was about implementing and verifying a known
+\Cref{fig:timeline} lists the events. Until 7 December the work was about implementing and verifying a known
 kind of algorithm. It produced a C++ solver with
 one merge per split in the style of Duong~\cite{Duong26}, comparisons
 with Bellman--Ford, and then a formal proof of that solver. Two features of every later version come from
@@ -7067,7 +7067,7 @@ proofs of the simple split and of a variant with exact searches
 (\cref{thm:simple,cor:exact}). The retired developments of the first
 few rows can be found at commit \isaold{f269c2e}.
 
-\begin{table}[!ht]
+\begin{table}[!tb]
 \centering\small
 \renewcommand{\arraystretch}{1.25}
 \begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}p{4.0cm}@{}}
@@ -7083,7 +7083,7 @@ Separate grids, one peel & $\log^{3/2}n\,\log\log n$ & Growth cap, two grids, in
 Two peels, exact searches & $\log^{3/2}n\sqrt{\log\log n}$ & Second peel at wide cuts & Correctness and work bounds in HOL, timed LLVM programs up to all cuts of one call\\
 Aligned searches & $\log^{3/2}n$ & Aligned labels and a queue of constant cost, with a growth cap on both grids & Paper proof and tests, later correctness and charges in HOL\\
 \midrule
-\textbf{Mikan} & $\MikanRate$ & Shared remainder, shorter local grid, two peels at heavy endings & Timed LLVM refinement including a minimum-mean cycle (\cref{sec:verification})\\
+\textbf{Mikan} & $\log^{3/2}n/\sqrt{\log\log n}$ & Shared remainder, shorter local grid, two peels at heavy endings & Timed LLVM refinement including a minimum-mean cycle (\cref{sec:verification})\\
 \bottomrule
 \end{tabular}
 \caption{The versions of the algorithm. The library entry points run
@@ -7092,7 +7092,8 @@ the generated code of the last row.}
 \end{table}
 
 \paragraph{Why the last two savings are different.}
-In the previous version, with the local growth cap, the final merge
+In the version with two peels and exact searches (seventh row of
+\cref{tab:ladder}), which had the local growth cap, the final merge
 of a division cost $O(L/\tau)$ per credit. With exact searches the
 other term was $O(b\tau)$, giving $O(\ExactBound)$ in total. Aligned
 searches removed the factor $b$ on the searches. The last step reduces
@@ -7139,8 +7140,8 @@ of peels, which had no growth cap.
 Let $\mu=2^L$, let $\gamma=16L^{1/4}$, and consider the mass profile
 $\beta_i=2^{\min(L,\,(2b+5)\lfloor i/\gamma\rfloor)}$. No index $i$ with
 $(2b+5)(1+\lfloor i/\gamma\rfloor)+4\le L$ has a peel of $\gamma$ shells
-to each side that is light in the sense of \cref{lem:goodcut}, and the
-side is not heavy there. So a search on this profile needs
+to each side that is light in the sense of \cref{lem:goodcut}, although
+the ball is not yet heavy there ($8\beta_{i+\gamma}<\mu$). So a search on this profile needs
 $\Omega(L/b)$ blocks.
 \end{proposition}
 \begin{proof}
@@ -7166,8 +7167,8 @@ allowance is at most $\gamma\beta_i\,\delta(\beta_i)/(12L)\le\gamma\beta_i/12$.
 \node[below,font=\small] at (4,-0.1) {$2\gamma$};
 \node[below,font=\small] at (6,-0.1) {$3\gamma$};
 \node[below,font=\small] at (8,-0.1) {$4\gamma$};
-\draw[<->] (5.75,3.6)--(5.75,4.6);
-\node[left,font=\small] at (5.7,4.1) {$2b+5$ bits};
+\draw[<->] (5.75,2.6)--(5.75,3.6);
+\node[left,font=\small] at (5.7,3.1) {$2b+5$ bits};
 \fill[peelout] (3.0,-1.5) rectangle (7.0,-1.05);
 \draw (3.0,-1.5) rectangle (7.0,-1.05);
 \node[font=\small,anchor=west] at (7.2,-1.27) {any peel of $2\gamma$ shells contains a jump};
@@ -7180,7 +7181,8 @@ peel, and the ball climbs only $O(\log L)$ bits per block.}
 
 Both statements were checked in Isabelle in earlier versions of the
 development, at commit \isaold{f269c2e}, as
-\isaold{shell\_mass\_lower\_bound} and \isaold{staircase\_mass}. They are about
+\isaold{shell\_mass\_lower\_bound} and \isaold{band\_window\_obstruction} (on the
+profile \isaold{staircase\_mass}). They are about
 the information in a sequence of masses and give no lower bound for
 shortest paths. The staircase seemed for a while to leave little room
 for improvement. But it bounds the number of blocks of one search,
@@ -7193,8 +7195,8 @@ small leaves earn $\tau$ bits each.
 On 7 December the question was put directly: is there an algorithm
 with a better bound than Duong's? The answer that day was no, with a
 heuristic reason. In a scheme that merges the same padded pieces that
-it recurses on, a merge needs about (walk length)/(ring width) rounds,
-and the overlap of a ring is at least about (ring width)/(ball radius)
+it recurses on, a merge needs about (walk length)/(margin width) rounds,
+and the overlap of a margin is at least about (margin width)/(ball radius)
 of the mass. So rounds times overlap is at least a constant per level.
 The overlaps along the chain of $\Theta(\log n)$ one-bit levels of a
 vertex must sum to $O(1)$, and then the rounds sum to
@@ -7225,10 +7227,10 @@ rediscovered.
 \toprule
 Idea & Why it was set aside\\
 \midrule
-Levels that gain several bits by wider rings & The rounds grow with the bits gained. A level that halves the diameter several times costs a number of rounds that is exponential in that number.\\
+Levels that gain several bits by wider margins & The rounds grow with the bits gained. A level that halves the diameter several times costs a number of rounds that is exponential in that number.\\
 Scaling in a base larger than two & The rounds of a correction grow with the base.\\
-Reusing pieces across scaling rounds & The padding of a ring does not survive a change of the potential.\\
-Trying rings one after another with a lazy merge & Every failed try is paid from the same bound on positive length.\\
+Reusing pieces across scaling rounds & The margin of a piece does not survive a change of the potential.\\
+Trying margins one after another with a lazy merge & Every failed try is paid from the same bound on positive length.\\
 A cut with no pad at all & A random radius is crossed $O(1)$ times on average, but choosing it deterministically needs the unknown shortest-path forest.\\
 Covers by pieces that are compact in both directions only & One-way passages between such pieces are unpaid, and ordering them is the original problem.\\
 Cuts through expensive edges only & No overlap and few passes, but a Hamiltonian cycle of unit costs makes one giant component of cheap edges.\\
@@ -7273,12 +7275,12 @@ expensive searches. The mass cutoff, the common grid and a bound on the
 depth dealt with them.
 
 \paragraph{Counting what a restart can remove.}
-The depth was limited by the number of large middle pieces, each of
+The depth was limited by the number of compact leaves, each of
 which caused a restart. The question became how much of the remainder
 those pieces represent together. Their padded masses overlap and were
 useless for this. The partition that the last merge already uses
 supplied the right count. A piece that consists mostly of duplicates is
-paid for by the excess. The other large pieces either fit in the round limit
+paid for by the excess. The other compact leaves either fit in the round limit
 of the merge or account for enough distinct mass to justify a new
 division.
 
@@ -7296,7 +7298,7 @@ carried a factor $\log L$. A shallower division removes the second, but
 only if the wide grid becomes shorter too, which calls for peels wider
 than $\sqrt L$ shells. The obstacle was the merge that prices the peels
 with one round per shell. A chain of merges on bands of growing width
-had been tried early in the project and set aside (\cref{tab:dead}).
+had been tried on 8 December and set aside (\cref{tab:dead}).
 Between divisions every cut uses the same grid, and the growth test
 already controls a whole block, so the objection no longer applied.
 Halving the allowance leaves room for two averaging arguments in the
@@ -7347,8 +7349,8 @@ discuss and analyze ideas, to write the C++ code and its tests, to
 write the Isabelle proofs, to run experiments and to write and revise
 this text. The steps that Codex proposed in \cref{tab:roles} came from
 its model GPT-6.2 Astra. A third model, Gemini 4 Neon (Google), proposed the last step of
-the bound. Of the 395 commits through \texttt{c29021b7bc13}, 143 name
-Codex as a co-author and 106 name Claude, with 11 naming both. No commit
+the bound. Of the 483 commits through \texttt{c9701023a637}, 143 name
+Codex as a co-author and 134 name Claude, with 11 naming both. No commit
 names Gemini, whose proposal reached the repository through the
 author. Those counts describe commit messages. They cannot establish
 who first proposed an idea. Several steps of the algorithm were first
@@ -7358,7 +7360,7 @@ not name the source.
 
 \begin{table}[!ht]
 \centering\small
-\renewcommand{\arraystretch}{1.2}
+\renewcommand{\arraystretch}{1.15}
 \begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}p{5.5cm}>{\raggedright\arraybackslash}p{5.7cm}@{}}
 \toprule
 Step & Origin, as recorded & How it was checked\\
@@ -7377,7 +7379,7 @@ Aligned labels and queue & Proposed by Codex with GPT-6.2 Astra in a note of 13 
 Shared remainder and shorter grid & Proposed by Gemini 4 Neon on 14 Dec, recorded in \texttt{982492a}, \texttt{75f5758} and \texttt{8636023} & C++ tests, Isabelle and the accounting in \cref{sec:divcost}.\\
 Cycle witnesses & The failed-call and threshold constructions were added with Codex on 14 Dec. See \cref{sec:witness} for earlier related work. & Tests of the first and a timed Isabelle proof of the second.\\
 Isabelle proofs & Written by both assistants under the author's direction & The Isabelle kernel\\
-This text & Written with both assistants. Claude Code reorganized it on 14 Dec, added the first scan and the 256-bit library on 15 Dec, and on 16 Dec proved the range of the returned distances. Codex updated the proofs, verification report, examples and experiments. & Checks described below. No peer review.\\
+This text & Written with both assistants. Claude Code reorganized it on 14 Dec, added the first scan and the 256-bit library on 15 Dec, and on 16 Dec proved the range of the returned distances. Codex updated the proofs, verification report, examples and experiments. & Checks in \cref{sec:refereeing}. No peer review.\\
 \bottomrule
 \end{tabular}
 \caption{Origins of the main steps, from the commits and notes and,
@@ -7403,8 +7405,9 @@ accepts.
 has not been refereed.} For \cref{thm:main,thm:cycle} the
 formal theorems cover the whole statement in the two cost models, and
 \cref{sec:scope} lists what lies outside them. The results proved only
-on paper are named there. For \cref{thm:simple} they are the simple
-grid and its cost (\cref{lem:smallgrid,lem:simplecall}). During the work, new arguments
+on paper are named there: \cref{thm:simple}, whose new parts are the
+simple grid and its cost (\cref{lem:smallgrid,lem:simplecall}),
+\cref{cor:exact} and \cref{lem:failed-witness}. During the work, new arguments
 were given to a fresh instance of a model with the instruction to find
 errors, without the conclusions of the session that produced them. Such
 a pass found gaps several times, and they were repaired.
