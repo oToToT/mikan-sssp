@@ -6561,7 +6561,8 @@ resulting row. The translation checks the required
 field counts against $256$ at allocations and updates.
 
 The proof keeps a table relating live blocks to disjoint intervals of
-elements. The allocator keeps only the block starts and two counters.
+elements. The allocator keeps only the block starts and two counters, the
+numbers of blocks and of elements allocated so far.
 An allocation of positive length appends a block, writes
 its start and initializes one row per element. Freeing the block
 removes it from the proof's table and makes no change to memory.
