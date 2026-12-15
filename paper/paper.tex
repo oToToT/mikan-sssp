@@ -3305,14 +3305,16 @@ $D=\lfloor\Delta/32\rfloor$: its shape (\cref{sec:divide}), its chain of
 merges and why the skins and peels of all its levels together are
 light (\cref{sec:divchain}), the aligned labels that make its searches
 cheap (\cref{sec:aligned}), and its cost (\cref{sec:divcost}). How a
-call chooses $A$, and what it does with leaves that stay large, is the
+call chooses $A$, and what it does with leaves of mass above $M/2^\tau$, is the
 subject of \cref{sec:call}. Smaller calls use a division of depth one
-(\cref{sec:small}). The depth $\tau$ is a parameter here. Mikan
+(\cref{sec:small}). The depth $\tau$, the number of bits of mass that the leaves lose, is a
+parameter here. The tree itself has up to $6\tau+1$ levels
+(\cref{lem:division}). Mikan
 uses the largest power of two satisfying $16b\tau^2\le L$.
 
 Recall from \cref{sec:onecut} what one local split does. It grows balls
-from centers in both directions on a light grid. A ball that finds a
-light block is cut there: its pad becomes a child, its core leaves the
+from centers in both directions on a light grid. A search that accepts a
+block cuts its ball there: its pad becomes a child, its core leaves the
 remainder, and the next center is taken from the remainder. If both
 directions turn heavy, two thin cuts on a second grid end the split
 with three pieces, the middle one with a halved parameter.
@@ -3449,7 +3451,7 @@ searches the bound is $4D$.
 
 The \emph{division chain} computes prices on $A$. Its padded refinement
 is the frontier, its cut tree is the division with the exact parts as
-leaves, and it has one peel width, $\eta_{\mathrm{div}}$. So it has two
+leaves, and it has one peel half-width, $\eta_{\mathrm{div}}$. So it has two
 merges: one on the union of the exact peels, with the padded leaves
 restricted to it as pieces, and one on $A$, with the exact parts and the
 exact peels as pieces (\cref{fig:pieces}).
@@ -3469,10 +3471,10 @@ single half-width $\eta_{\mathrm{div}}$.
 The merges scan the peels of all levels, so their cost depends on how
 much the skins and peels of all $O(\tau)$ levels weigh together.
 Measure them against the credit of the leaves. Let $\Psi_{\sres}$ be
-the credit, relative to the call $(M,\Delta)$, of the children that
+the credit, relative to the mass $M$ and the parameter $\Delta$ of the call, of the children that
 come from $A$: here the leaves of the division, and in
 \cref{sec:cost} also the three pieces of a heavy ending
-(\cref{sec:ending}) when they replace it. Let $\MA=\vol(A)$, let $X_{\sres}$ be the mass of the
+(\cref{sec:ending}) when they replace the leaves of the division. Let $\MA=\vol(A)$, let $X_{\sres}$ be the mass of the
 padded leaves minus $\MA$, and let $Y_{\sres}$ be the mass of the exact
 peels, counting overlapping copies separately.
 
@@ -3802,7 +3804,7 @@ Isabelle-LLVM (\cref{tab:timed}).
 
 Every merge of a call uses the limit of \cref{thm:chain}:
 $\lceil2\Delta/t\rceil$ for a padded cover and $\lceil2\Delta/(\eta+1)\rceil$
-for a peel width $\eta$. Since $D=\lfloor\Delta/32\rfloor$, we have
+for a peel of half-width $\eta$. Since $D=\lfloor\Delta/32\rfloor$, we have
 $\Delta\le64D$ when $D\ge1$, and therefore, for a grid with $k=4\gamma N$
 shells and a half-width $\eta(\gamma')$,
 \begin{equation}
@@ -3819,7 +3821,7 @@ cost per record of an aligned search: $\qdiv=O(1)$
 \begin{lemma}[Cost of a division]
 \label[lemma]{lem:divcost}
 The searches and the construction of the division of $A$ cost
-$O(\qdiv(\tau+\gdiv)\MA)$, including when it is discarded.
+$O(\qdiv(\tau+\gdiv)\MA)$, including when the call discards it (\cref{alg:split}).
 The two merges of its chain cost
 \[
   O\Bigl(\frac{\gdiv^2\Ndiv}{L}\,\Psi_{\sres}+\Ndiv\,\MA\Bigr)
@@ -3828,9 +3830,9 @@ The two merges of its chain cost
 \end{lemma}
 \begin{proof}
 \emph{Searches.} At a node $Q$ of mass $\mu$, the light cores
-are disjoint and there is at most one heavy outcome. The allowance of
-\cref{lem:searchcost} gives $O(\mu+\gdiv\Psi_Q/L)$ records and tests.
-This includes writing the full peels before clipping, since every
+are disjoint and there is at most one heavy outcome. \Cref{lem:searchcost}
+gives $O(\mu+\gdiv\Psi_Q/L)$ records and tests.
+This includes writing the full peels before trimming, since every
 written vertex was settled. The first term sums to $O(\tau\MA)$ by
 conservation and the level bound of \cref{lem:division}. For the
 second term, the telescoping calculation of \cref{lem:lightmass}
@@ -3838,9 +3840,9 @@ also gives
 \[
    \sum_Q\Psi_Q\le\tfrac{143}{128} F(\MA,\Delta)\le2L\MA.
 \]
-This bound uses no credit from future recursive calls. We may thus
-discard the entire division and still pay for every search. Keeping
-the exact parts and clipping the peels requires a constant number of
+This bound depends only on $\MA$, not on the credit of the leaves, so it
+holds even if the call discards the division. Keeping
+the exact parts and trimming the peels requires a constant number of
 membership tests per occurrence. Each cut adds a constant amount of
 work even when its lists are empty, and every light step removes a
 center.
@@ -3861,10 +3863,10 @@ peels need not be wide. They need only be light enough that the first
 merge, with $O(\gdiv\Ndiv)$ rounds, costs no more than the second.
 
 Two terms decide the depth. With $\qdiv=O(1)$ the searches cost
-$O(\tau+\gdiv)$ per unit of mass of the call. If every leaf loses
+$O(\tau+\gdiv)$ per unit of mass of $A$. If every leaf loses
 $\tau$ bits, then $\MA\le\Psi_{\sres}/\tau$ and the last merge
-costs $O(L/(b\tau))$ per credit. The credit of a call is only
-guaranteed to be at least an eighth of its mass (\cref{lem:pricing}),
+costs $O(L/(b\tau))$ per credit. The credit of the children of a
+call is only guaranteed to be at least an eighth of its mass (\cref{lem:pricing}),
 so in the worst case the searches cost $O(\tau)$ per credit as well.
 The terms balance at $\tau=\Theta(\sqrt{L/b})$ (\cref{fig:balance}),
 where $\gdiv=O(\tau)$.
