@@ -1180,7 +1180,8 @@ has at most a fraction $2^{-\tau}$ of the mass it started with. In the
 example $\tau=2$. We call this repeated cutting a \emph{division} and
 the pieces it ends with its \emph{leaves}. Only then does Mikan solve
 the leaves and merge, once, in the two steps of the previous
-subsection, for all $\tau$ levels. One expensive merge of the whole
+subsection, for all its levels. These two merges are the
+\emph{chain of merges} of the division. One expensive merge of the whole
 region now buys $\tau$ halvings of the mass instead of one.
 
 Duong~\cite{Duong26} already merges a division in this way, with
@@ -1217,7 +1218,8 @@ $7$ would arrive at time $18$. We let it arrive at time $16$ instead,
 the last multiple of $4$ at or before $18$. In general an edge
 arrives only at multiples of its \emph{grain}, the largest power of two
 that is at most half its length, but at least $1$. Long edges get a coarse grain and short edges a fine one,
-and edges of length at most $3$ are exact.
+and edges of length at most $3$ are exact. We call the times computed
+this way \emph{aligned labels}, as opposed to \emph{exact labels}.
 
 \begin{figure}[!ht]
 \centering
@@ -1317,9 +1319,11 @@ Real cuts are not balanced, and one case is troublesome: a large set in
 which every vertex reaches one center, and is reached from it, within
 a short positive length. A ball around that center swallows a large
 part of the set at once, so there is no light cut nearby. What one can
-do is cut \emph{around} the set, a little further out. This makes the
+do is cut \emph{around} the set, a little further out, by two thin cuts (described at the end of this
+subsection). This makes the
 set a leaf of small diameter (\cref{fig:tourfat}). We call such a leaf
-\emph{compact}. It has made progress of a different kind, in diameter
+\emph{compact}, and the other leaves, which have lost at least $\tau$
+bits of mass, \emph{small}. A compact leaf has made progress of a different kind, in diameter
 instead of mass, but it may still be large, and the merge of the
 division has to scan it.
 
@@ -1365,6 +1369,8 @@ vertices a leaf owns form its \emph{exact part}. Call a compact leaf
   have made enough progress to pay for scanning everything, and a
   compact leaf that is not fat consists mostly of duplicated vertices,
   which the skins have already paid for. The division is accepted.
+  It is also accepted when the fat leaves are tiny compared with the
+  whole call.
 \item If they own more than half, each of them is a good place to start
   a ball (the step \emph{Carve} of \cref{fig:storyboard}). Growing a ball from the \emph{whole leaf} at once starts with
   a ball that is already large, so few blocks are needed. Each of these
@@ -1396,10 +1402,12 @@ Two more devices appear in the bill below. The searches for wide cuts
 accept a block only if the ball at most doubles across it, a
 \emph{growth cap}, so that such a search costs only the mass it cuts
 off. And a center may sit in the middle of a large part of the region,
-with heavy balls in both directions already at small radius. Then no
-light cut need exist. Instead two \emph{thin cuts}, light only in
-absolute terms, cut out a middle piece of half the diameter. Inside a
-division this is the heavy outcome of a local split. When it happens to
+with \emph{heavy} balls in both directions, which hold a constant
+fraction of the region already at small radius. Then no light cut need
+exist. Instead two \emph{thin cuts}, light compared with the whole region
+rather than with the ball, cut out a middle piece of half the diameter.
+Inside a division, where each piece is cut by a \emph{local split}, this
+is the heavy outcome of that split. When it happens to
 a search for a wide cut, the call ends this way, in a \emph{heavy
 ending}, and its two thin cuts also use two peels.
 
