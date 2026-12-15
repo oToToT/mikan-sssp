@@ -4884,31 +4884,31 @@ key of a copy.
 
 Stop at a vertex whose label is zero, or on repeating a vertex. In the latter case the
 repeated part gives a simple cycle of cost at most zero. In the former
-case, reading the edges forward gives a simple path $P$ of cost at most
-the final label at the starting vertex, hence $c(P)<0$. A simple path
+case, reading the edges forward gives a simple path $\pi$ of cost at most
+the final label at the starting vertex, hence $c(\pi)<0$. A simple path
 cannot explain a floor violation since $c\ge-2$. Nor can it explain a
 decrease on pass $|U|$, since before that pass every simple path has
 already been accounted for. If the trial passes stopped at $\Delta<2$
-with $|U|>16$, a decrease in the second pass requires $|P|\ge2$ and
+with $|U|>16$, a decrease in the second pass requires $|\pi|\ge2$ and
 the call invariant gives a return walk of positive length at most one.
 
 It remains to consider exhaustion of a merge. The closure before its
 last sweep already accounts for all walks requiring at most
-$\min(\lambda,|U|-1)$ ascents. It cannot account for $P$, which beats
+$\min(\lambda,|U|-1)$ ascents. It cannot account for $\pi$, which beats
 the label before the sweep. Thus the cap $|U|-1$ did not bind. The
 crossing argument of \cref{lem:rounds} gives
 \[
-      2\Delta\le\lambda t\le\pos c(P)\le c(P)+2|P|<2|P|.
+      2\Delta\le\lambda t\le\pos c(\pi)\le c(\pi)+2|\pi|<2|\pi|.
 \]
 The alternative $2(|S|-1)\le\Delta$ is impossible. The diameter
 alternative therefore gives a return walk of positive length at most
-$\Delta<|P|$. These geometric properties still hold at a failure,
+$\Delta<|\pi|$. These geometric properties still hold at a failure,
 by \cref{lem:children}.
 The cuts, padding and diameters use only $\pos c$, and the earlier
 pieces returned feasible prices.
 
 In either path case find a return path by Dial's algorithm on $\pos c$
-in the \emph{whole} reduced graph, stopping at distance $|P|$. The
+in the \emph{whole} reduced graph, stopping at distance $|\pi|$. The
 resulting closed walk costs less than its edge count. Erase simple
 cycles from it with a stack recording the position of each live vertex.
 At least one erased cycle $C$ satisfies $c(C)<|C|$. This also holds
@@ -4955,7 +4955,7 @@ $-1$. At the end of each level maintain the following two properties.
 
 To move down one level, double $\psi$ and $p$. The new $\hat c$ is twice
 the old $\hat c$ plus a bit in $\{0,1\}$ on each edge. Now make two
-attempts, skipping an attempt if $\psi\le2$. Call \proc{Potential} on
+probes, skipping a probe if $\psi\le2$. Call \proc{Potential} on
 all vertices with parameter $4n'$ and costs
 \[
                  c(e)=\min(4n'+4,\hat c(e)-2).
@@ -4965,11 +4965,11 @@ two. On failure keep both unchanged and treat the failure as the
 result of this probe only.
 
 The first property is preserved by feasibility and $c\le\hat c-2$. For
-the second, a failed attempt implies by \cref{thm:never} that $c$ is
+the second, a failed probe implies by \cref{thm:never} that $c$ is
 not restricted, since $c\ge-2$. Splitting a violating closed walk into
 simple cycles gives one with $c(C)<|C|$. It uses no capped edge by the
 cap estimate in \cref{lem:restricted}, so its mean under $\hat c$ is
-below three. A later success only lowers that mean. If both attempts
+below three. A later success only lowers that mean. If both probes
 succeed, a cycle previously below three was below seven after doubling
 and is again below three. If instead the old $\psi$ was at most two,
 one success already restores $\psi\le2$.
@@ -4994,7 +4994,7 @@ preserves the optimum by the observation at the start of this subsection.
 
 There are $O(\log(nW))$ levels. Each has at most two ordinary
 corrections on costs at least $-2$, plus linear work. Each successful
-attempt adds prices of magnitude at most $2n'$. Doubling gives
+probe adds prices of magnitude at most $2n'$. Doubling gives
 $\psi=O(2^{J_*})$ and $|p(v)|=O(n'2^{J_*})$, with $2^{J_*}=O((n')^3W)$.
 Thus the time and word bounds follow from \cref{thm:main}.
 \end{proof}
