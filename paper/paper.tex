@@ -2876,7 +2876,7 @@ directions compete. We run the out-search and the in-search from the same
 seeds with a common \emph{budget} on the mass they may settle. The budget
 starts at the mass of the seeds and doubles until one direction accepts
 a block or both are heavy. A run of both searches with one budget is a
-\emph{trial}. Two details matter.
+\emph{budgeted run}. Two details matter.
 
 \begin{figure}[!ht]
 \centering
@@ -2925,14 +2925,14 @@ at least $\vol(T)$, so the scan is paid for by the budget.
 \label[lemma]{lem:searchcost}
 Suppose a light cut removes a core of mass $y^\circ$ at a block of
 end mass $z$. For $\npeel=2$ assume $\gamma\le8\vol(T)$. The searches
-in both directions, including all interrupted trials and the choice
+in both directions, including all interrupted budgeted runs and the choice
 of the cut index, settle mass $O(z)$ and perform $O(z)$ queue
 operations and tests. On the wide grid $z\le2y^\circ$. On a local grid
 the pad of mass $y$ earns credit $y\lg(\mu/y)$ and
 \[
    z-y^\circ\le \frac{\gamma}{6L}\,y\lg\frac{\mu}{y} .
 \]
-When both directions are heavy, the trials and the two thin cuts
+When both directions are heavy, the budgeted runs and the two thin cuts
 use $O(\vol(R))$ records and tests.
 \end{lemma}
 \begin{proof}
@@ -2940,9 +2940,9 @@ A completed layer through the end of the chosen block suffices to
 certify it. Thus the first successful common budget is below $2z$,
 and the budgets sum to $O(z)$ (\cref{fig:budget}),
 including one repeat of both searches at the successful budget to recover
-the cut. Each trial inserts one record per seed and at most one per
-scanned edge. Reading the next vertex can interrupt a trial before its
-edges are scanned, so a trial of budget $B$ handles $O(B)$ records. The
+the cut. Each budgeted run inserts one record per seed and at most one per
+scanned edge. Reading the next vertex can interrupt a budgeted run before its
+edges are scanned, so a budgeted run of budget $B$ handles $O(B)$ records. The
 tests are linear by the cursor argument above, with $O(1)$ tests
 per settled vertex and $O(\gamma)=O(\vol(T))$ more for $\npeel=2$.
 
@@ -5564,7 +5564,7 @@ Graph & Aligned & Exact & One merge & One merge\\
 \SplitTimes
 \bottomrule
 \end{tabular}
-\caption{Median milliseconds per solve over five trials on an Apple M5.
+\caption{Median milliseconds per solve over five runs on an Apple M5.
 The first two columns use \cref{alg:split}. The third uses an
 older split with one merge per call, the one-merge split. The last
 column runs \isa{mikan::shortest\_paths} at the commit of
@@ -5599,7 +5599,7 @@ Graph & Aligned & BF & FIFO & BFCT & GR & BCF\\
 \bottomrule
 \end{tabular}
 \caption{Public reference and comparison solvers, median milliseconds
-over five trials. BF scans the edge list in input order. FIFO uses a
+over five runs. BF scans the edge list in input order. FIFO uses a
 queue. BFCT adds Tarjan's subtree disassembly to FIFO. GR is Goldberg--Radzik~\cite{GoldbergR93}.
 BCF is the implementation of Cassis et al.~\cite{CassisKNR25}.
 An entry $>2000$ denotes a timeout on the warmup.}
@@ -5630,7 +5630,7 @@ Graph & 512 bits, no scan & 256 bits, first scan\\
 \bottomrule
 \end{tabular}
 \caption{The verified library at commits \texttt{c8a9ce6} and
-\texttt{1035e5b}, median milliseconds over five trials after a warmup,
+\texttt{1035e5b}, median milliseconds over five runs after a warmup,
 with the protocol of \cref{app:experiments}. On all seven inputs the
 answers of the newer library agree with the public C++ reference.}
 \label{tab:library}
@@ -6329,7 +6329,7 @@ For the explicit constants, write $\operatorname{gf}=\min(2^{4b},16\tau)$
 for \isa{grid\_factor}. The depth $\tau$ of a division satisfies
 $16b\tau^2\le L<64b\tau^2$ and $4\tau\le\operatorname{gf}\le16\tau$
 (\isa{nested\_balance}, \isa{rate\_bounds}). On an internal node
-the work includes the trial, discarded divisions, searches and
+the work includes the trial passes, discarded divisions, searches and
 the actual lists of pieces in the merge chains.
 The theorem \isa{grid\_work\_bound} bounds it by
 $48\,000\,000\operatorname{gf}\Psi$. A leaf of the tree that is not a small call, for
@@ -6875,12 +6875,12 @@ and the default seeds. The BCF code computes a potential on every
 component. The source reaches all vertices of all seven inputs.
 
 The harness builds each graph once, warms up each solver once, then
-times five trials in rotating order. We copy inputs before timing.
+times five runs in rotating order. We copy inputs before timing.
 The timer includes indexing the edge list or converting it for BCF and
 stops when the dense answer is ready. We check distances or the cycle
 decision against the generated baseline after timing. Only the four
 Bellman--Ford variants have a two-second cutoff. Five warmups timed
-out. The other 65 pairs completed all five trials.
+out. The other 65 pairs completed all five runs.
 
 After checking out the BCF repository under \path{tools/sea2025},
 run the following commands.
