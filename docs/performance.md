@@ -9,7 +9,7 @@ macOS, Apple Clang 21. Each input was built once. Each solve began with
 a fresh copy of the edge list. The timer includes building the adjacency
 index, and excludes checking the result against the LLVM baseline. That
 baseline, an earlier verified solver with one merge per split, has since
-been replaced: at later commits `mikan::shortest_paths` runs the 512-bit
+been replaced: at later commits `mikan::shortest_paths` runs the 256-bit
 export of the current proof, and the `verified` column of the harness times
 that program.
 
@@ -31,6 +31,28 @@ On these inputs no aligned division was discarded and no wide cut was
 made. The largest outer merge took four rounds. The
 [test suite](../tests/mikan_test.cpp) uses smaller constants to exercise
 branches that these measurements miss.
+
+### The verified library
+
+[library-times.csv](results/library-times.csv) times `mikan::shortest_paths`
+with the harness below and `--paper --solvers verified --limit 2`, built at
+`c8a9ce6` (512-bit words, no first scan; solver renamed `verified-512`) and
+at `1035e5b` (256-bit words with the proved first scan; `verified-256`).
+Medians in milliseconds:
+
+| Input | 512 bits, no scan | 256 bits, first scan |
+|---|---:|---:|
+| Acyclic | 591.0 | 284.8 |
+| Spoked chain | 1322.9 | 651.6 |
+| Feasible prices | 3448.7 | 4.71 |
+| Negative cycle | 9460.8 | 4446.7 |
+| Large spoked chain | 35562.9 | 18569.9 |
+| Residues | 15.1 | 1.15 |
+| Residues, odd loop | 1426.0 | 1.17 |
+
+The first scan answers the feasible prices and both residue inputs; on the
+other four it uses its budget of 4m edge examinations and the full search
+runs.
 
 ### Reproducing the paper tables
 

@@ -148,7 +148,7 @@
 \title{Mikan: Deterministic Negative-Weight Shortest Paths\\[.2em]
 in $O\bigl(\MikanBound\bigr)$ Time}
 \author{Tommy Chiang}
-\date{December 14, 2026}
+\date{December 15, 2026}
 
 \begin{document}
 \maketitle
@@ -446,7 +446,7 @@ RAM program and \isa{mikan\_llvm} for the LLVM program. Each states
 its answer twice, once by the specification and once in the terms of
 the Isabelle Graph Library~\cite{IsabelleGraphLibrary}. The theorem
 \isa{witness\_ram\_llvm} describes the LLVM output, and
-\isa{mikan\_library} fixes its words at 512 bits for every input of
+\isa{mikan\_library} fixes its words at 256 bits for every input of
 size below $2^{32}$ in the sense of \cref{sec:gap}. For the bounds on its charges and word width see
 \isa{witness\_instruction\_bound} and \isa{witness\_width\_log}.
 \Cref{app:spec} prints the declarations from the theories. \Cref{sec:verification} explains
@@ -5020,7 +5020,7 @@ Full solver, minimum-mean cycle & \isa{witness\_ram\_llvm} &
 \bottomrule
 \end{tabular}
 \caption{Upper bounds in the timed semantics at commit
-\texttt{cbbea5b3e77b}. Each result but the last bounds an abstract
+\texttt{f8ad127c63db}. Each result but the last bounds an abstract
 program, and \isa{llvm\_costed\_refinement} carries the bound to its
 LLVM refinement. In order the vectors are
 \isa{Kveb}, $481$ copies of \isa{Kvs} applied to \isa{Kveb},
@@ -5071,11 +5071,36 @@ the status and potential of \isa{grid\_solve}, including on failure.
 \paragraph{From corrections to a public interface.}
 The proof of \isa{compact\_bound} includes the bit loop, its prices,
 the last heap pass and exact rounding. The theorem \isa{entry\_bound}
-includes validation, reachability, compaction, the residue certificate
-and restoration of vertex names. The bound
+includes validation, the first scan below, reachability, compaction,
+the residue certificate and restoration of vertex names. The bound
 \isa{public\_time\_log} pays for all of these, using
 $m'\le\min(m,n^2)$ and $V\le3m'+1$ to express it in the original
 parameters. The case $m=0$ is separate and takes $O(1+n)$.
+
+\paragraph{A first scan.}
+Before the search, the edge-list program runs a first-in first-out
+label-correcting scan from the source (\isa{wpub\_precheck}). It keeps
+a mark and a label per vertex and a queue of vertices whose outgoing
+edges must be examined again. It stops when the queue is empty or when
+the next vertex would take the number of examined edges past $4m$. In
+the first case the program returns the labels. Otherwise it frees them
+and runs the full search. The proof needs nothing about the order of
+the scan. Each label is the weight of some walk from the source, the
+label of the source is at most zero, and when the queue is empty every
+edge that leaves a marked vertex ends at a marked vertex whose label it
+cannot lower. The theorem \isa{scan\_certificate} shows that labels
+with these properties are the distances and the marks are
+reachability: a walk from the source never weighs less than the label
+at its end, so no reachable cycle is negative. A correct answer is
+unique (\isa{correct\_unique}), so the early answer is the answer of
+the full search (\isa{entry\_checked}). A label is the weight of a walk
+of at most $4m$ edges, so in absolute value it is at most $4m$ times the
+largest absolute weight, and \isa{public\_max} adds room for it. The scan pays with the same vector $K_{\rm ent}$
+as the rest of the program, at most $6n+210m+64$ copies
+(\isa{precheck\_time}), so $u(K_{\rm ent})$ and the bound
+$2^{91}R(n,m,W)u(K_{\rm ent})$ do not change. The scan always takes
+time linear in $n+m$, and on inputs that need few passes it already
+gives the answer.
 
 What can the caller read? The predicate \isa{public\_contract}
 answers this. The tag is $0$
@@ -5128,12 +5153,17 @@ applies the contract to the values read at the returned pointers.
 Let $Y$ be the maximum of zero, every endpoint and every absolute
 weight in the input, including edges outside the reachable part. Put
 $U=n+m+Y+s+8$, write $T$ for the total credits in
-\isa{witness\_credits} and put $K=u(K_{\rm cyc})$. For an arbitrary
-fixed natural number $d_0$ the sufficient width in
-\isa{witness\_ram\_llvm} is
+\isa{witness\_credits} and put $K=u(K_{\rm cyc})$. Fix a natural
+number $d_0$, the room per word of input and per credit that a memory
+layout may need. The sum \isa{witness\_room} adds four numbers: the
+envelope of the edge-list program, that of the prices in the cycle
+search, the address room $d_0(U+T)$ and $s$. The sufficient width
+$w_*$ in \isa{witness\_ram\_llvm} has one bit more than this sum
+needs, for the sign. Polynomial majorants of the envelopes give
 \[
-        w_*=202+9\bits(U)+\bits((d_0+1)(K+1)).
+        w_*\le204+9\bits(U)+\bits((d_0+1)(K+1))
 \]
+(\isa{witness\_width\_poly}).
 Here the type parameter of the program is a word length $w\ge w_*$.
 The input consists of natural numbers represented in words with the
 high bit clear and weights represented as signed integers. The
@@ -5150,20 +5180,29 @@ For the address estimate the key step is the polynomial majorant
 input $s<n$ and $Y\le\max(n,W_{\max})$. In particular the theorem
 \isa{witness\_width\_log} gives
 \[
-  w_* \le 238+\bits((d_0+1)(K+1))+
+  w_* \le 240+\bits((d_0+1)(K+1))+
                   9\log_2(n+m+W_{\max}+8).
 \]
-The constants here allow simple polynomial inequalities. They are
-quite conservative.
+The constants in these two majorants allow simple polynomial
+inequalities. They are quite conservative, and a fixed instance does
+better by evaluating the sum itself.
 
 \paragraph{A fixed instance.}
 The lemma \isa{cycle\_total} evaluates $K=823\,294$ in Isabelle.
-The LLVM program needs no address allowance, so take $d_0=0$. Then the
-last term of $w_*$ is $20$. If $U<2^{32}$, then $\bits(U)\le32$ and
-$w_*\le202+9\cdot32+20=510$ (\isa{input32\_width\_bound}).
-The theorem \isa{input32\_llvm} instantiates the triple at $512$
-bits, and \isa{mikan\_library} restates \isa{mikan\_llvm} for this
-instance. On such inputs every shortest distance lies strictly between
+The LLVM program needs no address allowance, so take $d_0=0$. Let
+$U<2^{32}$. Each term of the sum grows with $n$, $m$, $Y$ and $s$, so
+it is at most its value with all four replaced by $2^{32}$. The largest
+term, about $2^{222}$, is the cube of the arithmetic envelope of a
+call, and the envelope of the prices in the cycle search is about
+$2^{171}$. The sum
+stays below $2^{255}$ (\isa{input32\_room}), hence $w_*\le256$
+(\isa{input32\_width\_bound}). The majorant above would give only
+$204+9\cdot32+20=512$. The theorem \isa{input32\_llvm} instantiates the
+triple at $256$ bits, and \isa{mikan\_library} restates
+\isa{mikan\_llvm} for this instance. The same argument cannot reach
+$128$ bits: the price envelope of the cycle search,
+$256(n+1)^4(Y+2)$, alone exceeds $2^{127}$ on some inputs of the class.
+On every input of the class, each shortest distance lies strictly between
 $-2^{62}$ and $2^{62}$, since it is at most $(n-1)Y$ in absolute value
 and $n+Y<2^{32}$. The library of \cref{sec:implementation} exports this
 instance. A physical machine with 64-bit addresses may still run out
@@ -5356,8 +5395,12 @@ Total cost (\cref{thm:main}) &
 \isa{pay\_recursion}, \isa{public\_time\_log}, \isa{width\_log}\\
 Minimum mean (\cref{thm:cycle}) &
 \isa{threshold\_step}, \isa{critical\_cycle}, \isa{critical\_minimum\_mean}, \isa{minimum\_original\_mean}\\
+First scan (\cref{sec:llvm}) &
+\isa{scan\_certificate}, \isa{correct\_unique}, \isa{entry\_checked}\\
 Timed result (\cref{thm:intro}) &
 \isa{witness\_ram\_llvm}, \isa{witness\_instruction\_bound}, \isa{witness\_fits}, \isa{witness\_width\_log}\\
+Word width (\cref{sec:gap}) &
+\isa{witness\_room}, \isa{witness\_width\_poly}, \isa{input32\_room}, \isa{input32\_width\_bound}\\
 Execution (\cref{sec:gap}) &
 \isa{witness\_reply}, \isa{word\_program\_refines}, \isa{word\_step\_execution}, \isa{mikan\_word\_ram}, \isa{mikan\_library}\\
 \bottomrule
@@ -5390,7 +5433,7 @@ are outside the checked proof.
 
 \paragraph{Reproduction.}
 The development at the commit above contains 24 sessions with
-345 theories and $88\,754$ lines of theory source, excluding libraries.
+347 theories and $90\,286$ lines of theory source, excluding libraries.
 The translation to the RAM takes another 310 lines of Isabelle/ML.
 Run \path{proof/setup.sh} to obtain the pinned dependencies and
 \path{proof/build.sh} to build all sessions. An incremental build reuses
@@ -5431,7 +5474,7 @@ inputs. \Cref{app:experiments} has the details.
   a minimum-mean witness (\cref{thm:cycle}). They are defined in the
   semantics of Isabelle-LLVM. The second also has the checked RAM
   translation of \cref{sec:gap}. For a native test of the LLVM program use
-  \path{native/link_cli.sh}. The command line program for the $512$-bit
+  \path{native/link_cli.sh}. The command line program for the $256$-bit
   instance prints the distances or a list of original arc triples. The tests in
   \path{native/check_cli.py} check the decision and distances by
   Bellman--Ford. For a cycle of $k$ edges and total weight $z$, they
@@ -5439,7 +5482,7 @@ inputs. \Cref{app:experiments} has the details.
   which certifies the reported mean.
 \item[The library entry points] \isa{mikan::shortest\_paths} and
   \isa{mikan::shortest\_paths\_sparse}, when built with Clang, run the
-  $512$-bit instance of the second formal entry point, exported to
+  $256$-bit instance of the second formal entry point, exported to
   \path{native/generated/mikan_witness.ll} (\isa{mikan\_library}).
   They accept the inputs with $U<2^{32}$ (\cref{sec:gap}) and reject the others before
   the solver runs. The C interface \path{native/mikan.h} returns the
@@ -5453,7 +5496,9 @@ that makes no change. If the three passes finish without a certificate,
 a FIFO label-correcting scan may use up to $4m$ edge examinations. A
 third test, after compaction, tries one pass in reverse DFS finish
 order and checks feasibility. Each accepted label is attained by a
-walk, so feasibility certifies the distances. We turn off all three
+walk, so feasibility certifies the distances. The formal program has
+only the FIFO scan, with the same budget, and its proof is the first
+scan of \cref{sec:llvm}. We turn off all three
 tests to measure scaling in isolation. The endpoint residue test of
 \cref{alg:solve} remains in place.
 
@@ -5606,6 +5651,33 @@ queue. BFCT adds subtree disassembly. GR is Goldberg--Radzik~\cite{GoldbergR93}.
 BCF is the implementation of Cassis et al.~\cite{CassisKNR25}.
 An entry $>2000$ denotes a timeout on the warmup.}
 \label{tab:practical}
+\end{table}
+
+\Cref{tab:library} times the verified library through
+\isa{mikan::shortest\_paths} before and after the two changes of
+\cref{sec:llvm,sec:gap}: the first scan and words of 256 instead of 512
+bits. The first scan answers the input with feasible prices after
+$2.24m$ edge examinations and both residue chains after $1.67m$. On the
+other four inputs it spends its budget of $4m$ and the full search
+runs, where the narrower words save about half of the time. On the
+input with a negative cycle the program also computes a cycle of
+minimum mean (\cref{thm:cycle}), which the solvers of
+\cref{tab:practical} do not.
+
+\begin{table}[!ht]
+\centering\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Graph & 512 bits, no scan & 256 bits, first scan\\
+\midrule
+\LibraryTimes
+\bottomrule
+\end{tabular}
+\caption{The verified library at commits \texttt{c8a9ce6} and
+\texttt{1035e5b}, median milliseconds over five trials after a warmup,
+with the protocol of \cref{app:experiments}. On all seven inputs the
+answers of the newer library agree with the public C++ reference.}
+\label{tab:library}
 \end{table}
 
 \section{Related work}
@@ -5895,7 +5967,7 @@ scale. The time axis is broken between July and December.}
 \begin{tikzpicture}[x=1cm,y=1cm,
   ev/.style={font=\footnotesize,align=left,anchor=west,text width=12.3cm,inner sep=1pt},
   dt/.style={font=\footnotesize\bfseries,anchor=east}]
-\draw[very thick,black!40] (0,0.3)--(0,-17.6);
+\draw[very thick,black!40] (0,0.3)--(0,-18.8);
 \foreach \y/\d/\c/\t in {
   0/{23 Jul}/black!45/{First C++ implementation of a decomposition-based solver, with one merge per split.},
   -1.0/{28--29 Nov}/LinkBlue/{The Isabelle proof of that solver begins. Writing out the round bound shows that the round limit in the code is too small by a factor of two, and it is doubled.},
@@ -5911,7 +5983,8 @@ scale. The time axis is broken between July and December.}
   -12.9/{13 Dec, late}/LinkBlue/{The second peel is proved in Isabelle: correctness and charges of the algorithm with exact searches. The timed LLVM programs are composed up to all cuts of one call.},
   -14.2/{13 Dec, night}/Mikan/{\textbf{Aligned labels.} Rounding arrivals inside divisions gives $\log^{3/2}n$ per scale. Paper proof, implementation and tests.},
   -15.3/{14 Dec}/Mikan/{\textbf{Shared remainder.} Keeping both directions permits the shorter local grid. Two peels at the heavy ending and aligned searches throughout give $\log^{3/2}n/\sqrt{\log\log n}$.},
-  -16.65/{14 Dec}/LinkBlue/{The two-grid solver is verified end to end in the timed LLVM semantics. A cycle of minimum mean can be returned within the same bound (\cref{thm:cycle,sec:verification}).}}{
+  -16.65/{14 Dec}/LinkBlue/{The two-grid solver is verified end to end in the timed LLVM semantics. A cycle of minimum mean can be returned within the same bound (\cref{thm:cycle,sec:verification}).},
+  -17.85/{15 Dec}/LinkBlue/{The native library runs the proved program, at 256-bit words. A proved first scan answers easy inputs before the search starts.}}{
   \fill[\c] (0,\y) circle (3pt);
   \node[dt] at (-0.3,\y) {\d};
   \node[ev,anchor=north west] at (0.35,\y+0.22) {\t};
@@ -6803,6 +6876,11 @@ python3 paper/measurements.py build/times.csv
 The raw measurements including warmups are in
 \path{docs/results/paper-splits.csv}. The paper build checks the
 tables against this file.
+
+\Cref{tab:library} was measured on 15 December 2026 on the same machine
+with the same harness, built at commits \texttt{c8a9ce6} and
+\texttt{1035e5b} with \texttt{--solvers verified}. Its raw measurements
+are in \path{docs/results/library-times.csv}.
 
 \paragraph{Inputs.}
 The generators are in \path{tests/benchmark_inputs.hpp}. The source

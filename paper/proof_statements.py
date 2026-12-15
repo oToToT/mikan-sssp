@@ -26,16 +26,20 @@ EXCERPTS = [
     ("cycle/Public_Words", [
         "ram_size", "entry_units", "public_contract",
     ]),
+    ("cycle/Queue_Certificate", [
+        "attained", "satisfied", "scan_labels", "scan_certificate", "correct_unique",
+    ]),
     ("cycle/Cycle_Lift", ["cycle_witness"]),
     ("cycle/Cycle_Mean", ["minimum_cycle_mean"]),
     ("cycle/Cycle_Output_W", ["reported_cycle"]),
     ("cycle/Cycle_Rate", ["witness_credits", "cycle_units", "witness_instruction_bound"]),
     ("cycle/Cycle_Words", [
-        "witness_space", "witness_width", "witness_fits", "witness_width_log",
+        "witness_space", "witness_room", "witness_width", "witness_fits", "witness_width_poly",
+        "witness_width_log",
         "witness_contract", "witness_ram", "witness_ram_llvm",
     ]),
     ("llvm_run/Witness_ABI", [
-        "cycle_total", "input32", "input32_width_bound", "input32_width",
+        "cycle_total", "input32", "input32_room", "input32_width_bound", "input32_width",
         "cycle_abi", "cycle_abi_apply", "input32_llvm",
     ]),
     ("word_ops/Array_Memory", [

@@ -77,7 +77,7 @@ array to the output, in [two theorems](proof/main/Mikan_Theorems.thy).
 * `mikan_llvm` runs the program in
   [Isabelle-LLVM with Time](proof/README.md) on the edge triples in a
   concrete LLVM memory. It gives the same answer and bounds the
-  instructions charged in that run. Its 512-bit instance
+  instructions charged in that run. Its 256-bit instance
   `mikan_library` covers every input with $n+m+s+8+Y<2^{32}$, where $Y$
   is the largest endpoint or absolute weight. That instance is the
   [native library](native/README.md) behind `mikan::shortest_paths`.
@@ -157,7 +157,7 @@ int main() {
 | [Formal program](proof/cycle/Cycle_Entry.thy) `wcycle_entry_impl` | Aligned | Minimum-mean simple cycle of original triples |
 | `mikan::reference::aligned_shortest_paths` | Aligned | Simple path and simple negative cycle of original edge IDs |
 | `mikan::reference::shortest_paths` | Exact | Same witness contract as the aligned reference |
-| `mikan::shortest_paths` with `MIKAN_VERIFIED=ON` | Aligned, the formal program at 512 bits | Minimum-mean simple cycle of original edge IDs |
+| `mikan::shortest_paths` with `MIKAN_VERIFIED=ON` | Aligned, the formal program at 256 bits | Minimum-mean simple cycle of original edge IDs |
 
 For either C++ reference entry, the source path in `result.witness.path`
 ends at the start of `result.witness.cycle`. The two lists may meet only

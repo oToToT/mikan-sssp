@@ -147,6 +147,30 @@ definition public_contract where
       else wpub_observe z = None)"
 \end{verbatim}
 }
+\par\medskip\noindent{\small\path{proof/cycle/Queue_Certificate.thy}}\par\nobreak
+{\scriptsize
+\begin{verbatim}
+definition attained :: "arc list => nat => bool list => int list => bool" where
+  "attained A s mk lab <-> (ALL v < length mk. mk ! v -->
+     (EX ws. is_arc_walk A s ws v & walk_weight ws = lab ! v))"
+
+definition satisfied :: "arc list => bool list => int list => bool" where
+  "satisfied A mk lab <-> (ALL (u,v,z) : set A. mk ! u --> mk ! v & lab ! v <= lab ! u + z)"
+
+definition scan_labels :: "bool list => int list => int option list" where
+  "scan_labels mk lab = map (%v. if mk ! v then Some (lab ! v) else None) [0..<length mk]"
+
+theorem scan_certificate:
+  assumes n: "length mk = n" "length lab = n"
+    and src: "mk ! s" "lab ! s <= 0"
+    and att: "attained A s mk lab" and sat: "satisfied A mk lab"
+  shows "correct_shortest_paths n A s (Distances (scan_labels mk lab))"
+
+theorem correct_unique:
+  assumes "correct_shortest_paths n A s r1" "correct_shortest_paths n A s r2"
+  shows "r1 = r2"
+\end{verbatim}
+}
 \par\medskip\noindent{\small\path{proof/cycle/Cycle_Lift.thy}}\par\nobreak
 {\scriptsize
 \begin{verbatim}
@@ -191,8 +215,12 @@ definition witness_space where
   "witness_space b n A s =
      b * (ram_size n A s + Sum_any (the_acost (witness_credits n A s)))"
 
+definition witness_room where
+  "witness_room b n A s = public_max n (length A) (mag A) + 8*(cycle_limit n (Suc (mag A))+4) +
+     witness_space b n A s + s"
+
 definition witness_width where
-  "witness_width b n A s = 202 + 9 * bits (ram_size n A s) + bits (Suc b * Suc cycle_units)"
+  "witness_width b n A s = Suc (bits (witness_room b n A s))"
 
 theorem witness_fits:
   assumes width: "witness_width b n A s <= LENGTH('l::len2)"
@@ -201,10 +229,13 @@ theorem witness_fits:
     "witness_space b n A s < max_snat LENGTH('l)"
     "s < max_snat LENGTH('l)"
 
+lemma witness_width_poly:
+  "witness_width b n A s <= 204 + 9 * bits (ram_size n A s) + bits (Suc b * Suc cycle_units)"
+
 lemma witness_width_log:
   fixes Y :: nat
   assumes ok: "valid_input n A s" and w: "!!u v z. (u,v,z):set A ==> |z| <= int Y"
-  shows "real (witness_width b n A s) <= 238 + real (bits (Suc b * Suc cycle_units)) +
+  shows "real (witness_width b n A s) <= 240 + real (bits (Suc b * Suc cycle_units)) +
      9 * log 2 (real (n + length A + Y + 8))"
 
 definition witness_contract where
@@ -228,12 +259,16 @@ lemma cycle_total: "cycle_units = 823294"
 definition input32 :: "nat => arc list => nat => bool" where
   "input32 n A s <-> ram_size n A s < 2^32"
 
+lemma input32_room:
+  assumes size: "input32 n A s"
+  shows "witness_room 0 n A s < 2^255"
+
 lemma input32_width_bound:
   assumes size: "input32 n A s"
-  shows "witness_width 0 n A s <= 510"
+  shows "witness_width 0 n A s <= 256"
 
 lemma input32_width:
-  "input32 n A s ==> witness_width 0 n A s <= LENGTH(512)"
+  "input32 n A s ==> witness_width 0 n A s <= LENGTH(256)"
 
 definition cycle_abi where
   "cycle_abi p = (case p of (n,m,s,es) => wcycle_entry_impl n m s es)"
@@ -617,9 +652,9 @@ theorem mikan_llvm:
 corollary mikan_library:
   assumes "input32 n A s"
   obtains r x c h where
-    "witness_run TYPE(512) n A s = SUCC r c h"
+    "witness_run TYPE(256) n A s = SUCC r c h"
     "witness_contract n A s x" "library_contract n A s x"
-    "witness_storage TYPE(512) A x r h"
+    "witness_storage TYPE(256) A x r h"
     "real (Sum_any (the_acost c)) <= 2^95 * 823294 * public_growth n (length A) (weight_bound A)"
 \end{verbatim}
 }
