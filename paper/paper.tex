@@ -2582,7 +2582,7 @@ differ by at least $\lfloor D\gamma'/k\rfloor$. We call
    \eta(\gamma')=\lfloor D\gamma'/k\rfloor
 \end{equation}
 the \emph{crossing cost of a shell} and the \emph{half-width of a peel that
-reaches $\gamma'$ shells to each side}. The searches that cut compact leaves out of a
+reaches $\gamma'$ shells to each side}. The searches that cut compact leaves (\cref{sec:tolerance}) out of a
 call use the \emph{wide grid} of \cref{sec:wide}. All other grids, of
 the simple split in \cref{sec:localsplit} and of divisions in
 \cref{sec:divide}, are \emph{local grids}.
@@ -2646,7 +2646,7 @@ $j$, with start mass $a=\beta_j$ and end mass $z=\beta_{j+4\gamma}$.
   \end{equation}
 \item Otherwise the block is \emph{rejected} and the search moves on.
 \end{itemize}
-The first bound in~\eqref{eq:block} says that the ball grows little
+The first bound in~\eqref{eq:block}, the \emph{allowance}, says that the ball grows little
 across the block, by an amount that may be larger when the ball is small
 compared with $\mu$. This is the size-sensitive tradeoff of Li, Mowry and
 Rao~\cite{LiMR26} as applied to padding by Duong~\cite{Duong26}, with a
@@ -2655,7 +2655,7 @@ whole block in place of a single shell. The wide grid retains a
 On the local grids progress in mass pays for the excess. Omitting
 the cap there shortens the grid by a factor of order $\log L$.
 
-In an accepted block the \emph{cut} is the first index
+In an accepted block the \emph{cut}, a \emph{light cut}, is the first index
 $i\in[j+\gamma,j+3\gamma)$ of the middle half with
 \begin{equation}
 \label{eq:cut}
@@ -2867,8 +2867,9 @@ peels. Its padding and height arguments use only the radii.
 A search does not know in advance how far it must go, and the two
 directions compete. We run the out-search and the in-search from the same
 seeds with a common \emph{budget} on the mass they may settle. The budget
-starts at the mass of the seeds and doubles until one direction can
-decide. Two details matter.
+starts at the mass of the seeds and doubles until one direction accepts
+a block or both are heavy. A run of both searches with one budget is a
+\emph{trial}. Two details matter.
 
 \begin{figure}[!ht]
 \centering
@@ -2909,7 +2910,7 @@ outcome at index $i$ depends only on the four masses $\beta_{i-\gin}$,
 $\beta_i$, $\beta_{i+1}$ and $\beta_{i+\gin}$. Keep one cursor for each
 and test the $2\gamma$ middle indices of the accepted block in order.
 The cursors only move forwards, so this costs $O(\gamma)$ and constant
-time per record of the search. Mikan uses two peels only in searches from a seed set
+time per record (queue entry) of the search. Mikan uses two peels only in searches from a seed set
 $T$ with $\gamma\le8\vol(T)$ (\cref{sec:wide}), and every budget is
 at least $\vol(T)$, so the scan is paid for by the budget.
 
@@ -2949,8 +2950,9 @@ when many radii coincide the scans are linear.
 \end{proof}
 
 When both directions find light cuts at the same budget, a local
-split takes the out-search. A wide cut takes the smaller end mass,
-breaking a tie outward. In the latter case an unfinished direction
+split (\cref{sec:localsplit}) takes the out-search, and a wide cut
+(\cref{sec:wide}) takes the smaller end mass, breaking a tie outward.
+For a wide cut, a direction that has not yet decided
 cannot have a smaller end mass, since completing such a block would
 fit the current budget. Thus the wide decision agrees with comparing
 the two full searches.
@@ -2990,9 +2992,9 @@ partition alongside the padded cover, and a common remainder for
 both directions. Keeping every light cut is important. The search
 bound in \cref{lem:searchcost} spends credit earned by its pad.
 
-Write $\mu=\vol(Q)$ and start with $R=Q$. Use a light grid
-$(0,D,\gamma,N)$ and a thin grid $(D,D,\gamma,H)$ of the same width,
-each with one peel. Take the vertices of $Q$ as centers in order,
+Write $\mu=\vol(Q)$ and start with $R=Q$. Use a \emph{light grid}
+$(0,D,\gamma,N)$ for the block test and a \emph{thin grid} $(D,D,\gamma,H)$
+for thin cuts (\cref{sec:thin}), of the same width, each with one peel. Take the vertices of $Q$ as centers in order,
 skipping those outside $R$. At each center search both ways in
 $G[R]$ as in \cref{sec:searchcost}. Test the light grid without a
 growth cap, always measuring deficits against $\mu$ and declaring a
