@@ -36,8 +36,8 @@ while j + blk < len(beta):
                 cut = i
                 w = beta[i+gamma] - beta[i-gamma]
                 print(f"   window check: beta[{i+gamma}]-beta[{i-gamma}]={w} <= "
-                      f"{beta[i]*delta(beta[i])*gamma/(12*npeel*L):.2f}, z={z} <= 2beta_i={2*beta[i]}")
-                assert w <= beta[i]*delta(beta[i])*gamma/(12*npeel*L) and z <= 2*beta[i]
+                      f"{beta[i]*delta(beta[i])*gamma/(12*npeel*L):.2f}, z={z} <= 2a={2*a}")
+                assert w <= beta[i]*delta(beta[i])*gamma/(12*npeel*L) and z <= 2*a
                 break
         break
     j += blk
