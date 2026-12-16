@@ -126,11 +126,10 @@
 \newcommand{\qcost}{\kappa}
 \newcommand{\qdiv}{\kappa_{\mathrm{al}}}
 \newcommand{\low}{\operatorname{low}}
-% the four properties of search labels, and the grain of an edge length
+% the three properties of search labels, and the grain of an edge length
 \newcommand{\PrO}{(\emph{Order})}
 \newcommand{\PrE}{(\emph{Edges})}
 \newcommand{\PrS}{(\emph{Stretch})}
-\newcommand{\PrD}{(\emph{Domains})}
 \newcommand{\grain}{\operatorname{gr}}
 % quantities of the machine model (Section 9), named after their Isabelle counterparts
 \newcommand{\magn}{\mathrm{mag}}
@@ -2570,7 +2569,7 @@ label is a rounded distance, which makes the priority queue of the
 search cheaper (\cref{sec:aligned}). All searches of Mikan are aligned;
 the simple algorithm of \cref{sec:localsplit} uses exact searches.
 Everything in this section holds for both kinds, because it
-uses just four properties of the labels. Labels are non-negative
+uses just three properties of the labels. Labels are non-negative
 integers. We state them for an
 out-search. For an in-search reverse the edges.
 \begin{description}
@@ -2582,8 +2581,6 @@ out-search. For an in-search reverse the edges.
   $G[R]$.
 \item[Stretch.] The distance of $v$ from the seeds is at least
   $d(v)$ and at most $2\,d(v)$.
-\item[Domains.] Removing vertices other than seeds from the domain
-  does not decrease any label.
 \end{description}
 For exact labels these are the familiar properties of Dijkstra's
 algorithm, and the distance equals the label. \Cref{lem:labels} proves
@@ -3580,7 +3577,7 @@ $\Theta(\tau)$ levels of searches over the same mass, so this factor is
 multiplied by the depth, and with exact labels it costs a factor of
 $\sqrt{\log\log n}$ in the final bound (\cref{fig:balance}). It
 disappears if we give up exact distances, and Mikan does so in all its
-searches. Nothing needs them: a cut needs only the four properties of
+searches. Nothing needs them: a cut needs only the three properties of
 \cref{sec:cuts}.
 
 The idea is to let a long edge arrive only at a round time. Call the
@@ -3652,7 +3649,7 @@ underestimate distances by a factor of at most two.}
 
 \begin{lemma}[Aligned labels]
 \label[lemma]{lem:labels}
-Aligned labels have the four properties of labels of \cref{sec:cuts}. An
+Aligned labels have the three properties of labels of \cref{sec:cuts}. An
 aligned search that is interrupted at a key $r$, or that discards every
 proposal above a radius, has settled every vertex of each layer below
 $r$, with its label, respectively of each layer up to the radius.
@@ -3667,9 +3664,7 @@ after it.
 \PrE{} Extend a walk that attains $d(u)$ by the edge $(u,v)$ of length
 $\omega$. Its label $d(u)\oplus\omega\le d(u)+\omega$ is the label of a
 walk to $v$. \PrS{} A walk that attains $d(v)$ has length at most
-$2\,d(v)$, and a shortest walk has a label of at most its length. \PrD{} A
-smaller domain has fewer walks, and the label of a surviving walk is
-unchanged.
+$2\,d(v)$, and a shortest walk has a label of at most its length.
 
 \PrO{} Every key in the queue is the label of a walk, so no vertex is
 settled below its label, and the keys are extracted in non-decreasing
@@ -4669,7 +4664,7 @@ The claim follows from \cref{lem:restricted,lem:recover} as explained
 after \cref{thm:never}.
 \end{proof}
 
-The proof uses the labels of a search through the four properties of
+The proof uses the labels of a search through the three properties of
 \cref{sec:cuts}, and through these only. Exact labels have them
 too, with a stretch of one in place of two, which halves the diameter
 bounds of \cref{lem:division}(5) and \cref{lem:middle}. So the theorem
@@ -4864,7 +4859,7 @@ the wide searches need (\cref{sec:wide}), still holds. The two search terms in
 \cref{tab:bill} become $O(b(\tau+\gdiv))$ and $O(b)$ by
 \cref{lem:queue}. Both are $O(\sqrt L)$, as are $L/(b\tau)$ and
 $\Nwide\le97\sqrt L$. For a small split $b(1+\gdiv)=O(L/b)$, so
-\cref{lem:smallcalls} still holds. Exact labels have all four
+\cref{lem:smallcalls} still holds. Exact labels have all three
 properties of \cref{sec:cuts}, and the rest of the proof of
 \cref{thm:main} applies unchanged.
 \end{proof}
@@ -5700,7 +5695,7 @@ Anand~\cite{Anand26}, for layout problems, tests doubling at the ends of equal i
 A cut that must be light at its skin and at every band at once, a threshold per block that depends on the mass of the block, the count $O(2^j+jL/\gamma)$ of blocks, and paying for exploration beyond the core with a pad retained by a split with a shared remainder.\\
 Aligned labels and their queue (\cref{lem:labels,lem:alignedqueue}) &
 Radix heaps and multi-level buckets~\cite{AhujaMOT90} group keys by their distance from the current minimum. Thorup~\cite{Thorup99} groups edges by the power of two below their weight. Earliest arrival in a network where waiting never helps is computed by the label-setting algorithm~\cite{Dreyfus69,Dean04}. &
-We found no rule that rounds the arrival over an edge to a multiple of a power of two chosen by the length of the edge. Its purpose is also new: a label with the four properties of \cref{sec:cuts}, not an approximate distance that is reported.\\
+We found no rule that rounds the arrival over an edge to a multiple of a power of two chosen by the length of the edge. Its purpose is also new: a label with the three properties of \cref{sec:cuts}, not an approximate distance that is reported.\\
 \bottomrule
 \end{tabular}
 \caption{The check for prior art. The middle column cites only sources
@@ -6009,7 +6004,7 @@ queue.}
 \label{tab:example-aligned}
 \end{table}
 
-The four properties of \cref{lem:labels} can be read off.
+The three properties of \cref{lem:labels} can be read off.
 \emph{Order}: the labels are settled in the order $0,3,8,10,12,18$.
 \emph{Edges}: every edge $(u,v)$ of length $\omega$ has
 $d(v)\le d(u)\oplus\omega\le d(u)+\omega$; for the edge from $v_4$ to $v_3$
@@ -6017,8 +6012,7 @@ this is $12\le13\le13$. \emph{Stretch}: the label $12$ of $v_3$ is attained
 by the walk $s,v_1,v_3$ of length $14\le2\cdot12$, and the label $18$ of $v_5$
 by the walk $s,v_1,v_3,v_5$ of length $21\le2\cdot18$. The distances, $13$ and
 $20$, lie between the label and the length of that walk.
-For \emph{Domains}, remove $v_1$ and repeat the search. No label
-decreases. The labels of
+Labels are not additive. Remove $v_1$ and repeat the search. The labels of
 $v_2$ and $v_4$ stay at $8$ and $10$. The best proposal for $v_3$ now comes
 from $v_4$ and is $13$, and the label of $v_5$ increases to $20$. The same
 edge from $v_3$ to $v_5$ takes $6$ units of time on departure at $12$ and
