@@ -6039,8 +6039,8 @@ of colors.
 \label[appendix]{app:residue}
 
 The factor $\log(nW)$ in our bounds counts scaling rounds. It can be
-lowered when the weights have a hidden common structure, and both the
-formal solver and the C++ solver include the test described here. Let
+lowered when the weights have a hidden common structure, and the
+formal solver includes the test described here. Let
 $n'$ be the number of reachable vertices and $\sigma=\bits(n')+1$, as in
 \cref{alg:solve}. Let $g$ be a power of two that divides
 $2^\sigma$ and admits a map $f$ on the vertices of the reduced graph with
@@ -6117,7 +6117,7 @@ by $O(\log(2+n'W/g))$ in place of the $O(\log(nW))$ rounds of
 \cref{thm:main}. The separate minimum-mean pass of \cref{thm:cycle}
 uses its own exponent.
 
-\paragraph{What the implementation saves.}
+\paragraph{What the formal solver saves.}
 Write $W'=\max(1,W_-)$ for the negative magnitude bound on the
 edges of the reduced graph. Use the clamped logarithm $\log^+$ of
 \cref{sec:intro-formal}. With the residues the ordinary loop has at
@@ -6127,10 +6127,6 @@ starts from scratch, so there $g$ is replaced by one. The formal bound
 of \cref{sec:verification} is stated in the input parameters $n$, $m$
 and $W$. It does not record this saving.
 
-For the example of \cref{fig:residue} on $n'=16{,}384$ vertices, with an
-edge from the source to every other vertex, no scaling round is needed.
-Increasing the weight of the self-loop by one raises the number of
-scaling rounds to seventeen (\cref{app:experiments}).
 \section{The formal proof in detail}
 \label[appendix]{sec:formaldetail}
 
