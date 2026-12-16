@@ -397,8 +397,6 @@ terms below with pictures.
 \item[One cut (\cref{sec:onecut}).] A test on the growth of a ball across
   a whole block of shells finds a cut whose skin and peel are both
   light, and a ball that fails the test has grown by a large factor.
-  This alone gives an algorithm with running time
-  $O(n+m\log^2n\,\log(nW)/\log\log n)$ (\cref{thm:simple}).
 \item[One division (\cref{sec:division}).] Duong already merges a
   division of $\Theta(\log\log n)$ levels of padded cuts at once, because
   the number of rounds does not depend on the depth of the tree of
@@ -1137,10 +1135,6 @@ each side of the cut) are both light.}
 \label{fig:tourblock}
 \end{figure}
 
-With one peel per cut and the two merges, this is already a complete
-algorithm. Its cost per credit is about $L/\log L$, which gives
-$O(m\log^2n/\log\log n)$ time per correction (\cref{thm:simple}).
-
 \subsection{One division: many levels of cuts, one chain of merges}
 \label{sec:ov-division}
 
@@ -1526,9 +1520,7 @@ The largest terms are of order $\sqrt{L/b}$. By \eqref{eq:currency}
 a correction then costs $O(VL\sqrt{L/b})=O(m\,\MikanRate)$, and the
 $O(\log(nW))$ corrections of scaling give \cref{thm:intro}. Keeping the
 growth cap also on the cuts of a division would replace $L/(b\tau)$ by $L/\tau$ in
-this calculation. Without divisions, a call would make a single
-level of cuts and spend $O(L/\log L)$ per credit
-(\cref{thm:simple}). \Cref{app:found} shows how the bound came down as
+this calculation. \Cref{app:found} shows how the bound came down as
 these ideas were found, one at a time.
 
 \Cref{tab:new} lists what Mikan takes from earlier work and what is
@@ -2362,13 +2354,13 @@ bring the average down to $O(\sqrt{L/b})$, where $b=(\lg L)/8$.
 \section{One cut}
 \label{sec:onecut}
 
-This section builds a complete algorithm around one new object, a cut
+This section is about one new object, a cut
 with a peel. \Cref{sec:covers} gives the two covers of a cut and shows
 that a whole tree of cuts with peels is merged by a short chain of
 merges. \Cref{sec:cuts,sec:cutprovides} show how one search finds a cut
 whose skin and peels are all light, and what it costs. \Cref{sec:localsplit}
-uses one level of such cuts per call and proves the first bound,
-$O(n+m\log^2n\,\log(nW)/\log\log n)$. Divisions and calls
+takes one level of such cuts in a set, the step that a division
+repeats. Divisions and calls
 (\cref{sec:division,sec:call}) reuse everything in this section.
 
 \subsection{Two covers of one cut}
@@ -2598,10 +2590,8 @@ Mikan uses two kinds of labels. In an \emph{exact} search the label is
 the distance: the least length of a walk in $G[R]$ from a seed to $v$,
 or from $v$ to a seed in an in-search. In an \emph{aligned} search the
 label is a rounded distance, which makes the priority queue of the
-search cheaper (\cref{sec:aligned}). All searches of Mikan are aligned;
-the simple algorithm of \cref{sec:localsplit} uses exact searches.
-Everything in this section holds for both kinds, because it
-uses just three properties of the labels. Labels are non-negative
+search cheaper (\cref{sec:aligned}). All searches of Mikan are aligned.
+Everything in this section uses just three properties of the labels. Labels are non-negative
 integers. We state them for an
 out-search. For an in-search reverse the edges.
 \begin{description}
@@ -2637,8 +2627,8 @@ differ by at least $\lfloor D\gamma'/k\rfloor$. We call
 \end{equation}
 the \emph{crossing cost of a shell} and the \emph{half-width of a peel that
 reaches $\gamma'$ shells to each side}. The searches that cut compact leaves (\cref{sec:tolerance}) out of a
-call use the \emph{wide grid} of \cref{sec:wide}. All other grids, of
-the simple split in \cref{sec:localsplit} and of divisions in
+call use the \emph{wide grid} of \cref{sec:wide}. All other grids, the
+simple grid of \cref{sec:localsplit} and the grids of divisions in
 \cref{sec:divide}, are \emph{local grids}.
 
 \begin{figure}[!ht]
@@ -3023,8 +3013,7 @@ the two full searches.
 \label{sec:queue}
 The cost of a search is its number of records times the cost of the
 priority queue per record. This factor is the only place where the
-queue enters the running time. For exact labels, which the simple
-algorithm of \cref{sec:localsplit} uses, the queue below costs
+queue enters the running time. For exact labels the queue below costs
 $\qcost=O(b)$ per record. Mikan uses aligned labels in all its searches,
 with a queue of cost $O(1)$ per record (\cref{sec:aligned}).
 
@@ -3046,7 +3035,7 @@ slots adds $O(n'+m')$ once.
 The proof, a van Emde Boas structure~\cite{vEBKZ77} in a flat array
 together with lists of records, is in \cref{app:veb}.
 
-\subsection{A simple split, and a first algorithm}
+\subsection{The local split}
 \label{sec:localsplit}
 
 The building block of a division is a split of one set $Q$ by balls
@@ -3062,7 +3051,7 @@ for thin cuts (\cref{sec:thin}), of the same width, each with one peel. Take the
 skipping those outside $R$. At each center search both ways in
 $G[R]$ as in \cref{sec:searchcost}. Test the light grid without a
 growth cap, always measuring deficits against $\mu$ and declaring a
-direction heavy when $8z\ge\mu$. The labels may be exact or aligned.
+direction heavy when $8z\ge\mu$. The labels are aligned (\cref{sec:aligned}).
 \Cref{fig:split} shows the two steps.
 
 \begin{figure}[!ht]
@@ -3149,42 +3138,22 @@ Replacing each light pad by its core gives the corresponding exact
 parts. Every step either removes its own center or finishes the split,
 so the list of centers suffices. All light cores are disjoint.
 
-\paragraph{The simple algorithm.}
-The \emph{simple split} of a call $(S,\Delta)$ is one local split of $S$
-with $D=\lfloor\Delta/64\rfloor$ on the \emph{simple grid}, which
-consists of the light grid $(0,D,\gsm,\Nsm)$ and the thin grid
-$(D,D,\gsm,\Hsm)$, where
+\paragraph{The simple grid.}
+How many blocks does a search need? The \emph{simple grid} of a call
+$(S,\Delta)$ answers this for one local split on its own. With
+$D=\lfloor\Delta/64\rfloor$ it consists of the light grid
+$(0,D,\gsm,\Nsm)$ and the thin grid $(D,D,\gsm,\Hsm)$, where
 \[
   \gsm=16\,L^{1/4},\qquad
   \Nsm=1+\lfloor L/b\rfloor+L^{7/8}+7b\lfloor12L/\gsm\rfloor,\qquad
   \Hsm=24\,L^{3/4}.
 \]
-Its searches are exact, its block test is~\eqref{eq:block} with
-$\npeel=1$ and without the growth cap, and its plan is the chain of
-\cref{thm:chain} with one peel width: two merges, on the union of the
-peels and on $S$, with the padded cover and the exact parts that the
-split returns. Empty children are dropped. \Cref{alg:solve}, with \proc{Potential} (\cref{alg:potential}) using
-this split, is the \emph{simple algorithm}. Mikan does not use this split. It shows what one cut
-achieves on its own, and its parts, the local split and the block test,
-are those of the divisions of \cref{sec:division}.
-\Cref{lem:localsplit,lem:splitlayers} are stated for the grids of the
-divisions, with aligned labels. Their proofs use of the light grid
-$(0,D,\gamma,N)$ and the thin grid $(D,D,\gamma,H)$ only that $\gamma
-H=384L$ and that every search decides within $N$ blocks, and of the
-labels only the three properties of \cref{sec:cuts}. Where the proofs
-use $\Hdiv\le\Ndiv$, put $N'=\max\{N,H\}$: both grids then have crossing
-cost at least $t=1+\lfloor D/(4\gamma N')\rfloor$ and recorded peels of
-half-width at least $\lfloor D/(4N')\rfloor$. So, for the simple grid
-of $\gsm$, $\Nsm$ and $\Hsm$ (\cref{lem:smallgrid} below), the two
-lemmas hold with $\gsm$ for $\gdiv$, and with $N'=\max\{\Nsm,\Hsm\}$
-for $\Ndiv$ in $t$ and in the half-width. The proof of
-\cref{lem:localsplit}(4) bounds the labels of a middle piece by $2D$,
-so with exact labels the bound $4D$ becomes $2D$.
-
-The rest of this section proves that the simple algorithm is correct
-and runs in time $O(n+m\log^2n\,\log(nW)/\log\log n)$. A search must decide
-before it runs out of blocks, and the simple grid needs one observation
-beyond \cref{lem:phases}.
+Its block test is~\eqref{eq:block} with $\npeel=1$ and without the
+growth cap. Mikan does not use this grid. Its divisions use the grids
+of \cref{sec:divide}, on which \cref{lem:localsplit,lem:splitlayers}
+below are stated. A search must decide before it runs out of blocks,
+and on the simple grid this needs one observation beyond
+\cref{lem:phases}.
 
 \begin{lemma}[Few blocks on the simple grid]
 \label[lemma]{lem:smallgrid}
@@ -3295,94 +3264,11 @@ $2\vol(R)/\Hdiv$ by \cref{lem:thin}, which is $\gdiv/(24L)$ times
 $\vol(R)/8$ since $\gdiv\Hdiv=384L$. Sum over the pieces.
 \end{proof}
 
-\begin{lemma}[Cost of a simple split]
-\label[lemma]{lem:simplecall}
-A call of mass $\mu$ that splits by the simple split costs, outside its
-recursive calls, $O(\Nsm\Psi)$, where $\Psi$ is the credit of its
-children. A call that returns from its trial passes costs $O(\mu)$.
-\paperproof
-\end{lemma}
-\begin{proof}
-Let $Y$ be the total mass of the recorded peels and $X$ the total skin
-mass. We have $\mu\le8\Psi$ by \cref{lem:localsplit,lem:pricing}, and
-$\gsm\Hsm=384L$. The proof of \cref{lem:splitlayers}(2), with the skin
-bounds of \cref{lem:splitlayers}(1) and \cref{lem:thin}, gives
-\[
-       X\le\Psi/(12L),\qquad Y\le\gsm\Psi/(6L).
-\]
-Put $N'=\max\{\Nsm,\Hsm\}\le24\Nsm$. With
-$D=\lfloor\Delta/64\rfloor$ the two merge limits are at most
-$1024\gsm N'$ and $1024N'$ by the widths in \cref{lem:localsplit}.
-By~\eqref{eq:mergecost} their total cost is
-\[
-  O\bigl(\gsm N'(Y+X)\bigr)+O\bigl(N'(\mu+Y)\bigr)
-   =O\Bigl(\frac{\gsm^2}{L}\Nsm\Psi+\Nsm\Psi\Bigr)=O(\Nsm\Psi)
-\]
-by $\gsm^2\le256L$ (\cref{lem:smallgrid}). By \cref{lem:searchcost},
-disjointness of the light cores and the queue of \cref{lem:queue},
-the searches cost $O(b(\mu+\gsm\Psi/L))=O(\Nsm\Psi)$, since
-$b\le L^{1/8}$ and $\Nsm\ge L^{7/8}$. A call that returns from its
-trial passes makes at most $16$ passes over its region.
-\end{proof}
-
-\begin{theorem}[A first algorithm]
-\label{thm:simple}
-The simple algorithm solves the single-source shortest path problem
-deterministically, returning the distances or a reachable negative
-cycle, in time
-\[
-   O\Bigl(n+\frac{m\log^2n\,\log(nW)}{\log\log n}\Bigr).
-\]
-\paperproof
-\end{theorem}
-\begin{proof}
-\emph{Correctness.} By \cref{lem:localsplit} the children of a simple
-split, in order, form a $t$-padded refinement of $S$, and its cuts form a
-cut tree on $S$ whose leaves are the exact parts, in the same order. Take
-the half-width $\lfloor D/(4N')\rfloor$ with $N'=\max\{\Nsm,\Hsm\}$.
-A peel of this half-width at a cut has the threshold of the cut and
-a half-width no larger than that of the recorded peel, so it lies
-inside the recorded peel, and the two merges of the plan are those of \cref{thm:chain} with
-$\npeel=1$, except that each peel is replaced by the recorded peel
-that contains it. They still return feasible potentials: the proof of
-\cref{thm:chain} goes through with these larger sets, since
-enlarging the pieces of an ordered cover while keeping their order
-keeps every descent a descent.
-A child other than the middle piece is a subset of $S$ and inherits the
-call invariant. The middle piece has weak diameter at most
-$4D\le\lfloor\Delta/2\rfloor$ by \cref{lem:localsplit}(4), with exact
-searches. So the plans are sound. By \cref{lem:localsplit}(3) the
-children conserve $\Phi$ and each has at most $7/8$ of the mass or the
-parameter $\lfloor\Delta/2\rfloor$. \Cref{thm:never} and the argument
-after it give correctness.
-
-\emph{Time.} By \cref{lem:simplecall} and $b\Nsm\le87L$
-(\cref{lem:smallgrid}) every call spends $O(L/b)$ per unit of credit of
-its children, or $O(1)$ per unit of its mass. By \cref{cor:tree} with
-$\alpha=O(1/b)$ one correction costs $O(VL^2/b)$. Here $V=O(m)$,
-since every reachable vertex but the source has an entering edge, and
-$\log V=O(\log n)$, since $m'\le(n')^2$ after parallel edges are merged.
-So $L^2/b$, which grows with $V$, is $O(\log^2n/\log\log n)$. There are
-$O(\log(nW))$ corrections. The machine model, the steps outside the
-corrections (compaction and the final run of Dijkstra's algorithm) and
-the corrections that report a negative cycle are as in the proof of
-\cref{thm:main}, with the queue of \cref{lem:queue} in place of that of
-\cref{lem:alignedqueue}.
-\end{proof}
-
-The simple algorithm already saves a factor $\log\log n$ over the best
-earlier deterministic bound~\cite{Duong26}. Its cost per credit is the
-number $\Nsm=\Theta(L/\log L)$ of blocks: the last merge needs a constant
-number of rounds per block on the whole region. To go further, a call
-must make more progress before it merges, which is the subject of the
-next section.
-
 \section{One division}
 \label{sec:division}
 
-The simple algorithm merges after every level of cuts, and each merge
-on the whole region costs about $L/\log L$ per unit of credit. A call of
-Mikan instead divides its region level after level, on one grid, until
+A call of Mikan does not merge after each level of cuts. It divides
+its region level after level, on one grid, until
 the pieces have lost $\tau$ bits of mass, and merges all levels with one
 chain. This section describes one such \emph{division} of a set $A$
 inside a call $(S,\Delta)$ of mass $M\ge2^{2\tau}$, with grid length
@@ -5420,10 +5306,9 @@ A small call is split by a division of depth one (\cref{sec:small}). The bound h
 \subsection{Scope of the checks}
 \label{sec:trust}\label{sec:scope}
 
-Four numbered results are proved only on paper: the simple algorithm
-of \cref{thm:simple} with the cost of its calls (\cref{lem:simplecall}),
-and the exact-search variant of \cref{cor:exact} with its queue
-(\cref{lem:queue}). The proof of \cref{thm:main} uses none of them. Every other
+Two numbered results are proved only on paper: the exact-search
+variant of \cref{cor:exact} and its queue (\cref{lem:queue}). The proof
+of \cref{thm:main} uses neither. Every other
 numbered result names, under its statement, the Isabelle facts that
 state it (\cref{tab:proofmap}).
 
@@ -5578,14 +5463,12 @@ Wide, outer & 32 & 584 & 74{,}752 & 74{,}752 & 18{,}688\\
 Wide, inner & 8 & 584 & 74{,}752 & 299{,}008 & 74{,}752\\
 Ending, outer & 32 & 3{,}072 & 393{,}216 & 393{,}216 & 98{,}304\\
 Ending, inner & 8 & 3{,}072 & 393{,}216 & 1{,}572{,}864 & 393{,}216\\
-Simple, light (\cref{thm:simple}) & 64 & 721 & 184{,}576 & 184{,}576 & 46{,}144\\
 \bottomrule
 \end{tabular}
 \caption{Thresholds at $b=1$, $L=256$, $\tau=4$. A local thin cut
 uses $\Hdiv=24{,}576$ blocks, but the exact peel is trimmed to the
 division width determined by $\Ndiv=98{,}304$. Every small call has
-$\Delta\le4|S|<1024$, hence empty exact peels. The separate simple
-algorithm takes $D=\lfloor\Delta/64\rfloor$. Inner peels use the
+$\Delta\le4|S|<1024$, hence empty exact peels. Inner peels use the
 outer $k$.}
 \label{tab:regimes}
 \end{table}
@@ -6837,7 +6720,7 @@ its live calls belong to compilation (\cref{sec:scope}).
 \label{sec:proofmap}
 
 Every numbered result of the paper names, under its statement, the
-Isabelle facts that state it, except the four results proved only on
+Isabelle facts that state it, except the two results proved only on
 paper (\cref{sec:scope}). \Cref{tab:proofmap} collects them with the
 theories that declare them. Where the paper writes
 $O(\cdot)$, the fact gives the constant. The facts of
@@ -7138,9 +7021,7 @@ merge cannot fail on restricted costs.
 \subsection{The ladder of versions}
 
 \Cref{tab:ladder} lists the versions with the formal status each had
-when it was current. The last row is the main result. We also give
-proofs of the simple split and of a variant with exact searches
-(\cref{thm:simple,cor:exact}). The retired developments of the first
+when it was current. The last row is the main result. The retired developments of the first
 few rows can be found at commit \isaold{f269c2e}.
 
 \begin{table}[!tb]
@@ -7492,8 +7373,7 @@ accepts.
 has not been refereed.} For \cref{thm:main,thm:cycle} the
 formal theorems cover the whole statement in the two cost models, and
 \cref{sec:scope} lists what lies outside them. The results proved only
-on paper are named there: \cref{thm:simple} with \cref{lem:simplecall},
-and \cref{cor:exact} with \cref{lem:queue}.
+on paper are named there: \cref{cor:exact} with \cref{lem:queue}.
 During the work, new arguments
 were given to a fresh instance of a model with the instruction to find
 errors, without the conclusions of the session that produced them. Such
