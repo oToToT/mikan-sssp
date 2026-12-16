@@ -1,7 +1,6 @@
 #pragma once
 
-// The deep split (Constructor::deep), an earlier version (Appendix F of
-// paper/paper.tex).
+// The deep split (Constructor::deep), an earlier version of the algorithm.
 //
 // Mikan pays its long merge for cuts that may gain one bit each. Here a call
 // divides its piece on one grid of radii until every leaf holds at most the

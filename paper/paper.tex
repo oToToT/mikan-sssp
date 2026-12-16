@@ -1502,8 +1502,7 @@ factors are omitted. \Cref{sec:cost} proves every line.}
 
 The largest terms are of order $\sqrt{L/b}$. By \eqref{eq:currency}
 a correction then costs $O(VL\sqrt{L/b})=O(m\,\MikanRate)$, and the
-$O(\log(nW))$ corrections of scaling give \cref{thm:intro}. \Cref{app:found} shows how the bound came down as
-these ideas were found, one at a time.
+$O(\log(nW))$ corrections of scaling give \cref{thm:intro}.
 
 \Cref{tab:new} lists what Mikan takes from earlier work and what is
 new.
@@ -2792,9 +2791,7 @@ $\mu/2$, and the next block is heavy by either threshold.
 Applied to a sequence of ball masses that fails every test, the same
 count shows what limits the test.
 On single shells ($\gamma=1$) the bound is $\Theta(L\log L)$, and
-\cref{lem:lower} in \cref{app:found} gives a sequence of masses that attains it. This is the
-source of the $\log\log n$ factor of the first version in
-\cref{tab:ladder}. With blocks the number of rounds of the last merge is
+\cref{lem:lower} in \cref{app:found} gives a sequence of masses that attains it. With blocks the number of rounds of the last merge is
 proportional to the number of \emph{blocks}, and the lemma gives $O(L)$ blocks as soon
 as $\gamma\ge\log L$. Without the growth cap, a search
 needs only $O(L/\log L)$ blocks on either local grid
@@ -6419,9 +6416,7 @@ and names the library's Bellman--Ford instance \texttt{lib}.
 \label[appendix]{app:found}
 
 This work started in July 2026 as an implementation, and from late
-November also a formal proof, of a known kind of algorithm. The bound improved within a week of
-December 2026, in eight steps, each of which was proposed, tested in
-code and proved on paper or in Isabelle before the next. Two AI coding
+November also a formal proof, of a known kind of algorithm. Two AI coding
 assistants, Claude Code and OpenAI Codex, took part in all of it: in the
 search for the algorithm, in its implementation, in the formal proofs
 and in the writing. A third model, Gemini 4 Neon, proposed the last
@@ -6432,152 +6427,12 @@ work and report the result in \cref{sec:priorart}. And a long proof
 written with such help may contain a subtle error, which is one reason
 for the formal proof.
 
-The body of this paper presents one algorithm as if it had been
-designed in one piece. It was not. The rest of this appendix records
-how it developed: the versions that came before it and the bounds they
-gave, two small facts that steered the design, and who did what
-(\cref{app:roles}).
+The rest of this appendix gives two small facts that steered the
+design, says who did what (\cref{app:roles}) and discusses how much to
+trust what (\cref{sec:refereeing}).
 The sources are the notes kept during the work and the history of the
 repository through \texttt{c9701023a637}, spanning 23 July to
 16 December 2026. Dates are those of commits or notes.
-
-\Cref{fig:journey} shows the whole story in one picture: the exponent
-of $\log n$ in the time per scale, against the date on which each
-version first worked. From July to early December nothing moved. Then
-the bound fell in eight steps within a week, five of them on the last
-two days.
-
-\begin{figure}[!ht]
-\centering
-\begin{tikzpicture}[x=0.90cm,y=6cm,
-  st/.style={circle,draw=Mikan,fill=white,inner sep=0.6pt,font=\scriptsize\bfseries,text=Mikan,minimum size=3.6mm}]
-% y: exponent of log n minus 3/2; factors of loglog n drawn as offsets of 0.04
-\draw[->] (-0.2,0)--(9.65,0);
-\draw[->] (-0.2,-0.02)--(-0.2,0.64);
-\node[font=\small,align=center,anchor=south] at (-0.2,0.64) {exponent of $\log n$\\ in the time per scale};
-\foreach \e/\t in {0/{$3/2$},0.25/{$7/4$},0.5/{$2$}}{
-  \draw (-0.25,\e)--(-0.15,\e);
-  \node[left,font=\footnotesize] at (-0.25,\e) {\t};
-  \draw[black!12] (-0.15,\e)--(9.2,\e);
-}
-\draw[white,line width=4pt] (0.85,0)--(1.15,0);
-\draw (0.82,-0.02)--(0.88,0.02) (1.12,-0.02)--(1.18,0.02);
-\foreach \x/\d in {0/{23 Jul},1.55/{3 Dec},2.6/{7 Dec},3.6/{9 Dec},5.0/{12 Dec}}{
-  \draw (\x,0.012)--(\x,-0.012);
-  \node[below,font=\footnotesize] at (\x,-0.015) {\d};
-}
-\draw[decorate,decoration={brace,mirror,amplitude=4pt}] (5.9,-0.045)--(8.55,-0.045);
-\node[below,font=\footnotesize] at (7.2,-0.075) {13 December};
-\node[below,font=\footnotesize] at (9.3,-0.075) {14 Dec};
-\draw[very thick,Mikan]
-  (0,0.54)--(2.6,0.54)--(2.6,0.5)--(3.6,0.5)--(3.6,0.46)--(5.0,0.46)
-  --(5.0,0.42)--(6.0,0.42)--(6.0,0.355)--(6.8,0.355)--(6.8,0.04)--(7.6,0.04)
-  --(7.6,0.02)--(8.45,0.02)--(8.45,0)--(9.3,0)--(9.3,-0.02)--(9.5,-0.02);
-\foreach \n/\x/\y in {1/0/0.54,2/2.6/0.5,3/3.6/0.46,4/5.0/0.42,5/6.0/0.355,6/6.8/0.04,7/7.6/0.02,8/8.45/0,9/9.3/-0.02}
-  \node[st] at (\x,\y) {\n};
-\node[anchor=north west,font=\footnotesize,inner sep=0pt] at (10.1,0.66) {%
-\renewcommand{\arraystretch}{1.25}%
-\begin{tabular}{@{}r@{\ \ }l@{}}
-1 & one merge per split: $\log^2n\,\log\log n$\\
-2 & stages: $\log^2n$\\
-3 & the peel: $\log^2n/\log\log n$\\
-4 & divisions: $(\log n/\log\log n)^2$\\
-5 & batches: $\log^{15/8}n/\sqrt{\log\log n}$\\
-6 & growth cap: $\log^{3/2}n\,\log\log n$\\
-7 & second peel: $\log^{3/2}n\sqrt{\log\log n}$\\
-8 & aligned labels: $\log^{3/2}n$\\
-\textbf{9} & shared remainder: $\log^{3/2}n/\sqrt{\log\log n}$\\
-\end{tabular}};
-\end{tikzpicture}
-\caption{The bound over time. Each numbered step is a version of
-\cref{tab:ladder}, plotted at the date of its first working proof or
-prototype. Factors of $\log\log n$ are drawn as small offsets, not to
-scale. The time axis is broken between July and December.}
-\label{fig:journey}
-\end{figure}
-
-\subsection{Timeline}
-
-\begin{figure}[!ht]
-\centering
-\begin{tikzpicture}[x=1cm,y=1cm,
-  ev/.style={font=\footnotesize,align=left,anchor=west,text width=12.3cm,inner sep=1pt},
-  dt/.style={font=\footnotesize\bfseries,anchor=east}]
-\draw[very thick,black!40] (0,0.3)--(0,-18.8);
-\foreach \y/\d/\c/\t in {
-  0/{23 Jul}/black!45/{First C++ implementation of a decomposition-based solver, with one merge per split.},
-  -1.0/{28--29 Nov}/LinkBlue/{The Isabelle proof of that solver begins. Writing out the round bound shows that the round limit in the code is too small by a factor of two, and it is doubled.},
-  -2.2/{30 Nov--3 Dec}/LinkBlue/{The single-merge solver is verified down to LLVM with a bound on its instructions for 64-bit inputs. The library runs the generated code.},
-  -3.4/{6--7 Dec}/LinkBlue/{The specification is checked against the Isabelle Graph Library. A staged variant after Duong and the residue test are added. A search for a better bound finds none, and leaves a heuristic barrier and a list of rejected ideas.},
-  -4.85/{8--9 Dec}/Mikan/{\textbf{The peel.} A chain of merges on bands of growing width is tried on examples. The cover lemma for trees of cuts with peels is proved in Isabelle. Two merges and the block test follow, and the stages are dropped: $\log^2n/\log\log n$ per scale.},
-  -6.3/{10--11 Dec}/LinkBlue/{That bound is mechanized on a unit-cost RAM and refined to LLVM. The algorithm is named Mikan and the paper is rewritten around it.},
-  -7.4/{12 Dec}/Mikan/{\textbf{Many levels, one pair of merges.} A common peel width yields $(\log n/\log\log n)^2$ per scale. Paper proof, prototype and tests.},
-  -8.5/{13 Dec, morning}/Mikan/{\textbf{Batching.} Compact leaves are tolerated or removed together: $\log^{15/8}n/\sqrt{\log\log n}$. Correctness and work bounds proved in Isabelle.},
-  -9.6/{13 Dec, midday}/Mikan/{\textbf{Growth cap, separate grids, integer queue}: $\log^{3/2}n\,\log\log n$. Correctness and work bounds proved in Isabelle.},
-  -10.7/{13 Dec, afternoon}/Mikan/{\textbf{The second peel}: $\log^{3/2}n\sqrt{\log\log n}$. Paper proof and tests.},
-  -11.8/{13 Dec, evening}/black!45/{The formal developments of the earlier versions are retired from the repository. This paper is rewritten as the account of one algorithm.},
-  -12.9/{13 Dec, late}/LinkBlue/{The second peel is proved in Isabelle: correctness and work bounds of the algorithm with exact searches. The timed LLVM programs are composed up to all cuts of one call.},
-  -14.2/{13 Dec, night}/Mikan/{\textbf{Aligned labels.} Rounding arrivals inside divisions gives $\log^{3/2}n$ per scale. Paper proof, implementation and tests.},
-  -15.3/{14 Dec}/Mikan/{\textbf{Shared remainder.} Keeping both directions permits the shorter local grid. Two peels at the heavy ending and aligned searches throughout give $\log^{3/2}n/\sqrt{\log\log n}$.},
-  -16.65/{14 Dec}/LinkBlue/{The two-grid solver is verified end to end in the timed LLVM semantics. A cycle of minimum mean can be returned within the same bound (\cref{thm:cycle,sec:verification}).},
-  -17.85/{15 Dec}/LinkBlue/{The native library runs the proved program, at 256-bit words. A proved first scan answers easy inputs before the search starts.}}{
-  \fill[\c] (0,\y) circle (3pt);
-  \node[dt] at (-0.3,\y) {\d};
-  \node[ev,anchor=north west] at (0.35,\y+0.22) {\t};
-}
-\end{tikzpicture}
-\caption{The development in time. Orange marks the steps that changed
-the bound, blue the formal work, gray other events.}
-\label{fig:timeline}
-\end{figure}
-
-\Cref{fig:timeline} lists the events. Until 7 December the work was about implementing and verifying a known
-kind of algorithm. It produced a C++ solver with
-one merge per split in the style of Duong~\cite{Duong26}, comparisons
-with Bellman--Ford, and then a formal proof of that solver. Two features of every later version come from
-this period. A pass that changes no label certifies feasibility, so
-a returned price vector is feasible regardless of the round limit. A
-fixed limit gives the proof one further obligation, to show that the
-merge cannot fail on restricted costs.
-
-\subsection{The ladder of versions}
-
-\Cref{tab:ladder} lists the versions with the formal status each had
-when it was current. The last row is the main result. The retired developments of the first
-few rows can be found at commit \isaold{f269c2e}.
-
-\begin{table}[!tb]
-\centering\small
-\renewcommand{\arraystretch}{1.25}
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}p{4.0cm}@{}}
-\toprule
-Version & Time per scale, divided by $m$ & What changed & Formal status when current\\
-\midrule
-Single merge (``baseline'') & $\log^2n\,\log\log n$ & One merge of a padded cover per split, shells tested one at a time & Correctness and an instruction bound in Isabelle-LLVM for 64-bit inputs\\
-Stages & $\log^2n$ & Duong's stages with integer radii and a radix queue & Correctness and work bounds in HOL\\
-One level of peels (``band'') & $\log^2n/\log\log n$ & Peel, block test, two merges & Correctness, a step count on a unit-cost RAM and an instruction bound in Isabelle-LLVM\\
-Division with restarts (``deep'') & $(\log n/\log\log n)^2$ & $\tau=\Theta(\log\log n)$ levels share the two merges & Correctness and work bounds in HOL\\
-Batching, one width & $\log^{15/8}n/\sqrt{\log\log n}$ & Tolerance rule, wide cuts from seed sets & Correctness and work bounds in HOL\\
-Separate grids, one peel & $\log^{3/2}n\,\log\log n$ & Growth cap, two grids, integer queue & Correctness and work bounds in HOL, operations in LLVM\\
-Two peels, exact searches & $\log^{3/2}n\sqrt{\log\log n}$ & Second peel at wide cuts & Correctness and work bounds in HOL, timed LLVM programs up to all cuts of one call\\
-Aligned searches & $\log^{3/2}n$ & Aligned labels and a queue of constant cost, with a growth cap on both grids & Paper proof and tests, later correctness and charges in HOL\\
-\midrule
-\textbf{Mikan} & $\log^{3/2}n/\sqrt{\log\log n}$ & Shared remainder, shorter local grid, two peels at heavy endings & Timed LLVM refinement including a minimum-mean cycle (\cref{sec:verification})\\
-\bottomrule
-\end{tabular}
-\caption{The versions of the algorithm. The library entry points run
-the generated code of the last row.}
-\label{tab:ladder}
-\end{table}
-
-\paragraph{Why the last two savings are different.}
-In the version with two peels and exact searches (seventh row of
-\cref{tab:ladder}), which had the local growth cap, the final merge
-of a division cost $O(L/\tau)$ per credit. With exact searches the
-other term was $O(b\tau)$, giving $O(\ExactBound)$ in total. Aligned
-searches removed the factor $b$ on the searches. The last step reduces
-the \emph{merge} term to $O(L/(b\tau))$. The current algorithm
-combines both savings.
 
 \subsection{Two facts that steered the design}
 
@@ -6606,8 +6461,7 @@ increments, and there are $\lg L-3$ epochs.
 \end{proof}
 
 Thus an analysis that allows a constant number of rounds per shell
-must allow $\Theta(L\log L)$ rounds. This explains the factor
-$\log\log n$ in the first row of \cref{tab:ladder}. A merge may
+must allow $\Theta(L\log L)$ rounds. A merge may
 terminate much earlier.
 
 The second fact concerns the block test of the version with one level
@@ -6705,7 +6559,6 @@ Step & Origin, as recorded & How it was checked\\
 \midrule
 Use of Duong's decomposition as the starting point & The author & ---\\
 Round limit from positive length & Arose in a proof session with Claude Code on 29 Nov & Isabelle (\cref{lem:rounds})\\
-Chain of merges on bands & Proposed by Claude Code, 8 Dec, with a simulation & Superseded\\
 Cut trees with peels & Session with Claude Code, 9 Dec & Isabelle (\cref{lem:cuttree})\\
 Two merges and the block test & Proposed by Codex with GPT-6.2 Astra in the note of 9 Dec, incorporated into the paper in \texttt{4d3ada4} & Isabelle (earlier version)\\
 Division sharing two merges & Proposed by Claude Code on 11 Dec, worked out on 12 Dec at the author's request & Tests, an AI referee, later Isabelle (earlier version)\\
