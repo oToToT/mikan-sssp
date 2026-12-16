@@ -2199,39 +2199,49 @@ of $S$.
 
 \begin{lemma}[Conservation]
 \label[lemma]{lem:phi}
-Let $S$ have mass $\mu\le2^L$ and let $\lg\Delta\le3L$.
+Let $S$ have mass $\mu\le2^L$, and let $1\le\Delta$ and $\lg\Delta\le3L$.
 \begin{enumerate}
-\item \emph{Light cuts.} Let disjoint cores be removed from $S$ one after
-  another, each of mass $y^\circ\le\mu/4$ and with a pad of mass
-  $y\le y^\circ+y^\circ\,\delta(y^\circ)/(24L)$, where the deficit is
-  relative to $\mu$. Then the pads and the remainder, all with parameter
-  $\Delta$, conserve $\Phi(\mu,\Delta)$.
-\item \emph{A heavy cut.} Let $\Delta\ge2$, and let three children,
-  subsets of $S$ that cover $S$, have total mass at most
-  $\mu+\mu/(192L)$. If the two outer children have mass at most $7\mu/8$
-  each and parameter $\Delta$, and the middle child has parameter
-  $\lfloor\Delta/2\rfloor$, then they conserve $\Phi(\mu,\Delta)$.
+\item \emph{Light cuts.} Let a core of mass $y^\circ$ lie in a pad of
+  mass $y\le\mu$ with $y\le y^\circ+y^\circ\,\delta(y^\circ)/(24L)$,
+  where the deficit is relative to $\mu$. Then
+  $\Phi(y,\Delta)\le y^\circ\,\Phi(\mu,\Delta)/\mu$.
+\item \emph{A heavy cut.} Let $\Delta\ge2$, and let three subsets of $S$
+  have total mass at most $\mu+\mu/(192L)$. If the two outer ones have
+  mass at most $7\mu/8$ each and parameter at most $\Delta$, and the
+  middle one has parameter at most $\Delta/2$, then they conserve
+  $\Phi(\mu,\Delta)$.
 \end{enumerate}
 \end{lemma}
 \begin{proof}
-(1) Consider one pad. We have $y\le25y^\circ/24$ and
+(1) The diameter factor is common to both sides. If $y=y^\circ$, then
+$1+\lg y/(12L)\le1+\lg\mu/(12L)$ gives the claim. Otherwise
+$\delta(y^\circ)\ge1$, so $\lg(\mu/y^\circ)\ge1$, and since
+$\delta(y^\circ)\le L$ we have $y\le25y^\circ/24$. Then
 \[
  (y-y^\circ)\left(1+\frac{\lg y}{12L}\right)
  \le \frac{13}{12}\cdot\frac{y^\circ\lg(\mu/y^\circ)}{24L}
  \le \frac{y^\circ\lg(\mu/y)}{12L},
 \]
 where the last inequality uses
-$\lg(\mu/y)\ge(1-\tfrac12\lg\tfrac{25}{24})\lg(\mu/y^\circ)\ge
-\tfrac{13}{24}\lg(\mu/y^\circ)$, valid because $\lg(\mu/y^\circ)\ge2$.
-Consequently $y(1+\lg y/(12L))\le y^\circ(1+\lg\mu/(12L))$. Sum over the
-disjoint cores and the remainder. The diameter factor is common.
+$\lg(\mu/y)\ge\lg(\mu/y^\circ)-\lg\tfrac{25}{24}\ge
+\tfrac{13}{24}\lg(\mu/y^\circ)$, valid because $\lg(\mu/y^\circ)\ge1$.
+Adding $y^\circ(1+\lg y/(12L))$ to both sides gives
+$y(1+\lg y/(12L))\le y^\circ(1+\lg\mu/(12L))$.
 
 (2) The value of $\Phi$ per unit of mass drops by at least $1/(96L)$ for
-each child. For an outer child this uses $\lg(8/7)\ge1/8$ in the first
-factor, and for the middle child the halved parameter in the second. The
+each of the three sets. For an outer one this uses $\lg(8/7)\ge1/8$ in
+the first factor, and for the middle one the halved parameter in the
+second. The
 extra copies cost at most $(143/128)\mu/(192L)$, less than the total
 drop $\mu/(96L)$.
 \end{proof}
+
+Light cuts are used through a sum. Let disjoint cores be removed from
+$S$ one after another, each with a pad as in (1). The cores and the
+remainder partition $S$, and the remainder has $\Phi$ at most its mass
+times $\Phi(\mu,\Delta)/\mu$. Summing (1) over the pads therefore shows
+that the pads and the remainder, all with parameter $\Delta$, conserve
+$\Phi(\mu,\Delta)$.
 
 A finer accounting (\cref{fig:credit}) pays for the work of a call with the progress of its
 children. Write $M$ and $\Delta$ for the mass and parameter of a parent,
@@ -3197,8 +3207,8 @@ since $N\le N'$. It also replaces the corresponding leaf in the
 cut tree by the core and the new remainder in the same order. The
 height is defined on the entire domain of this cut. Iterating gives
 the stated order, including any changes of direction. Every light
-pad has mass below $\mu/8$. By \cref{lem:phi}(1) the pads and $R$
-conserve $\Phi$. If the split stops here, $\vol(R)\le3\mu/4$.
+pad has mass below $\mu/8$. By \cref{lem:phi}(1), summed over the
+pads, the pads and $R$ conserve $\Phi$. If the split stops here, $\vol(R)\le3\mu/4$.
 
 At a heavy outcome both balls of radius $D$ inside $R$ have mass at
 least $\mu/8\ge\vol(R)/8$. The thin cuts start at $D$, so both cores
@@ -4631,8 +4641,8 @@ most $8D\le\lfloor\Delta/2\rfloor$, and the other leaves keep $\Delta$
 and are subsets of $S$. Otherwise consider first
 the wide cuts. Their cores are disjoint, across all batches, and each has
 mass at most $M/4$ and a light skin relative to $M$
-(\cref{lem:widedecision}). By \cref{lem:phi}(1) the wide pads and the
-final remainder conserve $\Phi(M,\Delta)$. The final remainder is then
+(\cref{lem:widedecision}). By \cref{lem:phi}(1), summed over the pads,
+the wide pads and the final remainder conserve $\Phi(M,\Delta)$. The final remainder is then
 replaced by the leaves of the accepted division, which conserve its
 value by \cref{lem:division}, or by the three pieces of the heavy
 ending, by \cref{lem:phi}(2) with the skins of \cref{lem:thin}. For the
