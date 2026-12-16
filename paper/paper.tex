@@ -95,7 +95,7 @@
 \newcommand{\keepspace}[1]{\par\begingroup\setlength{\dimen@}{#1}\vskip\z@\@plus\dimen@\penalty-100\vskip\z@\@plus-\dimen@\vskip\dimen@\penalty9999\vskip-\dimen@\vskip\z@skip\endgroup}
 \makeatother
 % The commit whose proofs, export, solver and tests the paper describes.
-\newcommand{\DescribedCommit}{\texttt{c9701023a637}}
+\newcommand{\DescribedCommit}{\texttt{562e0fdd2f34}}
 
 % ---------------------------------------------------------------------
 % Notation. One meaning per symbol; see the notation table.
@@ -5302,8 +5302,8 @@ implementation.
 \paragraph{Reproduction.}
 The build needs Git and Nix. It pins Isabelle2026, the AFP, the Graph
 Library, the fork of Isabelle-LLVM with Time and, for the export, LLVM~21. The development at the
-commit above contains 24 sessions with
-348 theories and $90\,400$ lines of theory source, excluding libraries,
+commit above contains 26 sessions with
+354 theories and $92\,100$ lines of theory source, excluding libraries,
 and the separate session of the export with one more theory.
 The translation to the RAM takes another 310 lines of Isabelle/ML.
 Run \path{proof/setup.sh} to obtain the pinned dependencies and
@@ -5324,7 +5324,8 @@ inputs. \Cref{app:experiments} has the details.
 \subsection{Three programs}
 
 \begin{description}
-\item[The reference solver] is C++17 in \path{src/mikan.cpp} at commit
+\item[The reference solver] is C++17 in \path{src/mikan.cpp} and
+  \path{src/reference} at commit
   \DescribedCommit. In namespace \isa{reference},
   \isa{aligned\_shortest\_paths} uses aligned labels in all searches
   and the 89-line queue in \path{src/ball_aligned_queue.hpp}
@@ -5460,7 +5461,8 @@ Besides the queue tests below, the test suite does three things.
   sets that earlier cuts have emptied. A separate test compares the cut
   chosen by the scan of \cref{sec:searchcost} with a scan of every
   shell, on random records.
-\item \emph{The round bound.} In test builds every merge searches its
+\item \emph{The round bound.} With the self checks that the tests
+  turn on, every merge searches its
   copy graph for the cheapest forced ascent and checks that it costs at
   least what \cref{thm:chain} claims. This checks the reason for the
   round limit on every merge, including those that finish early.
@@ -6040,8 +6042,8 @@ Second sweep & $-4$ & $-2$ & 0 & $-4$ & $-2$ & None\\
 The edge $0\to4$ must go up in color, even with the extra copy of
 $4$. The synchronous sweep takes this edge but cannot use the new
 label until the second round. The last sweep certifies feasibility.
-The test \isaold{verify\_call\_example\_for\_testing} at commit
-\DescribedCommit{} checks the prices and counters. The script \path{paper/byhand.py}
+The test \isa{BatchSplit.CallExample} in
+\path{tests/batch_test.cpp} at commit \DescribedCommit{} checks the prices and counters. The script \path{paper/byhand.py}
 computes the closures independently, using every non-increasing pair
 of colors.
 
