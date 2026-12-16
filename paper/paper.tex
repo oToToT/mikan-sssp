@@ -5338,8 +5338,10 @@ inputs. \Cref{app:experiments} has the details.
   an ordered map for sparse vertex names and checked signed 128-bit
   arithmetic for scaling, with signed 64-bit output. It can report a
   range error. On a negative answer it returns original edge indices
-  for a path and a simple cycle (\cref{lem:failed-witness}). This
-  witness need not have minimum mean. The C++ code is tested separately.
+  for a path from the source and a cycle, traced from the labels of the
+  failed call in the manner of \cref{lem:failed-witness}. The tests
+  check that the two are simple, that they connect and that the cycle is
+  negative. The C++ code is not verified.
 \item[The formal solver] has two complete timed entry points
   (\cref{tab:timed}). Both use the aligned split. The second supplies
   a minimum-mean witness (\cref{thm:cycle}). They are defined in the
