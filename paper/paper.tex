@@ -2878,7 +2878,7 @@ terms. Let $\mu$ be the mass of the domain. Take a grid with starting
 radius $D$, length $D$, width $\gamma$ and $H$ blocks, where
 \begin{equation}
 \label{eq:thin}
-      \gamma H\ge384L .
+      \gamma H=384L .
 \end{equation}
 For two peels take an inner width $\gin$ with $4\gin\mid\gamma$, and
 for one peel put $\gin=\gamma$. Choose the first block that gains at
@@ -2886,14 +2886,12 @@ most $\mu/H$. For two peels, partition its middle half into
 $\gamma/(2\gin)$ consecutive runs of $4\gin$ shells and choose the
 first run gaining at most $2\gin\mu/(\gamma H)$. For one peel, take the
 entire block as the run. In the middle half of the chosen run, take the
-first shell gaining at most $\mu/(\gamma H)$ for two peels and at most
-$\mu/(2\gamma H)$ for one.
+first shell gaining at most $\mu/(\gamma H)$.
 
 \begin{lemma}[Thin cuts]
 \label[lemma]{lem:thin}
 This rule finds a cut satisfying parts~(1) and~(2) of
-\cref{lem:cutfits}. Its skin has mass at most $\mu/(384L)$, and at most
-$\mu/(768L)$ for one peel. Its peel of half-width $\eta(\gamma)$ has
+\cref{lem:cutfits}. Its skin has mass at most $\mu/(384L)$. Its peel of half-width $\eta(\gamma)$ has
 mass at most $\mu/H$, and for two peels its inner peel of half-width
 $\eta(\gin)$ has mass at most $2\gin\mu/(\gamma H)$.
 \end{lemma}
