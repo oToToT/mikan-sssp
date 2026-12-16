@@ -4754,12 +4754,7 @@ $O(\tau)$.}
 \begin{lemma}[Cost per credit]
 \label[lemma]{lem:bill}
 Outside its recursive calls, a splitting call of mass at least
-$2^{2\tau}$ costs
-\[
-   O\Bigl(\Bigl(\qdiv(\tau+\gdiv)+\frac{L}{b\tau}+\frac{\sqrt L}{b}
-      +\Nwide+L^{3/8}\Bigr)\Psi\Bigr)
-   \;=\;O\bigl(\sqrt{L/b}\,\Psi\bigr).
-\]
+$2^{2\tau}$ costs $O\bigl(\sqrt{L/b}\,\Psi\bigr)$.
 A call that returns from its trial passes costs $O(M)$.
 \end{lemma}
 \begin{proof}
@@ -4780,10 +4775,15 @@ empty domain needs no merge, and a merge with round limit $\lambda$
 makes at most $\lambda+1$ rounds (\cref{alg:potential}). The two trial
 passes of the call cost $O(M)$.
 
-\emph{Total.} By~\eqref{eq:relations}, $\gdiv\le\tau$,
+\emph{Total.} With~\eqref{eq:M8}, the lines of \cref{tab:bill} add up to
+\[
+   O\Bigl(\Bigl(\qdiv(\tau+\gdiv)+\frac{L}{b\tau}+\frac{\sqrt L}{b}
+      +\Nwide+L^{3/8}\Bigr)\Psi\Bigr).
+\]
+By~\eqref{eq:relations}, $\gdiv\le\tau$,
 $\Nwide=O(\tau)$, $L^{3/8}=O(\tau)$, $L/(b\tau)<64\tau$ and
-$\sqrt L/b<8\tau$. Add the lines and use~\eqref{eq:M8} and
-$\qdiv=O(1)$ (\cref{lem:alignedqueue}). A call that returns
+$\sqrt L/b<8\tau$, and $\qdiv=O(1)$ (\cref{lem:alignedqueue}), so this
+is $O(\tau\Psi)=O(\sqrt{L/b}\,\Psi)$. A call that returns
 from its trial passes makes at most $16$ passes over its region.
 \end{proof}
 
