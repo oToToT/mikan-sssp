@@ -84,13 +84,12 @@
 % checks that every name printed with \isa{} still exists.
 \newcommand{\isa}[1]{\textup{\texttt{#1}}}
 \newcommand{\isaold}[1]{\textup{\texttt{#1}}}
-% Every numbered result ends with one of these two. \formal{facts} prints
-% the facts that state it, under the statement; paper/statement_map.py
-% collects them into the table of the appendix (tab:proofmap) and fails
-% the build if a result has neither or names an undeclared fact.
+% Every numbered result ends with \formal{facts}, which prints the facts
+% that state it under the statement. paper/statement_map.py collects them
+% into the table of the appendix (tab:proofmap) and fails the build if a
+% result has none or names an undeclared fact.
 \newcommand{\formal}[1]{\par\nobreak\hfill{\upshape\footnotesize
   \hyperref[tab:proofmap]{Isabelle}:~#1}}
-\newcommand{\paperproof}{}
 % Keep the next lines with a heading (used by the generated listings).
 \makeatletter
 \newcommand{\keepspace}[1]{\par\begingroup\setlength{\dimen@}{#1}\vskip\z@\@plus\dimen@\penalty-100\vskip\z@\@plus-\dimen@\vskip\dimen@\penalty9999\vskip-\dimen@\vskip\z@skip\endgroup}

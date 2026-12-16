@@ -2,8 +2,8 @@
 """Print the table from the paper's numbered results to the Isabelle facts.
 
 Every theorem, lemma, corollary and proposition of paper.tex must end with
-\\formal{facts} or \\paperproof. Every fact named by \\isa{} in \\formal must
-be declared in exactly one theory under proof/ (outside third_party). The
+\\formal{facts}. Every fact named by \\isa{} in \\formal must be declared in
+exactly one theory under proof/ (outside third_party). The
 table lists the results in the order of the paper, with those theories.
 """
 
@@ -57,14 +57,9 @@ def results(tex):
         label = re.search(r"\\label(?:\[\w+\])?\{([^}]*)\}", env)
         if not label:
             raise SystemExit(f"a {kind} at offset {m.start()} has no label")
-        entries = []
-        for e in re.finditer(r"\\(formal\{|paperproof\b)", env):
-            if e.group(1) == "formal{":
-                entries.append(group(env, e.end() - 1)[0])
-            else:
-                entries.append(None)
+        entries = [group(env, e.end() - 1)[0] for e in re.finditer(r"\\formal\{", env)]
         if len(entries) != 1:
-            raise SystemExit(f"{label.group(1)}: expected one \\formal or \\paperproof, found {len(entries)}")
+            raise SystemExit(f"{label.group(1)}: expected one \\formal, found {len(entries)}")
         yield kind, title, label.group(1), entries[0]
 
 
@@ -105,21 +100,17 @@ def render(tex):
     yield r"\toprule Result & Isabelle facts & Theories under \path{proof/}\\ \midrule\endhead"
     yield r"\bottomrule\endfoot"
     for kind, title, label, facts in results(tex):
-        if facts is None:
-            cell, where = r"\emph{paper proof}", ""
-        else:
-            names = [n.replace(r"\_", "_") for n in re.findall(r"\\isa\{([^}]*)\}", facts)]
-            if not names:
-                raise SystemExit(f"{label}: \\formal names no fact")
-            homes = {n: theories_of(n, declared) for n in names}
-            missing += [f"{label}: {n}" for n in names if len(homes[n]) != 1]
-            cell = facts
-            files = sorted({f for n in names for f in homes[n]})
-            where = r"\newline ".join(r"\path{" + f + "}" for f in files)
+        names = [n.replace(r"\_", "_") for n in re.findall(r"\\isa\{([^}]*)\}", facts)]
+        if not names:
+            raise SystemExit(f"{label}: \\formal names no fact")
+        homes = {n: theories_of(n, declared) for n in names}
+        missing += [f"{label}: {n}" for n in names if len(homes[n]) != 1]
+        files = sorted({f for n in names for f in homes[n]})
+        where = r"\newline ".join(r"\path{" + f + "}" for f in files)
         head = r"\cref{" + label + "}"
         if title:
             head += r"\newline{\footnotesize " + title + "}"
-        yield head + " & " + cell + " & " + where + r"\\[2pt]"
+        yield head + " & " + facts + " & " + where + r"\\[2pt]"
     yield r"\end{longtable}"
     if missing:
         raise SystemExit("facts not declared in exactly one theory under proof/:\n  " + "\n  ".join(missing))
