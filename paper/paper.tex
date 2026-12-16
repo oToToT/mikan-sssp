@@ -2262,7 +2262,9 @@ If the children cover the parent and conserve $\Phi$, with
 $\lg M\le L$ and $\lg\Delta\le3L$,
 then
 \[
-  \sum_i\Psi_i\;\le\;\tfrac{143}{128}\Bigl(F(M,\Delta)-\sum_iF(y_i,\Delta_i)\Bigr).
+  \sum_i\Psi_i\;\le\;\tfrac{143}{128}\Bigl(F(M,\Delta)-\sum_iF(y_i,\Delta_i)\Bigr)
+  \quad\text{and}\quad
+  12L\Bigl(\sum_iy_i-M\Bigr)\;\le\;F(M,\Delta)-\sum_iF(y_i,\Delta_i).
 \]
 If moreover each child has at most $7/8$ of the parent's mass or at
 most half the parent's parameter, then $M\le8\sum_i\Psi_i$.
@@ -2279,7 +2281,7 @@ product gives
 where $\Phi^{\downarrow}\ge0$ is the drop in $\Phi$, its value at the
 parent minus the sum over the children. Now
 $\bar\Phi(M,\Delta)\le143/128$, and the drop in $F$ equals
-$12L(\Phi^{\downarrow}+X)$. For the second claim each child earns at
+$12L(\Phi^{\downarrow}+X)\ge12LX$. For the last claim each child earns at
 least $1/8$ per unit of mass, by $\lg(8/7)\ge1/8$ or by the halved
 parameter.
 \end{proof}
@@ -3527,18 +3529,19 @@ $Y_{\sres}\le\dfrac{\gdiv\Psi_{\sres}}{4L}$.
 Inside the division, measure every child of a node $Q$ against its
 own node: a child of mass $y$ and parameter $\Delta'$ has the
 \emph{local credit} $y(\lg(\vol(Q)/y)+\tfrac18\lg(\Delta/\Delta'))$. Let
-$\Psi_Q$ be the sum over the children of $Q$. Since
-$\gdiv\Hdiv=384L$, \cref{lem:splitlayers}(2) with $\mu=\vol(Q)$ bounds
-the skins of the split at $Q$ by $\Psi_Q/(12L)$ and its peels by
-$\gdiv\Psi_Q/(6L)$. Trimming a peel and
-intersecting it with an exact part only make it smaller. The excesses of
-the local splits sum to $X_{\sres}$, because the mass of every internal
-node other than the root enters the sum once with each sign, and that
-of the root once with a minus sign. It remains to bound the local
-credits. Summing \cref{lem:pricing} over the internal nodes telescopes
-to
+$\Psi_Q$ be the sum over the children of $Q$.
+\Cref{lem:splitlayers}(2) with $\mu=\vol(Q)$ bounds the peels of
+half-width $\eta_{\mathrm{div}}$ of the split at $Q$ by
+$\gdiv\Psi_Q/(6L)$, and intersecting a peel with $Q^\circ$ only makes
+it smaller. Let $F_Q$ be the drop of $F$ at $Q$, its value at $Q$
+minus the sum over the children. By \cref{lem:pricing},
+$\Psi_Q\le\tfrac{143}{128}F_Q$, and the excess of the split at $Q$, the
+mass of its children minus that of $Q$, is at most $F_Q/(12L)$. The
+excesses sum to $X_{\sres}$, because the mass of every internal node
+other than the root enters the sum once with each sign, and that of the
+root once with a minus sign. The drops telescope in the same way:
 \[
-  \sum_Q\Psi_Q\;\le\;\tfrac{143}{128}\Bigl(F(\MA,\Delta)-\sum_jF(y_j,\Delta_j)\Bigr),
+  \sum_QF_Q\;=\;F(\MA,\Delta)-\sum_jF(y_j,\Delta_j),
 \]
 where $j$ ranges over the leaves, with masses $y_j$ and parameters
 $\Delta_j$. Here $F(y,\Delta')=y\,(\lg y+\tfrac18\lg\Delta'+
@@ -3552,8 +3555,9 @@ With $\lg\Delta\le3L$ and $\lg y_j\le L$,
       +\tfrac{13}{12}\cdot\tfrac18\lg\frac\Delta{\Delta_j}\Bigr)
   \;\le\;\tfrac{13}{12}\,\Psi_{\sres},
 \]
-because $\MA\le M$. Hence $\sum_Q\Psi_Q\le\tfrac54\Psi_{\sres}$, and
-$\tfrac54\cdot\tfrac1{12}\le\tfrac19$ and $\tfrac54\cdot\tfrac16\le\tfrac14$.
+because $\MA\le M$. Hence $X_{\sres}\le\tfrac{13}{12}\cdot\tfrac1{12L}\Psi_{\sres}\le\Psi_{\sres}/(9L)$
+and $\sum_Q\Psi_Q\le\tfrac{143}{128}\cdot\tfrac{13}{12}\Psi_{\sres}\le\tfrac54\Psi_{\sres}$,
+so $Y_{\sres}\le\tfrac54\cdot\gdiv\Psi_{\sres}/(6L)\le\gdiv\Psi_{\sres}/(4L)$.
 \end{proof}
 
 The lemma is what keeps the depth of a division out of the merges. A
