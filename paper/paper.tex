@@ -3362,7 +3362,7 @@ cheap (\cref{sec:aligned}), and its cost (\cref{sec:divcost}). How a
 call chooses $A$, and what it does with leaves of mass above $M/2^\tau$, is the
 subject of \cref{sec:call}. Smaller calls use a division of depth one
 (\cref{sec:small}). The depth $\tau$, the number of bits of mass that the leaves lose, is a
-parameter here. The tree itself has up to $6\tau+1$ levels
+parameter here. The tree itself has up to $8\tau+1$ levels
 (\cref{lem:division}). Mikan
 uses the largest power of two satisfying $16b\tau^2\le L$.
 
@@ -3476,7 +3476,7 @@ $(Z_1,Z_2,\dots)$.
 \item The cuts of the division form a cut tree on $A$ whose leaves are
   the $Z_i^\circ$, in the order of the frontier, and its peels of half-width $\eta_{\mathrm{div}}$ are the exact peels.
 \item The leaves, with their parameters, conserve $\Phi(\vol(A),\Delta)$.
-\item The division has at most $6\tau+1$ levels, and every middle piece,
+\item The division has at most $8\tau+1$ levels, and every middle piece,
   in particular every compact leaf, has weak diameter at most
   $8D\le\lfloor\Delta/2\rfloor$.
 \end{enumerate}
@@ -3490,8 +3490,8 @@ split by \cref{lem:localsplit} and compose down
 the tree: a padded refinement of a piece of a padded refinement is one, the
 node sets $Q^\circ$ with the heights restricted to them form a cut tree,
 and conservation telescopes. For~(5), a child that is not a middle piece
-has at most $7/8$ of the mass of its node, and $(8/7)^6>2$, so every
-piece at depth $6\tau$ that is not a middle piece has mass at most
+has at most $7/8$ of the mass of its node, and $(8/7)^8>2$, so every
+piece at depth $8\tau$ that is not a middle piece has mass at most
 $M/2^\tau$ and is therefore a leaf. A compact leaf is a middle piece, and by
 \cref{lem:localsplit}(4) any two of its vertices are joined by a walk
 through the center of positive length at most $4D+4D$.
