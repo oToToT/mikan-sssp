@@ -5189,47 +5189,6 @@ not words of memory. A compiled program keeps a frame for each live
 call, and laying out these frames is part of compilation, which lies
 outside the proof. \Cref{sec:gap} gives the layout and the cost model.
 
-\subsection{What formalization changed}
-\label{sec:changed}
-
-The formal proof developed along with the algorithm. \Cref{tab:changed}
-lists obligations that led to changes in the algorithm or in the paper
-proof.
-
-\begin{table}[!ht]
-\centering\small
-\renewcommand{\arraystretch}{1.2}
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{5.7cm}>{\raggedright\arraybackslash}p{5.7cm}@{}}
-\toprule
-Where & What the proof demanded & What changed\\
-\midrule
-Round limit of a merge &
-A shortest walk has fewer than $\Delta$ edges, but its \emph{positive length} can be twice that, since an edge can cost $-2$. &
-The limit of the first implementation was half of what \cref{lem:rounds} needs. It was doubled. We know no input on which the smaller limit fails.\\
-Prices on a subset &
-The copy graph allocates buckets from the range of the prices. The restriction of a child's potential to a piece can have a range far larger than the piece. &
-Every merge squeezes its pieces first (\cref{lem:squeeze}).\\
-Interrupted searches &
-A search stopped by its budget has certified only the layers below the one it stopped in. &
-Blocks are tested on completed layers only (\cref{sec:searchcost}).\\
-The growth cap &
-Paying for a wide search with the core it removes needs $z\le2a$. On the grids of an earlier version this followed from the first bound in~\eqref{eq:block}. &
-The wide grid tests the cap explicitly. In local searches progress in mass pays for the excess. The epoch count covers both (\cref{lem:phases}).\\
-The size cutoff &
-Computing $2^{2\tau}$ by a shift can overflow a machine word. &
-The cutoff compares bit lengths.\\
-The scan for a cut with two peels &
-A scan that skips runs of empty shells needs an integer division per cursor and a proof for each skip. &
-The scan tests every middle index with four forward cursors. Its extra cost is paid by the seeds of the search (\cref{sec:searchcost}).\\
-Small calls &
-A second grid and a second kind of split for small calls would double the timed refinements. &
-A small call is split by a division of depth one (\cref{sec:small}). The bound has room for the factor $b$ this costs.\\
-\bottomrule
-\end{tabular}
-\caption{Changes to the algorithm and the paper proof that came out of the formal proof.}
-\label{tab:changed}
-\end{table}
-
 \subsection{Scope of the checks}
 \label{sec:trust}\label{sec:scope}
 
