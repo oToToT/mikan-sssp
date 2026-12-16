@@ -6435,8 +6435,8 @@ for the formal proof.
 The body of this paper presents one algorithm as if it had been
 designed in one piece. It was not. The rest of this appendix records
 how it developed: the versions that came before it and the bounds they
-gave, two small facts that steered the design, the ideas that did not
-work, and who did what (\cref{app:roles}).
+gave, two small facts that steered the design, and who did what
+(\cref{app:roles}).
 The sources are the notes kept during the work and the history of the
 repository through \texttt{c9701023a637}, spanning 23 July to
 16 December 2026. Dates are those of commits or notes.
@@ -6675,61 +6675,6 @@ whereas the question that matters is how much credit one merge can
 earn. A division can use $O(L/b)$ rounds for the last merge, while the
 small leaves earn $\tau$ bits each.
 
-\subsection{A heuristic barrier and how the peel avoids it}
-
-On 7 December the question was put directly: is there an algorithm
-with a better bound than Duong's? The answer that day was no, with a
-heuristic reason. In a scheme that merges the same padded pieces that
-it recurses on, a merge needs about (walk length)/(margin width) rounds,
-and the overlap of a margin is at least about (margin width)/(ball radius)
-of the mass. So rounds times overlap is at least a constant per level.
-The overlaps along the chain of $\Theta(\log n)$ one-bit levels of a
-vertex must sum to $O(1)$, and then the rounds sum to
-$\Omega(\log^2n)$. This is not a theorem about algorithms, only about
-that scheme. Each ingredient of Mikan gives up one of its assumptions.
-\begin{itemize}
-\item \emph{The merge need not use the pieces of the recursion.} The
-  peel is wide but is never solved recursively, so its width does not
-  count as overlap. This is the step from the first to the third row of
-  \cref{tab:ladder}.
-\item \emph{A merge need not come after one bit of progress.} A
-  division gains $\tau$ bits before it merges on the whole region.
-\item \emph{A peel can be priced by a narrower peel.} This is the chain
-  of merges.
-\end{itemize}
-
-\subsection{Ideas that did not work}
-
-\Cref{tab:dead} lists ideas that were considered and set aside, with
-the reason recorded at the time. None of these reasons is a theorem.
-We list them because a negative result that is not written down gets
-rediscovered.
-
-\begin{table}[!ht]
-\centering\small
-\renewcommand{\arraystretch}{1.2}
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{6.0cm}>{\raggedright\arraybackslash}p{9.3cm}@{}}
-\toprule
-Idea & Why it was set aside\\
-\midrule
-Levels that gain several bits by wider margins & The rounds grow with the bits gained. A level that halves the diameter several times costs a number of rounds that is exponential in that number.\\
-Scaling in a base larger than two & The rounds of a correction grow with the base.\\
-Reusing pieces across scaling rounds & The margin of a piece does not survive a change of the potential.\\
-Trying margins one after another with a lazy merge & Every failed try is paid from the same bound on positive length.\\
-A cut with no pad at all & A random radius is crossed $O(1)$ times on average, but choosing it deterministically needs the unknown shortest-path forest.\\
-Covers by pieces that are compact in both directions only & One-way passages between such pieces are unpaid, and ordering them is the original problem.\\
-Cuts through expensive edges only & No overlap and few passes, but a Hamiltonian cycle of unit costs makes one giant component of cheap edges.\\
-Merging by thresholds or coarse labels & The error grows per edge, not per crossing.\\
-A chain of merges on bands of many widths for all cuts of a call & Cuts of very different gain share one merge, and the narrowest band dictates its rounds. (The idea returned as the second peel, where all cuts use one grid.)\\
-Keeping an old division after a wide cut & Sound for the merges, but it leaves skins and peels of partly swallowed cores that nothing pays for.\\
-Deferring small cuts & A deferred core is a shortcut that breaks the height of later cuts.\\
-A rule for alternating sweeps and passes that halves the ``mountains'' of the error on a walk & Two to five rounds on random inputs, but a family of acyclic graphs needs linearly many.\\
-\bottomrule
-\end{tabular}
-\caption{Ideas that were tried or analyzed and rejected.}
-\label{tab:dead}
-\end{table}
-
 \subsection{Who did what}
 \label{app:roles}
 
@@ -6760,7 +6705,6 @@ Step & Origin, as recorded & How it was checked\\
 \midrule
 Use of Duong's decomposition as the starting point & The author & ---\\
 Round limit from positive length & Arose in a proof session with Claude Code on 29 Nov & Isabelle (\cref{lem:rounds})\\
-Barrier estimate and most of \cref{tab:dead} & Analyses by Claude Code, 7--8 Dec, at the author's request. A second, independently briefed instance reached the same verdict. & Not checked beyond those sessions\\
 Chain of merges on bands & Proposed by Claude Code, 8 Dec, with a simulation & Superseded\\
 Cut trees with peels & Session with Claude Code, 9 Dec & Isabelle (\cref{lem:cuttree})\\
 Two merges and the block test & Proposed by Codex with GPT-6.2 Astra in the note of 9 Dec, incorporated into the paper in \texttt{4d3ada4} & Isabelle (earlier version)\\
