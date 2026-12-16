@@ -2048,8 +2048,9 @@ costs enter.
 Let $c$ be restricted, $\Delta\ge1$, and let the call invariant hold for
 $(S,\Delta)$. Add a virtual source that reaches every vertex of $S$ at
 cost $0$. Then every vertex of $S$ has a shortest walk in $G[S]$ from the
-virtual source whose positive length is less than $2\Delta$. The same
-holds for every non-empty subset of $S$ in place of $S$.
+virtual source whose positive length is less than $2\Delta$ and which
+visits at most $|S|$ vertices of $S$. The same holds for every non-empty
+subset of $S$ in place of $S$, because the call invariant does.
 \end{lemma}
 \begin{proof}
 Let $\pi$ be the graph portion of a shortest walk from the virtual
@@ -2062,8 +2063,9 @@ so, the costs being restricted, it has at most $\Delta$ edges, and $\pi$
 has fewer than $\Delta$. Each edge costs at least $-2$, hence
 $\pos c(\pi)\le c(\pi)+2|\pi|<2\Delta$. In the other case of the
 invariant, $\pi$ can be taken simple, with at most $|S|-1\le\Delta/2$
-edges, and the same estimate applies. Both alternatives of the invariant
-pass to subsets.
+edges, and the same estimate applies. In both cases a shortest walk
+can be taken simple. Both alternatives of the invariant pass to
+subsets.
 \end{proof}
 
 The crossing cost makes leaving a descent expensive, and with
