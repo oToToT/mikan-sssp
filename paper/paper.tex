@@ -7191,18 +7191,24 @@ of peels, which had no growth cap.
 
 \begin{proposition}[The staircase]
 \label[proposition]{prop:staircase}
-Let $\mu=2^L$, let $\gamma=16L^{1/4}$, and consider the mass profile
-$\beta_i=2^{\min(L,\,(2b+5)\lfloor i/\gamma\rfloor)}$. No index $i$ with
-$(2b+5)(1+\lfloor i/\gamma\rfloor)+4\le L$ has a peel of $\gamma$ shells
-to each side that is light in the sense of \cref{lem:goodcut}, although
-the ball is not yet heavy there ($8\beta_{i+\gamma}<\mu$). So a search on this profile needs
-$\Omega(L/b)$ blocks.
+Let $\mu=2^L$, let $\gamma\ge1$ and $p$ satisfy $\gamma<2^p$, and
+consider the mass profile $\beta_i=2^{\min(L,\,p\lfloor i/\gamma\rfloor)}$.
+No index $i$ with $p(1+\lfloor i/\gamma\rfloor)+4\le L$ has a peel of
+$\gamma$ shells to each side that passes the peel test
+of~\eqref{eq:cut}, although the ball is not yet heavy there
+($8\beta_{i+\gamma}<\mu$). So the block test with one peel and no
+growth cap neither accepts a block nor declares a heavy side in its
+first $n$ blocks while $4pn+4\le L$. For $\gamma=16L^{1/4}=2^{2b+4}$
+the choice $p=2b+5$ makes this $\Omega(L/b)$ blocks.
 \end{proposition}
 \begin{proof}
 For such $i$, $8\beta_{i+\gamma}<\mu$ and
-$\beta_{i+\gamma}=2^{2b+5}\beta_i=2\gamma\beta_i$. The peel around $i$
+$\beta_{i+\gamma}=2^p\beta_i\ge(\gamma+1)\beta_i$. The peel around $i$
 gains at least $\beta_{i+\gamma}-\beta_i\ge\gamma\beta_i$, whereas its
 allowance is at most $\gamma\beta_i\,\delta(\beta_i)/(12L)\le\gamma\beta_i/12$.
+An accepted block among the first $n$ would contain such an index
+(\cref{lem:goodcut}), and the $k$th block ends at the index
+$(4k+3)\gamma+\gamma$, where the ball is not heavy.
 \end{proof}
 
 \begin{figure}[!ht]
@@ -7233,10 +7239,10 @@ peel, and the ball climbs only $O(\log L)$ bits per block.}
 \label{fig:staircase}
 \end{figure}
 
-Both statements were checked in Isabelle in earlier versions of the
-development, at commit \isaold{f269c2e}, as
-\isaold{shell\_mass\_lower\_bound} and \isaold{band\_window\_obstruction} (on the
-profile \isaold{staircase\_mass}). They are about
+Both statements are checked in Isabelle, in the session
+\texttt{Mikan\_Profiles} (\path{proof/profiles}), on the shell test
+\isa{dy\_shell} and the block test \isa{choose\_band} of the earlier
+versions. They were first checked at commit \isaold{f269c2e}. They are about
 the information in a sequence of masses and give no lower bound for
 shortest paths. The staircase seemed for a while to leave little room
 for improvement. But it bounds the number of blocks of one search,
