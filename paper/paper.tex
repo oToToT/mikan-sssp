@@ -3789,9 +3789,9 @@ so the next key is among four multiples of the lowest bit of the word.}
 After an initialization in $O(n'+m')$ time, any sequence of aligned ball
 searches with radii at most $n'$ costs $O(1)$ queue work in the worst
 case per inserted record, per extracted record and per search,
-including all interruptions. The queue uses additions, comparisons and
-bitwise operations on words. It needs no instruction that finds the
-position of a bit.
+including all interruptions. The queue uses additions, multiplications,
+divisions, comparisons and bitwise operations on words. It needs no
+instruction that finds the position of a bit.
 \end{lemma}
 \begin{proof}
 Let the radius of the search be at most $n'$. Besides the lists and the
