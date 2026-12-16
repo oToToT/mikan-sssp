@@ -1795,11 +1795,13 @@ The extra $+2$ on every edge is what makes the costs restricted.
 
 \begin{lemma}[Scaling gives restricted costs]
 \label[lemma]{lem:restricted}
-If the reduced graph has no negative cycle, then the costs $c_j$ of every
-scaling round are restricted.
+Let the reduced graph have no negative cycle, and let the prices before
+doubling be feasible for the uncapped lengths
+$\lfloor w'(u,v)/2^{j+1}\rfloor+2$ of the previous scale. Then the costs
+$c_j$ are restricted.
 \end{lemma}
 \begin{proof}
-We have $c_j\ge-2$. A closed walk splits into simple cycles, so let $C$
+As shown above, the hypothesis gives $c_j\ge-2$. A closed walk splits into simple cycles, so let $C$
 be a simple cycle. Prices cancel around $C$. If no edge of $C$ is capped,
 then
 \[
@@ -1820,7 +1822,7 @@ the exact distances.
 \begin{lemma}[Recovery]
 \label[lemma]{lem:recover}
 If all lengths $w'(u,v)+2+p(u)-p(v)$ are non-negative, then the
-reduced graph has no negative cycle. With the labels $\ell$ of the final
+source reaches no negative cycle. With the labels $\ell$ of the final
 Dijkstra pass, the final rounding in \cref{alg:solve} gives the
 distance from the source to each reachable vertex.
 \end{lemma}
