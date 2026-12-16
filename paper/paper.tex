@@ -1913,27 +1913,28 @@ following of a split.
 
 \begin{definition}[Sound plan]
 \label[definition]{def:sound}
-A plan for $(S,\Delta)$ is \emph{sound} if, whenever the costs are
-restricted and the call invariant holds, every child satisfies the call
-invariant and every merge of the plan returns a feasible potential on
-its domain, given feasible potentials on its pieces.
+A plan for $(S,\Delta)$ is \emph{sound} if, whenever the call invariant
+holds, every child satisfies the call invariant and the merges of the
+plan form one merge chain on $S$ (\cref{thm:chain}), or two: a first
+chain on a set $A\subseteq S$, whose result gives the prices of the
+piece $A$ in a second chain on $S$.
 \end{definition}
 
 \begin{theorem}[No false alarms]
 \label{thm:never}
 Suppose \proc{Split} always returns a sound plan in which every child
-has at most $7/8$ of the mass of $S$ or at most half its parameter. If
-the costs are restricted, $S$ is non-empty, $\Delta\ge1$ and the call
-invariant holds, then $\proc{Potential}(S,\Delta)$ returns a feasible
-potential and never reports \NegCycle. On arbitrary costs it terminates,
-and any potential it returns is feasible.
+$(K_i,\Delta_i)$ has $\vol(K_i)+\Delta_i<\vol(S)+\Delta$. Let the costs be
+at least $-2$, $\Delta\ge1$, and let the call invariant hold for
+$(S,\Delta)$. Then $\proc{Potential}(S,\Delta)$ terminates, and any
+potential it returns is feasible with values in $[-2|S|,0]$. If the
+costs are restricted, it returns a potential and never reports
+\NegCycle.
 \end{theorem}
 \begin{proof}
-At each split a child's mass decreases by a constant fraction or its
-positive integer parameter halves, so the tree of calls is finite. A
-returned potential is feasible because \proc{Potential} and \proc{Merge}
-return only after a Bellman--Ford pass that changes nothing. This holds
-for arbitrary costs.
+At each split the sum of mass and parameter decreases, so the tree of
+calls is finite. A returned potential is feasible because
+\proc{Potential} and \proc{Merge} return only after a Bellman--Ford pass
+that changes nothing, and the floor keeps its values in $[-2|S|,0]$.
 
 Now let the costs be restricted and argue by induction on the tree of
 calls. The floors at $-2|S|$ never fire, because every label is the
@@ -1946,10 +1947,11 @@ at most one would give a non-empty closed walk of non-positive cost. The
 other alternative of the invariant with $\Delta<2$ permits only a
 singleton. So a call that reaches the split has a sound plan, its
 children, non-empty and with parameters at least one, return feasible potentials by induction, and its merges return
-feasible potentials by soundness.
+feasible potentials by \cref{thm:chain}, applied to each chain in turn.
 \end{proof}
 
-On arbitrary costs any successful return is still feasible. If all
+On costs of at least $-2$, which every scaling round has, any
+successful return is feasible. If all
 corrections succeed, \cref{lem:recover} therefore rules out a negative
 cycle that the source reaches. Conversely, on inputs without such a cycle
 \cref{lem:restricted,thm:never} apply at every scale. This proves that
@@ -2311,7 +2313,10 @@ $\alpha L\,(143/128)((45/32)LV+V)\le3\alpha VL^2$.
 The framework leaves one procedure open, \proc{Split}, and asks three
 things of it. Its plans must be sound (\cref{def:sound}). Its children
 must conserve $\Phi$ and make progress: each must have at most $7/8$ of
-the mass of the call or at most half its parameter. Soundness and
+the mass of the call or at most half its parameter. Every child is a
+subset of $S$ with a parameter of at most $\Delta$, and every vertex has
+positive mass, so progress makes $\vol(K_i)+\Delta_i$ smaller than
+$\vol(S)+\Delta$. Soundness and
 progress give correctness by \cref{thm:never}, and conservation enters
 the running time through \cref{cor:tree}. And its work, outside
 the recursive calls, must be at most $\alpha L$ per unit of credit of
