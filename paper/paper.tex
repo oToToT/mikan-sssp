@@ -2079,8 +2079,8 @@ of a walk~\cite[Lemma~4.6]{Duong26}.
 Let the costs be restricted, let the call invariant hold for
 $(S,\Delta)$ with $\Delta\ge1$, and let $U\subseteq S$ be non-empty. If
 an ordered cover of $U$ has crossing cost at least $t\ge1$ and its pieces
-carry feasible potentials, then \proc{Merge} with any limit
-$\lambda\ge\lceil2\Delta/t\rceil$ returns a feasible potential on $U$.
+carry feasible potentials, then \proc{Merge} with any limit $\lambda$
+such that $(\lambda+1)t\ge2\Delta$ returns a feasible potential on $U$.
 \end{lemma}
 \begin{proof}
 By \cref{lem:short} every vertex of $U$ has a shortest walk $\pi$ in
@@ -2088,11 +2088,11 @@ $G[U]$ with $\pos c(\pi)<2\Delta$. Extend a descent greedily along $\pi$
 until the next edge would force an ascent. The descent together with that
 edge is not a descent, so its positive length is at least $t$. Start
 afresh at the head of the edge. These portions are edge-disjoint.
-If there are $j$ ascents, then $jt\le\pos c(\pi)<2\Delta$, so
-$j\le\lceil2\Delta/t\rceil-1$ and $\pi$ consists of at most
-$\lceil2\Delta/t\rceil$ descents joined by single edges. The closure of
-round $\lceil2\Delta/t\rceil-1$ therefore reaches all shortest labels,
-the sweep of that round changes nothing, and \proc{Merge} returns. The
+If there are $j$ ascents, then $jt\le\pos c(\pi)<2\Delta\le(\lambda+1)t$,
+so $j\le\lambda$ and $\pi$ consists of at most $\lambda+1$ descents
+joined by single edges. The closure of round $\lambda$ therefore
+reaches all shortest labels, the sweep of that round changes nothing,
+and \proc{Merge} returns. The
 labels are costs of walks, so the floor never fires. The cap of
 $|U|-1$ on the round index is safe, since a shortest walk can be taken
 simple and each sweep accounts for one more edge.
@@ -2487,12 +2487,12 @@ $(S,\Delta)$, $\Delta\ge1$. Let $A\subseteq S$ and suppose we are given
 Then the following $\npeel+1$ merges return feasible potentials.
 \begin{enumerate}
 \item[\textup{(0)}] On $U_1$, merge the pieces $K_i\cap U_1$ with the given
-  potentials, with limit $\lceil2\Delta/t\rceil$.
+  potentials, with a limit $\lambda_0$ such that $(\lambda_0+1)t\ge2\Delta$.
 \item[\textup{($j$)}] For $1\le j\le\npeel$, on $U_{j+1}$, where
   $U_{\npeel+1}=A$, merge the peeled cover of half-width $\eta_j$ intersected
   with $U_{j+1}$. A leaf takes the given potential of its $K_i$ and a
-  peel the result of merge $j-1$. The limit is
-  $\lceil2\Delta/(\eta_j+1)\rceil$.
+  peel the result of merge $j-1$. The limit $\lambda_j$ satisfies
+  $(\lambda_j+1)(\eta_j+1)\ge2\Delta$.
 \end{enumerate}
 The last merge returns a feasible potential on $A$.
 \end{theorem}
@@ -2538,9 +2538,9 @@ recorded at the cuts.
 \draw (0,0) rectangle (1.7,1.5);
 \fill[peelin] (0,0) rectangle (0.45,3.4);
 \draw (0,0) rectangle (0.45,3.4);
-\node[font=\footnotesize,anchor=west] at (0.55,3.05) {merge 0 on $U_1$: $\lceil 2\Delta/t\rceil$ rounds};
-\node[font=\footnotesize,anchor=west] at (1.8,1.25) {merge 1 on $U_2$: $\lceil 2\Delta/(\eta_1+1)\rceil$};
-\node[font=\footnotesize,anchor=west] at (2.3,0.68) {merge 2 on $A$: $\lceil 2\Delta/(\eta_2+1)\rceil$};
+\node[font=\footnotesize,anchor=west] at (0.55,3.05) {merge 0 on $U_1$: about $2\Delta/t$ rounds};
+\node[font=\footnotesize,anchor=west] at (1.8,1.25) {merge 1 on $U_2$: about $2\Delta/(\eta_1+1)$};
+\node[font=\footnotesize,anchor=west] at (2.3,0.68) {merge 2 on $A$: about $2\Delta/(\eta_2+1)$};
 \end{scope}
 \end{tikzpicture}
 \caption{A chain of merges with two peel widths ($\npeel=2$). The peels
@@ -3490,7 +3490,7 @@ exact peels as pieces (top row of \cref{fig:pieces} in \cref{sec:phases}).
 \label[lemma]{lem:divchain}
 On restricted costs under the call invariant, and with feasible
 potentials on the leaves, the two merges of the division chain, with
-the limits of \cref{thm:chain}, return a feasible potential on $A$.
+the limits $512\gdiv\Ndiv$ and $512\Ndiv$ of~\eqref{eq:roundbounds}, return a feasible potential on $A$.
 \end{lemma}
 \begin{proof}
 This is \cref{thm:chain} for $A$ with the frontier as padded refinement
@@ -3835,19 +3835,22 @@ Isabelle-LLVM (\cref{tab:timed}).
 \subsection{What a division costs}
 \label{sec:divcost}
 
-Every merge of a call uses the limit of \cref{thm:chain}:
-$\lceil2\Delta/t\rceil$ for a padded cover and $\lceil2\Delta/(\eta+1)\rceil$
-for a peel of half-width $\eta$. Since $D=\lfloor\Delta/32\rfloor$, we have
+Every merge of a call uses a fixed limit $\lambda$ that meets the
+condition of \cref{thm:chain}: $(\lambda+1)t\ge2\Delta$ for a padded
+cover and $(\lambda+1)(\eta+1)\ge2\Delta$ for a peel of half-width
+$\eta$. Since $D=\lfloor\Delta/32\rfloor$, we have
 $\Delta\le64D$ when $D\ge1$, and therefore, for a grid with $k=4\gamma N$
 shells and a half-width $\eta(\gamma')$,
 \begin{equation}
 \label{eq:roundbounds}
-  \Bigl\lceil\frac{2\Delta}{1+\lfloor D/k\rfloor}\Bigr\rceil\le512\,\gamma N
+  \bigl(512\,\gamma N+1\bigr)\bigl(1+\lfloor D/k\rfloor\bigr)\ge2\Delta
   \qquad\text{and}\qquad
-  \Bigl\lceil\frac{2\Delta}{1+\eta(\gamma')}\Bigr\rceil\le512\,\gamma N/\gamma' ,
+  \bigl(512\,\gamma N/\gamma'+1\bigr)\bigl(1+\eta(\gamma')\bigr)\ge2\Delta,
 \end{equation}
-the second for $\gamma'$ dividing $\gamma$.
-For $D=0$ both limits are $2\Delta<64$. We write $\qdiv$ for the queue
+the second for $\gamma'$ dividing $\gamma$, because $1+\lfloor
+D/k\rfloor>D/k$ and $1+\eta(\gamma')>D\gamma'/k$. For $D=0$ both hold
+since $2\Delta<64$. So the limits are $512\gamma N$ for the padded cover
+and $512\gamma N/\gamma'$ for the peels of half-width $\eta(\gamma')$. We write $\qdiv$ for the queue
 cost per record of an aligned search: $\qdiv=O(1)$
 (\cref{lem:alignedqueue}).
 
@@ -4283,7 +4286,8 @@ parameters of a call fit together.
 \label[lemma]{lem:widechain}
 On restricted costs under the call invariant, given feasible
 potentials on the wide pads and on the final remainder, the three
-merges of the wide chain, with the limits of \cref{thm:chain}, return a
+merges of the wide chain, with the limits $512\gout\Nwide$,
+$512\gout\Nwide/\gin$ and $512\Nwide$ of~\eqref{eq:roundbounds}, return a
 feasible potential on $S$.
 \end{lemma}
 \begin{proof}
@@ -4489,7 +4493,7 @@ chain of \cref{sec:divchain}, or after a heavy ending on $R$ by the three merges
 \cref{lem:endcost}. The second is the wide chain on $S$
 (\cref{sec:twopeels}). If there are no wide cuts, then $A=S$, the
 wide chain is empty, and the call returns the prices on $A$. Every merge
-uses the limit that \cref{thm:chain} prescribes, squeezes its pieces
+uses the limit of~\eqref{eq:roundbounds}, squeezes its pieces
 first (\cref{lem:squeeze}), and is skipped if its domain is empty.
 
 \begin{figure}[!ht]
