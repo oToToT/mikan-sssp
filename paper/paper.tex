@@ -6050,7 +6050,7 @@ The factor $\log(nW)$ in our bounds counts scaling rounds. It can be
 lowered when the weights have a hidden common structure, and both the
 formal solver and the C++ solver include the test described here. Let
 $n'$ be the number of reachable vertices and $\sigma=\bits(n')+1$, as in
-\cref{alg:solve}. Let $g$ be the largest power of two that divides
+\cref{alg:solve}. Let $g$ be a power of two that divides
 $2^\sigma$ and admits a map $f$ on the vertices of the reduced graph with
 \[
        f(s)=0,\qquad f(v)\equiv f(u)+w(u,v)\pmod g
@@ -6070,7 +6070,7 @@ odd weights even when $g$ is large (\cref{fig:residue}).
 }
 \draw[->] (v0) to[out=62,in=118,looseness=0.75] node[above,font=\footnotesize] {$2^\sigma-3$} (v3);
 \draw[->] (v4) to[out=20,in=-20,looseness=6] node[right,font=\footnotesize] {$2^\sigma$} (v4);
-\node[font=\small,anchor=west,align=left] at (5.3,0.2) {$f(v)=-v$ satisfies every edge\\ modulo $2^\sigma$, so $g=2^\sigma$.};
+\node[font=\small,anchor=west,align=left] at (5.3,0.2) {$f(v)=-v$ satisfies every edge\\ modulo $2^\sigma$, so $g=2^\sigma$ qualifies.};
 \end{tikzpicture}
 \caption{Weights with a hidden structure. Every walk from $0$ to $v$
 weighs $-v$ modulo $2^\sigma$. The source also has an edge $0\to v$ of
@@ -6112,22 +6112,18 @@ $2^{\sigma'}w+2$ are non-negative with $p=0$, and Dijkstra's algorithm
 applies directly.
 \end{proof}
 
-The largest such $g$ is found as follows. Choose a directed spanning
+The solvers find such a $g$ as follows. Choose a directed spanning
 tree from the source and compute its path sums $f_0(v)$ modulo
 $2^\sigma$. Initialize $g=2^\sigma$. For each reduced edge $(u,v)$,
-halve $g$ until $f_0(u)+w(u,v)-f_0(v)$ vanishes modulo $g$. Any
-admissible map must agree with the tree sums modulo its modulus.
-Conversely, the tree sums work for the final $g$, since halving $g$
-preserves all earlier congruences. Each test uses a bit mask and there
-are at most $\sigma$ halvings in total, which gives $O(n'+m+\sigma)$
-word operations. Testing discrepancies against tree sums is the weighted
+halve $g$ until $f_0(u)+w(u,v)-f_0(v)$ vanishes modulo $g$. The tree
+sums satisfy every congruence for the final $g$, since halving $g$
+preserves all earlier ones (\isa{certified\_bits}). Testing discrepancies against tree sums is the weighted
 dyadic version of the spanning-tree computation of graph periods in
 Luzzatto and Pilarczyk~\cite[Algorithm~4.10]{LuzzattoPilarczyk11}.
-With this $g$, \cref{thm:residue} replaces the factor $\log(nW)$ in
-\cref{thm:main} for distances or a report. The separate minimum-mean pass of
-\cref{thm:cycle} uses its own exponent. If $2^\sigma W\le2g$, no round
-is needed, and one run of Dijkstra's algorithm solves the problem in
-$O(n+(m+n')\log n')$ time.
+With this $g$, \cref{thm:residue} bounds the number of scaling rounds
+by $O(\log(2+n'W/g))$ in place of the $O(\log(nW))$ rounds of
+\cref{thm:main}. The separate minimum-mean pass of \cref{thm:cycle}
+uses its own exponent.
 
 \paragraph{What the implementation saves.}
 Write $W'=\max(1,W_-)$ for the negative magnitude bound on the
@@ -6138,20 +6134,6 @@ $m'\le (n')^2$. The separate threshold loop for a minimum-mean cycle
 starts from scratch, so there $g$ is replaced by one. The formal bound
 of \cref{sec:verification} is stated in the input parameters $n$, $m$
 and $W$. It does not record this saving.
-
-The code fixes a representative of each residue $f(v)$ in one scan of
-the edges, grouped by tail in vertex order.
-Every non-source vertex was first discovered across an edge from an
-earlier vertex in DFS discovery order. Compaction retains an edge
-between those endpoints. Thus before the scan starts a row, its
-tail's residue has been fixed, unless the modulus has already dropped
-to one. Every assignment satisfying the congruences, normalized to
-zero at the source, agrees with each representative already set,
-modulo its own modulus. Hence every such modulus survives the scan.
-Conversely the surviving modulus satisfies the congruences. Hence the
-scan finds the modulus $g$ defined above. The time bound stated after
-\cref{thm:residue} for the case without scaling rounds is a paper
-bound, separate from the formal one.
 
 For the example of \cref{fig:residue} on $n'=16{,}384$ vertices, with an
 edge from the source to every other vertex, no scaling round is needed.
