@@ -6251,26 +6251,12 @@ $g=1$ and changes no distance.}
 
 \begin{theorem}[Endpoint residues]
 \label{thm:residue}
-The scaling loop of \cref{alg:solve} is correct with
-$O(\log(2+n'W/g))$ rounds, whatever correct split it calls. This replaces
-the factor $\log(nW)$ in \cref{thm:main} for distances or a report,
-and also for the witness of \cref{lem:failed-witness}. The separate
-minimum-mean pass of \cref{thm:cycle} uses its own exponent. If $2^\sigma W\le2g$, the problem is
-solved by one run of Dijkstra's algorithm in $O(n+(m+n')\log n')$ time.
+Let $g$ be a power of two that divides $2^\sigma$ and admits a map $f$
+as above. With $g$ and $f$, the scaling loop of \cref{alg:solve} is
+correct with $O(\log(2+n'W/g))$ rounds, whatever correct split it calls.
 \end{theorem}
 
 \begin{proof}
-Choose a directed spanning tree from the source and compute its path
-sums $f_0(v)$ modulo $2^\sigma$. Initialize $g=2^\sigma$. For each reduced edge
-$(u,v)$, halve $g$ until $f_0(u)+w(u,v)-f_0(v)$ vanishes modulo $g$.
-Any admissible map must agree with the tree sums modulo its modulus.
-Conversely, the tree sums work for the final $g$, since halving $g$
-preserves all earlier congruences. Each test uses a bit mask and there
-are at most $\sigma$ halvings in total, which gives $O(n'+m+\sigma)$
-word operations. Testing discrepancies against tree sums is the weighted
-dyadic version of the spanning-tree computation of graph periods in
-Luzzatto and Pilarczyk~\cite[Algorithm~4.10]{LuzzattoPilarczyk11}.
-
 Set $\sigma'=\sigma-\lg g$, so that $2^{\sigma'}g=2^\sigma>2n'$. Scale
 the weights by $2^{\sigma'}$ instead of $2^\sigma$, and use the same
 $+2$ per edge, the same cap and the same price updates as before. The
@@ -6294,6 +6280,23 @@ $2^{\sigma'}w+2$ are non-negative with $p=0$, and Dijkstra's algorithm
 applies directly.
 \end{proof}
 
+The largest such $g$ is found as follows. Choose a directed spanning
+tree from the source and compute its path sums $f_0(v)$ modulo
+$2^\sigma$. Initialize $g=2^\sigma$. For each reduced edge $(u,v)$,
+halve $g$ until $f_0(u)+w(u,v)-f_0(v)$ vanishes modulo $g$. Any
+admissible map must agree with the tree sums modulo its modulus.
+Conversely, the tree sums work for the final $g$, since halving $g$
+preserves all earlier congruences. Each test uses a bit mask and there
+are at most $\sigma$ halvings in total, which gives $O(n'+m+\sigma)$
+word operations. Testing discrepancies against tree sums is the weighted
+dyadic version of the spanning-tree computation of graph periods in
+Luzzatto and Pilarczyk~\cite[Algorithm~4.10]{LuzzattoPilarczyk11}.
+With this $g$, \cref{thm:residue} replaces the factor $\log(nW)$ in
+\cref{thm:main} for distances or a report. The separate minimum-mean pass of
+\cref{thm:cycle} uses its own exponent. If $2^\sigma W\le2g$, no round
+is needed, and one run of Dijkstra's algorithm solves the problem in
+$O(n+(m+n')\log n')$ time.
+
 \paragraph{What the implementation saves.}
 Write $W'=\max(1,W_-)$ for the negative magnitude bound on the
 edges of the reduced graph. Use the clamped logarithm $\log^+$ of
@@ -6314,7 +6317,7 @@ to one. Every assignment satisfying the congruences, normalized to
 zero at the source, agrees with each representative already set,
 modulo its own modulus. Hence every such modulus survives the scan.
 Conversely the surviving modulus satisfies the congruences. Hence the
-scan finds the modulus $g$ defined above. The time bound of
+scan finds the modulus $g$ defined above. The time bound stated after
 \cref{thm:residue} for the case without scaling rounds is a paper
 bound, separate from the formal one.
 
