@@ -84,6 +84,13 @@
 % checks that every name printed with \isa{} still exists.
 \newcommand{\isa}[1]{\textup{\texttt{#1}}}
 \newcommand{\isaold}[1]{\textup{\texttt{#1}}}
+% Every numbered result ends with one of these two. \formal{facts} prints
+% the facts that state it, under the statement; paper/statement_map.py
+% collects them into the table of the appendix (tab:proofmap) and fails
+% the build if a result has neither or names an undeclared fact.
+\newcommand{\formal}[1]{\par\nobreak\hfill{\upshape\footnotesize
+  \hyperref[tab:proofmap]{Isabelle}:~#1}}
+\newcommand{\paperproof}{}
 % Keep the next lines with a heading (used by the generated listings).
 \makeatletter
 \newcommand{\keepspace}[1]{\par\begingroup\setlength{\dimen@}{#1}\vskip\z@\@plus\dimen@\penalty-100\vskip\z@\@plus-\dimen@\vskip\dimen@\penalty9999\vskip-\dimen@\vskip\z@skip\endgroup}
@@ -245,6 +252,7 @@ of minimum mean weight per edge. Its worst-case running time is
 \[
   O\bigl(\MikanBound\bigr).
 \]
+\formal{\isa{mikan\_word\_ram}, \isa{mikan\_llvm}, \isa{witness\_instruction\_bound}, \isa{witness\_width\_log}}
 \end{theorem}
 
 This follows from \cref{thm:main,thm:cycle}. We call the algorithm
@@ -1799,6 +1807,7 @@ Let the reduced graph have no negative cycle, and let the prices before
 doubling be feasible for the uncapped lengths
 $\lfloor w'(u,v)/2^{j+1}\rfloor+2$ of the previous scale. Then the costs
 $c_j$ are restricted.
+\formal{\isa{clean\_scale}, \isa{word\_scaling.low}}
 \end{lemma}
 \begin{proof}
 As shown above, the hypothesis gives $c_j\ge-2$. A closed walk splits into simple cycles, so let $C$
@@ -1825,6 +1834,7 @@ If all lengths $w'(u,v)+2+p(u)-p(v)$ are non-negative, then the
 source reaches no negative cycle. With the labels $\ell$ of the final
 Dijkstra pass, the final rounding in \cref{alg:solve} gives the
 distance from the source to each reachable vertex.
+\formal{\isa{finish\_heap\_exact}}
 \end{lemma}
 \begin{proof}
 Summing the hypothesis around a simple cycle $C$ gives $w'(C)+2|C|\ge0$.
@@ -1929,6 +1939,7 @@ $(S,\Delta)$. Then $\proc{Potential}(S,\Delta)$ terminates, and any
 potential it returns is feasible with values in $[-2|S|,0]$. If the
 costs are restricted, it returns a potential and never reports
 \NegCycle.
+\formal{\isa{deep\_region\_answer}, \isa{deep\_shape\_answer}}
 \end{theorem}
 \begin{proof}
 At each split the sum of mass and parameter decreases, so the tree of
@@ -2051,6 +2062,7 @@ cost $0$. Then every vertex of $S$ has a shortest walk in $G[S]$ from the
 virtual source whose positive length is less than $2\Delta$ and which
 visits at most $|S|$ vertices of $S$. The same holds for every non-empty
 subset of $S$ in place of $S$, because the call invariant does.
+\formal{\isa{short\_shortest\_walk}, \isa{call\_inv\_mono}}
 \end{lemma}
 \begin{proof}
 Let $\pi$ be the graph portion of a shortest walk from the virtual
@@ -2081,6 +2093,7 @@ $(S,\Delta)$ with $\Delta\ge1$, and let $U\subseteq S$ be non-empty. If
 an ordered cover of $U$ has crossing cost at least $t\ge1$ and its pieces
 carry feasible potentials, then \proc{Merge} with any limit $\lambda$
 such that $(\lambda+1)t\ge2\Delta$ returns a feasible potential on $U$.
+\formal{\isa{stage\_merge\_returns}, \isa{combine\_settled}}
 \end{lemma}
 \begin{proof}
 By \cref{lem:short} every vertex of $U$ has a shortest walk $\pi$ in
@@ -2128,6 +2141,7 @@ Let $\varphi$ be feasible on $Q$ for costs $c\ge-2$. Sort $Q$ by
 $\varphi$, replace each gap between consecutive values by its minimum
 with $2$, and shift the maximum to zero. The result is feasible on $Q$
 and takes values in $[-2(|Q|-1),0]$.
+\formal{\isa{squeeze\_feasible}, \isa{squeeze\_range}}
 \end{lemma}
 \begin{proof}
 For an edge with $c(u,v)\ge0$ the difference $\varphi(v)-\varphi(u)$, if
@@ -2159,6 +2173,7 @@ pieces of $Q_1$ first.
 \label[lemma]{lem:padded}
 The intersection of a $t$-padded refinement of $Q$ with any subset
 $U\subseteq Q$ is an ordered cover of $U$ with crossing cost at least $t$.
+\formal{\isa{padded\_refinement\_inside}, \isa{padded\_refinement\_segment}}
 \end{lemma}
 \begin{proof}
 A $t$-padded binary cover remains $t$-padded after intersection with a
@@ -2211,6 +2226,7 @@ Let $S$ have mass $\mu\le2^L$, and let $1\le\Delta$ and $\lg\Delta\le3L$.
   middle one has parameter at most $\Delta/2$, then they conserve
   $\Phi(\mu,\Delta)$.
 \end{enumerate}
+\formal{\isa{thin\_pad\_potential}, \isa{heavy\_arith}}
 \end{lemma}
 \begin{proof}
 (1) The diameter factor is common to both sides. If $y=y^\circ$, then
@@ -2268,6 +2284,7 @@ then
 \]
 If moreover each child has at most $7/8$ of the parent's mass or at
 most half the parent's parameter, then $M\le8\sum_i\Psi_i$.
+\formal{\isa{product\_pays\_reconstruction}, \isa{kids\_credit}}
 \end{lemma}
 \begin{proof}
 Write $\bar\Phi(y,\Delta)=\Phi(y,\Delta)/y$ for the value of $\Phi$ per unit of
@@ -2313,6 +2330,7 @@ Consider a tree of calls on the reduced graph in which the children of
 every call cover it and conserve $\Phi$. If every internal call spends at most
 $\alpha L\sum_i\Psi_i$ and every leaf of mass $M'$ spends at most
 $\alpha LM'$, then the whole tree spends at most $3\alpha VL^2$.
+\formal{\isa{product\_tree\_budget}}
 \end{corollary}
 \begin{proof}
 The credit sum telescopes to at most $(143/128)F(V,4n')$. Since
@@ -2442,6 +2460,7 @@ side. Its pieces are the leaves and the peels.
 \label[lemma]{lem:cuttree}
 The peeled cover of half-width $\eta$ of a cut tree on $A$ has crossing cost
 at least $\eta+1$. So does its intersection with any subset of $A$.
+\formal{\isa{band\_breaks}, \isa{rises\_mono}, \isa{band\_Int}}
 \end{lemma}
 \begin{proof}
 We show by induction on the tree that every walk $\pi$ in the set $Q$ of
@@ -2507,6 +2526,7 @@ Then the following $\npeel+1$ merges return feasible potentials.
   $(\lambda_j+1)(\eta_j+1)\ge2\Delta$.
 \end{enumerate}
 The last merge returns a feasible potential on $A$.
+\formal{\isa{merge\_layers\_correct}}
 \end{theorem}
 \begin{proof}
 Merge~0 is \cref{lem:padded,lem:rounds}. For merge $j$, every peel of
@@ -2708,6 +2728,7 @@ In an accepted block some index of the middle half
 satisfies~\eqref{eq:cut}. For $\npeel=2$, every index of the middle half
 with a light skin and a light inner peel also has a light peel. On the
 wide grid the cut $i$ also has $z\le2\beta_i$.
+\formal{\isa{dy\_block\_shell}, \isa{nested\_block\_shell}, \isa{nested\_pick\_total}}
 \end{lemma}
 \begin{proof}
 The window
@@ -2780,6 +2801,7 @@ accepts a block or declares its side heavy within
     2^j+j\,\lfloor12\npeel L/\gamma\rfloor
 \]
 blocks. This holds with or without the growth cap in~\eqref{eq:block}.
+\formal{\isa{capped\_tail}, \isa{capped\_phase}}
 \end{lemma}
 \begin{proof}
 Run epochs with $h=2^{j-1},2^{j-2},\dots,1$. Epoch $h$ starts at a mass
@@ -2842,6 +2864,7 @@ For a cut of an out-search in the domain $R$:
 For an in-search the same holds with the order of the binary cover
 reversed, the negative of the label as the height, and
 $\theta=-r_i-1$, so that the core is the high side.
+\formal{\isa{oriented\_split}, \isa{height\_rises}, \isa{cap\_peel\_bound}, \isa{grid\_target\_decision}}
 \end{lemma}
 \begin{proof}
 (1) Take a walk in $G[R]$ from a vertex of the core, with a label at
@@ -2885,6 +2908,7 @@ This rule finds a cut satisfying parts~(1) and~(2) of
 \cref{lem:cutfits}. Its skin has mass at most $\mu/(384L)$. Its peel of half-width $\eta(\gamma)$ has
 mass at most $\mu/H$, and for two peels its inner peel of half-width
 $\eta(\gin)$ has mass at most $2\gin\mu/(\gamma H)$.
+\formal{\isa{thin\_pick\_found}, \isa{fine\_pick\_found}, \isa{direction\_post}}
 \end{lemma}
 \begin{proof}
 The blocks gain at most $\mu$ together. The runs gain at most the
@@ -2962,6 +2986,7 @@ the pad of mass $y$ earns credit $y\lg(\mu/y)$ and
 \]
 When both directions are heavy, the budgeted runs and the two thin cuts
 use $O(\vol(R))$ records and tests.
+\formal{\isa{cap\_measured}, \isa{cap\_charge}, \isa{run\_post}, \isa{wvtrial\_spec}}
 \end{lemma}
 \begin{proof}
 A completed layer through the end of the chosen block suffices to
@@ -3016,6 +3041,7 @@ Initializing the set and the list heads takes $O(n')$ time. For a
 sequence of exact ball searches, the queue costs $\qcost=O(b)$ per inserted
 record, including all deletions and drains. Preallocating all the record
 slots adds $O(n'+m')$ once.
+\paperproof
 \end{lemma}
 The proof, a van Emde Boas structure~\cite{vEBKZ77} in a flat array
 together with lists of records, is in \cref{app:veb}.
@@ -3165,6 +3191,7 @@ beyond \cref{lem:phases}.
 A search on the simple grid accepts a block or declares its side
 heavy within $\Nsm$ blocks. Moreover $b\,\Nsm\le87L$ and
 $\gsm^2\le256L$.
+\formal{\isa{band\_block\_found}, \isa{band\_parameter\_bounds}}
 \end{lemma}
 \begin{proof}
 Let $h^*=L^{7/8}=2^{7b}$. While the end mass satisfies $z\,2^{h^*}<\mu$,
@@ -3200,6 +3227,7 @@ and the thin grid $(D,D,\gdiv,\Hdiv)$ of \cref{sec:division}.
 \item Every vertex of a middle piece is within distance $4D$ of the
   center in both directions.
 \end{enumerate}
+\formal{\isa{cap\_plan\_post}, \isa{valid\_chain\_post}, \isa{deep\_plan\_padded}, \isa{deep\_plan\_exact}}
 \end{lemma}
 \begin{proof}
 Each light step replaces the current remainder by the pad and the
@@ -3244,6 +3272,7 @@ Measure deficits and credits against a mass $\mu$.
   $\lfloor D/(4\Ndiv)\rfloor$ of its cut tree weigh at most
   $\gdiv\Psi/(6L)$ in all.
 \end{enumerate}
+\formal{\isa{thin\_nat\_cut\_charges}, \isa{cap\_local\_payment}}
 \end{lemma}
 \begin{proof}
 (1) By \cref{lem:cutfits}(3) we have $y^\circ\le y\le25y^\circ/24$,
@@ -3271,6 +3300,7 @@ $\vol(R)/8$ since $\gdiv\Hdiv=384L$. Sum over the pieces.
 A call of mass $\mu$ that splits by the simple split costs, outside its
 recursive calls, $O(\Nsm\Psi)$, where $\Psi$ is the credit of its
 children. A call that returns from its trial passes costs $O(\mu)$.
+\paperproof
 \end{lemma}
 \begin{proof}
 Let $Y$ be the total mass of the recorded peels and $X$ the total skin
@@ -3303,6 +3333,7 @@ cycle, in time
 \[
    O\Bigl(n+\frac{m\log^2n\,\log(nW)}{\log\log n}\Bigr).
 \]
+\paperproof
 \end{theorem}
 \begin{proof}
 \emph{Correctness.} By \cref{lem:localsplit} the children of a simple
@@ -3443,6 +3474,7 @@ the \emph{frontier}. The searches need few blocks:
 \label[lemma]{lem:divblocks}
 Every search of a division on the division grid accepts a block or declares its side heavy
 within $\Ndiv$ blocks.
+\formal{\isa{local\_pick\_total}, \isa{local\_uncapped}}
 \end{lemma}
 \begin{proof}
 The width is narrower than in \cref{lem:smallgrid}, so the same
@@ -3480,6 +3512,7 @@ $(Z_1,Z_2,\dots)$.
   in particular every compact leaf, has weak diameter at most
   $8D\le\lfloor\Delta/2\rfloor$.
 \end{enumerate}
+\formal{\isa{cap\_flat\_post}, \isa{cap\_conservation}, \isa{residual\_leaves}, \isa{cap\_middle}}
 \end{lemma}
 \begin{proof}
 At a node $(Q,Q^\circ)$ the exact parts of the local split partition $Q$, so
@@ -3512,6 +3545,7 @@ exact peels as pieces (top row of \cref{fig:pieces} in \cref{sec:phases}).
 On restricted costs under the call invariant, and with feasible
 potentials on the leaves, the two merges of the division chain, with
 the limits $512\gdiv\Ndiv$ and $512\Ndiv$ of~\eqref{eq:roundbounds}, return a feasible potential on $A$.
+\formal{\isa{cap\_node\_lawful}, \isa{deep\_band\_lawful}, \isa{execute\_layers\_correct}}
 \end{lemma}
 \begin{proof}
 This is \cref{thm:chain} for $A$ with the frontier as padded refinement
@@ -3533,6 +3567,7 @@ peels, counting overlapping copies separately.
 \label[lemma]{lem:lightmass}
 $X_{\sres}\le\dfrac{\Psi_{\sres}}{9L}$\quad and\quad
 $Y_{\sres}\le\dfrac{\gdiv\Psi_{\sres}}{4L}$.
+\formal{\isa{cap\_frontier\_payment}}
 \end{lemma}
 \begin{proof}
 Inside the division, measure every child of a node $Q$ against its
@@ -3685,6 +3720,7 @@ Aligned labels have the three properties of labels of \cref{sec:cuts}. An
 aligned search that is interrupted at a key $r$, or that discards every
 proposal above a radius, has settled every vertex of each layer below
 $r$, with its label, respectively of each layer up to the radius.
+\formal{\isa{ball\_post\_of}, \isa{queue\_search\_post}, \isa{clock\_stretch}, \isa{ball\_walk}}
 \end{lemma}
 \begin{proof}
 We argue for an out-search. An in-search is the same on the reversed
@@ -3792,6 +3828,7 @@ case per inserted record, per extracted record and per search,
 including all interruptions. The queue uses additions, multiplications,
 divisions, comparisons and bitwise operations on words. It needs no
 instruction that finds the position of a bit.
+\formal{\isa{arrival\_window}, \isa{aqpop\_spec}, \isa{waqpush\_spec}, \isa{waqpop\_cost}}
 \end{lemma}
 \begin{proof}
 Let the radius of the search be at most $n'$. Besides the lists and the
@@ -3886,6 +3923,7 @@ The two merges of its chain cost
   O\Bigl(\frac{\gdiv^2\Ndiv}{L}\,\Psi_{\sres}+\Ndiv\,\MA\Bigr)
   \;=\;O\Bigl(\frac{\sqrt L}{b}\,\Psi_{\sres}+\frac{L}{b}\,\MA\Bigr).
 \]
+\formal{\isa{reserve\_division}, \isa{cap\_search\_charge}, \isa{cap\_node\_bill}, \isa{build\_division}}
 \end{lemma}
 \begin{proof}
 \emph{Searches.} At a node $Q$ of mass $\mu$, the light cores
@@ -4128,6 +4166,7 @@ the whole call.}
 \begin{lemma}[Tolerance]
 \label[lemma]{lem:tolerance}
 If the division of $A$ is accepted, then $\tau\MA\le4\Psi_{\sres}+M$.
+\formal{\isa{grid\_tolerate\_frontier}}
 \end{lemma}
 \begin{proof}
 Classify the leaves (\cref{fig:tolerance}). A small leaf $Z$ has credit
@@ -4204,6 +4243,7 @@ Each search of the phase \Batch{} accepts a block or declares its side
 heavy within $\Nwide$ blocks. An accepted cut has a core of mass at most
 $M/4$ that contains its seeds, and \cref{lem:cutfits} holds for it with
 the reference mass $M$.
+\formal{\isa{grid\_target\_decision}, \isa{nested\_search\_post}, \isa{seed\_deficit}}
 \end{lemma}
 \begin{proof}
 The two half-mass tests give
@@ -4245,6 +4285,7 @@ the set is so small that the rule~\eqref{eq:tolerate} accepts.}
 A completed batch that starts another division leaves less than
 $\tfrac34\vol(A)$. A call makes at most $3\lg\tau+1$ divisions, and the
 masses of the sets they divide sum to at most $4M$.
+\formal{\isa{grid\_abort\_shrinks}, \isa{grid\_division\_trace\_bound}}
 \end{lemma}
 \begin{proof}
 Fix a fat leaf $Z$. If its search is skipped, at most half of $Z^\circ$
@@ -4312,6 +4353,7 @@ potentials on the wide pads and on the final remainder, the three
 merges of the wide chain, with the limits $512\gout\Nwide$,
 $512\gout\Nwide/\gin$ and $512\Nwide$ of~\eqref{eq:roundbounds}, return a
 feasible potential on $S$.
+\formal{\isa{grid\_wide\_plan}, \isa{grid\_wide\_lawful}, \isa{grid\_middle\_lawful}, \isa{execute\_deep\_correct}}
 \end{lemma}
 \begin{proof}
 Let $R_1=S\supseteq R_2\supseteq\dots$ be the remainders in which the
@@ -4338,6 +4380,7 @@ of the wide cuts.
 $X_{\swide}\le\dfrac{\Psi_{\swide}}{12L}$,\quad
 $Y_{\mathrm{in}}\le\dfrac{\gin\Psi_{\swide}}{6L}$\quad and\quad
 $Y_{\mathrm{out}}\le\dfrac{\gout\Psi_{\swide}}{6L}$.
+\formal{\isa{grid\_path\_payments}, \isa{grid\_cut\_payment}}
 \end{lemma}
 \begin{proof}
 A wide core has mass at most $M/4$ (\cref{lem:widedecision}), so
@@ -4351,6 +4394,7 @@ the wide cuts.
 \label[lemma]{lem:widecost}
 All wide searches of a call, including a heavy ending, cost
 $O(\qdiv M)=O(M)$, and the wide chain costs $O(\Nwide(\Psi_{\swide}+M))$.
+\formal{\isa{grid\_wide\_bill}, \isa{nested\_wide\_price}, \isa{visit\_paid}, \isa{sum\_loop\_limits}}
 \end{lemma}
 \begin{proof}
 A wide cut with a core of mass $y^\circ$ costs $O(\qdiv y^\circ)$ by
@@ -4429,6 +4473,7 @@ the same child potentials. Only the peel sets differ.
 \label[lemma]{lem:middle}
 The middle piece of a heavy ending has weak diameter at most
 $16D\le\lfloor\Delta/2\rfloor$.
+\formal{\isa{seeded\_middle}, \isa{thin\_post}}
 \end{lemma}
 \begin{proof}
 Take two vertices $v,v'$ of the middle piece (\cref{fig:middle}). The middle piece lies
@@ -4478,6 +4523,7 @@ seeds.}
 On restricted costs under the call invariant, the three merges of
 a heavy ending, given feasible potentials on its three pieces, return
 a feasible potential on $R$. On any costs they take $O(L^{3/8}M)$ time.
+\formal{\isa{thin\_post}, \isa{grid\_residual\_lawful}, \isa{grid\_seed\_bill}, \isa{direction\_post}}
 \end{lemma}
 \begin{proof}
 Write $\mu=\vol(R)$. As in \cref{lem:localsplit}, \cref{lem:thin}
@@ -4644,6 +4690,7 @@ The children of a split conserve $\Phi(M,\Delta)$. Each has at most
 $7/8$ of the mass of $S$ or at most half its parameter. If $(S,\Delta)$
 satisfies the call invariant, so does every child. This uses only the
 positive parts of the costs.
+\formal{\isa{grid\_kids\_ok}, \isa{small\_kids}, \isa{grid\_shape\_post}}
 \end{lemma}
 \begin{proof}
 For a small call there are no wide cuts, and the claims are those of
@@ -4674,6 +4721,7 @@ On restricted costs under the call invariant, every merge of a plan of
 \cref{sec:call}, given feasible potentials on its pieces, returns a
 feasible potential within its limit. With \cref{lem:children}, these
 plans are sound.
+\formal{\isa{grid\_shape\_post}, \isa{execute\_deep\_correct}, \isa{merge\_layers\_correct}, \isa{small\_layout}}
 \end{theorem}
 \begin{proof}
 The plan of a small call is the division chain of its division of
@@ -4691,6 +4739,7 @@ the final remainder from the chain before it.
 distance from the source to every reachable vertex if the source
 reaches no negative cycle, and reports \NegCycle{} otherwise. It
 terminates on every input.
+\formal{\isa{grid\_public\_correct}, \isa{grid\_root\_answer}, \isa{deep\_region\_answer}, \isa{solve\_with\_correction\_correct}}
 \end{theorem}
 \begin{proof}
 The construction of a plan uses only masses and non-negative lengths,
@@ -4756,6 +4805,7 @@ $O(\tau)$.}
 Outside its recursive calls, a splitting call of mass at least
 $2^{2\tau}$ costs $O\bigl(\sqrt{L/b}\,\Psi\bigr)$.
 A call that returns from its trial passes costs $O(M)$.
+\formal{\isa{grid\_work\_bound}, \isa{grid\_accepted\_price}, \isa{clock\_leaf}}
 \end{lemma}
 \begin{proof}
 By \cref{lem:batchshrink} the masses of the sets that the call divides
@@ -4791,6 +4841,7 @@ from its trial passes makes at most $16$ passes over its region.
 \label[lemma]{lem:smallcalls}
 Let a call of mass $M_0<2^{2\tau}$ have a parent of mass at least
 $2^{2\tau}$, or be the root. Its whole subtree costs $O(M_0\,\tau L)$.
+\formal{\isa{grid\_fallback\_bill}, \isa{small\_node\_price}, \isa{small\_subtree\_bill}}
 \end{lemma}
 \begin{proof}
 Every call of the subtree is small. A small call of mass $M$ that
@@ -4826,6 +4877,7 @@ on a word RAM with words of $\Theta(\log(n+m+W_{\max}))$ bits, where
 $W_{\max}\ge W$ bounds the absolute value of every weight. It returns
 the distances from the source or reports that the source reaches a
 negative cycle.
+\formal{\isa{grid\_correction\_bill}, \isa{public\_time\_log}, \isa{mikan\_word\_ram}}
 \end{theorem}
 \begin{proof}
 Correctness is \cref{thm:correct}. For the time of one correction,
@@ -4886,6 +4938,7 @@ The queue uses only shifts, bitwise operations and arithmetic on words.
 \label[corollary]{cor:exact}
 With exact ball searches the same construction gives a deterministic
 time bound $O(n+m\log^{3/2} n\,\log(nW))$.
+\paperproof
 \end{corollary}
 \begin{proof}
 Take $\tau$ to be the largest power of two with $16b^2\tau^2\le L$.
@@ -4933,6 +4986,7 @@ $\pi$ of negative cost with a walk back from its end to its start of
 positive length at most $|\pi|$. Either way the reduced graph has a
 simple path from the source and a simple cycle $C$ with $w(C)<0$
 starting at its end.
+\formal{\isa{trace\_correct}, \isa{trial\_witness}, \isa{combine\_witness}, \isa{source\_negative\_cycle}}
 \end{lemma}
 \begin{proof}
 Here $U$ is the region $S$ of the call or the domain of one of its
@@ -4996,6 +5050,7 @@ no binary search making a full shortest path computation at each probe.
 If the source reaches a negative cycle, a simple cycle of minimum mean
 among all reachable non-empty closed walks can be returned in the
 time and word size of \cref{thm:main}.
+\formal{\isa{threshold\_step}, \isa{critical\_minimum\_mean}, \isa{minimum\_original\_mean}, \isa{witness\_time\_log}}
 \end{theorem}
 \begin{proof}
 Write $\Lambda=2^{2+3\bits(n')}>3(n')^3$ and
@@ -5365,12 +5420,12 @@ A small call is split by a division of depth one (\cref{sec:small}). The bound h
 \subsection{Scope of the checks}
 \label{sec:trust}\label{sec:scope}
 
-Some statements have different generality in the paper and in the
-theories. For example, the paper describes a particular chain of merges
-and the formal proof can apply to a chain of any length. The separate
-algorithm of \cref{thm:simple}, the exact-search variant of
-\cref{cor:exact} and the first witness method in
-\cref{lem:failed-witness} are paper results. \Cref{tab:proofmap} gives entry points to the theories.
+Four numbered results are proved only on paper: the simple algorithm
+of \cref{thm:simple} with the cost of its calls (\cref{lem:simplecall}),
+and the exact-search variant of \cref{cor:exact} with its queue
+(\cref{lem:queue}). The proof of \cref{thm:main} uses none of them. Every other
+numbered result names, under its statement, the Isabelle facts that
+state it (\cref{tab:proofmap}).
 
 A reader must trust Isabelle's kernel and check that the specification,
 printed in full in \cref{app:spec}, expresses the
@@ -6250,6 +6305,7 @@ $g=1$ and changes no distance.}
 Let $g$ be a power of two that divides $2^\sigma$ and admits a map $f$
 as above. With $g$ and $f$, the scaling loop of \cref{alg:solve} is
 correct with $O(\log(2+n'W/g))$ rounds, whatever correct split it calls.
+\formal{\isa{certified\_bits}, \isa{rounds\_log}, \isa{original\_distances}, \isa{finish\_heap\_exact}}
 \end{theorem}
 
 \begin{proof}
@@ -6777,57 +6833,27 @@ semantics, a call costs a step and keeps no frame in memory, so the
 model has no call stack. The frames that a compiled program keeps for
 its live calls belong to compilation (\cref{sec:scope}).
 
-\subsection{Where to start reading the theories}
+\subsection{From the statements of the paper to the theories}
 \label{sec:proofmap}
 
-\Cref{tab:proofmap} gives entry points to the mathematical proof. The
-timed results have their own index in \cref{tab:timed}.
+Every numbered result of the paper names, under its statement, the
+Isabelle facts that state it, except the four results proved only on
+paper (\cref{sec:scope}). \Cref{tab:proofmap} collects them with the
+theories that declare them. Where the paper writes
+$O(\cdot)$, the fact gives the constant. The facts of
+\cref{sec:verification} that have no numbered counterpart are named in
+its text, and the timed results have their own index in
+\cref{tab:timed}. Names are given without their locale prefix, except
+where two theories use the same short name.
+The build of the paper fails if a numbered result has no entry or if an
+entry names a fact that the theories do not declare.
 
-\begin{table}[!ht]
-\centering\small
-\renewcommand{\arraystretch}{1.18}
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{6cm}>{\raggedright\arraybackslash}p{9.3cm}@{}}
-\toprule
-Part of the paper & Selected Isabelle facts\\
-\midrule
-Scaling (\cref{lem:restricted,lem:recover,thm:residue}) &
-\isa{scaled\_restricted}, \isa{certified\_bits}, \isa{finish\_heap\_exact}\\
-Merges (\cref{lem:rounds,lem:squeeze,thm:chain}) &
-\isa{few\_segments}, \isa{merge\_returns}, \isa{squeeze\_labels\_feasible}, \isa{merge\_layers\_correct}\\
-Paying for overlaps (\cref{lem:pricing}) &
-\isa{product\_tree\_budget}, \isa{grid\_tree\_budget}\\
-Two peels (\cref{lem:goodcut,lem:middle}) &
-\isa{nested\_middle}, \isa{nested\_pick\_total}, \isa{nested\_search\_post}, \isa{nested\_bill}\\
-Aligned search (\cref{lem:labels,lem:alignedqueue}) &
-\isa{arrival\_lower}, \isa{arrival\_mono}, \isa{arrival\_window}, \isa{aqpush\_spec}, \isa{aqpop\_spec}\\
-Divisions (\cref{lem:divcost,lem:tolerance,lem:batchshrink}) &
-\isa{cap\_frontier\_payment}, \isa{grid\_tolerate\_frontier}, \isa{grid\_abort\_shrinks}, \isa{grid\_division\_trace\_bound}\\
-The split (\cref{alg:split,lem:children,lem:bill}) &
-\isa{grid\_shape\_post}, \isa{grid\_kids\_ok}, \isa{grid\_work\_bound}\\
-Small calls (\cref{lem:smallcalls}) &
-\isa{small\_node\_price}, \isa{grid\_fallback\_bill}\\
-Correctness (\cref{thm:sound,thm:correct}) &
-\isa{grid\_sound}, \isa{grid\_complete}, \isa{grid\_public\_correct}, \isa{graph\_answer\_iff}\\
-Total cost (\cref{thm:main}) &
-\isa{pay\_recursion}, \isa{public\_time\_log}, \isa{width\_log}\\
-Minimum mean (\cref{thm:cycle}) &
-\isa{threshold\_step}, \isa{critical\_cycle}, \isa{critical\_minimum\_mean}, \isa{minimum\_original\_mean}\\
-First scan (\cref{sec:firstscan,sec:llvm}) &
-\isa{scan\_certificate}, \isa{correct\_unique}, \isa{entry\_checked}\\
-Timed result (\cref{thm:intro}) &
-\isa{witness\_ram\_llvm}, \isa{witness\_instruction\_bound}, \isa{witness\_fits}, \isa{witness\_width\_log}\\
-Word width (\cref{sec:gap}) &
-\isa{witness\_room}, \isa{witness\_width\_poly}, \isa{input32\_room}, \isa{input32\_width\_bound}\\
-Distances in 64 bits (\cref{sec:gap}) &
-\isa{distance\_mag}, \isa{input32\_distance}, \isa{witness\_distance\_range}\\
-Execution (\cref{sec:gap}) &
-\isa{witness\_reply}, \isa{word\_program\_refines}, \isa{word\_step\_execution}, \isa{mikan\_word\_ram}, \isa{mikan\_library}\\
-\bottomrule
-\end{tabular}
-\caption{Where to start reading the theories under \texttt{proof/}.
-The names can be searched without a locale prefix.}
-\label{tab:proofmap}
-\end{table}
+{\small
+\newcommand{\proofmapcaption}{Each numbered result of the paper and the
+Isabelle facts that state it, in the order of the paper.}
+\renewcommand{\arraystretch}{1.12}
+\input{statement-map}
+}
 
 \clearpage
 \section{The specification and the formal statements}
@@ -7166,6 +7192,7 @@ tight.
 Let $L\ge16$ be a power of two and $\mu=2^L$. There is an increasing
 sequence of masses, starting at $2^{L/2}$, on which $L(\lg L-3)$
 consecutive shell tests are neither light nor heavy.
+\formal{\isa{shell\_mass\_lower\_bound}}
 \end{proposition}
 \begin{proof}
 Run epochs with $h=L/4,L/8,\dots,4$. An epoch starts at mass
@@ -7196,6 +7223,7 @@ of~\eqref{eq:cut}, although the ball is not yet heavy there
 growth cap neither accepts a block nor declares a heavy side in its
 first $n$ blocks while $4pn+4\le L$. For $\gamma=16L^{1/4}=2^{2b+4}$
 the choice $p=2b+5$ makes this $\Omega(L/b)$ blocks.
+\formal{\isa{band\_window\_obstruction}, \isa{choose\_band\_exhausts}}
 \end{proposition}
 \begin{proof}
 For such $i$, $8\beta_{i+\gamma}<\mu$ and
@@ -7464,9 +7492,9 @@ accepts.
 has not been refereed.} For \cref{thm:main,thm:cycle} the
 formal theorems cover the whole statement in the two cost models, and
 \cref{sec:scope} lists what lies outside them. The results proved only
-on paper are named there: \cref{thm:simple}, whose new parts are the
-simple grid and its cost (\cref{lem:smallgrid,lem:simplecall}),
-\cref{cor:exact} and \cref{lem:failed-witness}. During the work, new arguments
+on paper are named there: \cref{thm:simple} with \cref{lem:simplecall},
+and \cref{cor:exact} with \cref{lem:queue}.
+During the work, new arguments
 were given to a fresh instance of a model with the instruction to find
 errors, without the conclusions of the session that produced them. Such
 a pass found gaps several times, and they were repaired.
