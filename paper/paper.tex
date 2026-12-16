@@ -3150,6 +3150,19 @@ split returns. Empty children are dropped. \Cref{alg:solve}, with \proc{Potentia
 this split, is the \emph{simple algorithm}. Mikan does not use this split. It shows what one cut
 achieves on its own, and its parts, the local split and the block test,
 are those of the divisions of \cref{sec:division}.
+\Cref{lem:localsplit,lem:splitlayers} are stated for the grids of the
+divisions, with aligned labels. Their proofs use of the light grid
+$(0,D,\gamma,N)$ and the thin grid $(D,D,\gamma,H)$ only that $\gamma
+H=384L$ and that every search decides within $N$ blocks, and of the
+labels only the three properties of \cref{sec:cuts}. Where the proofs
+use $\Hdiv\le\Ndiv$, put $N'=\max\{N,H\}$: both grids then have crossing
+cost at least $t=1+\lfloor D/(4\gamma N')\rfloor$ and recorded peels of
+half-width at least $\lfloor D/(4N')\rfloor$. So, for the simple grid
+of $\gsm$, $\Nsm$ and $\Hsm$ (\cref{lem:smallgrid} below), the two
+lemmas hold with $\gsm$ for $\gdiv$, and with $N'=\max\{\Nsm,\Hsm\}$
+for $\Ndiv$ in $t$ and in the half-width. The proof of
+\cref{lem:localsplit}(4) bounds the labels of a middle piece by $2D$,
+so with exact labels the bound $4D$ becomes $2D$.
 
 The rest of this section proves that the simple algorithm is correct
 and runs in time $O(n+m\log^2n\,\log(nW)/\log\log n)$. A search must decide
@@ -3182,29 +3195,28 @@ grid shorter than $L$ by a factor $b$.
 
 \begin{lemma}[What a local split delivers]
 \label[lemma]{lem:localsplit}
-Consider a local split of a set $Q$ of mass $\mu$ and parameter $\Delta$
-with a light grid $(0,D,\gamma,N)$ and a thin grid $(D,D,\gamma,H)$,
-where $\gamma H\ge384L$ and every search decides within $N$ blocks. Put
-$N'=\max\{N,H\}$.
+Consider a local split, with aligned labels, of a set $Q$ of mass $\mu$
+and parameter $\Delta\ge32D$ on the division grid $(0,D,\gdiv,\Ndiv)$
+and the thin grid $(D,D,\gdiv,\Hdiv)$ of \cref{sec:division}.
 \begin{enumerate}
 \item Its children, in order, form a $t$-padded refinement of $Q$ for
-  $t=1+\lfloor D/(4\gamma N')\rfloor$.
+  $t=1+\lfloor D/(4\gdiv\Ndiv)\rfloor$.
 \item Its cuts form a cut tree on $Q$ whose leaves are the exact parts, in
   the same order. For every $\eta\le\lfloor D/(4N')\rfloor$ the peel of
   half-width $\eta$ at a cut is contained in the recorded peel.
 \item Its children conserve $\Phi(\mu,\Delta)$. Each has mass at most
   $7\mu/8$, or it is the middle piece with parameter
   $\lfloor\Delta/2\rfloor$.
-\item Every vertex of a middle piece has a label of at most $2D$ in
-  both searches from the center. So it is within distance $4D$ of the
-  center in both directions, and within $2D$ if the searches are exact.
+\item Every vertex of a middle piece is within distance $4D$ of the
+  center in both directions.
 \end{enumerate}
 \end{lemma}
 \begin{proof}
 Each light step replaces the current remainder by the pad and the
 new remainder, in that order for an out-cut and the opposite order
-for an in-cut. By \cref{lem:cutfits} every replacement is $t$-padded,
-since $N\le N'$. It also replaces the corresponding leaf in the
+for an in-cut. Every search decides within $\Ndiv$ blocks
+(\cref{lem:divblocks}), so by \cref{lem:cutfits} every replacement is
+$t$-padded. It also replaces the corresponding leaf in the
 cut tree by the core and the new remainder in the same order. The
 height is defined on the entire domain of this cut. Iterating gives
 the stated order, including any changes of direction. Every light
@@ -3218,12 +3230,13 @@ $7\vol(R)/8$. The out-cut gives the $t$-padded cover
 $(\OutB,\,R\setminus\OutB^\circ)$ of $R$. The in-cut, restricted to
 $\OutB$, divides its first piece into
 $(\OutB\setminus\InB^\circ,\,\OutB\cap\InB)$. In the exact partition
-it divides $\OutB^\circ$. These refinements use $H\le N'$, so both
-kinds of cut also have the claimed peel half-width. The sum of the three
-masses is at most $\vol(R)+\vol(R)/(384L)$ by the one-peel case of
-\cref{lem:thin}. Apply \cref{lem:phi}(2) to $R$ and combine with
+it divides $\OutB^\circ$. Since $\Hdiv\le\Ndiv$, these refinements are
+$t$-padded too. The sum of the three
+masses is at most $\vol(R)$ plus the two skins, so at most
+$\vol(R)+\vol(R)/(192L)$ by \cref{lem:thin}. Apply \cref{lem:phi}(2) to $R$ and combine with
 the light steps. Finally the middle piece lies in both pads, whose
-radii are at most $2D$. Property~\PrS{} gives the distance bounds.
+radii are at most $2D$, so its vertices have labels of at most $2D$ in
+both searches. Property~\PrS{} gives the distance bounds.
 \end{proof}
 
 \begin{lemma}[Skins and peels against credit]
@@ -3474,8 +3487,7 @@ At a node $(Q,Q^\circ)$ the exact parts of the local split partition $Q$, so
 their intersections with $Q^\circ$ partition $Q^\circ$. A vertex that is
 duplicated in a skin can therefore occur in several pieces and still has
 a unique exact leaf. This is~(1). Claims (2) to (4) hold for one local
-split by \cref{lem:localsplit}, with $N'=\Ndiv$, since every search
-decides within $\Ndiv$ blocks (\cref{lem:divblocks}), and compose down
+split by \cref{lem:localsplit} and compose down
 the tree: a padded refinement of a piece of a padded refinement is one, the
 node sets $Q^\circ$ with the heights restricted to them form a cut tree,
 and conservation telescopes. For~(5), a child that is not a middle piece
@@ -3483,8 +3495,7 @@ has at most $7/8$ of the mass of its node, and $(8/7)^6>2$, so every
 piece at depth $6\tau$ that is not a middle piece has mass at most
 $M/2^\tau$ and is therefore a leaf. A compact leaf is a middle piece, and by
 \cref{lem:localsplit}(4) any two of its vertices are joined by a walk
-through the center of positive length at most $4D+4D$. With exact
-searches the bound is $4D$.
+through the center of positive length at most $4D+4D$.
 \end{proof}
 
 \subsection{One chain of merges for all levels}
