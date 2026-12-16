@@ -101,7 +101,7 @@ session Mikan_Profiles in profiles = Mikan_Band +
 
 session Mikan_Witness in witness = Mikan_Scaling_Model +
   description "A negative cycle traced from the labels of a failed pass or merge."
-  theories Witness_Trace
+  theories Witness_Cases
 
 session Mikan_Graph_Library in graph_library = Mikan_Spec +
   description "The contract agrees with the Isabelle Graph Library and its Bellman-Ford algorithm."
