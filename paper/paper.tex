@@ -4790,19 +4790,19 @@ from its trial passes makes at most $16$ passes over its region.
 \begin{lemma}[Small calls]
 \label[lemma]{lem:smallcalls}
 Let a call of mass $M_0<2^{2\tau}$ have a parent of mass at least
-$2^{2\tau}$, or be the root. Its whole subtree costs $O(M_0\,\tau L/b)$.
+$2^{2\tau}$, or be the root. Its whole subtree costs $O(M_0\,\tau L)$.
 \end{lemma}
 \begin{proof}
 Every call of the subtree is small. A small call of mass $M$ that
 returns from its trial passes costs $O(M)$. One that splits costs
-$O(L\Psi/b)$ outside its recursive calls, where $\Psi$ is the credit of
+$O(L\Psi)$ outside its recursive calls, where $\Psi$ is the credit of
 its children. Its division has $A=S$ and $\MA=M$, and $M\le8\Psi$
 by \cref{lem:pricing}, since the leaves cover $S$, conserve $\Phi$ and
 each has at most half the mass or half the parameter. By
 \cref{lem:divcost} with $1$ in place of $\tau$ and $\qdiv=O(1)$, its
 searches cost $O((1+\gdiv)M)$ and its chain costs
-$O((\sqrt L\,\Psi+LM)/b)$. Both are $O(L\Psi/b)$ since
-$b\gdiv\le L$. Preparation is covered by the searches and merges,
+$O((\sqrt L\,\Psi+LM)/b)$. Both are $O(L\Psi)$ since
+$\gdiv\le L$. Preparation is covered by the searches and merges,
 and the trial passes cost $O(M)$.
 After capping, the subtree root has parameter at most $4|S|\le4M_0$.
 Its spendable potential is at most
@@ -4841,8 +4841,8 @@ $O(VL)$, so the calls of mass at least $2^{2\tau}$ cost $O(VL\tau)$ in all.
 
 The first small calls, including the root if small, form an antichain.
 Their masses sum to at most $\Phi(V,4n')\le\tfrac{143}{128}V$.
-Their subtrees thus cost $O(V\tau L/b)$ by \cref{lem:smallcalls}.
-This proves the correction bound $O(VL^{3/2}/\sqrt b)$.
+Their subtrees thus cost $O(V\tau L)$ by \cref{lem:smallcalls}.
+Since $\tau=O(\sqrt{L/b})$, this proves the correction bound $O(VL^{3/2}/\sqrt b)$.
 
 If $m=0$ the answer is written in $O(n)$ time. Otherwise
 $V\le3m'+1=O(m)$ and $\bits(V)=O(\log n)$ since the reduced graph has
@@ -4894,7 +4894,7 @@ $\gout\le 2^{\tau+1}$ of \eqref{eq:relations}, which the seed sets of
 the wide searches need (\cref{sec:wide}), still holds. The two search terms in
 \cref{tab:bill} become $O(b(\tau+\gdiv))$ and $O(b)$ by
 \cref{lem:queue}. Both are $O(\sqrt L)$, as are $L/(b\tau)$ and
-$\Nwide\le97\sqrt L$. For a small split $b(1+\gdiv)=O(L/b)$, so
+$\Nwide\le97\sqrt L$. For a small split $b(1+\gdiv)=O(L)$, so
 \cref{lem:smallcalls} still holds. Exact labels have all three
 properties of \cref{sec:cuts}, and the rest of the proof of
 \cref{thm:main} applies unchanged.
