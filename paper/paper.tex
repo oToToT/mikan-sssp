@@ -2702,29 +2702,29 @@ In an accepted block the \emph{cut}, a \emph{light cut}, is the first index
 $i\in[j+\gamma,j+3\gamma)$ of the middle half with
 \begin{equation}
 \label{eq:cut}
-  \underbrace{\beta_{i+1}-\beta_i\le\frac{\beta_i\,\delta(\beta_i)}{24L}}_{\text{the skin is light}}
+  \underbrace{\beta_{i+1}-\beta_i\le\frac{\beta_i\,\delta(\beta_i)}{24L}}_{\text{the skin is light}},
+  \qquad
+  \underbrace{\beta_{i+\gamma}-\beta_{i-\gamma}\le\frac{\beta_i\,\delta(\beta_i)\,\gamma}{12L}}_{\text{the peel is light}}
   \qquad\text{and, if $\npeel=2$,}\qquad
   \underbrace{\beta_{i+\gin}-\beta_{i-\gin}\le\frac{\beta_i\,\delta(\beta_i)\,\gin}{12L}}_{\text{the inner peel is light}}
 \end{equation}
-for a second width $\gin\le\gamma$. No test is needed for the outer peel.
+for a second width $\gin\le\gamma$. By \cref{lem:goodcut} an accepted
+block has such an index.
 
 \begin{lemma}[An accepted block holds a good cut]
 \label[lemma]{lem:goodcut}
 In an accepted block some index of the middle half
-satisfies~\eqref{eq:cut}. For every such index $i$,
-\[
-   \beta_{i+\gamma}-\beta_{i-\gamma}\;\le\;\frac{\beta_i\,\delta(\beta_i)\,\gamma}{12\npeel L}
-   \qquad\text{and}\qquad
-   z\le \beta_i+\frac{\beta_i\,\delta(\beta_i)\,\gamma}{12\npeel L}.
-\]
-On the wide grid we also have $z\le2\beta_i$.
+satisfies~\eqref{eq:cut}. For $\npeel=2$, every index of the middle half
+with a light skin and a light inner peel also has a light peel. On the
+wide grid the cut $i$ also has $z\le2\beta_i$.
 \end{lemma}
 \begin{proof}
 The window
 $(i-\gamma,i+\gamma]$ of a middle index lies inside the block, so it
 gains at most $z-a\le a\,\gamma\,\delta(z)/(12\npeel L)$. As $a\le\beta_i$
-and $\delta(z)\le\delta(\beta_i)$, this bounds both the window and
-$z-\beta_i$. On the wide grid $z\le2a\le2\beta_i$ by the cap. If $z=a$ every middle index
+and $\delta(z)\le\delta(\beta_i)$, this is at most
+$\beta_i\,\delta(\beta_i)\,\gamma/(12L)$. On the wide grid
+$z\le2a\le2\beta_i$ by the cap. If $z=a$ every middle index
 satisfies~\eqref{eq:cut}. Otherwise $a\,\delta(z)>0$. The $2\gamma$ middle
 increments $\beta_{i+1}-\beta_i$ sum to at most $z-a$, so fewer than
 \[
@@ -2845,7 +2845,7 @@ For a cut of an out-search in the domain $R$:
   the outer and the inner peel.
 \item With $y^\circ=\vol(K^\circ)$ and deficits relative to $\mu$, the
   skin has mass at most $y^\circ\delta(y^\circ)/(24L)$, the outer peel at
-  most $y^\circ\delta(y^\circ)\,\gamma/(12\npeel L)$, and the inner peel
+  most $y^\circ\delta(y^\circ)\,\gamma/(12L)$, and the inner peel
   at most $y^\circ\delta(y^\circ)\,\gin/(12L)$.
 \end{enumerate}
 For an in-search the same holds with the order of the binary cover
@@ -2862,8 +2862,8 @@ preserves it.
 The peel $(r_i-\eta,r_i+\eta]$ is the set of \cref{sec:covers} for
 $\theta=r_i$. (3) By~\eqref{eq:widths} and the superadditivity of the
 floor, the peel of half-width $\eta(\gamma')$ lies between the radii
-$r_{i-\gamma'}$ and $r_{i+\gamma'}$. The three bounds are~\eqref{eq:cut}
-and \cref{lem:goodcut}. For an in-search apply the argument to reversed
+$r_{i-\gamma'}$ and $r_{i+\gamma'}$. The three bounds are the tests
+of~\eqref{eq:cut}. For an in-search apply the argument to reversed
 walks. In integers, $\theta-\eta<-d(v)\le\theta+\eta$ with
 $\theta=-r_i-1$ is the same interval $(r_i-\eta,r_i+\eta]$ of labels.
 \end{proof}
@@ -2987,9 +2987,10 @@ per settled vertex and $O(\gamma)=O(\vol(T))$ more for $\npeel=2$.
 
 On a local grid $8z<\mu$, so $y^\circ<\mu/8$, and by
 \cref{lem:splitlayers}(1), whose proof uses only
-\cref{lem:cutfits}, $y\lg(\mu/y)\ge y^\circ\delta(y^\circ)/2$. Apply
-\cref{lem:goodcut} to
-$z-y^\circ$ to obtain the claimed bound. If both directions are
+\cref{lem:cutfits}, $y\lg(\mu/y)\ge y^\circ\delta(y^\circ)/2$. The core
+is the ball at the cut, $y^\circ=\beta_i\ge a$, so~\eqref{eq:block}
+gives $z-y^\circ\le z-a\le y^\circ\delta(y^\circ)\gamma/(12L)$, which is
+the claimed bound. If both directions are
 heavy, the budgets sum to $O(\vol(R))$ and the two thin cuts use
 complete searches. At each of the three stages of a thin cut the
 failed intervals are disjoint and each crosses a record, so even
@@ -3235,7 +3236,7 @@ Measure deficits and credits against a mass $\mu$.
   $y^\circ\le\mu/4$ gives a pad of mass $y$ and credit at least
   $y\lg(\mu/y)\ge y^\circ\delta(y^\circ)/2$. Its skin weighs at most
   $1/(12L)$ times this credit, its peel of width $\gamma$ at most
-  $\gamma/(6\npeel L)$ times it, and for $\npeel=2$ its inner peel at
+  $\gamma/(6L)$ times it, and for $\npeel=2$ its inner peel at
   most $\gin/(6L)$ times it.
 \item Let a local split of a set of mass $\mu$ use one peel and grids
   with $\gamma H\ge384L$, and let $\Psi$ be the credit of its children.
@@ -5960,8 +5961,7 @@ $\beta_{i+1}-\beta_i\le\beta_i\,\delta(\beta_i)/(24L)=3\beta_i/96$:
 \item $i=19$: the increment is $109-108=1$, below $3\cdot108/96=3.375$.
   This is the cut.
 \end{itemize}
-\Cref{lem:goodcut} promises more than the test checks, and here it
-holds: the window of $\gamma=2$ shells to each side gains
+The test of the peel holds as well: the window of $\gamma=2$ shells to each side gains
 $\beta_{21}-\beta_{17}=109-102=7$, within
 $\beta_{19}\,\delta(\beta_{19})\,\gamma/(12L)=13.5$. Here even the growth cap $z\le2a$
 of the wide grid would hold, since $110\le200$. So the core is the ball of radius
