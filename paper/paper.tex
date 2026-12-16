@@ -5305,8 +5305,7 @@ a heap of external libraries. It uses the same theory names and imports.
 \label{sec:implementation}
 
 Mikan is a worst-case result, and this section is short. It describes
-the code that exists, says which parts of the algorithm an input of
-realistic size can reach, and reports what the solver does on a few
+the code that exists and reports what the solver does on a few
 inputs. \Cref{app:experiments} has the details.
 
 \subsection{Three programs}
@@ -5373,67 +5372,6 @@ and \cref{sec:firstscan} proves it
 correct. We turn off all three
 tests to measure scaling in isolation. The endpoint residue test of
 \cref{alg:solve} remains in place.
-
-\subsection{Which parts of the algorithm can an input reach?}
-\label{sec:regimes}
-
-The grid counts in \cref{tab:params} depend only on $b$, and $b=1$
-whenever $\bits(V)\le256$. A peel of half-width zero is empty.
-For a half-width $\eta(\gamma)=\lfloor D\gamma/k\rfloor$ to be
-positive we need $D\gamma\ge k$, where $D=\lfloor\Delta/32\rfloor$
-and $\Delta\le4n'$. \Cref{tab:regimes} gives the necessary sizes.
-They concern the possibility of a positive width. The algorithm
-may never perform the corresponding cut.
-
-\begin{table}[!ht]
-\centering\small
-\renewcommand{\arraystretch}{1.2}
-\begin{tabular}{@{}lrrrrr@{}}
-\toprule
-Grid and peel & $\gamma$ & Blocks & Shells $k$ & Minimum $\Delta$ & Minimum $n'$\\
-\midrule
-Division, trimmed & 4 & 98{,}304 & 1{,}572{,}864 & 12{,}582{,}912 & 3{,}145{,}728\\
-Wide, outer & 32 & 584 & 74{,}752 & 74{,}752 & 18{,}688\\
-Wide, inner & 8 & 584 & 74{,}752 & 299{,}008 & 74{,}752\\
-Ending, outer & 32 & 3{,}072 & 393{,}216 & 393{,}216 & 98{,}304\\
-Ending, inner & 8 & 3{,}072 & 393{,}216 & 1{,}572{,}864 & 393{,}216\\
-\bottomrule
-\end{tabular}
-\caption{Thresholds at $b=1$, $L=256$, $\tau=4$. A local thin cut
-uses $\Hdiv=24{,}576$ blocks, but the exact peel is trimmed to the
-division width determined by $\Ndiv=98{,}304$. Every small call has
-$\Delta\le4|S|<1024$, hence empty exact peels. Inner peels use the
-outer $k$.}
-\label{tab:regimes}
-\end{table}
-
-\begin{figure}[!ht]
-\centering
-\begin{tikzpicture}[x=1.55cm,y=1cm]
-% axis: log10 of the number of vertices
-\draw[->] (2,0)--(9.6,0) node[right,font=\small] {vertices};
-\foreach \e in {2,...,9}{\draw (\e,0.08)--(\e,-0.08) node[below,font=\footnotesize] {$10^{\e}$};}
-\foreach \y/\x/\t in {0.5/4.27/{outer peel of a wide cut},1.2/4.87/{inner peel of a wide cut},1.9/4.99/{outer peel at a heavy ending},2.6/5.59/{inner peel at a heavy ending},3.3/6.50/{trimmed peel inside a division}}{
-  \draw[black!30,line width=5pt] (2,\y)--(\x,\y);
-  \draw[peelin,line width=5pt] (\x,\y)--(9.4,\y);
-  \node[font=\footnotesize,anchor=south west] at (6.2,\y+0.06) {\t};
-}
-\draw[densely dashed] (5.42,0)--(5.42,4.05);
-\node[font=\footnotesize,anchor=south] at (5.42,4.05) {largest input of \cref{tab:times}};
-\fill[black!30] (2.0,-1.0) rectangle (2.35,-0.84);
-\node[font=\footnotesize,anchor=west] at (2.4,-0.92) {the peel is always empty};
-\fill[peelin] (5.2,-1.0) rectangle (5.55,-0.84);
-\node[font=\footnotesize,anchor=west] at (5.6,-0.92) {the peel can be non-empty at the top of the recursion};
-\end{tikzpicture}
-\caption{When the peels can be non-empty, for $b=1$. Deeper in the
-recursion the regions are smaller and the peels are empty again.}
-\label{fig:regimes}
-\end{figure}
-
-On our largest input a wide cut could have two non-empty peels.
-The division merges can use only the crossing cost of a skin, since
-their trimmed peels are empty. To exercise the cases that matter
-for the bound we also test with coarser grids.
 
 \subsection{Tests}
 
@@ -5736,10 +5674,6 @@ guarantee to a particular executable. A separate question is how much
 the sufficient word width in \cref{sec:verification} can be reduced.
 
 \paragraph{Practice.}
-The parameters of Mikan are far from practical
-(\cref{sec:implementation}): $b=1$ for every graph that fits in a
-computer, and the peels are empty below tens of thousands of vertices, those
-of a division below $3{,}145{,}728$ vertices (\cref{tab:regimes}).
 On several inputs in \cref{tab:practical} label-correcting methods
 are faster by orders of magnitude. Is there a variant of the peel that helps at
 realistic sizes?
@@ -7249,7 +7183,7 @@ of the parameter choices, and ran the example of
 \cref{sec:example-call} against the C++ code and a separate computation
 of the closures. This caught, among other things, the distinction
 between the width used in selecting a thin cut and the smaller width
-used when merging the peels of a division (\cref{tab:regimes}).
+used when merging the peels of a division.
 These are checks by an assistant involved in writing the revision.
 For the revision of 15 December, four fresh instances of Claude read
 the paper, one as an undergraduate student, one as a verification
