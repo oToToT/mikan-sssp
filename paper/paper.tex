@@ -499,8 +499,7 @@ for every input of size below $2^{32}$ in the sense of \cref{sec:words}. For the
 \Cref{app:spec} prints the declarations from the theories. \Cref{sec:verification} explains the units of cost
 and the scope of the checks. A reader must trust
 Isabelle's kernel, the specification, the two cost models and the steps
-after the proof that \cref{sec:scope} lists. The C++ implementation is
-a separate test of the algorithm.
+after the proof that \cref{sec:scope} lists.
 
 \subsection{Organization}
 \label{sec:organization}
@@ -517,7 +516,7 @@ a separate test of the algorithm.
 \node[part,fill=black!8] (formal) at (8.6,0)
   {\textbf{The formal proof}\\ \Cref{sec:verification}};
 \node[part,fill=black!8] (rest) at (12.9,0)
-  {\textbf{Experiments and outlook}\\ Sections~\ref{sec:implementation}--\ref{sec:open}};
+  {\textbf{Library and outlook}\\ Sections~\ref{sec:implementation}--\ref{sec:open}};
 \node[side] (byhand) at (0,-2.2) {A whole call by hand\\ \cref{app:example}};
 \node[side] (supp) at (8.6,-2.2) {Details and statements\\ \Cref{sec:formaldetail,app:spec}};
 \draw[->] (ideas)--(proofs);
@@ -545,7 +544,7 @@ steps, a cut, a division and a call, each with its lemmas and its cost,
 and \cref{sec:analysis} proves correctness and the running time,
 including the cycle witnesses of \cref{sec:witness}.
 \Cref{sec:verification} describes the formal proof,
-\cref{sec:implementation} the implementation, \cref{sec:related}
+\cref{sec:implementation} the verified library, \cref{sec:related}
 related work, and \cref{sec:open} open problems. \Cref{app:example}
 works two searches and a whole call by hand, and
 \cref{app:residue} adds a detail of the algorithm.
@@ -5280,8 +5279,7 @@ and print again with opaque pointers; the hand-written adapter
 \path{native/mikan_abi.ll} and the glue in \path{native/mikan_lib.c};
 the C runtime, which aborts when memory runs out; the compiler and the
 linker, including the lowering of $256$-bit arithmetic and the frames
-of calls; the memory and stack limits of the host; and the C++
-implementation.
+of calls; and the memory and stack limits of the host.
 \Cref{sec:refereeing} discusses how much to trust the paper proofs.
 
 \paragraph{Reproduction.}
@@ -5298,104 +5296,27 @@ theorems and their dependencies. The command \path{proof/replay.py} reads every
 project theory, the export included, from source in one session above
 a heap of external libraries. It uses the same theory names and imports.
 
-\section{Implementation and experiments}
+\section{The verified library}
 \label{sec:implementation}
 
-Mikan is a worst-case result, and this section is short. It describes
-the code that exists.
+The formal solver has two complete timed entry points
+(\cref{tab:timed}). Both use the aligned split. The second supplies
+a minimum-mean witness (\cref{thm:cycle}). They are defined in the
+semantics of Isabelle-LLVM, and the second also has the checked RAM
+translation of \cref{sec:timewords}.
 
-\subsection{Three programs}
-
-\begin{description}
-\item[The reference solver] is C++17 in \path{src/mikan.cpp} and
-  \path{src/reference} at commit
-  \DescribedCommit. In namespace \isa{reference},
-  \isa{aligned\_shortest\_paths} uses aligned labels in all searches
-  and the 89-line queue in \path{src/ball_aligned_queue.hpp}
-  (\cref{lem:alignedqueue}). The entry point \isa{shortest\_paths}
-  uses exact searches and a van Emde Boas queue~\cite{vEBKZ77}.
-  Both versions use the shared remainder, the division, the tolerance
-  rule, the wide cuts and the heavy ending with two nested peels of
-  \cref{alg:split}. Their choices of the depth $\tau$ agree for $b=1$. The solver visits centers in the order
-  inherited from the region, starting with reverse DFS finish order.
-  It skips a wide merge when there were no wide cuts. The code uses
-  an ordered map for sparse vertex names and checked signed 128-bit
-  arithmetic for scaling, with signed 64-bit output. It can report a
-  range error. On a negative answer it returns original edge indices
-  for a path from the source and a cycle, traced from the labels of the
-  failed call in the manner of \cref{lem:failed-witness}. The tests
-  check that the two are simple, that they connect and that the cycle is
-  negative. The C++ code is not verified.
-\item[The formal solver] has two complete timed entry points
-  (\cref{tab:timed}). Both use the aligned split. The second supplies
-  a minimum-mean witness (\cref{thm:cycle}). They are defined in the
-  semantics of Isabelle-LLVM. The second also has the checked RAM
-  translation of \cref{sec:timewords}. For a native test of the LLVM program use
-  \path{native/link_cli.sh}. The command line program for the $256$-bit
-  instance prints the distances or a list of original arc triples. The tests in
-  \path{native/check_cli.py} check the decision and distances by
-  Bellman--Ford. For a reported cycle $C$ they also check that the
-  weights $|C|\,w(e)-w(C)$ admit no reachable negative cycle, which
-  certifies that $C$ has minimum mean.
-\item[The library entry points] \isa{mikan::shortest\_paths} and
-  \isa{mikan::shortest\_paths\_sparse}, when built with Clang, run the
-  $256$-bit instance of the second formal entry point, exported to
-  \path{native/generated/mikan_witness.ll} (theorem \isa{mikan\_library}).
-  They accept the inputs with $\size<2^{32}$ (\cref{sec:words}) and reject the others before
-  the solver runs. The C interface \path{native/mikan.h} returns the
-  distances as signed 64-bit integers. The glue that checks the input
-  class, widens the arcs and narrows the answer is not verified. When
-  memory runs out the C runtime aborts the process. The proof says
-  nothing about stack space. Compiled at \texttt{-O2}, one level of the
-  recursion takes about 11\,KB of stack, and on inputs with $\size<2^{32}$ the
-  progress rule of \cref{sec:interface} allows about 210 levels, so the
-  program may need about 2.3\,MB.
-\end{description}
-
-The public reference entry points \isa{shortest\_paths} and
-\isa{aligned\_shortest\_paths} try up to three relaxation passes in
-input order, reverse order and input order again. It accepts a pass
-that makes no change. If the three passes finish without a certificate,
-a FIFO label-correcting scan may use up to $4m$ edge examinations. A
-third test, after compaction, tries one pass in reverse DFS finish
-order and checks feasibility. When the graph has more vertex names
-than edges plus one, labels for all names would cost more than the
-edges. Then the first two tests are skipped, and the FIFO scan runs on
-the reachable part after the third test. Each accepted label is attained by a
-walk, so feasibility certifies the distances. The formal program has
-only the FIFO scan, with the same limit of $4m$ edge examinations,
-and \cref{sec:firstscan} proves it
-correct. We turn off all three
-tests to measure scaling in isolation. The endpoint residue test of
-\cref{alg:solve} remains in place.
-
-\subsection{Tests}
-
-Besides the queue tests below, the test suite does three things.
-\begin{itemize}
-\item \emph{Whole solves.} Distances and the negative-cycle decision are
-  compared with Bellman--Ford on random and structured inputs, for the
-  reference solver and for the generated code.
-\item \emph{Forced regimes.} With coarser grids and smaller cutoffs the
-  tests reach every branch of \cref{alg:split}: divisions that are
-  discarded, tolerated compact leaves, wide cuts whose inner peel is
-  non-empty and smaller than the outer one, heavy endings, and seed
-  sets that earlier cuts have emptied. A separate test compares the cut
-  chosen by the scan of \cref{sec:searchcost} with a scan of every
-  shell, on random records.
-\item \emph{The round bound.} With the self checks that the tests
-  turn on, every merge searches its
-  copy graph for the cheapest forced ascent and checks that it costs at
-  least what \cref{thm:chain} claims. This checks the reason for the
-  round limit on every merge, including those that finish early.
-\end{itemize}
-The queues are compared with a multiset, including ties and repeated
-use after an interrupted search. For the aligned queue the test also
-checks that no key is skipped, that an extraction advances the clock at most
-four times and a whole search at most four times per record it inserts,
-and that an interrupted search leaves
-no state behind. The aligned solver is compared with Bellman--Ford on
-the same inputs as the exact one.
+The library entry points \isa{mikan::shortest\_paths} and
+\isa{mikan::shortest\_paths\_sparse}, when built with Clang, run the
+$256$-bit instance of the second formal entry point, exported to
+\path{native/generated/mikan_witness.ll} (theorem \isa{mikan\_library}).
+They accept the inputs with $\size<2^{32}$ (\cref{sec:words}) and
+reject the others before the solver runs. The C interface
+\path{native/mikan.h} returns the distances as signed 64-bit integers,
+which hold them by \isa{input32\_distance}. The glue that checks the
+input class, widens the arcs and narrows the answer is not verified
+(\cref{sec:scope}). The script \path{native/link_cli.sh} links the
+exported code into a command-line program for the $256$-bit instance,
+which prints the distances or a list of original arc triples.
 
 \section{Related work}
 \label{sec:related}
@@ -5865,8 +5786,7 @@ Second sweep & $-4$ & $-2$ & 0 & $-4$ & $-2$ & None\\
 The edge $0\to4$ must go up in color, even with the extra copy of
 $4$. The synchronous sweep takes this edge but cannot use the new
 label until the second round. The last sweep certifies feasibility.
-The test \isa{BatchSplit.CallExample} in
-\path{tests/batch_test.cpp} at commit \DescribedCommit{} checks the prices and counters. The script \path{paper/byhand.py}
+The script \path{paper/byhand.py}
 computes the closures independently, using every non-increasing pair
 of colors.
 
@@ -6292,7 +6212,7 @@ $-2^{62}$ and $2^{62}$ (\isa{input32\_distance}). A shortest distance is
 the weight of a walk with fewer than $n$ edges, so its magnitude is at
 most $(n-1)\,\magn$ (\isa{distance\_mag}), and this product is below
 $2^{62}$ because $n+\magn<2^{32}$. The narrowing to 64 bits in
-\cref{sec:implementation} relies on this range and also checks it. The
+\cref{sec:implementation} relies on this range. The
 library there exports this instance. A physical
 machine with 64-bit addresses may still run out of memory, and the C
 runtime then aborts the process.
@@ -6959,7 +6879,7 @@ where these do not name the source, from the author's account.}
 \label{sec:refereeing}
 
 A reader may fairly ask how much weight to give to proofs that were in
-large part written by language models. Our own answer has three parts.
+large part written by language models. Our own answer has two parts.
 
 \emph{What the proof assistant checked can be trusted to the extent
 that its statement says what one thinks it says.} This is why
@@ -6993,13 +6913,6 @@ researcher and two as experts on graph algorithms, and the second also
 compared \cref{sec:verification,sec:implementation} with the theory
 sources. The session that wrote the revision applied their findings.
 We have no record of a separate referee report on this revision.
-
-\emph{Tests check the implementation, not the bound.} The test suite
-compares whole solves with Bellman--Ford and, in every merge, checks by
-a search over the copy graph that no forced ascent is cheaper than the
-round limit assumes. On inputs that fit in a computer the merges need
-few rounds, so the limits are checked through this property and not by
-being reached.
 
 \end{document}
 
