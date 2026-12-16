@@ -351,9 +351,7 @@ $\sqrt{\log n\,\log\log n}$ over Duong's bound and leaves a gap of
 $\sqrt{\log n}/(\log\log n)^{3/2}$ to Li, Mowry and Rao. For
 $m=\Theta(n)$ the saving over Duong is
 $\sqrt{\log n}\,(\log\log n)^{3/2}$. These comparisons concern upper
-bounds. In the experiments of \cref{sec:implementation}, simple
-variants of Bellman--Ford are much faster than our implementation on
-some inputs.
+bounds, not times measured on particular inputs.
 
 \subsection{Our techniques}
 \label{sec:techniques}
@@ -552,8 +550,7 @@ related work, and \cref{sec:open} open problems. \Cref{app:example}
 works two searches and a whole call by hand, and
 \cref{app:residue} adds a detail of the algorithm.
 \Cref{sec:formaldetail,app:spec} give the formal proof in more detail
-and print its statements, \cref{app:experiments} documents the
-experiments, and \cref{app:found} tells how the result was obtained,
+and print its statements, and \cref{app:found} tells how the result was obtained,
 with the help of AI systems, and who did what.
 
 \section{Background: prices, scaling, cuts and merges}
@@ -5305,8 +5302,7 @@ a heap of external libraries. It uses the same theory names and imports.
 \label{sec:implementation}
 
 Mikan is a worst-case result, and this section is short. It describes
-the code that exists and reports what the solver does on a few
-inputs. \Cref{app:experiments} has the details.
+the code that exists.
 
 \subsection{Three programs}
 
@@ -5400,100 +5396,6 @@ four times and a whole search at most four times per record it inserts,
 and that an interrupted search leaves
 no state behind. The aligned solver is compared with Bellman--Ford on
 the same inputs as the exact one.
-
-\subsection{Measurements}
-\label{sec:measure}
-
-These measurements illustrate which parts of the split the solver
-reaches. The inputs, counters and protocol are in
-\cref{app:experiments}. First we compare three ways to split a call
-in the C++ reference, starting with the same edge list and disabling
-all three preliminary distance checks. We include the LLVM code of
-the earlier solver as a point of reference. It retains its own checks.
-
-\input{measurements.tex}
-\begin{table}[!ht]
-\centering\small
-\begin{tabular}{@{}lrrrr@{}}
-\toprule
-& \multicolumn{3}{c}{C++ scaling} & Public LLVM\\
-\cmidrule(lr){2-4}
-Graph & Aligned & Exact & One merge & One merge\\
-\midrule
-\SplitTimes
-\bottomrule
-\end{tabular}
-\caption{Median milliseconds per solve over five runs on an Apple M5.
-The first two columns use \cref{alg:split}. The third uses an
-older split with one merge per call, the one-merge split. The last
-column runs \isa{mikan::shortest\_paths} at the commit of
-\cref{app:experiments}, which then called the checked-in LLVM code of
-the earlier solver. Each solver starts with an edge list and produces
-a dense answer.}
-\label{tab:times}
-\end{table}
-
-The aligned split took a little over twice as long as the one-merge
-split on the two spoked chains and about half as long on the input with
-feasible prices. The exact and aligned splits were much closer. No
-input induced a wide cut or discarded division, and no whole-region
-merge used more than four rounds. This limits what the comparison can
-say about the design choices that improve the worst-case bound.
-
-\Cref{tab:practical} measures the public aligned reference with its
-preliminary tests enabled. On the input with feasible prices they cut
-the median from 286\,ms to 6.24\,ms. The textbook Bellman--Ford
-algorithm finished this input in 0.54\,ms. On the large spoked chain
-it reached the time limit, while two other label-correcting methods
-finished in under 4\,ms. Performance depends strongly on the input
-and edge order.
-
-\begin{table}[!ht]
-\centering\small
-\begin{tabular}{@{}lrrrrrr@{}}
-\toprule
-Graph & Aligned & BF & FIFO & BFCT & GR & BCF\\
-\midrule
-\PublicTimes
-\bottomrule
-\end{tabular}
-\caption{Public reference and comparison solvers, median milliseconds
-over five runs. BF scans the edge list in input order. FIFO uses a
-queue. BFCT adds Tarjan's subtree disassembly to FIFO. GR is Goldberg--Radzik~\cite{GoldbergR93}.
-BCF is the implementation of Cassis et al.~\cite{CassisKNR25}.
-An entry $>2000$ denotes a timeout on the warmup.}
-\label{tab:practical}
-\end{table}
-
-\Cref{tab:library} times the verified library through
-\isa{mikan::shortest\_paths} before and after the two changes of
-\cref{sec:timewords}: the first scan and words of 256 instead of 512
-bits (\cref{sec:gap}). The first scan answers the input with feasible prices after
-$2.24m$ edge examinations and both residue inputs after $1.67m$. On the
-other four inputs it reaches its limit of $4m$ and the full search
-runs, where the narrower words save about half of the time. On the
-input with a negative cycle the program also computes a cycle of
-minimum mean (\cref{thm:cycle}), which the solvers of
-\cref{tab:practical} do not. The full search of the library is slow.
-On the large spoked chain it took 18.6\,s, while the public aligned
-reference took 1.80\,s and Goldberg--Radzik 3.17\,ms in
-\cref{tab:practical}, measured at another commit.
-
-\begin{table}[!ht]
-\centering\small
-\begin{tabular}{@{}lrr@{}}
-\toprule
-Graph & 512 bits, no scan & 256 bits, first scan\\
-\midrule
-\LibraryTimes
-\bottomrule
-\end{tabular}
-\caption{The verified library at commits \texttt{c8a9ce6} and
-\texttt{1035e5b}, median milliseconds over five runs after a warmup,
-with the protocol of \cref{app:experiments}. On all seven inputs the
-answers of the newer library agree with the public C++ reference.}
-\label{tab:library}
-\end{table}
 
 \section{Related work}
 \label{sec:related}
@@ -5674,8 +5576,7 @@ guarantee to a particular executable. A separate question is how much
 the sufficient word width in \cref{sec:verification} can be reduced.
 
 \paragraph{Practice.}
-On several inputs in \cref{tab:practical} label-correcting methods
-are faster by orders of magnitude. Is there a variant of the peel that helps at
+Mikan is designed for its worst-case bound. Is there a variant of the peel that helps at
 realistic sizes?
 
 \section*{Acknowledgment of AI assistance}
@@ -6594,105 +6495,6 @@ and names the library's Bellman--Ford instance \texttt{lib}.
 
 \input{proof-statements.tex}
 
-\section{Details of the experiments}
-\label[appendix]{app:experiments}
-\small
-
-\begin{table}[!ht]
-\centering\small
-\begin{tabular}{@{}lrrrrrrrr@{}}
-\toprule
-Graph & $n$ & $m$ & Scales & Calls & Divisions & Tolerated & Wide & Rounds\\
-\midrule
-\CallCounts
-\bottomrule
-\end{tabular}
-\caption{Aligned C++ scaling without preliminary distance checks.
-Tolerated counts accepted divisions with nonzero fat compact mass.
-Wide counts wide cuts. Rounds is the largest number of rounds of a
-whole-region merge. The counters agree across repetitions.}
-\label{tab:counters}
-\end{table}
-
-\Cref{tab:counters} counts the calls and the events of the split. Each
-scale on a spoked chain that reaches a division tolerates a
-fat compact leaf. The acyclic graph enters scaling when the preliminary
-checks are disabled, but its root always returns from the trial passes.
-The public reference solves that graph with no scaling.
-
-\paragraph{Protocol.}
-We ran \path{tests/benchmark_practical.cpp} at commit
-\texttt{2373e3d76339} on 14 December 2026 on an Apple M5 (arm64 macOS)
-with Apple Clang~21. The C++ code used Release mode (\texttt{-O3})
-with forced-ascent checks disabled and Clang compiled the baseline IR
-at \texttt{-O2}. The build included the BCF code of Cassis et
-al.~\cite{CassisKNR25} at revision \texttt{27baa3002ec2} of
-\url{https://github.com/PaoloLRinaldi/negative_weight_SSSP}.
-We used their settings for the augmented graph comparison,
-\texttt{diam\_apprx=1}, \texttt{k\_factor=40}, \texttt{cutedges=5}
-and the default seeds. The BCF code computes a potential on every
-component. The source reaches all vertices of all seven inputs.
-
-The harness builds each graph once, warms up each solver once, then
-times five runs in rotating order. We copy inputs before timing.
-The timer includes indexing the edge list or converting it for BCF and
-stops when the dense answer is ready. We check distances or the cycle
-decision against the generated baseline after timing. Only the four
-Bellman--Ford variants have a two-second cutoff. Five warmups timed
-out. The other 65 pairs completed all five runs.
-
-After checking out the BCF repository under \path{tools/sea2025},
-run the following commands.
-\begin{verbatim}
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DMIKAN_VERIFIED=ON \
-      -DCMAKE_CXX_FLAGS=-UMIKAN_TESTING \
-      -DMIKAN_CASSIS_DIR="$PWD/tools/sea2025"
-cmake --build build --target benchmark_practical
-build/benchmark_practical --paper --limit 2 > build/times.csv
-python3 paper/measurements.py build/times.csv
-\end{verbatim}
-The raw measurements including warmups are in
-\path{docs/results/paper-splits.csv}. The paper build computes the
-tables from this file.
-
-\Cref{tab:library} was measured on 15 December 2026 on the same machine
-with the same harness, built at commits \texttt{c8a9ce6} and
-\texttt{1035e5b} with \texttt{--solvers verified}. Its raw measurements
-are in \path{docs/results/library-times.csv}.
-
-\paragraph{Inputs.}
-The generators are in \path{tests/benchmark_inputs.hpp}. The source
-is vertex zero. The acyclic input first lists a path through the vertices in
-order, with weights in $[-99,0]$, then random forward edges with
-weights in $[-100,99]$. A \emph{spoked chain} lists edges from the
-source to all other vertices at weight $2n$ in decreasing order of
-target, the forward path at weight $-1$ in two decreasing parity
-classes, then the reverse path at weight $2$. The input with feasible prices chooses
-integer prices in $[0,999]$ and adds their head-minus-tail difference
-to non-negative lengths, starting with a rooted tree. The input
-with a negative cycle uses another such graph and adds two opposite edges of weight
-$-10^6$.
-
-\paragraph{Endpoint residues.}
-On the input of \cref{fig:residue} with 16{,}384 vertices, the test of
-\cref{app:residue} saves sixteen bits and the shortcut $J=0$ of \cref{alg:solve}
-then removes the remaining round. Increasing one positive self-loop by one
-leaves all shortest distances unchanged and restores all seventeen
-rounds. Without preliminary distance checks the aligned solver took
-5.81\,ms and 83.7\,ms respectively. With the checks enabled both
-finished in about 1.2\,ms.
-
-\paragraph{Earlier measurements.}
-The repository records three comparisons on earlier versions of the
-reference solver in \path{docs/performance.md}: the effect of the
-input-order passes, Bellman--Ford with four schedules, and the first
-comparison with Bellman--Ford, which led to those passes. We have not
-repeated them for the current solver. A separate experiment compares
-two queues for the ball search of an earlier version. On 65{,}536
-vertices and 393{,}216 edges the radix queue was 1.5 to 1.9 times as
-fast as a binary heap.
-
-\normalsize
 \section{How this result was obtained}
 \label[appendix]{app:found}
 

@@ -2,9 +2,8 @@
 
 ## Two-grid split
 
-Section 10 of the [paper](../paper/paper.pdf), with the protocol in
-its Appendix E, uses the
-[raw measurements](results/paper-splits.csv) from commit `2373e3d76339`.
+The [raw measurements](results/paper-splits.csv) are from commit
+`2373e3d76339`.
 These are medians of five dense solves after a warmup on Apple M5, arm64
 macOS, Apple Clang 21. Each input was built once. Each solve began with
 a fresh copy of the edge list. The timer includes building the adjacency
@@ -59,10 +58,9 @@ reference with its preliminary tests (last column of the first table)
 1.80 s, and Goldberg–Radzik 3.17 ms, about 10 and 5,900 times less. These
 runs were at different commits on the same machine.
 
-### Reproducing the paper tables
+### Reproducing the measurements
 
-Run `python3 paper/measurements.py` to check the two CSV files and print
-the tables of the paper from them; the paper build does the same. The
+The
 [harness](../tests/benchmark_practical.cpp) also times
 four Bellman–Ford variants and optionally the
 [SEA 2025 implementation](https://github.com/PaoloLRinaldi/negative_weight_SSSP).
@@ -82,7 +80,8 @@ python3 paper/measurements.py build-times/times.csv
 ```
 
 The two-second cutoff applies to the four Bellman–Ford variants. In the
-recorded run five warmups timed out. The table generator expects the seven
+recorded run five warmups timed out. At that commit the table generator
+`paper/measurements.py` expects the seven
 [inputs](../tests/benchmark_inputs.hpp), all ten solvers and a warmup plus
 five trials for every pair that completed its warmup. For a quick check
 without the external solver, omit `MIKAN_CASSIS_DIR` and use

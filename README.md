@@ -202,7 +202,7 @@ calls are split by a division of depth one. The [tests](tests/batch_test.cpp) ex
 a batch can end and check the resulting distances and cycle decisions
 against Bellman–Ford. Coarser grids exercise positive peel widths.
 
-The [paper measurements](docs/performance.md#two-grid-split) compare
+The [measurements](docs/performance.md#two-grid-split) compare
 three splits with the preliminary distance tests disabled. For example,
 the aligned split took 286 ms on the graph with feasible prices and
 the older local split took 541 ms. On the large spoked chain the

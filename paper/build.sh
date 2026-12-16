@@ -6,13 +6,11 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 tools="$root/tools"
 nix build "$root#tex" --out-link "$tools/tex"
 mkdir -p "$tools/paper" "$tools/tex-home"
-# The printed statements and the tables of measurements are generated
-# from the theories and the raw results at every build.
+# The printed statements are generated from the theories at every build.
 python3 "$root/paper/proof_statements.py" > "$tools/paper/proof-statements.tex"
 # The map from every numbered result to its Isabelle facts. It fails if a
 # result has no entry or names a fact that no theory declares.
 python3 "$root/paper/statement_map.py" > "$tools/paper/statement-map.tex"
-python3 "$root/paper/measurements.py" > "$tools/paper/measurements.tex"
 python3 "$root/paper/byhand.py" > /dev/null
 export TEXINPUTS="$tools/paper:"
 export HOME="$tools/tex-home" TEXMFVAR="$tools/tex-home/texmf-var" \
