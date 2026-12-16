@@ -130,7 +130,6 @@
 \newcommand{\Mfat}{M_{\mathrm{fat}}}
 % number of peels at a wide cut, cost of one queue record
 \newcommand{\npeel}{P}
-\newcommand{\qcost}{\kappa}
 \newcommand{\qdiv}{\kappa_{\mathrm{al}}}
 \newcommand{\low}{\operatorname{low}}
 % the three properties of search labels, and the grain of an edge length
@@ -552,7 +551,7 @@ including the cycle witnesses of \cref{sec:witness}.
 \cref{sec:implementation} the implementation, \cref{sec:related}
 related work, and \cref{sec:open} open problems. \Cref{app:example}
 works two searches and a whole call by hand, and
-\cref{app:veb,app:residue} add two details of the algorithm.
+\cref{app:residue} adds a detail of the algorithm.
 \Cref{sec:formaldetail,app:spec} give the formal proof in more detail
 and print its statements, \cref{app:experiments} documents the
 experiments, and \cref{app:found} tells how the result was obtained,
@@ -1715,7 +1714,7 @@ $\eta$ & half-width of a peel, in length & $\beta_i$ & mass of the ball of the $
 $\mu,\delta$ & reference mass and deficit of a search & $a,z$ & ball mass at the start, at the end of a block\\
 $h,h^*$ & deficit level of an epoch; its threshold & $\npeel$ & number of peels at a cut\\
 $K,K^\circ$ & a child, such as a pad; the core of a pad & $B$ & search budget, in mass\\
-$y,y^\circ$ & mass of a child such as a pad; of a core & $\qcost,\qdiv$ & queue cost per record: exact, aligned\\
+$y,y^\circ$ & mass of a child such as a pad; of a core & $\qdiv$ & queue cost per record of an aligned search\\
 $d$ & label of a vertex in a search & $\omega,\grain,\oplus$ & edge length, its grain, an aligned step\\
 $\OutB,\InB$ & out- and in-pad of a thin cut & $\low$ & lowest set bit of a key\\
 \midrule
@@ -3009,32 +3008,6 @@ cannot have a smaller end mass, since completing such a block would
 fit the current budget. Thus the wide decision agrees with comparing
 the two full searches.
 
-\paragraph{A queue for exact searches.}
-\label{sec:queue}
-The cost of a search is its number of records times the cost of the
-priority queue per record. This factor is the only place where the
-queue enters the running time. For exact labels the queue below costs
-$\qcost=O(b)$ per record. Mikan uses aligned labels in all its searches,
-with a queue of cost $O(1)$ per record (\cref{sec:aligned}).
-
-The keys of a ball search are integers in $[0,2D]$, and we will have
-$2D\le n'$. We can therefore index a list of records by the key itself.
-For exact labels we keep the set of non-empty indices in a van Emde Boas
-queue~\cite{vEBKZ77}. \Cref{app:veb} gives the details of the two operations we
-need, insertion and extraction of the minimum, including the cost of
-draining the queue when a search stops early.
-
-\begin{lemma}[Queue cost of exact searches]
-\label[lemma]{lem:queue}
-Initializing the set and the list heads takes $O(n')$ time. For a
-sequence of exact ball searches, the queue costs $\qcost=O(b)$ per inserted
-record, including all deletions and drains. Preallocating all the record
-slots adds $O(n'+m')$ once.
-\paperproof
-\end{lemma}
-The proof, a van Emde Boas structure~\cite{vEBKZ77} in a flat array
-together with lists of records, is in \cref{app:veb}.
-
 \subsection{The local split}
 \label{sec:localsplit}
 
@@ -3524,13 +3497,11 @@ the same credit.}
 \subsection{Aligned labels and a queue of constant cost}
 \label{sec:aligned}
 
-The queue of \cref{lem:queue} pays $O(b)=O(\log\log n)$ per record to
-find the next non-empty key among up to $n'$ keys. A division runs
-$\Theta(\tau)$ levels of searches over the same mass, so this factor is
-multiplied by the depth, and with exact labels it costs a factor of
-$\sqrt{\log\log n}$ in the final bound (\cref{fig:balance}). It
-disappears if we give up exact distances, and Mikan does so in all its
-searches. Nothing needs them: a cut needs only the three properties of
+A van Emde Boas queue~\cite{vEBKZ77} pays $O(\log\log n)$ per record
+to find the next non-empty key among up to $n'$ keys. A division runs
+$\Theta(\tau)$ levels of searches over the same mass, so this factor
+would be multiplied by the depth (\cref{fig:balance}). Mikan gives up
+exact distances in all its searches. Nothing needs them: a cut needs only the three properties of
 \cref{sec:cuts}.
 
 The idea is to let a long edge arrive only at a round time. Call the
@@ -3766,8 +3737,9 @@ clock to the radius is dropped before its grain is needed,
 by~\eqref{eq:alignedstep}. So grains are needed for lengths up to
 $2n'$. Tabulate them once, by $\grain(\omega)=1$ for $\omega\le3$ and
 $\grain(\omega)=2\grain(\lfloor\omega/2\rfloor)$ for $\omega\ge4$. The
-lists and the table take $O(n')$ words, and $\mathit{lowbits}<2(n'+1)$. Record
-slots are reserved as in \cref{lem:queue}.
+lists and the table take $O(n')$ words, and $\mathit{lowbits}<2(n'+1)$. Each seed
+contributes one record and each scanned edge at most one, so $n'+m'$
+record slots, reserved once, suffice.
 \end{proof}
 
 The queue is close in spirit to bucket queues~\cite{Dial69}, in
@@ -4379,8 +4351,8 @@ the walk
 of positive length at most $16D\le\lfloor\Delta/2\rfloor$, since
 $D=\lfloor\Delta/32\rfloor$ and $16D$ is an integer. The two middle
 stretches may leave the current remainder, which weak diameter allows.
-Each of the four bounds is twice what exact labels give, and the grid length $\lfloor\Delta/32\rfloor$ leaves room for
-this. With exact labels the bound is $8D$.
+The stretch of the labels doubles each of the four bounds, and the
+grid length $\lfloor\Delta/32\rfloor$ leaves room for this.
 \end{proof}
 
 \begin{figure}[!ht]
@@ -4635,12 +4607,6 @@ The claim follows from \cref{lem:restricted,lem:recover} as explained
 after \cref{thm:never}.
 \end{proof}
 
-The proof uses the labels of a search through the three properties of
-\cref{sec:cuts}, and through these only. Exact labels have them
-too, with a stretch of one in place of two, which halves the diameter
-bounds of \cref{lem:division}(5) and \cref{lem:middle}. So the theorem
-also holds when some or all searches use exact labels.
-
 \subsection{Running time}
 \label{sec:cost}
 
@@ -4818,25 +4784,6 @@ parameter $4n'$ (\cref{alg:solve}) and every call caps its parameter at
 $4|S|$ (\cref{alg:potential}), so the keys, the grains
 and the word of low bits of \cref{lem:alignedqueue} fit in a word.
 The queue uses only shifts, bitwise operations and arithmetic on words.
-\end{proof}
-
-\begin{corollary}[Exact ball searches]
-\label[corollary]{cor:exact}
-With exact ball searches the same construction gives a deterministic
-time bound $O(n+m\log^{3/2} n\,\log(nW))$.
-\paperproof
-\end{corollary}
-\begin{proof}
-Take $\tau$ to be the largest power of two with $16b^2\tau^2\le L$.
-We still have $\tau\ge\gdiv$, since $4b\le 2^{2b}$. Thus the bound
-$\gout\le 2^{\tau+1}$ of \eqref{eq:relations}, which the seed sets of
-the wide searches need (\cref{sec:wide}), still holds. The two search terms in
-\cref{tab:bill} become $O(b(\tau+\gdiv))$ and $O(b)$ by
-\cref{lem:queue}. Both are $O(\sqrt L)$, as are $L/(b\tau)$ and
-$\Nwide\le97\sqrt L$. For a small split $b(1+\gdiv)=O(L)$, so
-\cref{lem:smallcalls} still holds. Exact labels have all three
-properties of \cref{sec:cuts}, and the rest of the proof of
-\cref{thm:main} applies unchanged.
 \end{proof}
 
 \subsection{Returning a negative cycle}
@@ -5306,11 +5253,8 @@ A small call is split by a division of depth one (\cref{sec:small}). The bound h
 \subsection{Scope of the checks}
 \label{sec:trust}\label{sec:scope}
 
-Two numbered results are proved only on paper: the exact-search
-variant of \cref{cor:exact} and its queue (\cref{lem:queue}). The proof
-of \cref{thm:main} uses neither. Every other
-numbered result names, under its statement, the Isabelle facts that
-state it (\cref{tab:proofmap}).
+Every numbered result names, under its statement, the Isabelle facts
+that state it (\cref{tab:proofmap}).
 
 A reader must trust Isabelle's kernel and check that the specification,
 printed in full in \cref{app:spec}, expresses the
@@ -5386,7 +5330,7 @@ inputs. \Cref{app:experiments} has the details.
   \isa{aligned\_shortest\_paths} uses aligned labels in all searches
   and the 89-line queue in \path{src/ball_aligned_queue.hpp}
   (\cref{lem:alignedqueue}). The entry point \isa{shortest\_paths}
-  uses exact searches and a van Emde Boas queue (\cref{cor:exact}).
+  uses exact searches and a van Emde Boas queue~\cite{vEBKZ77}.
   Both versions use the shared remainder, the division, the tolerance
   rule, the wide cuts and the heavy ending with two nested peels of
   \cref{alg:split}. Their choices of the depth $\tau$ agree for $b=1$. The solver visits centers in the order
@@ -5678,8 +5622,8 @@ The bounds in \cref{tab:algorithms} with an $n\log\log n$ term use
 integer shortest-path searches of the type studied by
 Thorup~\cite{Thorup04}. Here the repeated closures of a merge use Dial's
 buckets~\cite{Dial69}, and only the ball searches need a more general
-queue. For exact distances we use a van Emde Boas
-structure~\cite{vEBKZ77} on a universe of $O(n')$ keys, at
+queue. For exact distances a van Emde Boas
+structure~\cite{vEBKZ77} on a universe of $O(n')$ keys takes
 $O(\log\log n)$ per record. For the searches of Mikan we change the
 keys instead of the queue (\cref{sec:aligned}).
 
@@ -5745,9 +5689,9 @@ earlier work.
 \label{sec:open}
 
 \paragraph{Exact radii at the same cost.}
-With exact radii \cref{cor:exact} loses a factor of
-$\sqrt{\log\log n}$ against \cref{thm:main}. Can a constant-time
-queue for the exact keys of a ball search close the gap?
+Mikan rounds the radii of its searches. Can the bound of
+\cref{thm:main} be reached with exact radii, for instance with a
+constant-time queue for the exact keys of a ball search?
 The aligned queue uses the divisibility of every key by the grain
 of its incoming edge, which exact keys need not satisfy.
 
@@ -6099,52 +6043,6 @@ The test \isaold{verify\_call\_example\_for\_testing} at commit
 \DescribedCommit{} checks the prices and counters. The script \path{paper/byhand.py}
 computes the closures independently, using every non-increasing pair
 of colors.
-
-\section{The queue of exact searches}
-\label[appendix]{app:veb}
-
-This appendix proves \cref{lem:queue}.
-
-\begin{proof}[Proof of \cref{lem:queue}]
-Take $\bits(n')$ bits for a key. A node for $i\ge2$ bits has a minimum
-field, a summary and an array of clusters. Split the bits into
-$\lfloor i/2\rfloor$ low and $\lceil i/2\rceil$ high ones. The minimum is
-stored only in the field. For each other key, its high bits select the
-cluster that stores its low bits. The summary contains exactly the
-indices of the non-empty clusters. Use a sentinel for an empty minimum.
-At one bit two flags suffice.
-
-Insert a key only when its list changes from empty to non-empty. In an
-empty node set the minimum and stop. Otherwise keep the smaller of the
-old minimum and the inserted key in the field, and insert the larger key
-in its cluster. If the cluster was empty, this takes constant time and we
-insert its index in the summary. Otherwise the summary stays unchanged.
-To delete the minimum, empty the node if the summary is empty. Otherwise
-promote the minimum of the first occupied cluster, prefixing its index,
-and delete this minimum from the cluster. Only if the cluster becomes
-empty do we delete its index from the summary, and in this case the
-cluster contained just one key, so its deletion took constant time. Each
-operation thus makes at most one non-constant recursive call, on at most
-half the bits, rounded up. This costs
-$O(1+\lg\bits(n'))=O(\log L)=O(b)$.
-
-For an explicit layout reserve $3\cdot2^i-4$ words for a node of $i$
-bits, including its descendants. A node with $2^{i'}$ clusters of $i''$
-bits each, $i'+i''=i$, needs
-$1+(3\cdot2^{i'}-4)+2^{i'}(3\cdot2^{i''}-4)\le3\cdot2^i-4$ words. All
-offsets are computed by shifts and arithmetic on words. Initialize this
-array and the list heads once. Each insertion of a record pushes it onto
-the list of its key. An extraction takes one record at the minimum and
-deletes the key only on emptying its list. To drain an interrupted
-search, repeat the extraction until the queue is empty. Each record is
-removed once, and the empty queue is ready for the next search. Each seed
-contributes one record and scanning an edge inserts at most one. Since
-each vertex is settled at most once in a search, $n'+m'$ slots suffice.
-\end{proof}
-
-The arrays of vertex labels and membership marks follow the same
-convention as the queue. They are allocated once, and a search clears
-only the entries it touched. This avoids an $O(n')$ cost at every center.
 
 \section{Endpoint residues: skipping scaling rounds}
 \label[appendix]{app:residue}
@@ -6720,8 +6618,7 @@ its live calls belong to compilation (\cref{sec:scope}).
 \label{sec:proofmap}
 
 Every numbered result of the paper names, under its statement, the
-Isabelle facts that state it, except the two results proved only on
-paper (\cref{sec:scope}). \Cref{tab:proofmap} collects them with the
+Isabelle facts that state it. \Cref{tab:proofmap} collects them with the
 theories that declare them. Where the paper writes
 $O(\cdot)$, the fact gives the constant. The facts of
 \cref{sec:verification} that have no numbered counterpart are named in
@@ -7054,10 +6951,8 @@ In the version with two peels and exact searches (seventh row of
 of a division cost $O(L/\tau)$ per credit. With exact searches the
 other term was $O(b\tau)$, giving $O(\ExactBound)$ in total. Aligned
 searches removed the factor $b$ on the searches. The last step reduces
-the \emph{merge} term to $O(L/(b\tau))$. In particular even exact
-searches with the new grid give $O(n+m\log^{3/2}n\,\log(nW))$
-(\cref{cor:exact}). The same bound had taken aligned labels on the
-old grid. The current algorithm combines both savings.
+the \emph{merge} term to $O(L/(b\tau))$. The current algorithm
+combines both savings.
 
 \subsection{Two facts that steered the design}
 
@@ -7369,11 +7264,12 @@ theories, and why the specification is compared with
 definitions written by others. It does not matter who or what wrote a proof that the kernel
 accepts.
 
-\emph{What only the paper proves should be read as a manuscript that
-has not been refereed.} For \cref{thm:main,thm:cycle} the
-formal theorems cover the whole statement in the two cost models, and
-\cref{sec:scope} lists what lies outside them. The results proved only
-on paper are named there: \cref{cor:exact} with \cref{lem:queue}.
+\emph{What only the paper argues should be read as a manuscript that
+has not been refereed.} Every numbered result is checked in Isabelle,
+and for \cref{thm:main,thm:cycle} the formal theorems cover the whole
+statement in the two cost models. \Cref{sec:scope} lists what lies
+outside them. The prose between the results, such as the overview, is
+argued only on paper.
 During the work, new arguments
 were given to a fresh instance of a model with the instruction to find
 errors, without the conclusions of the session that produced them. Such
