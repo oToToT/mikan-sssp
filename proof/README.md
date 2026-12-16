@@ -83,6 +83,7 @@ proves such labels correct, and `entry_checked` in
 | `llvm_run` | A run started from an edge list (`witness_execution`) and the 256-bit instance (`input32_llvm`) |
 | `ram_state`, `word_ram` | The translation to a counted program on one array of words (`word_program_refines`), its run on an edge list (`word_step_execution`) and the input and output in consecutive words (`packed_word_ram`) |
 | `main` | The theorems and the range of the 256-bit distances (`input32_distance`) |
+| `profiles` | Two mass profiles from the history of the design, outside the algorithm: shell tests that fail `L (log2 L - 3)` times in a row (`shell_mass_lower_bound`) and a staircase on which no peel is light (`band_window_obstruction`, `choose_band_exhausts`) |
 
 ## What is trusted
 

@@ -95,6 +95,10 @@ session Mikan_Word_RAM in word_ram = Mikan_LLVM_Run +
   sessions Mikan_RAM_State
   theories Packed_Solver
 
+session Mikan_Profiles in profiles = Mikan_Band +
+  description "Two mass profiles on which the shell test and the block test fail for long."
+  theories Shell_Limit Band_Obstruction
+
 session Mikan_Graph_Library in graph_library = Mikan_Spec +
   description "The contract agrees with the Isabelle Graph Library and its Bellman-Ford algorithm."
   sessions Graph_Algorithms_Dev
