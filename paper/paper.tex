@@ -6464,8 +6464,8 @@ Thus an analysis that allows a constant number of rounds per shell
 must allow $\Theta(L\log L)$ rounds. A merge may
 terminate much earlier.
 
-The second fact concerns the block test of the version with one level
-of peels, which had no growth cap.
+The second fact concerns the block test with one peel and no growth
+cap.
 
 \begin{proposition}[The staircase]
 \label[proposition]{prop:staircase}
@@ -6520,14 +6520,10 @@ peel, and the ball climbs only $O(\log L)$ bits per block.}
 
 Both statements are checked in Isabelle, in the session
 \texttt{Mikan\_Profiles} (\path{proof/profiles}), on the shell test
-\isa{dy\_shell} and the block test \isa{choose\_band} of the earlier
-versions. They were first checked at commit \isaold{f269c2e}. They are about
+\isa{dy\_shell} and the block test \isa{choose\_band}. They are about
 the information in a sequence of masses and give no lower bound for
-shortest paths. The staircase seemed for a while to leave little room
-for improvement. But it bounds the number of blocks of one search,
-whereas the question that matters is how much credit one merge can
-earn. A division can use $O(L/b)$ rounds for the last merge, while the
-small leaves earn $\tau$ bits each.
+shortest paths. The staircase bounds the number of blocks of one
+search, not the credit that one merge can earn.
 
 \subsection{Who did what}
 \label{app:roles}
