@@ -2517,15 +2517,6 @@ intersection. The leaves have feasible prices by restriction.
 \Cref{lem:cuttree,lem:rounds} give the limit.
 \end{proof}
 
-The theorem and its proof remain valid if, for each $j$, the peels of
-half-width $\eta_j$ are replaced by larger sets, each containing its
-peel and contained in $U_{j+1}$, with $U_j$ now their union.
-\Cref{lem:cuttree} applies to every subset of $A$, and enlarging the
-pieces of an ordered cover while keeping their order keeps every
-descent a descent, so it cannot increase the number of rounds that a
-walk needs. The plans below merge such enlarged peels: the peels
-recorded at the cuts.
-
 \begin{figure}[!ht]
 \centering
 \begin{tikzpicture}[x=1cm,y=1cm]
@@ -3202,8 +3193,7 @@ and the thin grid $(D,D,\gdiv,\Hdiv)$ of \cref{sec:division}.
 \item Its children, in order, form a $t$-padded refinement of $Q$ for
   $t=1+\lfloor D/(4\gdiv\Ndiv)\rfloor$.
 \item Its cuts form a cut tree on $Q$ whose leaves are the exact parts, in
-  the same order. For every $\eta\le\lfloor D/(4N')\rfloor$ the peel of
-  half-width $\eta$ at a cut is contained in the recorded peel.
+  the same order.
 \item Its children conserve $\Phi(\mu,\Delta)$. Each has mass at most
   $7\mu/8$, or it is the middle piece with parameter
   $\lfloor\Delta/2\rfloor$.
@@ -3249,10 +3239,10 @@ Measure deficits and credits against a mass $\mu$.
   $1/(12L)$ times this credit, its peel of width $\gamma$ at most
   $\gamma/(6L)$ times it, and for $\npeel=2$ its inner peel at
   most $\gin/(6L)$ times it.
-\item Let a local split of a set of mass $\mu$ use one peel and grids
-  with $\gamma H\ge384L$, and let $\Psi$ be the credit of its children.
-  Its skins weigh at most $\Psi/(12L)$ in all, and its peels at most
-  $\gamma\Psi/(6L)$.
+\item Let $\Psi$ be the credit of the children of a local split as in
+  \cref{lem:localsplit}, of a set of mass $\mu$. The peels of half-width
+  $\lfloor D/(4\Ndiv)\rfloor$ of its cut tree weigh at most
+  $\gdiv\Psi/(6L)$ in all.
 \end{enumerate}
 \end{lemma}
 \begin{proof}
@@ -3260,16 +3250,20 @@ Measure deficits and credits against a mass $\mu$.
 and $y^\circ\le\mu/4$. Thus $\lg(\mu/y)\ge\delta(y^\circ)/2$ and
 $y\lg(\mu/y)\ge y^\circ\delta(y^\circ)/2$. The three bounds of
 \cref{lem:cutfits}(3) are $y^\circ\delta(y^\circ)$ times $1/(24L)$,
-$\gamma/(12\npeel L)$ and $\gin/(12L)$.
-(2) Every light pad of the split has mass below $\mu/8$ (proof of
-\cref{lem:localsplit}), so~(1) pays for its skin and its peel. If the
-split ends with thin cuts in the remaining set $R$, its three pieces
-cover $R$ and conserve $\Phi(\vol(R),\Delta)$ by \cref{lem:phi}(2). By
-\cref{lem:pricing} they earn at least $\vol(R)/8$ measured against
-$\vol(R)$, and at least as much against $\mu\ge\vol(R)$. Their two skins weigh at most $\vol(R)/(384L)$ and
-their two peels at most $2\vol(R)/H$ by \cref{lem:thin}. Since
-$\gamma H\ge384L$ these are at most $1/(12L)$ and $\gamma/(6L)$ times
-that credit. Sum over the pieces.
+$\gamma/(12L)$ and $\gin/(12L)$.
+(2) A peel of the cut tree at a cut has the threshold of the cut and
+a half-width no larger than that of the recorded peel, which is
+$\lfloor D/(4\Ndiv)\rfloor$ for a light cut and
+$\lfloor D/(4\Hdiv)\rfloor$ for a thin cut, so it lies inside the
+recorded peel. Every light pad of the split has mass below $\mu/8$
+(proof of \cref{lem:localsplit}), so~(1) pays for its recorded peel.
+If the split ends with thin cuts in the remaining set $R$, its three
+pieces cover $R$ and conserve $\Phi(\vol(R),\Delta)$ by
+\cref{lem:phi}(2). By \cref{lem:pricing} they earn at least
+$\vol(R)/8$ measured against $\vol(R)$, and at least as much against
+$\mu\ge\vol(R)$. Their two recorded peels weigh at most
+$2\vol(R)/\Hdiv$ by \cref{lem:thin}, which is $\gdiv/(24L)$ times
+$\vol(R)/8$ since $\gdiv\Hdiv=384L$. Sum over the pieces.
 \end{proof}
 
 \begin{lemma}[Cost of a simple split]
@@ -3279,9 +3273,10 @@ recursive calls, $O(\Nsm\Psi)$, where $\Psi$ is the credit of its
 children. A call that returns from its trial passes costs $O(\mu)$.
 \end{lemma}
 \begin{proof}
-Let $Y$ be the total peel mass and $X$ the total skin mass.
-We have $\mu\le8\Psi$ by \cref{lem:localsplit,lem:pricing}, and
-$\gsm\Hsm=384L$, so \cref{lem:splitlayers}(2) gives
+Let $Y$ be the total mass of the recorded peels and $X$ the total skin
+mass. We have $\mu\le8\Psi$ by \cref{lem:localsplit,lem:pricing}, and
+$\gsm\Hsm=384L$. The proof of \cref{lem:splitlayers}(2), with the skin
+bounds of \cref{lem:splitlayers}(1) and \cref{lem:thin}, gives
 \[
        X\le\Psi/(12L),\qquad Y\le\gsm\Psi/(6L).
 \]
@@ -3314,10 +3309,14 @@ cycle, in time
 split, in order, form a $t$-padded refinement of $S$, and its cuts form a
 cut tree on $S$ whose leaves are the exact parts, in the same order. Take
 the half-width $\lfloor D/(4N')\rfloor$ with $N'=\max\{\Nsm,\Hsm\}$.
-By \cref{lem:localsplit}(2) its peels lie inside the recorded peels,
-so the two merges of the plan are those of \cref{thm:chain} with
-$\npeel=1$ and enlarged peels, as allowed after its proof, and they
-return feasible potentials.
+A peel of this half-width at a cut has the threshold of the cut and
+a half-width no larger than that of the recorded peel, so it lies
+inside the recorded peel, and the two merges of the plan are those of \cref{thm:chain} with
+$\npeel=1$, except that each peel is replaced by the recorded peel
+that contains it. They still return feasible potentials: the proof of
+\cref{thm:chain} goes through with these larger sets, since
+enlarging the pieces of an ordered cover while keeping their order
+keeps every descent a descent.
 A child other than the middle piece is a subset of $S$ and inherits the
 call invariant. The middle piece has weak diameter at most
 $4D\le\lfloor\Delta/2\rfloor$ by \cref{lem:localsplit}(4), with exact
