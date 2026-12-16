@@ -4903,12 +4903,12 @@ properties of \cref{sec:cuts}, and the rest of the proof of
 \subsection{Returning a negative cycle}
 \label{sec:witness}
 
-We give two ways to turn the report into a simple cycle of original
-edges. The C++ solver reads the labels of the first failed call. This
-takes linear extra time and can also give a path from the source. The
-verified LLVM solver uses only the interface of a correction: after a
-report it runs a second pass, the procedure of \cref{thm:cycle}, which
-finds a cycle of \emph{minimum mean} without knowing which call failed. Both procedures start from the reduced graph. A retained
+We give two ways to turn the report into a simple negative cycle. The
+first reads the labels of the failed call and also gives a path from
+the source. The second, which the verified LLVM solver uses, needs only
+the interface of a correction: after a report it runs a second pass,
+the procedure of \cref{thm:cycle}, which finds a cycle of
+\emph{minimum mean} without knowing which call failed. Both procedures start from the reduced graph. A retained
 edge has a representative in the input, and replacing parallel edges
 by the cheapest one preserves reachability and can only lower the
 weight of a walk of a given length.
@@ -4922,18 +4922,22 @@ the history of the recursion or the copy graph.
 
 \begin{lemma}[Witness from a failed call]
 \label[lemma]{lem:failed-witness}
-Upon the first failure in \cref{alg:potential}, one can return a path
-from the source and a simple negative cycle starting at its endpoint
-in $O(n'+m')$ extra time.
+Let a pass or a merge of \cref{alg:potential} fail on a domain $U$ at
+scale $j$, where the call invariant holds and, for a merge, the
+hypotheses of \cref{lem:rounds} other than restricted costs. Take the
+labels after the failing pass, closure or sweep, and a vertex $v_0$
+that crossed the floor or, if the limit ran out, one that decreased in
+the last pass or sweep. Tracing tight incoming edges in $G[U]$ back
+from $v_0$ gives a simple cycle of cost at most zero, or a simple path
+$\pi$ of negative cost with a walk back from its end to its start of
+positive length at most $|\pi|$. Either way the reduced graph has a
+simple path from the source and a simple cycle $C$ with $w(C)<0$
+starting at its end.
 \end{lemma}
 \begin{proof}
-Write $U$ for the current domain, either the region $S$ of the call or
-the domain of one of its merges. Use the labels after the failing pass,
-closure or sweep, completing the closure to all vertices before tracing.
-Start at a vertex that crossed the floor, or, if the limit ran out, at
-a vertex that decreased in the last pass or sweep. From a vertex $v$
-with a negative label, scan its list of incoming edges for any edge in $G[U]$
-with
+Here $U$ is the region $S$ of the call or the domain of one of its
+merges. The labels are at most zero. From a vertex $v$ with a negative
+label, scan its list of incoming edges for any edge in $G[U]$ with
 \[
                    \ell(u)+c(u,v)\le\ell(v).
 \]
@@ -4957,34 +4961,26 @@ the call invariant gives a return walk of positive length at most one.
 It remains to consider exhaustion of a merge. The closure before its
 last sweep already accounts for all walks requiring at most
 $\min(\lambda,|U|-1)$ ascents. It cannot account for $\pi$, which beats
-the label before the sweep. Thus the cap $|U|-1$ did not bind. The
-crossing argument of \cref{lem:rounds} gives
+the label before the sweep. Thus the cap $|U|-1$ did not bind, and
+$\pi$ needs at least $\lambda+1$ ascents. The crossing argument of
+\cref{lem:rounds} gives
 \[
-      2\Delta\le\lambda t\le\pos c(\pi)\le c(\pi)+2|\pi|<2|\pi|.
+      2\Delta\le(\lambda+1)t\le\pos c(\pi)\le c(\pi)+2|\pi|<2|\pi|.
 \]
 The alternative $2(|S|-1)\le\Delta$ is impossible. The diameter
 alternative therefore gives a return walk of positive length at most
-$\Delta<|\pi|$. These geometric properties still hold at a failure,
-by \cref{lem:children}.
-The cuts, padding and diameters use only $\pos c$, and the earlier
-pieces returned feasible prices.
+$\Delta<|\pi|$.
 
-In either path case find a return path by Dial's algorithm on $\pos c$
-in the \emph{whole} reduced graph, stopping at distance $|\pi|$. The
-resulting closed walk costs less than its edge count. Erase simple
-cycles from it with a stack recording the position of each live vertex.
-At least one erased cycle $C$ satisfies $c(C)<|C|$. This also holds
-for the cycle found directly by repetition. The proof of
-\cref{lem:restricted} applied to $C$ alone gives $w(C)<0$.
-One can therefore test each erased cycle simply by adding its original
-weights.
-
-Each list of incoming edges is scanned at most once. The bucket search uses
-at most $n'$ buckets and the stack processes two simple paths or one
-simple cycle. Finally run breadth-first search from the source until it
-reaches a vertex of the cycle, rotate the cycle to start at that vertex
-and restore
-the stored input edge indices. All these operations take linear time.
+In either path case a shortest return walk for $\pos c$ in the
+\emph{whole} reduced graph has positive length at most $|\pi|$. Together
+with $\pi$ it forms a closed walk that costs less than its edge count.
+Erasing simple cycles from it leaves at least one cycle $C$ with
+$c(C)<|C|$. This also holds for the cycle found directly by repetition.
+The proof of \cref{lem:restricted} applied to $C$ alone gives $w(C)<0$:
+a capped edge would make $c(C)\ge|C|$, and otherwise rounding loses less
+than one per edge while the shift gains two. The source reaches every
+vertex of the reduced graph, and a shortest walk from it to the first
+vertex of $C$ is a simple path.
 \end{proof}
 
 \paragraph{A minimum-mean witness from corrections.}
