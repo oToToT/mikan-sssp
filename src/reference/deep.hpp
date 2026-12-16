@@ -1,6 +1,6 @@
 #pragma once
 
-// The deep split (Constructor::deep), an earlier version (Appendix G of
+// The deep split (Constructor::deep), an earlier version (Appendix F of
 // paper/paper.tex).
 //
 // Mikan pays its long merge for cuts that may gain one bit each. Here a call

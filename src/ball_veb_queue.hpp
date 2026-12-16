@@ -12,7 +12,7 @@ namespace mikan::detail {
 
 // A list per distance and a van Emde Boas set of nonempty list indices.
 // Only the minimum is deleted. The tree occupies one fixed array across all
-// centers, trials and scales (Section 5.3 of the paper).
+// centers, trials and scales.
 class BallVebQueue {
 public:
   using Entry = std::pair<std::size_t, std::size_t>;
