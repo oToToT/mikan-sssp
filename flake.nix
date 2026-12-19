@@ -1,5 +1,5 @@
 {
-  description = "Mikan: pinned toolchains for the proofs and the paper";
+  description = "Mikan: pinned toolchains for the proofs, the paper and the video";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
@@ -30,6 +30,8 @@
         ]);
         # The proof toolchain (proof/setup.sh).
         isabelle = pkgs.callPackage ./proof/isabelle.nix { };
+        # The explainer video (video/): Manim, ffmpeg, mkvtoolnix.
+        video = pkgs.callPackage ./video/video.nix { };
         # opt checks and rewrites the exported LLVM text (native/export.sh).
         llvm = pkgs.llvm;
         # GoogleTest sources for the C++ tests (CMakeLists.txt), which build them
