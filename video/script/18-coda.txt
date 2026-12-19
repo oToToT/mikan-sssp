@@ -1,0 +1,28 @@
+# 18 · Coda
+
+> The number line of Fig. 1 again, with the orange dot.
+c18.recap | Let's step back.
+c18.idea | The whole improvement comes from one observation: the recursion and the merge want different things from a cut, so give them different layers.
+c18.skin | A thin skin for the recursion, which solves every skin vertex twice.
+c18.peel | And a thick peel for the merge, which only scans.
+c18.scales | Then the same idea at three scales: one cut that is light at every width, one division with one chain of merges for all its levels, and one call that carves out its compact leaves with wide cuts and a peel inside a peel.
+c18.clock | Plus a coarse clock that makes the queue of every search take constant time.
+
+> A pipeline: a 67-line specification, the LLVM program with counted instructions, the RAM with one array of words; the theorem names mikan_llvm and mikan_word_ram.
+c18.proof | Every one of these steps has been checked in Isabelle, a proof assistant that checks each step of a proof against a small trusted kernel.
+c18.spec | The proof starts from a 67-line specification of shortest paths.
+c18.program | It verifies an actual program, in a model of LLVM that counts instructions, and a translation of that program to a machine with a single array of words.
+c18.theorem | The final theorem says the program rejects exactly the malformed inputs, returns the distances or a negative cycle of minimum mean, and takes at most a fixed constant times the growth rate of the bound.
+c18.constants | The constants are enormous, because the proofs never try to make them small: the theorem pins down the asymptotic statement, not a running time you could time with a stopwatch.
+c18.trust | To trust the theorem, you trust Isabelle's kernel, the short specification and the two cost models; the compiled library also relies on the export and compiler steps that the paper lists.
+
+> Open problems, one card each.
+c18.open | Much is still open.
+c18.gap | On graphs with at least n log log n edges, a randomized algorithm by Li, Mowry and Rao is still faster, by a factor of the square root of log n divided by log log n to the three halves, because a random radius needs no light layer at all.
+c18.det | Is there a deterministic substitute, or a reason why there is none?
+c18.exact | Can exact radii reach the same bound, with a constant-time queue for exact keys?
+c18.scaling | And every bound in the paper's table since 2023 pays a factor of log n W for scaling: can the scales share their work?
+
+> Credits: the byline of the paper; the earlier work the algorithm builds on, Duong's first; the mascot.
+c18.credits | This algorithm builds on Duong's work and the work before it, and it was found by people and AI systems working together; the paper tells who did what.
+c18.end | Thanks for watching.

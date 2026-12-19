@@ -1,0 +1,43 @@
+# 02 · Prices
+
+> Act I title: "The framework".
+> The toy graph again: s, v1, v2, v3 with weights 2, 5, -4, 1.
+c02.walk | First, some words.
+c02.walkdef | A walk follows directed edges one after another, and it may visit a vertex more than once.
+c02.dist | The distance of a vertex is the least total weight of a walk from s to it.
+
+c02.idea | Here is a trick, due to Johnson, that changes the weights without changing which walks are cheapest.
+> Each vertex gets a blue price tag p(v); each edge label turns into w(u,v) + p(u) - p(v).
+c02.price | Give every vertex v a number, p of v, which we call its price.
+c02.newcost | Then let the edge from u to v cost its weight, plus the price of u, minus the price of v.
+
+c02.walkthrough | Watch what happens along a walk.
+> The new cost of the walk s, v2, v1, v3 is written term by term; the inner prices cancel in pairs and are struck out.
+c02.terms | On the walk from s through v2 and v1 to v3, the first edge adds the price of s and subtracts the price of v2.
+c02.cancel | The next edge adds the price of v2 back and subtracts the price of v1, and so on.
+c02.telescope | Every inner price appears once with a plus and once with a minus, so they all cancel.
+> What remains: 2 + p(s) - p(v3).
+c02.result | What is left is the original weight, 2, plus the price of s, minus the price of v3.
+c02.same | Every walk from s to v3 changes by that same amount, so the cheapest walk stays the cheapest.
+
+> Prices 0, 1, 5, 2 appear on s, v1, v2, v3; the edge labels become 1, 0, 0, 0.
+c02.good | Now choose the prices well: 0 for s, 1 for v1, 5 for v2 and 2 for v3.
+c02.nonneg | Every edge now costs zero or more.
+c02.dijkstra | So Dijkstra's algorithm works again.
+c02.undo | It finds the new cost 0 for v3, and undoing the shift of minus 2 gives the true distance, 2.
+
+c02.where | Where did these prices come from?
+c02.dists | They are the distances themselves.
+> The inequality dist(v) <= dist(u) + w(u,v) morphs into w(u,v) + dist(u) - dist(v) >= 0.
+c02.why | And distances always work: the distance of v is at most the distance of u plus the weight of the edge from u to v, which says exactly that the new cost of that edge is at least zero.
+c02.circular | That sounds circular, since the distances are what we wanted in the first place.
+c02.target | But it tells us what to aim for.
+
+> Definition card: "feasible potential = prices under which no edge is negative".
+c02.feasible | Prices under which no edge is negative are called a feasible potential.
+c02.any | And any feasible potential will do, not only the distances.
+> A negative cycle with price tags; around the cycle the tags cancel and the total stays negative; one edge stays red.
+c02.cycle | Feasible prices exist exactly when there is no negative cycle.
+c02.cyclewhy | Around a cycle the prices cancel, just as along a walk, so a negative cycle stays negative under any prices, and some edge on it stays negative.
+c02.reduce | So the problem becomes: find a feasible potential, or show that none exists.
+c02.freedom | The freedom to use any feasible prices, not only the distances, is what the next idea exploits.

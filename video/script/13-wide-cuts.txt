@@ -1,0 +1,36 @@
+# 13 · Wide cuts, and a peel inside a peel
+
+c13.batch | Let's look at a batch of wide cuts more closely.
+> The frontier of leaves in order; fat leaves glow green; for each, the surviving part of its exact part seeds a search.
+c13.loop | Go through the fat leaves in the order of the division.
+c13.survivor | For each, take what earlier cuts of this batch have left of its exact part, and skip the leaf if at most half survives.
+c13.seeds | Otherwise search out of it and into it, with all its vertices as seeds, on a special wide grid, measuring deficits against the mass of the whole call.
+c13.cap | These searches add a growth cap: a block is accepted only if the ball at most doubles across it, so that the search costs only about the mass it cuts off.
+c13.few | Because the ball starts large, the search decides within about 2 tau blocks plus a term of the same order, at most 97 times the square root of L in all.
+
+c13.merge-need | The wide cuts need their own merge, on the whole region of the call.
+c13.credit | But their pads earn only about one credit per unit of mass, far less than the leaves of a division.
+c13.rounds | So this merge can afford only about tau rounds, about one per block.
+c13.wide | For a search to decide within so few blocks, the blocks, and with them the peels, must be very wide.
+c13.expensive | And a very wide peel is expensive to price: the merge that prices it needs one round per shell, and now it scans a lot of mass.
+
+> Fig. 15: a cut around a green compact leaf, a narrow dark-orange inner peel inside a wide light-orange outer peel.
+c13.remedy | The remedy is the peel idea applied to itself.
+c13.inner | Put a narrow peel inside the wide one.
+c13.three | Three merges follow, each with fewer rounds on more mass than the one before.
+c13.m1 | First, on the narrow inner peels, with a round per shell.
+c13.m2 | Then on the wide outer peels, with a round per inner peel.
+c13.m3 | And finally on everything, with a round per wide peel, that is, one per block.
+> Three rectangles, labeled with their costs per credit; none is larger than the last, and the middle one (the outer-peel merge) is a little smaller.
+c13.balance | Measured per credit, none of the three costs more than about the number of blocks, as long as the outer width times the inner width is at most L, and the outer width squared is at most the inner width times L.
+c13.choice | So the outer peel is L to the five eighths shells wide, and the inner peel L to the three eighths.
+c13.test | The block test pays for the second peel just by halving its allowance, so that one search finds a cut that is light at all three widths: the skin, the inner peel and the outer peel.
+c13.n | With these choices the number of wide blocks grows like tau, the same order as the 2 tau that a search from a large set needs anyway.
+
+> The ruler of exponents of L (Fig. 35), with bars joining pairs of parameters.
+c13.ruler | Here are all the widths of a call on one ruler of exponents of L.
+c13.ruler2 | Division peels at L to the one quarter, thin-cut blocks at L to the three quarters, and wide peels at three eighths and five eighths; each bar joins two parameters whose product or balance is fixed by one line of the bill.
+
+> The wide cuts lined up as a path: out-cores, the final remainder, in-cores in reverse.
+c13.order | One more detail: the wide cuts of a call form a cut tree in the shape of a path.
+c13.order2 | Each out-cut puts its core before everything that remains and each in-cut puts its core after, so the pieces line up as the out-cores in the order of their creation, the final remainder, and the in-cores in reverse.

@@ -1,0 +1,39 @@
+# 08 · Searches and the local split
+
+c08.search | So far we grew one ball; now let's see what a search really does, and what it costs.
+c08.searchdef | A search grows a ball inside a domain, from a center or from a whole set of seed vertices, by Dijkstra's algorithm on the positive parts of the costs.
+c08.both | It searches in both directions, out of the center and into it.
+
+> An out-search and an in-search side by side, with one shared budget bar that doubles.
+c08.budget | It does not know in advance how far it must go, and the two directions compete, so it runs both with a common budget on the mass they may settle.
+c08.double | The budget starts at the mass of the seeds and doubles until one direction accepts a block, or both are heavy.
+c08.layers | A search that runs out of budget trusts only the layers it has completed, so every block test agrees with the test on the full ball.
+
+c08.cost | How much does this cost?
+> Fig. 24: the doubling budgets, and who pays for each part.
+c08.cost2 | The doubling budgets add up to a constant times the mass at the end of the accepted block.
+c08.core | Each core leaves the remainder, so the cores of one split are disjoint and together cost at most the mass of the set.
+c08.excess | The extra mass explored beyond the core is at most gamma over 6 L times the credit of the pad that is cut off.
+c08.excess2 | In words: the piece that is cut off has lost many bits of mass, and the block test keeps the extra small compared with those bits.
+
+> A set Q; centers taken in order; balls carved out one by one; the remainder shrinks.
+c08.split | Now the building block of everything to come: the local split, which follows a decomposition of Duong.
+c08.centers | Go through the vertices of a set as centers, in order, skipping those already removed.
+c08.light | At each center, search both ways in what remains.
+c08.lightstep | If a direction accepts a block, record its pad, its core and its peel, and remove the core from the remainder.
+c08.quarter | As soon as a quarter of the mass of the set has been removed, stop, and keep the remainder as one last piece.
+
+> The heavy outcome (Fig. 25b): an out-ball and an in-ball around x, both heavy; two thin cuts further out; three pieces, the middle one shaded.
+c08.heavy | But what if both directions are heavy at some center x?
+c08.heavy2 | Then x sits in the middle of a large part of the region, and no light cut need exist nearby.
+c08.thin | Instead, the algorithm cuts further out, on a second grid between the radii D and 2 D, and asks only for cuts that are thin compared with the whole region rather than with the ball.
+c08.thin2 | Each such thin cut has a skin of at most one part in 384 L of the region.
+c08.three | Two thin cuts, one outward and one inward, split the remainder into three pieces.
+c08.middle | The middle piece holds the vertices close to x in both directions, so its diameter is at most half the parameter of the call.
+c08.middle2 | It may be large, but it has made progress of a different kind: its diameter has halved.
+
+> The pieces slide into one row: out-pads, the final piece or the three pieces, then the in-pads in reverse.
+c08.order | Finally, put the pieces in order: the out-pads in the order they were removed, then the last piece or the three pieces of the heavy outcome, then the in-pads in reverse.
+c08.delivers | In that order the pieces form a padded cover for the recursion, and the cuts form a cut tree for the merges.
+c08.progress | And every piece has at most seven eighths of the mass of the set, or it is the middle piece with half the diameter.
+c08.next | One local split is one level of cuts; in the next act, the algorithm stacks many levels before it merges even once.

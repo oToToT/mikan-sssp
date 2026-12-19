@@ -1,0 +1,44 @@
+# 10 · A coarse clock
+
+c10.veb | A good priority queue for integer keys, such as a van Emde Boas tree, takes about log log n time per operation.
+c10.mult | A division searches the same vertices at many levels, which multiplies that cost by the depth.
+c10.trick | The algorithm avoids it by not measuring distances exactly.
+
+> A time axis: the search as a clock; a vertex is visited at the time equal to its distance.
+c10.clock | Think of a search as a clock: a vertex is visited at the time equal to its distance from the center.
+> An edge of length 11 leaves at time 7; it would arrive at 18, and snaps back to 16 (Fig. 13).
+c10.eleven | Crossing an edge of length 11 from a vertex visited at time 7 would arrive at time 18.
+c10.round | We let it arrive at time 16 instead, the last multiple of 4 at or before 18.
+> The grain table: lengths 0 to 3 have grain 1, 4 to 7 grain 2, 8 to 15 grain 4, 16 to 31 grain 8.
+c10.grain | In general an edge arrives only at multiples of its grain: the largest power of two that is at most half its length, but at least 1.
+c10.longshort | Long edges get a coarse grain and short edges a fine one, and edges of length at most 3 are exact.
+c10.aligned | We call the times computed this way aligned labels.
+c10.check | Two things must be checked: are the balls still good enough, and why is the queue now cheap?
+
+> Three cards: Order, Edges, Stretch.
+c10.props | A cut uses just three properties of the labels.
+c10.order | Order: the search settles the vertices in the order of their labels.
+c10.edges | Edges: crossing an edge never raises the label by more than the length of the edge.
+c10.stretch | Stretch: the true distance lies between the label and twice the label.
+c10.hold | Aligned labels keep all three: Edges and Stretch because an arrival is early by less than half the length of its edge, and Order because a later departure never arrives earlier.
+c10.fine | So skins and peels are still hard to cross, and the pieces are at most twice as wide as intended, which the algorithm allows for.
+
+> The graph of App. A.2: s, v1 to v5; the search runs row by row, proposals snapping to multiples of their grain.
+c10.example | Let's watch an aligned search.
+c10.s | From s, at time 0: the edge of length 3 to v1 is exact and proposes 3, and the edge of length 9 to v2 has grain 4 and proposes 8.
+c10.v1 | Settle v1 at 3: to v2, 3 plus 5 is 8, with grain 2, so it proposes 8; to v3, 3 plus 11 is 14, with grain 4, so it proposes 12.
+c10.v2 | Settle v2 at 8: to v3 it proposes 14, no better than 12; to v4, over an edge of length 2, it proposes 10.
+c10.v4 | Settle v4 at 10: to v3 it proposes 13, not better; to v5, 10 plus 13 is 23, with grain 4, so it proposes 20.
+c10.v3 | Settle v3 at 12: to v5, 12 plus 7 is 19, with grain 2, so it proposes 18.
+c10.v5 | And v5 settles at 18.
+c10.compare | The true distances of v3 and v5 are 13 and 20; the labels 12 and 18 come a little early, as promised.
+c10.fifo | Why does Dijkstra's algorithm still work? Read each edge as a connection that, entered at some time, arrives at a rounded later time: a later departure never arrives earlier, and that is the condition under which earliest-arrival searches stay correct.
+
+> The queue (Fig. 29): waiting records marked with the lowest set bits of their keys; one machine word of bits; the clock hops between multiples.
+c10.queue | Now the queue.
+c10.low | Every waiting arrival is a multiple of its edge's grain, so the lowest set bit of the arrival is at least that grain.
+c10.ahead | And the arrival lies less than four grains ahead of the clock, since the grain is more than a quarter of the length.
+c10.word | Keep one machine word that records the lowest set bits of all waiting arrivals.
+c10.next | Its lowest bit divides every waiting arrival, and the next arrival is among the next four multiples of it.
+c10.constant | So the queue takes a constant number of steps per edge, with no clever data structure at all, not even an instruction that finds the position of a bit.
+c10.checked | This queue is also checked in the formal proof, with a constant bound on its instructions per operation.

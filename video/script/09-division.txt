@@ -1,0 +1,38 @@
+# 09 · One division, one chain of merges
+
+> Act III title: "One division".
+c09.intro | Here is a second, independent saving.
+> An idealized tree: 64 splits into 32 and 32, then into four pieces of 16. Every merge level scans 64 per round.
+c09.ideal | Imagine that every cut divides the mass evenly and duplicates nothing.
+c09.split | Start with mass 64, cut it into two pieces of 32, and each of those into two pieces of 16.
+c09.levels | If we merge at every level, the rounds of every level scan a total mass of 64.
+c09.direct | Could we instead solve the four pieces of 16, and merge them straight into the region of 64?
+c09.problem | The danger is the number of rounds: with four pieces in a row, a walk has more ways to go against the order.
+
+> Fig. 12: the four leaves in a row, with the peels of all three cuts between them.
+c09.answer | The answer is to remember all the cuts, the one between the halves as well as those between the quarters.
+c09.width | Give every cut a peel of the same width, and list the pieces from left to right, with each peel between the two groups that its cut separates.
+c09.climb | Then a walk that is forced up must still climb across half a peel of some cut, however many cuts it crosses on the way.
+c09.depth | That is the cut-tree fact from Act two: the number of rounds depends on the common width of the peels, not on the number of levels.
+
+> The division tree of Fig. 26: M = 64, tau = 3, leaves of mass at most 8, one green compact leaf from a heavy outcome.
+c09.division | So the algorithm keeps cutting, level after level, until every piece has at most a 2 to the minus tau share of the mass of the region.
+c09.names | We call this repeated cutting a division, and the pieces it ends with its leaves.
+c09.once | Only then does it solve the leaves and merge, once, in the two steps of the peel: first on the union of all the peels, then on the whole set.
+c09.buy | One expensive merge of the whole region now buys tau halvings of the mass instead of one.
+c09.credit-duong | Duong already merged a division in this way, with padded cuts and about log log n levels.
+c09.deeper | The peels make the merge of the whole region cheap enough that a division can go much deeper, to about the square root of log n over log log n levels.
+
+> Each vertex colored by the one leaf that owns it; skins drawn as faint copies.
+c09.exact | One subtlety: the pieces overlap in skins, so the merge uses exact parts.
+c09.exact2 | Every vertex is owned by exactly one leaf, the one that holds it not merely as a copy in a skin, and the exact parts of the leaves partition the set.
+
+c09.cost-q | But a division has many levels, each with its own skins and peels; don't they pile up?
+> Fig. 27: one vertex on its way from 64 to a leaf of 8; gray bars for the bits of each level, orange slices for that level's skins and peels.
+c09.telescope | They do not: each level pays for its skins and peels with the bits that its children lose against their own parent.
+c09.telescope2 | Those bits add up, level by level, to the bits that each leaf loses against the whole set.
+c09.telescope3 | So the skins and peels of all levels together weigh no more than those of a single cut with the same credit.
+
+c09.searches | The searches, though, are repeated at every level, over about the whole mass.
+c09.searches2 | A division of depth tau costs about tau searches per unit of mass.
+c09.queue | And every search takes the nearest vertex from a priority queue, again and again, which brings us to a neat little trick.

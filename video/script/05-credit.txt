@@ -1,0 +1,48 @@
+# 05 · Mass, credit and the old trade-off
+
+> A vertex with three edges; a counter shows mass 1 + 3 = 4.
+c05.mass | To measure work, count each vertex once for itself and once for every edge that enters or leaves it.
+c05.massname | That is its mass, and scanning a set of vertices with their edges takes time proportional to its mass.
+c05.log | Write V for the mass of the whole graph, and L for about log base two of V: the number of times a mass can double.
+
+> Thin concentric shells around a center; a bar chart of the mass each shell adds.
+c05.shells | A layer can have small mass even when it is thick, but how thick can we afford?
+c05.shellsdef | Divide a range of radii into thin shells, and ask which shell could serve as the skin.
+c05.deficit | A ball of mass a, inside a region of mass mu, can still double about log of mu over a times; we call this number its deficit, delta.
+c05.light | Call a shell light if it adds at most about a fraction delta over L of the ball's mass.
+
+c05.yardstick | Why this yardstick?
+> One vertex descending the recursion; each level shows the bits delta_i that its piece loses; a running product of (1 + delta_i / L) stays below e.
+c05.bounded | On its way down the recursion, a vertex sits in pieces that lose delta 1, delta 2, and so on, bits of mass, and these add up to at most L.
+c05.e | So its copies multiply by at most the product of one plus delta i over L, which is at most e, about 2.7.
+c05.ok | Duplication stays bounded over the whole recursion.
+
+c05.butneed | But how many shells must we offer before one is light?
+> A ball grows shell by shell, never light, each shell multiplying its mass by 1 + delta / L; the sum L/L + L/(L-1) + ... + L/1 builds up.
+c05.grow | A ball that meets no light shell grows by a fraction of about delta over L with every shell.
+c05.doubling | While the deficit is delta, one doubling takes about L over delta shells.
+c05.sum | Summing over the doublings, L over L, plus L over L minus 1, and so on down to L over 1, gives about L times the natural log of L shells before the ball outgrows the region.
+c05.many | So at least about L shells must be on offer.
+c05.thin | They all lie in a fixed range of radii, below the diameter of the region, so each one is thin, and cheap to cross.
+c05.rounds | With the skin as the only layer, a merge then needs about L rounds over the whole region.
+c05.classic | This is the classical trade-off.
+
+c05.cost-q | What does it cost overall?
+> One vertex's way down the recursion as a staircase of log2(mass) (Fig. 8); the drops add up to at most L.
+c05.bit | Each time a piece is at most half as massive as the region it was cut from, it has made one bit of progress.
+c05.diam | Some pieces shrink in diameter rather than in mass, and halving the diameter counts as an eighth of a bit.
+c05.lifetime | A unit of mass can make at most about L bits of progress on its way down, so one correction has about V times L units of progress to spend.
+c05.credit | We call a unit of progress a credit: a child of mass y, cut from a region of mass M, earns about y times log of M over y credits.
+> Credit diagram (Fig. 19): a parent call paying for its work with the credit of its children.
+c05.pay | The analysis pays for the work of every call with the credit that its children earn.
+c05.duong | Skins are counted twice, but an accounting function due to Duong shows that light skins do not inflate the total.
+> Equation: time of one correction = O(V L) x max over large splits of (work outside the children) / (credit of the children).
+c05.currency | So the time of one correction is V times L, times the largest cost per credit: the work of a call outside its children, divided by the credit that its children earn.
+c05.large | This maximum is over the large calls; the small calls near the bottom of the recursion are paid for separately.
+c05.everything | Everything in the rest of this video is about the cost per credit.
+
+c05.old | With one merge per cut, the merge makes about L rounds over the whole mass of the region, while the children together earn a constant times that mass in credit, since each has at most seven eighths of the mass or half the diameter.
+c05.old2 | So the cost per credit is about L, and one correction costs about V L squared, which is m times log squared n.
+> "Mikan: cost per credit = sqrt(L / log L)".
+c05.mikan | For Mikan, the cost per credit will be the square root of L over log L.
+c05.end | That is the whole game, so let's see how a mandarin orange plays it.

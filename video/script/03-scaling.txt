@@ -1,0 +1,56 @@
+# 03 · Scaling, one bit at a time
+
+c03.gradual | Because any feasible prices will do, we can build them gradually, one bit of the weights at a time.
+c03.name | This is called scaling, and it goes back to Gabow and to Goldberg.
+
+> An edge of weight -13 on a ruler; the unit shrinks from 16 to 8 to 4 to 2 to 1 (Fig. 5, with one coarser box in front).
+c03.coarse | Measure every weight in a very coarse unit, and round down.
+c03.example | Take an edge of weight minus 13.
+c03.u16 | In units of 16, it rounds down to minus 1.
+c03.u8 | Halve the unit to 8, and it becomes minus 2.
+c03.u4 | In units of 4, it is minus 4.
+c03.u2 | In units of 2, minus 7.
+c03.u1 | And in units of 1, it is minus 13 itself.
+> Arrows between the boxes: times 2 plus 0, times 2 plus 0, times 2 plus 1, times 2 plus 1.
+c03.pattern | Each time the unit halves, the rounded weight doubles and gains zero or one.
+c03.bit | That zero or one is the next bit of the weight.
+
+> A row of scales from coarse to fine, each with a box labeled "correction".
+c03.double | Going from one unit to the next, the old prices, doubled, are almost right.
+c03.correction | A correction then finds additional prices that repair the difference.
+c03.count | The weights are first multiplied by a power of two larger than 2 n, to leave room for an adjustment, so there are about log of n W units to go through, and as many corrections.
+
+c03.plus2 | Now the adjustment: at every scale, add 2 to every rounded weight.
+> The box at unit 16 is marked "zero prices work".
+c03.coarsest | The first unit is coarser than every negative weight, so every rounded weight is at least minus 1, and after adding 2, zero prices already work.
+c03.two | The adjustment makes a correction an easier problem than the original one, in two ways.
+> Card 1: "every edge costs at least -2".
+c03.p1 | First, every edge costs at least minus 2.
+> 2c - 2 + bit, with c >= 0.
+c03.p1why | Before the step every edge cost zero or more; doubling turns a cost c into 2 c, the adjustment is added only once, so we lose 2, and the new bit adds zero or one.
+c03.p1end | So the new cost is at least minus 2.
+> Card 2: "every closed walk costs at least its number of edges".
+c03.p2 | Second, if the input has no negative cycle, every closed walk costs at least its number of edges.
+c03.p2why | A closed walk then has non-negative weight, rounding down loses less than one per edge, and the adjustment gives back two per edge.
+c03.restricted | Costs with these two properties are called restricted.
+c03.undoadj | At the very end the adjustments are removed: after the first multiplication, two walks of different weight differ by more than 2 n, while the adjustments along a path without repeated vertices add up to less than that.
+
+> Aside, App. B (its figure, 5 vertices, 2^sigma = 16): edges of weight -1 and 1 between neighbors, 0 to 3 of weight 13, a loop of weight 16 at 4; every walk from 0 to v weighs minus v modulo 16, although many single edges have odd weights.
+c03.residue | One refinement: if all walks between the same two endpoints have weights that agree modulo some power of two, g, Mikan detects it in linear time, from sums along a spanning tree and one check of every edge.
+c03.residue2 | It then skips the scales that would only reveal those shared low bits, and the number of scales drops to about log of n W over g.
+
+c03.diam-intro | Restricted costs have one consequence that drives everything that follows.
+> A walk with edge costs 3, -2, 1: its cost is 2, its positive length is 4.
+c03.poslen | Call the sum of the positive costs along a walk its positive length.
+c03.region | The algorithm works on sets of vertices called regions.
+c03.diam | Say a region has diameter at most Delta if from any vertex of it you can reach any other, possibly through the rest of the graph, with positive length at most Delta.
+c03.virtual | A correction needs cheapest walks that may start anywhere for free, as if an extra source were joined to every vertex at cost zero.
+c03.costs | Their costs are feasible prices for the same reason that distances are, and such a walk costs at most zero, since the empty walk is one of them.
+> A cheapest walk pi from a to b, cost at most 0; a return walk from b to a, positive length at most Delta, closes it.
+c03.close | Now close the walk up by a way back to its start, of positive length at most Delta.
+c03.closed | The closed walk costs at most Delta, so by the second property it has at most Delta edges.
+c03.fewer | The way back takes at least one of them, so the cheapest walk has fewer than Delta edges.
+c03.short | Each edge costs at least minus 2, so the positive costs exceed the total by at most 2 per edge.
+> Boxed: positive length of a cheapest walk < 2 Delta.
+c03.punch | So every cheapest walk has positive length less than 2 Delta.
+c03.remember | Remember this: in a region of small diameter, cheapest walks are short, if we count only their positive part.

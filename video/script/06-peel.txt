@@ -1,0 +1,45 @@
+# 06 · A thin skin and a thick peel
+
+> Act II title: "One cut".
+> The mascot mikan, cut in cross-section: a thin skin under a thick, loose peel.
+c06.fruit | A mikan has a thin skin under a thick, loose peel.
+c06.two | The key idea of the algorithm is to put two layers around the same cut, with two different jobs.
+> The cut as a circle (Fig. 2); the dashed skin just outside it; an orange band reaching gamma shells to both sides.
+c06.skin | The skin stays one shell thick, and it is the only overlap that the recursion ever sees.
+c06.peel | Around the same cut we mark a much wider band, the peel, which reaches gamma shells to both sides.
+c06.notrec | The peel is never given to the recursion. It is used only by the merge, in two steps.
+
+> Step 1: only the peel band is lit; inside it the pad and the rest are restricted to the peel; a tall thin rectangle of work.
+c06.step1 | Step one prices the peels.
+c06.step1b | The recursion has produced prices on the pad and on the rest; restrict both to the peel.
+c06.step1c | The two parts cover the peel and overlap in the thin skin, so they can be merged exactly as before.
+c06.step1d | That takes many rounds, about one per shell, but each round scans only the peel.
+
+> Step 2: three pieces in order, the core, the peel, the outside; the core and the outside do not overlap but meet at the cut, and the peel overlaps both.
+c06.step2 | Step two merges the whole region from three pieces, in this order: the core, the peel, and everything outside the core.
+c06.step2b | The core and the outside have prices from the recursion, and the peel has them from step one.
+c06.step2c | The core and the outside do not overlap at all; only the peel overlaps both.
+> Height plot (Fig. 20, right): a walk forced up must climb from the inner edge of the peel to the cut, or from the cut to the outer edge.
+c06.climb | A walk that is forced to step up now has to travel outward, either from the inner edge of the peel to the cut, or from the cut to the outer edge of the peel.
+c06.half | Either way it crosses half the peel, gamma shells at once.
+c06.fewer | So this merge needs only about one round per gamma shells.
+
+> Work as area (Fig. 10): on the left one merge, many rounds over all the mass; on the right a tall thin rectangle and a short wide one.
+c06.area | Think of the work of a merge as an area: rounds times the mass scanned per round.
+c06.trade | The first merge makes many rounds on little mass, and the second makes few rounds on all of it.
+c06.depends | Whether this wins depends on how light the peel can be, which is the next chapter.
+
+> The two covers of one cut along the height axis (Fig. 20).
+c06.covers | Notice what happened: the algorithm uses two different covers of the same region.
+c06.covers2 | The recursion gets the padded cover, which overlaps as little as possible, and the merge gets a partition with a peel, which may overlap more, because a merge only scans.
+
+> A cut tree: a binary tree of nested cuts, each node with its own height and threshold and a peel of the same half-width.
+c06.tree | This works for a whole tree of cuts.
+c06.height | Each cut has a height, such as the distance from a center, that rises by at most the positive cost along every edge, and a threshold that separates a low side from a high side.
+c06.list | List the pieces so that at every cut the low side comes first, then the peel, then the high side.
+c06.lemma | Then a walk that leaves a descent must still climb half a peel of some cut, so the crossing cost is at least the half-width of the peels plus one, whatever the shape or depth of the tree.
+c06.lemma2 | The depth of the tree does not enter at all, and that will matter a lot in Act three.
+
+> A chain of merges (Fig. 21): nested sets of peels of growing width; rectangles of about equal area.
+c06.chain | And peels can themselves be priced with the help of narrower peels inside them.
+c06.chain2 | That gives a chain of merges, each with fewer rounds on more mass than the one before, and with well-chosen widths every link of the chain costs about the same.

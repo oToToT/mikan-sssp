@@ -1,0 +1,42 @@
+# 15 · A whole correction by hand (App. A.3)
+
+> 448 vertices in a row, edges of cost 8; red backward edges of cost -2 from 1 to 0, 2 to 1 and 4 to 3; blue shortcuts of cost 2 from 0 to 3 and 0 to 4.
+c15.graph | Here is a graph of 448 vertices in a row, with an edge of cost 8 from each vertex to the next.
+c15.extra | Add three backward edges of cost minus 2, from 1 to 0, from 2 to 1 and from 4 to 3, and two shortcuts of cost 2, from 0 to 3 and from 0 to 4.
+c15.restricted | These costs are restricted: every simple cycle uses one backward edge and the forward edge beside it, for a cost of 6, at least its 2 edges.
+c15.coarse | To keep the numbers small we use the coarse grids of the reference tests rather than the real parameters: a peel width of 2 and 13 blocks.
+c15.delta | The call starts with Delta equal to 4 times 448, which is 1792.
+
+> Labels of vertices 0 to 4; every other label stays 0.
+c15.trial | First, the trial passes, from labels that are all zero.
+c15.pass1 | After one Bellman–Ford pass the labels of vertices 0 through 4 are minus 2, minus 2, 0, minus 2 and 0.
+c15.late | The change at vertex 1 came too late to reach vertex 0 in the same pass.
+c15.pass2 | The second pass gives minus 4, minus 2, 0, minus 2 and 0.
+c15.split | Both passes changed a label, so the call splits.
+
+> Volume 1352, D = 56, 104 shells with radii floor(56 i / 104).
+c15.volume | The graph has 452 edges, so its volume is 1352.
+c15.grid | The grid length D is 1792 over 32, which is 56, and the grid has 104 shells.
+c15.ball | From vertex 0 the first block ends at radius 4: the out-ball up to it is vertices 0, 3 and 4, of mass 15, and the in-ball is 0, 1 and 2, of mass 14.
+c15.budget | The budgets 5 and 10 are too small, but at budget 20 both searches finish the block, and both are light.
+c15.out | The local split takes the outward search: it grew by 10, well within its allowance of 60.
+c15.cut | The first candidate shell already has an empty skin, so the core and the pad are both just vertex 0.
+c15.peel | The peel, of half-width 1, holds the vertices with labels above 0 and at most 2, which are exactly vertices 3 and 4.
+
+> The division table: starting masses 1352, 1013, 758, ..., 95; singletons 110, 85, 64, ..., 8.
+c15.division | At every later center the only edge forward costs 8, and the backward edges lead to vertices already removed.
+c15.single | So each cut takes a single vertex, with an empty skin and peel.
+c15.levels | Each local split stops once it has removed a quarter of its starting mass, and the division continues on the remaining suffix until its mass is at most 84.
+c15.leaves | That gives 424 singletons and the last 24 vertices as one group, all small leaves; there is no compact leaf, so the division is accepted.
+c15.children | Each child returns zero prices after its first trial pass: 426 calls in all, counting the root.
+
+> The two merge tables.
+c15.merge1 | The first merge has just two pieces, vertex 3 and vertex 4: the peel.
+c15.merge1b | The descent from 4 to 3 gives them the prices minus 2 and 0, in one round.
+c15.merge2 | In the last cover the priced peel goes between vertex 0 and vertex 1, and everything else keeps its numerical order.
+c15.r1 | The first closure gives minus 4, minus 2, 0, minus 2 and 0.
+c15.s1 | The first sweep lowers vertex 4 to minus 2, through the shortcut from vertex 0.
+c15.up | That edge goes up in color, which is why it needed a sweep.
+c15.r2 | The second closure follows the edge from 4 to 3, and vertex 3 drops to minus 4.
+c15.s2 | The second sweep changes nothing, and that certifies the prices: no edge is negative any more.
+c15.script | A small script in the repository recomputes every number on this screen.

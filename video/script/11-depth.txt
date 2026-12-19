@@ -1,0 +1,20 @@
+# 11 · How deep?
+
+c11.q | So how deep should a division go?
+> Two curves against tau (Fig. 14): the searches, rising like tau; the merge, falling like L / (b tau); their crossing marked.
+c11.deeper | A deeper division makes the leaves smaller, and smaller leaves earn more credit to pay for the merge of the whole region.
+c11.butsearch | But every level costs another round of searches over the same mass.
+c11.merge | Count the merge first: it scans the region once per block, about L over b times, where b is one eighth of log L, so that log log n is about 8 b.
+c11.leaves | Leaves that lose tau bits of mass earn about tau credits per unit of mass, so the merge costs about L over b tau per credit.
+c11.search | The searches run over the whole mass at every level, and in the worst case the credit of a call is only about its mass, so the searches cost about tau per credit, each queue step taking constant time thanks to aligned labels.
+c11.meet | One cost falls with tau and the other rises, and they meet when tau is about the square root of L over b.
+
+> V L sqrt(L / b) turns into m log^{3/2} n / sqrt(log log n), then times log(nW).
+c11.result | The cost per credit is then the square root of L over b, so one correction costs V times L times the square root of L over b.
+c11.translate | In terms of the graph, that is m times log n to the three halves, divided by the square root of log log n.
+c11.scales | Times log of n W corrections, one per bit, and we have the bound of the algorithm.
+c11.exact | Concretely, tau is the largest power of two with 16 b tau squared at most L.
+c11.real | For every graph that fits in a computer, that means b equals 1, L equals 256 and tau equals 4.
+
+c11.but | There is one catch, and it is the subject of Act four: the argument assumed that every leaf loses tau bits of mass.
+c11.catch | Some leaves do not.

@@ -1,0 +1,52 @@
+# 04 · Cuts and merges
+
+c04.plan | A correction is a recursion: split the region into pieces, find prices for each piece by calling itself, and merge them.
+
+> A region as a blob of vertices; a center dot; a ball grows outward as vertices light up.
+c04.ball | A split grows a ball around a vertex called its center.
+c04.outball | The out-ball of radius r holds every vertex that the center reaches with positive length at most r.
+c04.dijkstra | Dijkstra's algorithm, run on the positive parts of the costs, finds it.
+c04.inball | An in-ball is the same with every edge reversed; the algorithm grows both, and the pictures show one.
+
+> Two close radii r < r' (Fig. 6): the core in gray, the thin skin ring in light gray, then the pad and the rest.
+c04.radii | Pick two radii close together.
+c04.core | The ball of the smaller radius is the core, and the thin layer between the two radii is the skin.
+c04.pieces | The two pieces are the pad, which is the core plus its skin, and the rest, which is everything outside the core.
+c04.twice | They overlap in the skin, and both are solved recursively, so every vertex of the skin is solved twice.
+
+c04.danger | Overlap is dangerous.
+> A counter 1.1^k climbs with the level k; at level 50 it reads 117.
+c04.compound | If every level of the recursion duplicated just a tenth of its vertices, then after fifty levels the work would be over a hundred times larger.
+c04.why | So why overlap at all?
+c04.merge | Because of how the pieces are put back together.
+
+> Two lanes of copies: the pad's copies below (color 1), the rest's copies above (color 2); skin vertices appear in both lanes.
+c04.copies | Suppose we have prices on the pad and, separately, prices on the rest.
+c04.disagree | On the skin they may disagree, so instead of choosing, keep two copies of every skin vertex, one in each piece.
+c04.order | Put the pieces in an order: the pad first, the rest second.
+c04.within | Inside one piece every edge is non-negative under that piece's prices, so Dijkstra can follow a walk there.
+c04.down | A step from the second piece down to the first is made harmless as well, by adding one large constant to all prices of the second piece.
+c04.up | Only a step up, from the first piece to the second, can still be negative.
+
+> A walk drawn by the colors of its vertices (Fig. 18): flat stretches and steps down in white, steps up in red.
+c04.descent | So one run of Dijkstra follows a walk for as long as it stays in a piece or steps down.
+c04.descent-name | We call such a stretch a descent.
+c04.round | Each step up ends a descent and costs one more round: a Bellman–Ford pass to take the step, and another linear-time run of Dijkstra, with a bucket queue, for the next descent.
+
+c04.count | So how many steps up can a cheapest walk be forced to make?
+> The walk plotted as distance from the center against time (Fig. 7): dips into the core are free; two outward trips across the skin turn red.
+c04.stay | A walk can stay in the pad's copy for as long as it is anywhere inside the pad.
+c04.must | It must step up only when it leaves the pad, and after that it can stay in the rest until it enters the core again.
+c04.trip | So between two forced steps up, the walk travels from the core to the outside of the pad, across the whole skin.
+c04.skin | That trip has positive length more than the thickness of the skin.
+> Numbers: skin 3, so each trip is at least 4; positive length below 2 Delta = 40, so at most 9 trips and 10 rounds.
+c04.example | If the skin is 3 thick and cheapest walks have positive length less than 40, then each trip has positive length at least 4, since costs are whole numbers, so there are at most nine trips, and ten rounds are enough.
+c04.general | In general, call the positive length needed to leave a descent the crossing cost of the cover.
+c04.rule | Cheapest walks have positive length below 2 Delta, so about 2 Delta divided by the crossing cost rounds always suffice.
+> A rectangle: rounds across, mass scanned per round up.
+c04.cost | And one round takes time proportional to the size of the pieces it scans, each vertex counted with its edges.
+
+c04.tension | Now you can feel the tension.
+c04.thick | The merge wants a thick skin, so that crossing it is expensive and rounds are few.
+c04.thin | The recursion wants a skin with few vertices, because every one of them is solved twice.
+c04.next | The next chapter measures exactly how bad this tension is.

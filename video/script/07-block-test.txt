@@ -1,0 +1,44 @@
+# 07 · The block test
+
+c07.need | For the peel to pay off, the cut must be light at two widths at once.
+c07.need2 | Its skin, one shell, must carry little mass, and so must its whole peel, many shells wide.
+c07.how | The algorithm finds such a cut by looking at the mass of the ball only at the ends of blocks.
+
+> The mass profile: ball mass beta_i against the shell index i; grid ticks; blocks of 4 gamma shells shaded in turn (Fig. 11).
+c07.block | A block is a run of 4 gamma consecutive shells.
+c07.flat | Call a block flat if the ball gains across it at most 2 gamma times what a single light shell may add.
+> Flat blocks turn gray (accepted), steep blocks turn red (rejected).
+c07.average | If a block is flat then, by averaging, one of the 2 gamma shells in its middle half is light, and that shell becomes the skin.
+c07.inside | And the peel around that shell, gamma shells to each side, lies inside the block, so its mass is at most what the whole block gained.
+c07.cut | That is the cut: a light skin and a light peel, found with one test per block.
+
+c07.reject | A block that is not flat is rejected, and a rejection is progress of its own: the ball has grown by a definite factor.
+c07.forever | A ball inside a region of mass at most 2 to the L cannot keep growing forever.
+> The epoch figure (Fig. 23): a staircase of epochs; as the deficit falls, each doubling takes more blocks.
+c07.epochs | Counting the rejected blocks, grouped by the deficit, shows how few there can be.
+c07.b | While the ball is much lighter than the region, the deficit is large, and with peels about L to the one quarter shells wide, a rejected block multiplies the mass of the ball by more than 2 to the b, where b is one eighth of log L.
+c07.blocks | At most L over b such blocks fit, and the blocks near the full mass are few, so a search needs about L over log L blocks.
+c07.saving | Step two of the merge needs a constant number of rounds per block, so that makes about L over log L rounds on the whole region, instead of L.
+c07.first | That is the first saving.
+
+> Worked example of App. A.1: L = 4, gamma = 2, mu = 1024. The masses fill a table and the profile curve.
+c07.example | Let's run it by hand, with toy numbers.
+c07.params | Take L equal to 4 and a peel width gamma of 2, so that a block has 8 shells, in a region of mass 1024.
+> Allowance = floor(a * 2 * 3 / 48).
+c07.rule | A block may grow by at most its start mass, times gamma, times the deficit of its end mass, divided by 12 L, which here is 48.
+c07.deficit | The deficit is only ever looked up at masses between 65 and 128, so here it is always 3.
+c07.b0 | Block zero starts at mass 40 and ends at 76: it grew by 36, but the allowance is only 5, so it is rejected.
+c07.b1 | Block one goes from 76 to 100: growth 24, allowance 9, rejected.
+c07.b2 | Block two goes from 100 to 110: growth 10, allowance 12, accepted.
+> Zoom into shells 18 to 21; increments next to their limits.
+c07.middle | Now search its middle half, shells 18 through 21, for the first light skin.
+c07.i18 | At shell 18 the ball grows by 4, above the limit of 3.25.
+c07.i19 | At shell 19 it grows by just 1, below 3.375, so that is the cut.
+c07.peel | The peel, two shells to each side, gains only 7, from 102 to 109, well within its limit of 13.5.
+> Core 108 (gray) and skin 1 (light gray) on the mass axis; the peel (orange) runs from shell 17 to shell 21, straddling the cut: 6 of its 7 inside the core, 1 in the skin.
+c07.result | So the core has mass 108, the skin has mass 1, and the peel has mass 7.
+c07.why | A peel of 7 around a core of 108: that is what makes the merge on the peels cheap.
+
+> A side whose ball reaches an eighth of the region turns heavy.
+c07.heavy | One more rule: if the mass at the end of a block reaches an eighth of the region, the search stops and declares its side heavy.
+c07.heavy2 | We will see what happens then in the next chapter.

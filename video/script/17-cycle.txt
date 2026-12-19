@@ -1,0 +1,31 @@
+# 17 · Returning a negative cycle
+
+c17.q | When the source reaches a negative cycle, just saying so is not very satisfying; we would like to see the cycle.
+c17.two | The algorithm offers two ways.
+c17.read | The first reads the labels of the call that failed: tracing tight edges backward from a vertex whose label fell too far gives a negative cycle, or a negative path that closes into one.
+c17.mean | The second, which the verified program uses, is stronger: it returns a cycle of minimum mean, the cycle with the most negative average weight per edge.
+
+> A cycle with weights -3, 1, -1: weight -3 over 3 edges, mean -1.
+c17.meandef | The mean of a cycle is its weight divided by its number of edges.
+c17.key | Here is the key question: how much must we add to every edge so that no cycle is negative?
+c17.key2 | Exactly minus the minimum mean.
+c17.answer | And after adding a constant to every edge, feasible prices exist exactly when the constant is at least that.
+
+> A threshold on a number line, narrowed one bit at a time as the weights are revealed.
+c17.bits | So the algorithm finds this threshold the way it finds prices: one bit at a time.
+c17.scale | It scales the weights by a large power of two, Lambda, larger than 3 n cubed, and reveals them bit by bit, keeping a shift, psi, that is added to every edge, and prices that keep every edge non-negative.
+c17.inv | It keeps one more promise: either the shift is at most 2, or some simple cycle has mean less than 3 under the shifted costs.
+c17.step | At each new bit it doubles the shift and the prices, and makes two probes.
+c17.probe | A probe tries to lower the shift by 2: it runs one ordinary correction on the costs minus 2.
+c17.success | If the correction succeeds, the new prices are kept and the shift drops by 2.
+c17.failure | If it fails, the costs were not restricted, so some cycle has a mean below 3, and the promise holds.
+c17.two-corrections | So each bit costs at most two corrections, with no binary search that repeats a whole shortest-path computation at every probe.
+
+> The last bit: edges of small reduced cost light up; a depth-first search closes a cycle; a window narrower than 1 / n^2 holds a single cycle mean.
+c17.end | At the last bit the shift must exceed 3 n, because some cycle is negative.
+c17.find | The promise gives a cycle of total reduced cost below 3 n, so the edges of reduced cost below 3 n contain a cycle, and a depth-first search finds one.
+c17.window | Every cycle found this way has its mean in a window of width 3 n over Lambda, which is less than one over n squared.
+c17.separate | But two different means of simple cycles differ by at least one over n squared.
+c17.floor | And no cycle at all has a mean below the left end of the window, because every reduced cost is non-negative, so the minimum mean lies in the window too.
+c17.exact | The window holds only one possible mean, so the cycle found has the minimum mean.
+c17.cost | All within the same time bound as the distances.

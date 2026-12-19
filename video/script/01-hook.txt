@@ -1,0 +1,53 @@
+# 01 · Negative weights
+# Format: "cue | sentence" lines are spoken, one sentence each; ">" lines say
+# what is on screen; "#" lines are notes. Blank lines are short pauses.
+
+> Title card: "Mikan", a small mandarin orange beside it, subtitle "deterministic shortest paths with negative weights".
+c01.roads | Finding the shortest route on a map is a solved problem.
+> A road map fades into a graph: dots for places, arrows labeled with lengths.
+c01.dijkstra | Dijkstra's algorithm does it in nearly linear time, and it rests on one simple fact: a length is never negative.
+
+c01.neg | But many graphs do have negative weights.
+> Three vignettes, each one arrow with a negative label: a trade that earns money, a reaction that releases energy, a constraint "x is at least 3 below y".
+c01.examples | A trade that earns money, a chemical reaction that releases energy, or a constraint that one unknown must be smaller than another by at least some amount.
+
+c01.problem | So here is the problem of this video.
+> A directed graph with integer weights, some negative; the source s glows.
+c01.def | We are given a directed graph with integer weights, some of them negative, and a source vertex, s.
+c01.ask | For every vertex we want the cheapest walk from s to it, where the cost of a walk is the sum of its weights.
+
+c01.cycle-intro | One thing can go wrong.
+> A cycle with weights 2, -5, 1; a token runs around it while a cost counter ticks down without end.
+c01.cycle | If s can reach a cycle whose weights add up to a negative number, we can go around it forever, and no cheapest walk exists.
+c01.report | Then we should say so, and ideally show the cycle.
+
+> The toy graph: s to v1 weight 2, s to v2 weight 5, v2 to v1 weight -4, v1 to v3 weight 1.
+c01.toy | Let's watch Dijkstra's algorithm fail on a small example.
+c01.toy-run | From s, we reach v1 for 2 and v2 for 5.
+c01.toy-settle | Dijkstra now declares that v1 is at distance 2, because with non-negative weights no detour through a farther vertex could be cheaper.
+c01.toy-detour | But here it can: going through v2 costs 5 minus 4, which is 1.
+c01.toy-v3 | That also lowers v3 from 3 to 2.
+c01.toy-moral | A negative edge can overturn a decision that was made long before the edge was even seen.
+
+> Bellman–Ford: every edge relaxed in passes; the region of correct vertices grows by one edge per pass.
+c01.bf | The classical fix, by Bellman, Ford and Moore in the 1950s, takes about n times m steps, for n vertices and m edges.
+> A horizontal line of running times; the bounds appear one by one with their years.
+> The m sqrt(n) log W bound is shown with the year 1995.
+c01.gabow | For decades, the best combinatorial bound was about m times the square root of n, times log W, by Gabow, Tarjan and Goldberg, where W bounds the negative weights.
+c01.bnw | Then, in 2022, Bernstein, Nanongkai and Wulff-Nilsen found a randomized algorithm that takes m times a power of log n, times log W.
+c01.race | Since then, a quick series of papers has brought the number of logarithmic factors down.
+c01.questions | Two questions were left: how few logarithms are needed, and is randomness needed at all?
+
+> The number line of Fig. 1: powers of log n, a randomized row and a deterministic row. Mikan's orange dot lands at three halves, tagged "divided by the square root of log log n".
+c01.mikan | This video is about a deterministic algorithm called Mikan.
+> The bound: m log^{3/2} n log(nW) / sqrt(log log n).
+c01.bound | It runs in time m, times log n to the power three halves, times log of n W, divided by the square root of log log n.
+c01.duong | Whenever the graph has at least n log log n edges, that saves a factor of the square root of the product of log n and log log n over the best deterministic bound before it, which is due to Duong.
+> A mandarin orange in cross-section: a thin skin under a thick, loose peel.
+c01.name | Mikan is Japanese for the mandarin orange, a fruit with a thin skin under a thick, loose peel, and as you will see, that skin and that peel are the heart of the idea.
+c01.verified | Every step, down to a program whose instructions are counted, has been checked by a computer proof assistant.
+
+> Five boxes: The framework · One cut · One division · One call · Why it works.
+c01.roadmap | We will build the algorithm in five acts.
+c01.acts | First the framework that Mikan shares with earlier algorithms, then the new ideas at three growing scales, a single cut, a division and a whole call, and finally why it is correct and fast.
+c01.ready | Let's begin with the one trick that makes negative weights manageable at all: prices.

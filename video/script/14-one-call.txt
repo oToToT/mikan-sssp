@@ -1,0 +1,30 @@
+# 14 · The heavy ending, and one whole call
+
+c14.heavy | What if both directions of a wide search are heavy?
+c14.ending | Then the call ends with a heavy ending.
+c14.how | It splits what remains by two thin cuts around the seed set, just like the heavy outcome of a local split, but with two peels each, on an ending grid between the radii D and 2 D.
+c14.three | The three pieces become children of the call, the middle one with half the diameter parameter.
+> Fig. 36: two vertices of the middle piece joined through the center x of the compact leaf.
+c14.why | Why does the middle piece have a small diameter?
+c14.why2 | Any two of its vertices are joined through the center of the compact leaf that supplied the seeds.
+c14.survive | All earlier wide cuts survive a heavy ending, and the three merges around its two thin cuts cost about L to the three eighths per unit of mass of the call.
+
+> The storyboard of Fig. 16: five panels, Divide, Decide, Carve, Solve, Merge.
+c14.whole | Now we can put one whole call together.
+c14.trial | To correct the prices in a region, the algorithm first tries plain Bellman–Ford passes.
+c14.tiny | On a region of at most 16 vertices it makes as many passes as there are vertices, which always suffices, and this is where the recursion stops.
+c14.two | On a larger region it makes two passes, which suffice when little is wrong.
+c14.phases | Otherwise it runs five phases.
+c14.divide | Divide: divide the set, at first the whole region, until every leaf is small or compact.
+c14.decide | Decide: check with the tolerance rule whether the compact leaves can be afforded.
+c14.carve | Carve: if not, carve the fat leaves out with a batch of wide cuts, and divide again what is left.
+c14.solve | Solve: call the algorithm recursively on the final leaves, or on the pieces of a heavy ending, and on the pads of the wide cuts.
+c14.merge | Merge: with two chains, first the division chain on the set that was divided, then the wide chain on the whole region.
+> Fig. 37: the pieces of the last merge of each chain, in order.
+c14.pieces | Here are the pieces of the last merge of each chain, in order; the earlier merges of each chain supply the prices of the peels.
+
+c14.small | One last detail: small calls.
+c14.small2 | A call of mass below 2 to the 2 tau, which is 256 for every realistic input, uses a division of depth one instead, keeps its compact leaves, and makes no wide cuts.
+c14.small3 | Small calls cost little in total, because a small region has little credit left to spend.
+c14.grid-length | In every call each grid has the length D, the diameter parameter divided by 32, and every width and block count is fixed once, from the size of the graph.
+c14.next | That is the whole algorithm. Before we see why it works, let's run one correction by hand.

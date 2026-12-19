@@ -1,0 +1,29 @@
+# 16 · Why it is correct, and why it is fast
+
+> Act V title: "Why it works".
+c16.correct | First, why is the answer right?
+c16.two | The framework asks two things of a split: its plans must be sound, and its children must make progress.
+c16.sound | Sound means that every merge, given feasible prices on its pieces, returns feasible prices within its round limit.
+c16.sound2 | For these plans that follows from the crossing costs of the padded covers and the peeled covers, and from the fact that cheapest walks are short.
+c16.progress | Progress means that every child has at most seven eighths of the mass of its call, or at most half its diameter parameter.
+c16.terminate | Mass plus parameter shrinks at every split, so the recursion always ends.
+c16.never | Then, on restricted costs, no check ever fails, and every potential a call returns is feasible.
+c16.scales | If every correction succeeds, the final run of Dijkstra and a rounding step give the exact distances.
+c16.fail | And if some correction fails, the costs at that scale were not restricted, which happens only when the source reaches a negative cycle.
+
+> The bill of a call (Tab. 6), line by line.
+c16.bill | Now the running time: here is the bill of one call, each line a cost per credit.
+c16.l1 | The division searches cost about tau, because every level searches the whole set, with constant-time aligned queues.
+c16.l2 | The wide searches cost a constant, thanks to the growth cap and the disjoint cores.
+c16.l3 | The division chain on the peels costs about the square root of L, divided by b, because the peels of all levels telescope.
+c16.l4 | The division chain on the whole set costs about L over b tau, paid by the small leaves, with the compact leaves kept in check by the tolerance rule.
+c16.l5 | A heavy ending costs about L to the three eighths.
+c16.l6 | And the wide chain costs about the number of wide blocks, which is about tau, thanks to the peel inside the peel.
+c16.total | Every line is at most about tau, and with tau equal to the square root of L over b, so is the total.
+c16.eighth | The children of a call earn at least an eighth of its mass in credit, so even the work that is proportional to the mass fits in this bill.
+c16.small | And the subtree of a small call costs at most its mass times tau times L.
+
+> The main theorem, as a card.
+c16.correction | So one correction costs V times L times the square root of L over b, that is, m times log n to the three halves, over the square root of log log n.
+c16.total2 | With about log of n W corrections, the algorithm runs in time n, plus m times log n to the three halves, times log of n W, divided by the square root of log log n.
+c16.det | Deterministically, in the worst case, on a word RAM.

@@ -1,0 +1,36 @@
+# 12 · Compact leaves and the tolerance rule
+
+> Act IV title: "One call".
+c12.trouble | Real cuts are not balanced, and one case is troublesome.
+> A dense cluster around a center; every vertex close to it in both directions; a ball swallows half the cluster in one shell.
+c12.cluster | Picture a large set in which every vertex reaches one center, and is reached from it, within a short positive length.
+c12.swallow | A ball around that center swallows a big part of the set at once, so there is no light cut nearby.
+c12.around | What we can do is cut around the set, a little further out, with the two thin cuts of the heavy outcome.
+> The cluster becomes a green leaf.
+c12.compact | That makes the set a leaf of small diameter, which we call compact; the other leaves, which have lost at least tau bits of mass, are called small.
+c12.problem | A compact leaf has made progress in diameter, not in mass, so it may earn as little as an eighth of a credit per unit of mass.
+c12.problem2 | Yet the merge of the division scans it in every round, like everything else.
+c12.later | The algorithm deals with the compact leaves together, and only after the division is finished.
+
+> Each vertex colored by the leaf that owns it; a compact leaf split into its exact part and its duplicated part.
+c12.own | Recall that every vertex is owned by exactly one leaf, and the vertices a leaf owns form its exact part.
+c12.fat | Call a compact leaf fat if it owns more than half of its own mass.
+c12.rule | The tolerance rule asks how much of the set the fat leaves own.
+> A bar of the mass of the set, with the share owned by fat leaves; a threshold at one half (Fig. 32).
+c12.half | If they own at most half of it, the other half is owned by small leaves and by compact leaves that are not fat.
+c12.small | The small leaves have made enough progress to pay for scanning everything.
+c12.notfat | And a compact leaf that is not fat consists mostly of duplicated vertices, which the skins have already paid for.
+c12.accept | So the division is accepted.
+c12.tiny | It is also accepted when the fat leaves are tiny compared with the whole call: when tau times their mass is at most the mass of the call.
+c12.lemma | Either way, tau times the mass of the set is at most four times the credit of the leaves plus the mass of the call, and that is exactly what the merge needs to cost L over b tau per credit.
+
+c12.else | And if the fat leaves own more than half?
+c12.start | Then each of them is a good place to start a ball, in a phase we call Carve.
+> A ball grows from a whole green leaf at once.
+c12.whole | Grow the ball not from one vertex but from the whole leaf at once.
+c12.big | A ball that starts large needs few blocks to decide.
+c12.wide | These are wide cuts: each removes a core that contains its leaf, and its pad becomes a child of the call.
+c12.quarter | Together the wide cuts remove more than a quarter of the set, and the division is repeated on what is left.
+> A geometric series of shrinking bars, 1, 3/4, 9/16, ... (Fig. 34).
+c12.geom | Each repeat works on at most three quarters of the mass before it, so all the divisions of a call together divide at most four times the mass of the call.
+c12.attempts | And after at most 3 log tau batches, what remains is so small that the rule accepts.
