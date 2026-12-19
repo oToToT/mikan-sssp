@@ -723,12 +723,15 @@ that may start anywhere for free, as if from an extra source joined to
 every vertex at cost zero. Their costs are feasible prices for the same
 reason that distances are, and they exist at every vertex, even where
 $s$ reaches nothing. Such a walk costs at most zero, since the
-empty walk is one of them. Close it up by a walk back to its start of
-positive length at most $\Delta$. The closed walk costs at most
-$\Delta$, so by the second property it has at most $\Delta$ edges. And
-since every edge costs at least $-2$, the positive costs on the
-cheapest walk exceed its total cost by at most $2$ per edge. Its
-positive length is therefore at most $2\Delta$.
+empty walk is one of them. Suppose it has edges. Then it ends
+somewhere other than at its start, since by the second property a
+closed walk with edges costs at least one. Close it up by a walk back
+to its start of positive length at most $\Delta$. The closed walk costs
+at most $\Delta$, so by the second property it has at most $\Delta$
+edges. At least one of them is on the way back, so the cheapest walk
+has fewer than $\Delta$. And since every edge costs at least $-2$, the
+positive costs on the cheapest walk exceed its total cost by at most
+$2$ per edge. Its positive length is therefore less than $2\Delta$.
 
 \subsection{Cuts and merges}
 \label{sec:bg-merge}
@@ -828,11 +831,11 @@ it can stay in the copy of the rest, which contains everything but the
 core, until it enters the core again. So between two forced steps up
 the walk travels from the core to the outside of the pad, and such a
 trip has to cross the whole skin: its positive length is more than
-$r'-r$ (\cref{fig:tourcross}). A cheapest walk has positive length at
-most $2\Delta$, as we saw in \cref{sec:bg-scaling}. If the skin has
+$r'-r$ (\cref{fig:tourcross}). A cheapest walk has positive length less
+than $2\Delta$, as we saw in \cref{sec:bg-scaling}. If the skin has
 thickness $r'-r=3$ and $2\Delta=40$, each trip has positive length at
-least $4$, since costs are whole numbers. So there are at most ten trips, and
-eleven rounds are enough.
+least $4$, since costs are whole numbers. So there are at most nine trips, and
+ten rounds are enough.
 
 \begin{figure}[!ht]
 \centering
